@@ -93,11 +93,13 @@ def save(img: Image.Image, rel: str, **kw) -> None:
 
 
 def main() -> None:
-    # Web: the logo and the transparent app icons keep the old proportions
-    # (planet = 7/8 of the canvas), so Logo.vue's layout does not move. The
-    # logo has no baked rim: Logo.vue draws it in the theme's line colour.
+    # Web logo: the planet fills its whole canvas, so it fills Logo.vue's
+    # $bar-control box like the round avatar and the square buttons beside it
+    # (at 7/8 it measured 38px in a 44px box, smaller than the 41px avatar).
+    # No baked rim: Logo.vue draws it in the theme's line colour.
+    save(on_canvas(256, 1.0, rim=False), "client/src/assets/icons/logos/logo-subspaceradio.png")
+    # The transparent app icons keep the old proportions (planet = 7/8).
     share = DISC
-    save(on_canvas(256, share, rim=False), "client/src/assets/icons/logos/logo-subspaceradio.png")
     save(on_canvas(192, share), "client/public/favicon.png")
     for size in (64, 192, 512):
         save(on_canvas(size, share), f"client/public/pwa-{size}x{size}.png")
