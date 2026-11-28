@@ -61,7 +61,7 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
 
 **Home, from your own listening**
 - *Continue listening*, *Your mixes* (cut from your own listening sessions),
-  *Because you listened to …*, *On repeat*, *Your top rated*, *Never played*,
+  *Like …*, *On repeat*, *Top rated*, *Never played*,
   *Deep cuts*, *Forgotten favorites*, *Almost complete*, *On this day* and more.
   Each user picks which rows appear and in what order.
 - **Browse Library** sits under Continue listening as two record crates.
@@ -76,7 +76,7 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
 - Rate tracks from 1 to 5 stars: in Now Playing, from a song's menu, by
   tapping the star in a song list, or with a long-press on the heart in the
   player bar. Each person rates for themselves.
-- Your 4- and 5-star songs feed *Your top rated*. Mixes and stations play the
+- Your 4- and 5-star songs feed *Top rated*. Mixes and stations play the
   songs you rated high more often, and never pick the ones you rated 1.
 - A smart playlist rule, *My rating*, fills itself from your stars.
 - Optionally, an admin can write ratings into the music files and import the
