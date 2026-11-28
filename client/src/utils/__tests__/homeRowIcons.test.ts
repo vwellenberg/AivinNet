@@ -18,7 +18,7 @@ describe('the glyph before a Home row caption', () => {
 
     // "Continue listening" is drawn as cards without a caption.
     it.each(KEYS.filter(k => k !== 'continue_listening'))('row %s has one', key => {
-        expect(rowIcon({ key, title: 'Your weekday evenings' })).toBeDefined()
+        expect(rowIcon({ key, title: 'Weekday evenings' })).toBeDefined()
     })
 
     it('gives every row its own glyph', () => {
@@ -27,11 +27,11 @@ describe('the glyph before a Home row caption', () => {
         expect(new Set(glyphs).size).toBe(rows.length)
     })
 
-    it('follows the time band of "Your weekday evenings", not its key', () => {
-        const night = rowIcon({ key: 'for_this_time', title: 'Your weekday nights' })
-        expect(rowIcon({ key: 'for_this_time', title: 'Your weekend evenings' })).toBe(night)
-        const day = rowIcon({ key: 'for_this_time', title: 'Your weekday mornings' })
-        expect(rowIcon({ key: 'for_this_time', title: 'Your weekend afternoons' })).toBe(day)
+    it('follows the time band of "Weekday evenings", not its key', () => {
+        const night = rowIcon({ key: 'for_this_time', title: 'Weekday nights' })
+        expect(rowIcon({ key: 'for_this_time', title: 'Weekend evenings' })).toBe(night)
+        const day = rowIcon({ key: 'for_this_time', title: 'Weekday mornings' })
+        expect(rowIcon({ key: 'for_this_time', title: 'Weekend afternoons' })).toBe(day)
         expect(day).not.toBe(night)
     })
 

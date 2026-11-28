@@ -284,7 +284,7 @@ den gecachten Payload hinein, nicht daneben.
 Sekunden pro Wochentag × Stunde, in SQL gruppiert (`ScrobbleTable.seconds_by_weekday_hour`,
 höchstens 168 Zeilen), in derselben `localtime`-Zone wie der Kalender, Montag zuerst
 (`lib/listening_clock.py`). Eine Stunde nach Mitternacht gehört zum **Kalendertag** — anders als
-„Your weekday evenings“, wo sie zur Nacht davor zählt; der Client sagt das unter der Überschrift.
+„Weekday evenings“, wo sie zur Nacht davor zählt; der Client sagt das unter der Überschrift.
 Gecacht pro User mit Zeitraum, Startzeit und `change_marker`. Die Farbstufen teilt sie mit dem
 Kalender (`listening-shades` in `_candy.scss`), gestuft aber **relativ zur vollsten Stunde**: eine
 Zelle summiert jede Woche des Zeitraums, feste Minuten hießen bei „all time“ etwas anderes als

@@ -1,6 +1,6 @@
 """
-Pure rules behind the homepage rows "Because you listened to …", "On repeat",
-"Never played", "Your <weekday> <evenings>", "Artists you might like",
+Pure rules behind the homepage rows "Like <artist>", "On repeat",
+"Never played", "Weekday evenings", "Artists for you",
 "Forgotten favorites", "Deep cuts" and the albums and summary of "On this day" (#138).
 
 Like `homerows.py`, deliberately free of database and store imports: the
@@ -38,7 +38,7 @@ RATING_DISLIKED = 1
 # Measured from play START to play start, so it also covers a long track.
 SESSION_GAP = 30 * 60
 
-# "Because you listened to": the seed is the artist played most in the first
+# "Like <artist>": the seed is the artist played most in the first
 # window that has any plays at all.
 SEED_WINDOWS_DAYS = (7, 30)
 # An album must share at least this many sessions with the seed. One shared
@@ -73,7 +73,7 @@ NEVER_POOL_FACTOR = 3
 NEVER_CHIPS = 4
 NEVER_CHIP_MIN = 2
 
-# "Your weekday evenings": the user's habits at this time of the week. Days
+# "Weekday evenings": the user's habits at this time of the week. Days
 # are split into weekday/weekend and these bands (start hour, name); the
 # hours before the first band belong to the last one ("nights").
 TIME_BANDS = ((5, "mornings"), (11, "afternoons"), (17, "evenings"), (22, "nights"))
@@ -85,7 +85,7 @@ SLOT_MIN_LIFT = 1.5
 SLOT_RECENT_HOURS = 24
 SLOT_MAX_PER_ARTIST = 2
 
-# "Artists you might like": artists in the user's playlists next to their most
+# "Artists for you": artists in the user's playlists next to their most
 # played ones, which they hardly play themselves.
 LIKE_TOP_ARTISTS = 10
 LIKE_TOP_DAYS = 90
@@ -323,7 +323,7 @@ def because_mix(
     albumhashes: Sequence[str],
 ) -> list[str]:
     """
-    "Play mix" of "Because you listened to …": one track per album of the row,
+    "Play mix" of "Like <artist>": one track per album of the row,
     in the row's order — the one the user played most (ties: played last).
 
     A track, not the album: the row is fifteen albums, and played in full it
@@ -645,7 +645,12 @@ def time_slot(dt: datetime) -> tuple[bool, str]:
 
 def slot_title(slot: tuple[bool, str]) -> str:
     weekend, band = slot
-    return f"Your {'weekend' if weekend else 'weekday'} {band}"
+    return f"{'Weekend' if weekend else 'Weekday'} {band}"
+
+
+def like_title(artist_name: str) -> str:
+    """The row "Like <artist>": the artist the user played most this week."""
+    return f"Like {artist_name}"
 
 
 def rank_for_this_time(

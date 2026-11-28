@@ -42,7 +42,7 @@ const BY_KEY: Record<string, Component> = {
     recently_added: TraySvg,
 }
 
-// "Your weekday evenings": the server renames the row every hour after the time
+// "Weekday evenings": the server renames the row every hour after the time
 // band (lib/home/discover.py::TIME_BANDS — mornings, afternoons, evenings,
 // nights), so the glyph follows the TITLE, not the key: a moon after dark, a
 // sun by day.

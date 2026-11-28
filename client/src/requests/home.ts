@@ -129,7 +129,7 @@ export async function setHomeLayout(order: string[], hidden: string[]) {
     })
 }
 
-/** What a card of "Never played" or "Artists you might like" can be marked as (#531). */
+/** What a card of "Never played" or "Artists for you" can be marked as (#531). */
 export type NotInterestedType = 'album' | 'artist'
 
 /** One "Not interested" as Settings → Home lists it; `title` is null once it left the library. */
@@ -150,7 +150,7 @@ export async function getNotInterested() {
     })
 }
 
-/** Leave an album out of "Never played", or an artist out of "Artists you might like". */
+/** Leave an album out of "Never played", or an artist out of "Artists for you". */
 export async function markNotInterested(type: NotInterestedType, hash: string) {
     return await useAxios({
         url: paths.api.home.notInterested,

@@ -6,7 +6,7 @@ Home rows that are also playlists, served like "recentlyplayed":
 - "deepcuts": the "Deep cuts" row, the same way.
 - "onthisday": the day a year ago (or the most recent earlier year with
   plays) in the order it was heard — "Play that day".
-- "becauseyoulistened": one track per album of "Because you listened to …"
+- "becauseyoulistened": one track per album of "Like <artist>"
   — "Play mix".
 - "mix1" … "mix4": the cards of "Your mixes", by position.
 - "genre1" … "genre4" and "decade1" … "decade4": the subspace radio's stations (#640).
@@ -67,7 +67,7 @@ def get_forgotten_favorites_playlist():
 def get_top_rated_playlist():
     # What the user rates 4 or 5 NOW (`TopRatedEntry.current`), not as of the last run.
     items = HomepageStore.entries["top_rated"].current(get_current_userid())
-    return _playlist("toprated", "Your top rated", [item["hash"] for item in items])
+    return _playlist("toprated", "Top rated", [item["hash"] for item in items])
 
 
 def get_deep_cuts_playlist():

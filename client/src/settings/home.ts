@@ -35,7 +35,7 @@ export default <SettingCategory>{
                     type: SettingType.home_not_interested,
                     show_if: ownAccount,
                     title: 'Not interested',
-                    desc: 'What you hid from Never played and Artists you might like.',
+                    desc: 'What you hid from Never played and Artists for you.',
                 },
             ],
         },

@@ -1,5 +1,5 @@
 """
-`GET /nothome/` with the rows "Because you listened to …", "On repeat" and
+`GET /nothome/` with the rows "Like …", "On repeat" and
 "Never played" (#138).
 
 Real request cycle, real SQLite scrobbles, real routines; only the RAM library
@@ -218,7 +218,7 @@ def test_the_three_rows_their_shape_and_order(home, history):
     assert order == ["because_you_listened", "on_repeat", "never_played"]
 
     because = data["because_you_listened"]
-    assert because["title"] == "Because you listened to Red Hot Chili Peppers"
+    assert because["title"] == "Like Red Hot Chili Peppers"
     # The row names the playlist that plays it ("Play mix", #524); a row that
     # is no playlist names none.
     assert because["playlist"] == "becauseyoulistened"
@@ -289,7 +289,7 @@ def test_a_user_who_loses_the_seed_loses_the_title_too(home, history, monkeypatc
 
     run_routines()
     entry = HomepageStore.entries["because_you_listened"]
-    assert entry.meta[1]["title"] == "Because you listened to Red Hot Chili Peppers"
+    assert entry.meta[1]["title"] == "Like Red Hot Chili Peppers"
 
     # A month and a half later nothing was played: no seed any more.
     later = pendulum.now().add(days=45)
@@ -330,7 +330,7 @@ def test_artists_you_might_like_come_from_the_users_playlists(home, history):
     data, order = rows(home)
 
     row = data["artists_you_might_like"]
-    assert row["title"] == "Artists you might like"
+    assert row["title"] == "Artists for you"
     assert {i["item"]["artisthash"] for i in row["items"]} == {artisthash(PRIMUS), artisthash(MILES)}
     assert all(i["type"] == "artist" for i in row["items"])
     assert row["items"][0]["item"]["help_text"] == "in one of your playlists"
@@ -375,7 +375,7 @@ def test_for_this_time_names_the_slot_and_finds_its_album(home, monkeypatch):
     data, _ = rows(home)
 
     row = data["for_this_time"]
-    assert row["title"] == "Your weekday evenings"
+    assert row["title"] == "Weekday evenings"
     assert [i["item"]["albumhash"] for i in row["items"]] == [PRIMUS]
     assert row["items"][0]["item"]["help_text"] == "4 plays at this time"
 
@@ -494,7 +494,7 @@ def test_your_top_rated_is_a_row_and_a_playlist(home, history, monkeypatch):
     res = home.get("/playlists/toprated")
     assert res.status_code == 200, res.text
     body = res.get_json()
-    assert body["info"]["name"] == "Your top rated"
+    assert body["info"]["name"] == "Top rated"
     assert [t["trackhash"] for t in body["tracks"]] == [th(MILES, 1), th(FNM, 4)]
 
     # A rating cleared after the run leaves the row and "Play all" at once, not
@@ -520,7 +520,7 @@ def test_because_you_listened_plays_as_a_mix(home, history, monkeypatch):
     res = home.get("/playlists/becauseyoulistened")
     assert res.status_code == 200, res.text
     body = res.get_json()
-    assert body["info"]["name"] == "Because you listened to Red Hot Chili Peppers"
+    assert body["info"]["name"] == "Like Red Hot Chili Peppers"
     assert [t["trackhash"] for t in body["tracks"]] == [th(FNM, 3)]
 
     home.userid = 2

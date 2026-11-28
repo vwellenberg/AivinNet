@@ -1,5 +1,5 @@
 """
-"Your top rated" (#788, part 1): the tracks the user rated 4 or 5 that they
+"Top rated" (#788, part 1): the tracks the user rated 4 or 5 that they
 have not heard in `TOP_RATED_QUIET_DAYS`, longest unplayed first.
 
 Pure rules like the rest of `lib/home/` (no database, no stores): the routine

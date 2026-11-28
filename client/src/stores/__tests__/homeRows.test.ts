@@ -75,7 +75,7 @@ describe('home rows', () => {
             { forgotten_favorites: { title: 'Forgotten favorites', description: '', items: [track], playlist: 'forgottenfavorites' } },
             {
                 because_you_listened: {
-                    title: 'Because you listened to Primus',
+                    title: 'Like Primus',
                     description: '',
                     items: [{ type: 'album', item: album }],
                     playlist: 'becauseyoulistened',

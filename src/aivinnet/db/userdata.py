@@ -1460,7 +1460,7 @@ class ContinueDismissTable(Base):
 class NotInterestedTable(Base):
     """
     What a user said "Not interested" to on Home (#531): albums in "Never
-    played", artists in "Artists you might like". Those rows draw from the
+    played", artists in "Artists for you". Those rows draw from the
     same best candidates every day, so without this an unwanted card came back
     every few days.
 

@@ -165,7 +165,7 @@ def _not_interested_item(type: str, hash: str, timestamp: int) -> dict:
 def get_not_interested():
     """
     What the user said "Not interested" to on Home (#531), newest first:
-    albums from "Never played", artists from "Artists you might like".
+    albums from "Never played", artists from "Artists for you".
     """
     marks = NotInterestedTable.of_user(get_current_userid())
     return {"items": [_not_interested_item(*mark) for mark in marks]}

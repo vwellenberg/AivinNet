@@ -103,7 +103,7 @@ class GenericRecoverableEntry(RecentlyPlayedHomepageEntry):
 
 class TopRatedEntry(GenericRecoverableEntry):
     """
-    "Your top rated" (#788): the routine keeps up to `TOP_RATED_PLAYLIST_LIMIT`
+    "Top rated" (#788): the routine keeps up to `TOP_RATED_PLAYLIST_LIMIT`
     for "Play all", the row shows at most `TOP_RATED_ROW_LIMIT` of them.
     """
 

@@ -1,5 +1,5 @@
 """
-"Your top rated" (`lib/home/toprated.py`, #788): which rated tracks make the
+"Top rated" (`lib/home/toprated.py`, #788): which rated tracks make the
 row, in which order, and how many per album.
 
 The module imports no database or store code, so these run in the fast lane.

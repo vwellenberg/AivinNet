@@ -4,7 +4,7 @@
     <div class="not-interested">
         <p v-if="failed" class="not-interested-note">This list could not be loaded.</p>
         <p v-else-if="loaded && !items.length" class="not-interested-note">
-            Nothing hidden. “Not interested” in the menu of a card in Never played or Artists you might like
+            Nothing hidden. “Not interested” in the menu of a card in Never played or Artists for you
             keeps it out of the row.
         </p>
         <ul v-else class="not-interested-list">
@@ -71,7 +71,7 @@ function imageOf(item: NotInterestedItem) {
 }
 
 function describe(item: NotInterestedItem) {
-    if (item.type === 'artist') return 'Artist · Artists you might like'
+    if (item.type === 'artist') return 'Artist · Artists for you'
     return item.subtitle ? `Album by ${item.subtitle} · Never played` : 'Album · Never played'
 }
 

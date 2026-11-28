@@ -64,7 +64,7 @@ class HomepageStore:
             title="Your mixes",
             description="Made from what you play together",
         ),
-        # Titled per user by the routine: "Because you listened to <artist>";
+        # Titled per user by the routine: "Like <artist>";
         # one track per album for "Play mix" (playlist "becauseyoulistened").
         "because_you_listened": PlayableEntry(
             title="Because you listened",
@@ -79,7 +79,7 @@ class HomepageStore:
         "recently_played": RecentlyPlayedHomepageEntry(
             title="Recently played",
         ),
-        # Titled by the routine after the time slot: "Your weekday evenings".
+        # Titled by the routine after the time slot: "Weekday evenings".
         "for_this_time": GenericRecoverableEntry(
             title="For this time",
             description="What you play at this time more than at others",
@@ -90,7 +90,7 @@ class HomepageStore:
             description="In your library, not played yet",
         ),
         "artists_you_might_like": GenericRecoverableEntry(
-            title="Artists you might like",
+            title="Artists for you",
             description="In your playlists next to the ones you play most",
         ),
         # Track cards by the routine (#528): "Play all" plays playlist "deepcuts".
@@ -107,7 +107,7 @@ class HomepageStore:
         # Track cards by the routine (#788): the tracks the user rated 4 or 5, the
         # longest unplayed first. "Play all" plays playlist "toprated".
         "top_rated": TopRatedEntry(
-            title="Your top rated",
+            title="Top rated",
             description="Tracks you rated 4 or 5 that you have not heard lately",
             playlist="toprated",
         ),
