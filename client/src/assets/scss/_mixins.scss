@@ -151,12 +151,14 @@
 //
 // $placement:
 //   right (default) — ON the artwork's bottom-right corner (user, 2026-11-28):
-//                     half the disc below the cover, over the plate's edge, the
-//                     way the row caption and the Continue card carry theirs.
-//                     It covers the corner, not the middle of the picture.
-//                     Sideways it reaches out only 0.625rem: a phone's swipe
-//                     row has 0.75rem between covers, so it never touches the
-//                     next card. Needs `.card-art` not to clip (cards.scss).
+//                     about a third of the disc below the cover, over the
+//                     plate's edge, like the row caption's and the Continue
+//                     card's. Half below read as falling off the tile ("not
+//                     that hard on the edge, a bit further in"). It covers the
+//                     corner, not the middle of the picture. Sideways it
+//                     reaches out 0.25rem: a phone's swipe row has 0.75rem
+//                     between covers, so it never touches the next card.
+//                     Needs `.card-art` not to clip (cards.scss).
 //   center          — bottom-centre, used for round images (ArtistCard)
 @mixin card-play-btn($placement: right) {
   .play-btn {
@@ -176,8 +178,8 @@
       left: calc(50% - 1.625rem); // half of width
       bottom: 0.75rem;
     } @else {
-      right: -0.625rem;
-      bottom: -1.625rem; // half of width
+      right: -0.25rem;
+      bottom: -1rem;
     }
   }
 
