@@ -34,7 +34,9 @@ describe("section rhythm", () => {
   it("spaces the playlist tiles on the phone like the Favorites rows", () => {
     // Desktop keeps its roomier 3.5rem playlist rows on purpose; the phone had
     // a literal 1rem, so the tiles there were wider and closer than one tab over.
+    // Since 2026-11-28 every phone card grid takes the phone column gap (two
+    // tiles a row), the Favorites rows included, so this page does too.
     const page = readFileSync("src/views/PlaylistList.vue", "utf-8");
-    expect(page).toMatch(/@include mediumPhones \{[^}]*gap: \$card-row-gap \$card-col-gap;/);
+    expect(page).toMatch(/@include mediumPhones \{[^}]*gap: \$card-row-gap \$card-col-gap-phone;/);
   });
 });
