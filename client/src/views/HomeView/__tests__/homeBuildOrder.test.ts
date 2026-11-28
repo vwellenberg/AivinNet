@@ -29,7 +29,8 @@ const { getHomePageData, stub } = vi.hoisted(() => ({
 vi.mock('@/requests/home', () => ({ getHomePageData, getSurpriseAlbum: vi.fn() }))
 vi.mock('@/stores/content-width', async () => {
     const { ref } = await import('vue')
-    return { fetchCardCount: ref(6), maxAbumCards: ref(6) }
+    const fetch = ref(6)
+    return { fetchCardCount: fetch, maxAbumCards: ref(6), homeFetchCount: fetch }
 })
 vi.mock('@/utils/updatePageTitle', () => ({ default: vi.fn() }))
 vi.mock('@/helpers/usePlayFrom', () => ({ playFromAlbumCard: vi.fn(), playFromPlaylist: vi.fn() }))

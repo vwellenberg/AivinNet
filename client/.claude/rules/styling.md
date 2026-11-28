@@ -872,6 +872,12 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   und überschösse als Gruppengröße nahe der Breakpoints um eine Karte, die dann **innerhalb**
   jeder virtualisierten Zeile umbricht. Der Zensus in `cardGridGap.test.ts` verbietet
   `maxAbumCards` deshalb in den Partitionierern (`AlbumListView`, `CardGridPage`).
+- **Ausnahme auf dem Handy (≤ 660 px): Home-Zeilen sind Wischreihen.** Der `CardScroller` bekommt
+  dort die Prop `swipe` und rendert **jede** geholte Karte, nicht die Spaltenzahl — die Reihe
+  scrollt seitwärts, die Spaltenregel greift dort nicht. Home holt deshalb auf dem Handy mindestens
+  `PHONE_SWIPE_CARDS` (12) Karten je Reihe (`homeFetchCount` in `stores/content-width.ts`). Alle
+  anderen Seiten mit `CardScroller` bleiben bei Spalten und Abfrage wie bisher. Zensus:
+  `shared/__tests__/cardScrollerSwipe.test.ts`, `stores/__tests__/homeFetchCount.test.ts`.
 
 ## ⚠️ Der Inhalt läuft HINTER der Player-Bar — jeder Scroller reserviert sie
 

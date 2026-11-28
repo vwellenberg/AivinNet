@@ -50,31 +50,61 @@
             :see-all-text="item.seeAllText"
             :card-menu="cardMenuOf(item)"
             :icon="rowIcon(item)"
+            swipe
         >
             <template v-if="item.key === 'rediscover'" #actions>
-                <button class="btn-action btn-action-label surprise" :disabled="surprising" @click="surprise">
+                <button
+                    class="btn-action btn-action-label row-action surprise"
+                    aria-label="Surprise me"
+                    :disabled="surprising"
+                    @click="surprise"
+                >
                     <ShuffleSvg />
-                    Surprise me
+                    <span class="row-action-label">Surprise me</span>
                 </button>
             </template>
             <!-- "Never played": one album of the row (or of the chip shown),
                  picked here — the row is already the server's best guess. -->
             <template v-else-if="item.key === 'never_played'" #actions>
-                <button class="btn-action btn-action-label surprise" @click="playOne(rowItems(item))">
+                <button
+                    class="btn-action btn-action-label row-action surprise"
+                    aria-label="Play one"
+                    @click="playOne(rowItems(item))"
+                >
                     <ShuffleSvg />
-                    Play one
+                    <span class="row-action-label">Play one</span>
                 </button>
             </template>
             <!-- Rows the server also serves as a playlist (`item.playlist`):
                  the queue is named after it and keeps the row's order. -->
             <template v-else-if="item.playlist" #actions>
-                <button class="btn-action btn-action-label surprise" @click="playFromPlaylist(item.playlist!)">
+                <button
+                    class="btn-action btn-action-label row-action surprise"
+                    :aria-label="playButtonLabel(item.key)"
+                    @click="playFromPlaylist(item.playlist!)"
+                >
                     <PlaySvg />
-                    {{ playButtonLabel(item.key) }}
+                    <span class="row-action-label">{{ playButtonLabel(item.key) }}</span>
                 </button>
             </template>
             <template v-if="item.chips?.length" #chips>
-                <div class="row-chips" role="group" aria-label="Filter by genre">
+                <!-- Phones: ONE native select, not a wrapping row of chips (2-3
+                     lines of pills). v-if/v-else, so there is one focus target. -->
+                <div v-if="isSmallPhone" class="row-chips row-chips-phone">
+                    <div class="row-select">
+                        <select
+                            aria-label="Filter by genre"
+                            :value="chipOf[item.key!] ?? ''"
+                            @change="chipOf[item.key!] = ($event.target as HTMLSelectElement).value || null"
+                        >
+                            <option value="">Closest to you</option>
+                            <option v-for="chip in item.chips" :key="chip.key" :value="chip.key">
+                                {{ chip.label }}
+                            </option>
+                        </select>
+                    </div>
+                </div>
+                <div v-else class="row-chips" role="group" aria-label="Filter by genre">
                     <button
                         class="row-chip"
                         :aria-pressed="!chipOf[item.key!]"
@@ -104,7 +134,7 @@ import { useDebounceFn } from '@vueuse/core'
 import { playSources } from '@/enums'
 import useHome from '@/stores/home'
 import { SEASON_KEY } from '@/utils/seasonLogo'
-import { maxAbumCards } from '@/stores/content-width'
+import { homeFetchCount, isSmallPhone, maxAbumCards } from '@/stores/content-width'
 import updatePageTitle from '@/utils/updatePageTitle'
 
 import Browse from '@/components/HomeView/Browse.vue'
@@ -190,8 +220,9 @@ onBeforeUnmount(() => stopRestore())
 watch(season, () => void home.refreshIfLoaded(season.value))
 
 // Dragging the window wider adds columns; the rows only fill them if we fetch
-// more. Debounced so a drag is one request, not one per pixel.
-watch(maxAbumCards, useDebounceFn(() => home.refetchIfWider(), 300))
+// more. Turning a phone upright makes its rows swipe rows, which want more
+// cards too. Debounced so a drag is one request, not one per pixel.
+watch([maxAbumCards, homeFetchCount], useDebounceFn(() => home.refetchIfWider(), 300))
 </script>
 
 <style lang="scss">
@@ -312,5 +343,63 @@ watch(maxAbumCards, useDebounceFn(() => home.refetchIfWider(), 300))
         }
     }
 
+    // Genre filter on a phone: ONE select, styled as the same pill as the
+    // chips on desktop. The wrapper carries the role (fill, shadow, hatch ring);
+    // the select inside is bare. It always names the filter in force, "Closest
+    // to you" included, so it always wears the pressed chip's fill — as wide as
+    // its words, not a bar across the row (the approved preview, 2026-11-28).
+    .row-select {
+        @include btn-pill($h: 2.75rem, $radius: $candy-radius-pill, $fill: $mem-panel);
+        position: relative;
+        display: inline-flex;
+        max-width: 100%;
+        background-color: var(--look-selected-fill, #{$candy-pink-deep});
+        color: var(--look-selected-text, #{$mem-ink});
+        --label-hatch: var(--mem-hatch-accent);
+        font-size: 0.85rem;
+
+        select {
+            flex: 1 1 auto;
+            min-width: 0;
+            height: 100%;
+            padding: 0 2.25rem 0 0.25rem;
+            border: 0;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            appearance: none;
+            cursor: pointer;
+            // The bare select is the focus target: the app's ring, not the UA's.
+            @include focus-ring;
+        }
+
+        // The ▾ sits on the wrapper: a <select> takes no pseudo-elements.
+        &::after {
+            content: '\25BE';
+            position: absolute;
+            right: 0.9rem;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+        }
+    }
+
+    // Phones: the row's action is an icon-only round teal disc, the play
+    // disc's own role (PlayBtn.vue). Declared after `.surprise` above on
+    // purpose: the two have equal specificity.
+    @include largePhones {
+        .row-action {
+            @include btn-primary($w: 2.75rem, $h: 2.75rem, $radius: $candy-radius-pill, $pad: 0, $glyph: 1.25rem);
+        }
+
+        .row-action-label {
+            display: none;
+        }
+
+        .row-action svg {
+            width: 1.25rem;
+            height: 1.25rem;
+        }
+    }
 }
 </style>

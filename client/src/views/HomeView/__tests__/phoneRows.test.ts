@@ -1,0 +1,153 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { flushPromises, mount } from '@vue/test-utils'
+import { readFileSync } from 'fs'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// ---------------------------------------------------------------------------
+// Home on a phone: the row actions are icon-only discs with their full label
+// in aria-label, and "Never played" filters by genre with ONE select instead
+// of a wrapping row of chips. Desktop keeps the chips.
+// ---------------------------------------------------------------------------
+
+const { getHomePageData } = vi.hoisted(() => ({ getHomePageData: vi.fn() }))
+
+vi.mock('@/requests/home', () => ({ getHomePageData, getSurpriseAlbum: vi.fn() }))
+vi.mock('@/utils/updatePageTitle', () => ({ default: vi.fn() }))
+vi.mock('@/helpers/usePlayFrom', () => ({ playFromAlbumCard: vi.fn(), playFromPlaylist: vi.fn() }))
+vi.mock('@/helpers/notInterested', () => ({ notInterestedMenu: vi.fn() }))
+vi.mock('@/assets/icons/shuffle.svg', () => ({ default: {} }))
+vi.mock('@/assets/icons/play.svg', () => ({ default: {} }))
+
+vi.mock('@/components/HomeView/Browse.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/components/HomeView/ContinueCard.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/components/HomeView/RadioDial.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/components/HomeView/RewindCard.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/components/HomeView/YearInMusicCard.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/components/HomeView/WeeklyRecap.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/components/HomeView/AdventCalendar.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/components/shared/GenericHeader.vue', () => ({ default: { render: () => null } }))
+
+// The row shows its actions and chips through its slots, so the test sees
+// exactly what main.vue hands it.
+vi.mock('@/components/shared/CardScroller.vue', async () => {
+    const { defineComponent, h } = await import('vue')
+    return {
+        default: defineComponent({
+            name: 'RowStub',
+            render() {
+                return h('div', { class: 'row-stub' }, [this.$slots.actions?.(), this.$slots.chips?.()])
+            },
+        }),
+    }
+})
+
+import HomeView from '@/views/HomeView/main.vue'
+
+const answer = {
+    rows: [
+        {
+            rediscover: {
+                title: 'Rediscover',
+                items: [{ type: 'album', item: { albumhash: 'r1', title: 'Old one' } }],
+            },
+        },
+        {
+            never_played: {
+                title: 'Never played',
+                items: [{ type: 'album', item: { albumhash: 'n1', title: 'Unplayed' } }],
+                chips: [
+                    {
+                        key: 'rock',
+                        label: 'Rock',
+                        items: [{ type: 'album', item: { albumhash: 'n2', title: 'Rock one' } }],
+                    },
+                ],
+            },
+        },
+    ],
+    stations: [],
+    recap: null,
+    advent: null,
+    rewind: null,
+}
+
+function setWidth(px: number) {
+    window.innerWidth = px
+    window.dispatchEvent(new Event('resize'))
+}
+
+async function mountHome() {
+    getHomePageData.mockResolvedValueOnce(answer)
+    const w = mount(HomeView)
+    await flushPromises()
+    return w
+}
+
+beforeEach(() => {
+    setActivePinia(createPinia())
+    getHomePageData.mockReset()
+})
+
+afterEach(() => setWidth(1024))
+
+describe('Home row actions', () => {
+    it('are labelled in full for screen readers on a phone', async () => {
+        setWidth(390)
+        const w = await mountHome()
+
+        const actions = w.findAll('.row-action')
+        expect(actions.map(a => a.attributes('aria-label'))).toEqual(['Surprise me', 'Play one'])
+        expect(actions.every(a => a.classes().includes('btn-action-label'))).toBe(true)
+    })
+
+    it('carry the same label on desktop, where the words stay visible', async () => {
+        setWidth(1200)
+        const w = await mountHome()
+
+        const surprise = w.find('.row-action')
+        expect(surprise.attributes('aria-label')).toBe('Surprise me')
+        expect(surprise.find('.row-action-label').text()).toBe('Surprise me')
+    })
+})
+
+describe('Never played genre filter', () => {
+    it('is one native select on a phone, with "Closest to you" first', async () => {
+        setWidth(390)
+        const w = await mountHome()
+
+        const selects = w.findAll('select[aria-label="Filter by genre"]')
+        expect(selects).toHaveLength(1)
+        const options = selects[0].findAll('option').map(o => o.text())
+        expect(options).toEqual(['Closest to you', 'Rock'])
+        // The chips are not rendered beside it: one focus target, not two.
+        expect(w.findAll('.row-chip')).toHaveLength(0)
+    })
+
+    it('stays a row of chips on desktop', async () => {
+        setWidth(1200)
+        const w = await mountHome()
+
+        expect(w.find('select[aria-label="Filter by genre"]').exists()).toBe(false)
+        expect(w.findAll('.row-chip').map(c => c.text())).toEqual(['Closest to you', 'Rock'])
+    })
+})
+
+// The disc itself is CSS, which jsdom does not lay out: read the phone block of
+// main.vue's style instead. It must hide the words and give the button the
+// round primary role at the 44px target.
+describe('Home row actions on a phone (style)', () => {
+    const source = readFileSync('src/views/HomeView/main.vue', 'utf8')
+    const at = source.indexOf('@include largePhones {', source.indexOf('<style'))
+    const phone = source.slice(at)
+
+    it('finds the phone block', () => {
+        expect(at).toBeGreaterThan(-1)
+    })
+
+    it('hides the label and makes the button a round primary disc', () => {
+        expect(phone).toMatch(/\.row-action-label\s*\{\s*display:\s*none/)
+        expect(phone).toMatch(
+            /\.row-action\s*\{\s*@include btn-primary\(\$w: 2\.75rem, \$h: 2\.75rem, \$radius: \$candy-radius-pill/
+        )
+    })
+})

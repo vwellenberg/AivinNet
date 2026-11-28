@@ -1,7 +1,7 @@
 <template>
     <div
         class="cardscroller"
-        :class="[uniformType ? `row-is-${uniformType}` : ``, { 'has-route': !!route }]"
+        :class="[uniformType ? `row-is-${uniformType}` : ``, { 'has-route': !!route, 'is-swipe': swipe }]"
     >
         <div class="rinfo">
             <div class="rtitle">
@@ -51,7 +51,7 @@
 
 <script setup lang="ts">
 import { playSources } from '@/enums'
-import { maxAbumCards } from '@/stores/content-width'
+import { isSmallPhone, maxAbumCards } from '@/stores/content-width'
 import useCardGridColumns from '@/helpers/useCardGridColumns'
 
 import { computed, provide, ref } from 'vue'
@@ -92,6 +92,9 @@ const props = defineProps<{
     // A glyph before the caption, in the caption's colour (Home's rows,
     // utils/homeRowIcons.ts).
     icon?: Component
+    // A phone row swipes sideways: on a phone it renders every item, not the
+    // columns' worth (see `visible`). Only Home passes it.
+    swipe?: boolean
 }>()
 
 provide(CARD_MENU_EXTRAS, card => props.cardMenu?.(card) ?? [])
@@ -122,11 +125,14 @@ const uniformType = computed(() => {
  * screens. `maxAbumCards` stays as the SEE ALL threshold.
  */
 const grid = ref<HTMLElement | null>(null)
-const columns = useCardGridColumns(grid)
+const measuredColumns = useCardGridColumns(grid)
+// A swipe row on a phone has no column limit: it scrolls, so every card is in
+// it. Everywhere else the columns are the limit.
+const columns = computed(() => (props.swipe && isSmallPhone.value ? Infinity : measuredColumns.value))
 
 const itemlist = computed(() => {
     if (!props.items.length) {
-        const items = Array.from(Array(columns.value)).fill({
+        const items = Array.from(Array(measuredColumns.value)).fill({
             type: 'placeholder',
             with_helptext: true,
         })
@@ -382,6 +388,75 @@ function getProps(item: { type: string; item?: any; with_helptext?: boolean }) {
             // INFO: Set the time to display block on hover
             .rhelp .time {
                 display: block;
+            }
+        }
+    }
+
+    // Swipe rows (Home, phones only). The row scrolls sideways and bleeds to
+    // the screen edge; the description and "See all" go, the caption keeps its
+    // sticker, and the row's action sits on the caption's corner like a play
+    // disc on a cover. Desktop and tablet never see any of it.
+    @include largePhones {
+        &.is-swipe {
+            container-type: inline-size;
+
+            .recentitems {
+                grid-template-columns: none;
+                grid-auto-flow: column;
+                grid-auto-columns: min(#{$cardwidth-phone}, calc((100cqi - 2 * 0.75rem) / 2.25));
+                column-gap: 0.75rem;
+                overflow-x: auto;
+                overflow-y: hidden;
+                scroll-snap-type: x mandatory;
+                scroll-padding-inline: $phone-gutter;
+                scrollbar-width: none;
+                // Bleed to the page edge and hand the page gutter back as the
+                // scroller's own padding. The block padding keeps the cards'
+                // 3px offset shadows (4px on hover) inside the clip; the matching
+                // negative margin keeps the row exactly as tall as before.
+                margin-inline: calc(0rem - #{$phone-gutter});
+                margin-block: calc(0rem - #{$small});
+                padding: $small $phone-gutter;
+
+                &::-webkit-scrollbar {
+                    display: none;
+                }
+            }
+
+            @container (max-width: 279px) {
+                .recentitems {
+                    grid-auto-columns: min(#{$cardwidth-phone}, calc((100cqi - 0.75rem) / 1.7));
+                }
+            }
+
+            .hlistitem {
+                scroll-snap-align: start;
+            }
+
+            .card-type-label {
+                display: none;
+            }
+
+            .rdesc,
+            .see-all {
+                display: none;
+            }
+
+            .rinfo .rtitle {
+                justify-content: flex-start;
+                gap: 0;
+                align-items: flex-end;
+
+                &:has(.row-action) > b {
+                    padding-right: 26px;
+                }
+
+                .row-action {
+                    margin-left: -24px;
+                    margin-bottom: -18px;
+                    position: relative;
+                    z-index: 1;
+                }
             }
         }
     }
