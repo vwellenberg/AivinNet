@@ -228,10 +228,12 @@ $card-cover-pad: 6px;
     // outside the circle, and there the disc floated beside the portrait
     // instead of on it (user, 2026-11-28). At 45° the rim is 14.645% in from
     // the box's right and bottom edge (1 - cos 45°, halved); half the disc's
-    // 3.25rem centres it there. More specific than `card-play-btn`'s corner.
+    // 3.25rem would centre it there, and 0.5rem less draws it a little inside
+    // the rim, as the square covers' disc sits a little inside their corner.
+    // More specific than `card-play-btn`'s corner.
     > .play-btn {
-        right: calc(14.645% - 1.625rem);
-        bottom: calc(14.645% - 1.625rem);
+        right: calc(14.645% - 1.125rem);
+        bottom: calc(14.645% - 1.125rem);
     }
 }
 

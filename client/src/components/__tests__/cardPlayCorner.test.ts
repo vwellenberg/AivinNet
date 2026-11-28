@@ -4,9 +4,10 @@ import { describe, expect, it } from "vitest";
 
 // ---------------------------------------------------------------------------
 // The play disc of a cover card sits ON the artwork's bottom-right corner
-// (user, 2026-11-28), like the row caption's and the Continue card's: half of
-// it below the cover, and sideways no further than a phone swipe row's 0.75rem
-// gap, so it never covers the next card. For that the art box must not clip,
+// (user, 2026-11-28), like the row caption's and the Continue card's: partly
+// below the cover but less than half ("a bit further in"), and sideways no
+// further than a phone swipe row's 0.75rem gap, so it never covers the next
+// card. For that the art box must not clip,
 // and what fills it rounds itself to the frame.
 // ---------------------------------------------------------------------------
 const mixins = readFileSync("src/assets/scss/_mixins.scss", "utf8");
@@ -20,11 +21,12 @@ describe("card play disc on the corner", () => {
     expect(rightBranch).not.toBe("");
   });
 
-  it("hangs half the disc below the cover", () => {
+  it("hangs part of the disc below the cover, but less than half", () => {
     const width = Number(mixin.match(/width:\s*([\d.]+)rem/)?.[1]);
     const bottom = Number(rightBranch.match(/bottom:\s*-([\d.]+)rem/)?.[1]);
     expect(width).toBeGreaterThan(0);
-    expect(bottom).toBe(width / 2);
+    expect(bottom).toBeGreaterThan(0);
+    expect(bottom).toBeLessThan(width / 2);
   });
 
   it("reaches out sideways less than a swipe row's 0.75rem gap", () => {
@@ -38,14 +40,17 @@ describe("card play disc on the corner", () => {
   });
 
   // A round portrait has no corner of its own: the disc goes on the rim at
-  // 45°, 14.645% in from the box's edges, centred by half its width.
+  // 45°, 14.645% in from the box's edges, a little inside (less than half the
+  // disc beyond it), like the square covers' disc.
   it("sits on a round portrait's rim, not on the empty square corner", () => {
     const round = anatomy.match(/\n\.card-art\.is-round\s*\{[^]*?\n\}/)?.[0] ?? "";
     const disc = round.match(/> \.play-btn\s*\{([^}]*)\}/)?.[1] ?? "";
     const half = Number(mixin.match(/width:\s*([\d.]+)rem/)?.[1]) / 2;
     expect(disc).not.toBe("");
     for (const side of ["right", "bottom"]) {
-      expect(disc).toMatch(new RegExp(`${side}:\\s*calc\\(14\\.645% - ${half}rem\\)`));
+      const out = Number(disc.match(new RegExp(`${side}:\\s*calc\\(14\\.645% - ([\\d.]+)rem\\)`))?.[1]);
+      expect(out).toBeGreaterThan(0);
+      expect(out).toBeLessThan(half);
     }
   });
 
