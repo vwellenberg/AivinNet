@@ -1,6 +1,6 @@
 /**
  * Entries a row of cards adds to the context menus of its own cards — Home's
- * "Not interested" on "Never played" and "Artists you might like" (#531).
+ * "Not interested" on "Never played" and "Artists for you" (#531).
  *
  * A row provides it (`CardScroller`'s `cardMenu`), the album and artist cards
  * inject it: the same card elsewhere (an artist page, the album list) has no

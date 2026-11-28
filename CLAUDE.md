@@ -371,9 +371,9 @@ Wiedergabe für Android Auto, Scrobbles aus dem Player. Bauen, Sideload und Auto
 **Empfehlungen rechnet die App selbst, ohne jeden Dienst** (#138): aus der lokalen Hörhistorie
 (`ScrobbleTable`, pro User) plus der eigenen Bibliothek. „Ähnlich“ heißt „lief in derselben
 Hörsitzung“. Home zeigt oben die Rückblick-Karte (Mo: letzte Woche, am 1.: letzter Monat, #530; nicht in der Reihenfolge), dann Continue listening, Your mixes (lokale Mixes aus den eigenen
-Sitzungen, #526), Because you listened, On repeat, Recently played,
-Your weekday evenings (Zeitfenster), Never played, Artists you might like (aus den eigenen
-Playlists), Deep cuts, Forgotten favorites, Your top rated (eigene Bewertungen 4–5, #788), Rediscover, Almost complete, On this day und Recently added. Welche davon und in
+Sitzungen, #526), Like <Artist>, On repeat, Recently played,
+Weekday evenings (Zeitfenster), Never played, Artists for you (aus den eigenen
+Playlists), Deep cuts, Forgotten favorites, Top rated (eigene Bewertungen 4–5, #788), Rediscover, Almost complete, On this day und Recently added. Welche davon und in
 welcher Reihenfolge, wählt jeder User selbst (Settings → Home, #532). Die früheren Mixes (an
 `smcloud.mungaist.com`) sind entfernt, weil der Dienst ab Ende Mai 2026 durchgehend mit 502
 antwortete; „Your mixes“ ersetzt sie ohne Dienst. Externe Quellen dürfen nur **anreichern**, nie die einzige Quelle einer Zeile sein.

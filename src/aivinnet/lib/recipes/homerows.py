@@ -1,8 +1,8 @@
 """
 Routines for the personal homepage rows "Rediscover", "On this day",
-"Because you listened to …", "On repeat", "Never played", "Your <weekday>
-<evenings>", "Artists you might like", "Deep cuts", "Forgotten favorites",
-"Your mixes", "Your top rated" and "Almost complete". The rules
+"Like <artist>", "On repeat", "Never played", "Weekday evenings",
+"Artists for you", "Deep cuts", "Forgotten favorites",
+"Your mixes", "Top rated" and "Almost complete". The rules
 themselves live in `lib/home/homerows.py` and `lib/home/discover.py`.
 
 Scheduled by `crons/__init__.py` (`schedule.every(cls.hours)`), deliberately
@@ -45,6 +45,7 @@ from aivinnet.lib.home.discover import (
     discovered_on_this_day,
     for_this_time_item,
     forgotten_favorite_item,
+    like_title,
     never_played_chips,
     never_played_item,
     on_repeat_item,
@@ -244,7 +245,7 @@ def track_facts(trackhash: str) -> TrackFacts | None:
 
 class BecauseYouListened(HomepageRoutine):
     """
-    "Because you listened to <artist>": albums by other artists that the user
+    "Like <artist>": albums by other artists that the user
     plays in the same sessions as the artist they played most this week.
     Reads the whole history; every 6 hours, so the seed follows the week.
     """
@@ -279,7 +280,7 @@ class BecauseYouListened(HomepageRoutine):
             if not ranked:
                 log.info("because-you-listened: nothing played with %s for user %s", artist.artist.name, userid)
 
-            title = f"Because you listened to {artist.artist.name}"
+            title = like_title(artist.artist.name)
             # Mix and title before the cards, like "On this day": a reader in
             # between would otherwise play the old seed's mix under new cards.
             entry.trackhashes[userid] = because_mix(scrobbles, track_facts, [a for a, _, _ in ranked])
@@ -401,7 +402,7 @@ class NeverPlayed(HomepageRoutine):
 
 class ForThisTime(HomepageRoutine):
     """
-    "Your weekday evenings": albums the user plays at this time of the week
+    "Weekday evenings": albums the user plays at this time of the week
     more than at others. Hourly, so the row follows the clock; the title is
     the same for every user (server time, like "On this day").
     """
@@ -449,7 +450,7 @@ class ForThisTime(HomepageRoutine):
 
 class ArtistsYouMightLike(HomepageRoutine):
     """
-    "Artists you might like": artists in the user's own playlists next to the
+    "Artists for you": artists in the user's own playlists next to the
     ones they play most, which they hardly play themselves. Every 6 hours.
     """
 
@@ -589,7 +590,7 @@ class ForgottenFavorites(HomepageRoutine):
 
 class TopRated(HomepageRoutine):
     """
-    "Your top rated" (#788): the tracks the user rated 4 or 5, the longest
+    "Top rated" (#788): the tracks the user rated 4 or 5, the longest
     unheard first (`lib/home/toprated.py`). Per user, every 6 hours.
     """
 

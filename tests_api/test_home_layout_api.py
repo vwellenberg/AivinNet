@@ -226,7 +226,7 @@ def test_settings_name_a_row_by_what_it_is_not_what_it_shows_now(layout_api, mon
     """ "For this time" is retitled every hour with the slot it is in."""
     from aivinnet.store.homepage import HomepageStore
 
-    monkeypatch.setattr(HomepageStore.entries["for_this_time"], "title", "Your weekday evenings")
+    monkeypatch.setattr(HomepageStore.entries["for_this_time"], "title", "Weekday evenings")
 
     names = {r["key"]: r["title"] for r in layout(layout_api)}
 

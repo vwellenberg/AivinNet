@@ -18,7 +18,7 @@ bleibt der Vergleich externer Dienste (ListenBrainz & Co.) als **optionale** Anr
 ## Was es gab: Mixes (entfernt)
 
 Die Mixes hingen an `smcloud.mungaist.com` (Swing-Music-Cloud). Ihre Startseiten-Zeilen
-„Mixes for you“, „Because you listened …“ und „Artists you might like“ wurden aus den
+„Mixes for you“, „Like …“ und „Artists for you“ wurden aus den
 Ähnlichkeitslisten gerendert, die in jedem Mix gespeichert waren. Der Dienst antwortete ab
 31.05.2026 durchgehend mit **HTTP 502**. Daraufhin wurde das Feature komplett entfernt: Plugin,
 Cron, Routen und Modell (#76/#77). `migrations/drop_mixes.py` löscht beim Start die Tabelle `mix`
@@ -107,13 +107,12 @@ Store-Imports, damit sie in der schnellen Testbahn testbar bleiben. Die Routinen
 ### Die Empfehlungszeilen (#138)
 
 Regeln in `lib/home/discover.py` (ebenfalls frei von DB und Stores, strikt unter mypy), Routinen
-in `lib/recipes/homerows.py`. Reihenfolge auf Home: Continue → **Your mixes** → **Because you
-listened** → **On repeat** → Recently played → **Your weekday evenings** → **Never played** → **Artists you might
-like** → **Deep cuts** → **Forgotten favorites** → **Your top rated** → Rediscover → **Almost complete** → On this day → Collections → Recently added.
+in `lib/recipes/homerows.py`. Reihenfolge auf Home: Continue → **Your mixes** → **Like <Artist>** → **On repeat** → Recently played → **Weekday evenings** → **Never played** → **Artists you might
+like** → **Deep cuts** → **Forgotten favorites** → **Top rated** → Rediscover → **Almost complete** → On this day → Collections → Recently added.
 
 - **„Your mixes“** (alle 6 h, #526; Regeln in `lib/home/mixes.py`, ebenfalls pur und strikt):
   bis zu vier Playlist-Karten „Mix 1“ … aus den Sitzungen der letzten 180 Tage (ab 50 Plays).
-  Gleiches Signal wie „Because you listened“, aber über alle Artists: Kante = gemeinsame
+  Gleiches Signal wie „Like <Artist>“, aber über alle Artists: Kante = gemeinsame
   Sitzungen (Gewicht 1/√(Artists der Sitzung − 1)), **Nähe** = Kante / √(Sitzungen a ·
   Sitzungen b). Kerne sind die meistgehörten Artists (≥ 3 Plays), die einander **nicht** nahe
   sind (Nähe < 0,25); jeder andere Artist geht zum Kern, dem er am nächsten ist — erst ab Nähe
@@ -143,7 +142,7 @@ like** → **Deep cuts** → **Forgotten favorites** → **Your top rated** → 
   kommen auf beiden Seiten zuerst, bekannt wie nie gespielt (bewerten geht ohne Play); Tracks mit **1**
   fallen aus beiden Seiten — nie im Mix. Ohne Bewertungen ist die Ziehung exakt die alte: Ein leerer
   Teil-Liste mischt nichts aus `rng`, und ein Golden-Test hält die Ziehung von vor #788 fest.
-- **„Because you listened to <Artist>“** (alle 6 h): Seed ist der Album-Artist mit den meisten
+- **„Like <Artist>“** (alle 6 h): Seed ist der Album-Artist mit den meisten
   Plays der letzten 7 Tage, sonst der letzten 30 (Platzhalter wie „Various Artists“ nie).
   „Ähnlich“ heißt: **lief in derselben Hörsitzung** (Pause > 30 min = neue Sitzung). Jede Sitzung
   mit dem Seed gibt jedem anderen Album darin 1/√(Zahl der anderen Alben): drei Alben an einem
@@ -176,7 +175,7 @@ like** → **Deep cuts** → **Forgotten favorites** → **Your top rated** → 
   (`ChipsEntry`) — Umschalten braucht keinen Request. Im Client gestrichelter Rahmen und
   „0 plays“-Marke auf dem Cover (CSS über die Zeilenklasse `home-row-never_played`).
 
-- **„Your weekday evenings“** (stündlich, Titel nach dem Zeitfenster): Woche geteilt in
+- **„Weekday evenings“** (stündlich, Titel nach dem Zeitfenster): Woche geteilt in
   Werktag/Wochenende × Morgen (ab 5 Uhr) / Nachmittag (11) / Abend (17) / Nacht (22). Alben mit
   ≥ 3 Plays im aktuellen Fenster (letzte 180 Tage), deren Anteil dort mindestens das 1,5-Fache
   ihres Gesamtanteils ist — sonst ist es ein Liebling zu jeder Stunde. Nichts aus den letzten
@@ -185,7 +184,7 @@ like** → **Deep cuts** → **Forgotten favorites** → **Your top rated** → 
   vollen Stunde** (`on_the_hour`), nicht „jede Stunde ab Serverstart“ — sonst hinge der Titel
   bis zu 59 Minuten hinter dem Zeitfenster. ⚠️ **Server-Zeitzone**, wie „On this day“: der Titel
   ist für alle User gleich und wird global gesetzt, zusammen mit den Items.
-- **„Artists you might like“** (alle 6 h): Artists aus den **eigenen Playlists** des Users, die
+- **„Artists for you“** (alle 6 h): Artists aus den **eigenen Playlists** des Users, die
   dort neben seinen 10 meistgehörten Artists (90 Tage) stehen, die er selbst aber weniger als
   5-mal gespielt hat. Gewicht pro Playlist 1/√(Zahl der anderen Artists) — eine Handvoll-Playlist
   zählt mehr als eine „alles“-Liste. Bei Samplern zählen die Track-Artists statt „Various
@@ -209,7 +208,7 @@ like** → **Deep cuts** → **Forgotten favorites** → **Your top rated** → 
   behält bis zu `FAVORITE_PLAYLIST_LIMIT` (100) statt 15 — die Zeile zeigt so viele, wie passen
   (`?limit=`), „Play all“ spielt alle.
 
-- **„Your top rated“** (alle 6 h, #788, Regeln in `lib/home/toprated.py`, pur und strikt): die
+- **„Top rated“** (alle 6 h, #788, Regeln in `lib/home/toprated.py`, pur und strikt): die
   Tracks, die der User mit **4 oder 5** bewertet hat (#777) und seit `TOP_RATED_QUIET_DAYS` (30) nicht
   gehört hat — die Zeile ist der Weg zurück zu dem, was man liebt, nicht zu dem von gestern; nie gehörte zuerst (gelten als ältestes), dann nach dem letzten Play, Gleichstand nach
   höherer Bewertung, dann Trackhash. Höchstens 2 pro Album, Zeile höchstens 15 (`TopRatedEntry`
@@ -314,7 +313,7 @@ Knopftext als „Play all“ braucht noch `PLAY_BUTTONS` in `client/src/utils/ho
 ⚠️ **Eine Zeile, deren Inhalt am Zeitpunkt hängt, gehört in `DATED_PLAYLISTS`** — sonst macht ein
 Play daraus eine „Recently played“-Karte, die morgen etwas anderes spielt. Das gilt für
 `onthisday` (ein Tag), `becauseyoulistened` (der Seed der Woche; die Karte hieße
-„Because you listened to Primus“ und spielte nach dem nächsten Lauf einen anderen Artist) und
+„Like Primus“ und spielte nach dem nächsten Lauf einen anderen Artist) und
 `mix1` … `mix4` (täglich neu gemischt).
 
 ⚠️ **Eine Routine, die über User läuft, fragt zwischen ihnen `crons.cron_stopping()`** (Import in

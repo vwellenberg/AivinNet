@@ -8,7 +8,7 @@ SQL, and this turns that into the 7-by-24 grid. Testable in the fast lane.
 
 Hours are the server's, in SQLite's `localtime` like the listening calendar
 next to it, and a play at 1 am on Saturday is Saturday's: the calendar day,
-not the night before (as "Your weekday evenings" counts it).
+not the night before (as "Weekday evenings" counts it).
 """
 
 from collections.abc import Iterable

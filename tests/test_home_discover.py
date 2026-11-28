@@ -1,6 +1,6 @@
 """
-The rules behind the homepage rows "Because you listened to …", "On repeat",
-"Never played", "Your weekday evenings", "Artists you might like" and
+The rules behind the homepage rows "Like …", "On repeat",
+"Never played", "Weekday evenings", "Artists for you" and
 "Forgotten favorites" (`lib/home/discover.py`, #138).
 
 The module imports no database or store code on purpose, so these run in the
@@ -24,6 +24,7 @@ from aivinnet.lib.home.discover import (
     discovered_on_this_day,
     forgotten_favorite_item,
     is_burst,
+    like_title,
     never_played_chips,
     never_played_item,
     on_repeat_item,
@@ -435,8 +436,16 @@ class TestTimeSlot:
         assert time_slot(when) == slot
 
     def test_title(self):
-        assert slot_title((False, "evenings")) == "Your weekday evenings"
-        assert slot_title((True, "mornings")) == "Your weekend mornings"
+        assert slot_title((False, "evenings")) == "Weekday evenings"
+        assert slot_title((True, "mornings")) == "Weekend mornings"
+        assert slot_title((True, "nights")) == "Weekend nights"
+        # One word too long for a phone's row title: no "Your", capital first word.
+        assert slot_title((False, "afternoons")) == "Weekday afternoons"
+
+    def test_like_title(self):
+        # The artist's name as the user sees it, after "Like" (not "Because you listened to").
+        assert like_title("Red Hot Chili Peppers") == "Like Red Hot Chili Peppers"
+        assert like_title("Primus") == "Like Primus"
 
 
 class TestForThisTime:

@@ -58,7 +58,7 @@ describe('Settings → Home: Not interested', () => {
 
         expect(titles(w)).toEqual(['Miles Davis', 'Frizzle Fry', 'No longer in your library'])
         expect(w.findAll('.not-interested-desc').map(d => d.text())).toEqual([
-            'Artist · Artists you might like',
+            'Artist · Artists for you',
             'Album by Primus · Never played',
             'Album · Never played',
         ])

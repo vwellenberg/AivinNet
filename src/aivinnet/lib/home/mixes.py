@@ -3,7 +3,7 @@
 sessions, the local successor of the cloud mixes that died with
 `smcloud.mungaist.com` (#76/#77).
 
-The signal is the one "Because you listened to …" uses: artists played in the
+The signal is the one "Like <artist>" uses: artists played in the
 same session belong together. Here it is not one seed against the rest but the
 whole picture — the most played artists that do NOT go together become the
 cores, every other artist joins the core it is played with most, and each

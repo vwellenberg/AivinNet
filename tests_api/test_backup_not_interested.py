@@ -3,7 +3,7 @@
 cycle: `POST /backup/create` -> wipe -> `POST /backup/restore`.
 
 Without the section a restore onto a fresh install brought every hidden album
-and artist back into "Never played" and "Artists you might like", and the list
+and artist back into "Never played" and "Artists for you", and the list
 under Settings -> Home came back empty.
 """
 

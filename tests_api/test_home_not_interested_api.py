@@ -1,6 +1,6 @@
 """
 "Not interested" on Home (#531): `GET`/`POST`/`DELETE /nothome/not-interested`,
-and what "Never played" and "Artists you might like" do with a mark.
+and what "Never played" and "Artists for you" do with a mark.
 
 Real request cycle, real routines, on the scenario of `test_home_discover_api`
 (Primus, Fishbone and Miles Davis never played; Primus and Fishbone make the
@@ -60,7 +60,7 @@ def never_played(api, limit=9):
 
 
 def with_playlist():
-    """Primus and Miles Davis next to Red Hot Chili Peppers in a playlist: "Artists you might like"."""
+    """Primus and Miles Davis next to Red Hot Chili Peppers in a playlist: "Artists for you"."""
     from sqlalchemy import insert
 
     from aivinnet.db.engine import DbEngine

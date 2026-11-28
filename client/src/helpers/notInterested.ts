@@ -17,7 +17,7 @@ import { CardMenuExtras, MenuCard } from '@/utils/cardMenu'
 /**
  * The menu entries a Home row adds to its cards: "Not interested" on the rows
  * the server sends as `markable` (the kind of card they hold) — "Never
- * played" and "Artists you might like", which draw from the same best guesses
+ * played" and "Artists for you", which draw from the same best guesses
  * every day.
  */
 export function notInterestedMenu(
