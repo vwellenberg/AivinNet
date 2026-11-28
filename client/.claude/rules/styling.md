@@ -400,6 +400,12 @@ Drei Bedingungen, alle tragend:
      ein Text-Link" ebenfalls glatt. So las er sich als zweite Überschrift, obwohl genau hier die
      Textur Bedienpunkt und Beschriftung trennen muss (2026-10-03 gemeldet). Er trägt jetzt den
      Label-Ring. Wer einen Sticker klickbar macht, gibt ihm die Schraffur mit.
+     ⚠️ **Und den Hover, aber nicht die Höhe** (2026-11-28, Home-Zeilen-Überschriften): Das
+     Polster für den Ring stand im `.has-route`-Block, also war „Top rated“ (Link) 45 px hoch
+     und „Rediscover“ (ohne) 38,6 — und die verlinkten Überschriften trugen die Schraffur, aber
+     keinen Hover, während „See all“ daneben einfärbte. Was eine Platte **hoch** macht, gehört
+     ihr in jedem Zustand; der Link bringt nur Ring und Hover mit. Zensus:
+     `cardScrollerCaption.test.ts`.
 
      ⚠️ **`$mem-soft` ist KEIN Akzent** — die Fläche wird mit dem Theme dunkel. `btn-pill` wählt
      die Strichfarbe über die Füllung, und mit dem Ink-Sprite verschwand der Ring der Such-Tabs im
