@@ -17,6 +17,10 @@ vi.mock('@/helpers/usePlayFrom', () => ({ playFromAlbumCard: vi.fn(), playFromPl
 vi.mock('@/helpers/notInterested', () => ({ notInterestedMenu: vi.fn() }))
 vi.mock('@/assets/icons/shuffle.svg', () => ({ default: {} }))
 vi.mock('@/assets/icons/play.svg', () => ({ default: {} }))
+vi.mock('@/assets/icons/expand.svg', async () => {
+    const { h } = await import('vue')
+    return { default: { render: () => h('svg') } }
+})
 
 vi.mock('@/components/HomeView/Browse.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/HomeView/ContinueCard.vue', () => ({ default: { render: () => null } }))
@@ -123,6 +127,15 @@ describe('Never played genre filter', () => {
         expect(w.findAll('.row-chip')).toHaveLength(0)
     })
 
+    it('shows the chrome chevron beside it, hidden from screen readers', async () => {
+        setWidth(390)
+        const w = await mountHome()
+
+        const arrow = w.find('.row-select svg.row-select-arrow')
+        expect(arrow.exists()).toBe(true)
+        expect(arrow.attributes('aria-hidden')).toBe('true')
+    })
+
     it('stays a row of chips on desktop', async () => {
         setWidth(1200)
         const w = await mountHome()
@@ -149,5 +162,23 @@ describe('Home row actions on a phone (style)', () => {
         expect(phone).toMatch(
             /\.row-action\s*\{\s*@include btn-primary\(\$w: 2\.75rem, \$h: 2\.75rem, \$radius: \$candy-radius-pill/
         )
+    })
+})
+
+// The chevron was the text character ▾ at the pill's 0.85rem: about 8px of ink
+// next to 20px glyphs everywhere else (reported 2026-11-28).
+describe('the genre select chevron (style)', () => {
+    const source = readFileSync('src/views/HomeView/main.vue', 'utf8')
+    const style = source.slice(source.indexOf('<style'))
+    const arrow = style.slice(style.indexOf('.row-select-arrow {'))
+
+    it('finds the chevron rule', () => {
+        expect(style.indexOf('.row-select-arrow {')).toBeGreaterThan(-1)
+    })
+
+    it('is a glyph at the lone-glyph size, not a text character', () => {
+        expect(style).not.toMatch(/content:\s*'\\25BE'/)
+        expect(arrow).toMatch(/width:\s*\$glyph-lone/)
+        expect(arrow).toMatch(/height:\s*\$glyph-lone/)
     })
 })

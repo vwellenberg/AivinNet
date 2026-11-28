@@ -305,5 +305,10 @@ $padright: $padleft;
 // (CardScroller `swipe`) bleeds to the screen edge by exactly this much and
 // gives it back as its own padding, so both stand on one number.
 $phone-gutter: 1rem;
+// How far a card's stamp (CardStamp.vue: "3 · to go", "NEW", "2× usual") hangs
+// over the top edge of its artwork. A swipe row is a scroller and clips at its
+// padding box, so its top padding has to hold this much; the stamps of
+// "Almost complete" were cut off on phones (2026-11-28).
+$card-stamp-overhang: 0.8rem;
 
 $margright: calc(0rem - $padright);

@@ -102,6 +102,7 @@
                                 {{ chip.label }}
                             </option>
                         </select>
+                        <ExpandSvg class="row-select-arrow" aria-hidden="true" />
                     </div>
                 </div>
                 <div v-else class="row-chips" role="group" aria-label="Filter by genre">
@@ -144,6 +145,7 @@ import RewindCard from '@/components/HomeView/RewindCard.vue'
 import YearInMusicCard from '@/components/HomeView/YearInMusicCard.vue'
 import WeeklyRecap from '@/components/HomeView/WeeklyRecap.vue'
 import AdventCalendar from '@/components/HomeView/AdventCalendar.vue'
+import ExpandSvg from '@/assets/icons/expand.svg'
 import ShuffleSvg from '@/assets/icons/shuffle.svg'
 import { playFromAlbumCard, playFromPlaylist } from '@/helpers/usePlayFrom'
 import { notInterestedMenu } from '@/helpers/notInterested'
@@ -362,7 +364,8 @@ watch([maxAbumCards, homeFetchCount], useDebounceFn(() => home.refetchIfWider(),
             flex: 1 1 auto;
             min-width: 0;
             height: 100%;
-            padding: 0 2.25rem 0 0.25rem;
+            // Room on the right for the chevron: its inset, its 20px, a gap.
+            padding: 0 calc(0.75rem + #{$glyph-lone} + #{$small}) 0 0.25rem;
             border: 0;
             background: transparent;
             color: inherit;
@@ -373,13 +376,20 @@ watch([maxAbumCards, homeFetchCount], useDebounceFn(() => home.refetchIfWider(),
             @include focus-ring;
         }
 
-        // The ▾ sits on the wrapper: a <select> takes no pseudo-elements.
-        &::after {
-            content: '\25BE';
+        // The chevron of the chrome set, pointing down, at the size of a glyph
+        // that stands alone ($glyph-lone, 20px = the 2px ring stroke). It was
+        // the text character ▾ at the pill's 0.85rem: about 8px of ink, a
+        // speck next to the 20px glyphs of every other control (2026-11-28).
+        // A sibling of the select, not a pseudo-element: a <select> takes none,
+        // and the pill's ::before is its hatch.
+        .row-select-arrow {
             position: absolute;
-            right: 0.9rem;
+            right: 0.75rem;
             top: 50%;
-            transform: translateY(-50%);
+            width: $glyph-lone;
+            height: $glyph-lone;
+            transform: translateY(-50%) rotate(90deg);
+            color: currentColor;
             pointer-events: none;
         }
     }
