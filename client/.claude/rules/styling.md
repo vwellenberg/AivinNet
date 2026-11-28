@@ -878,6 +878,10 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   `PHONE_SWIPE_CARDS` (12) Karten je Reihe (`homeFetchCount` in `stores/content-width.ts`). Alle
   anderen Seiten mit `CardScroller` bleiben bei Spalten und Abfrage wie bisher. Zensus:
   `shared/__tests__/cardScrollerSwipe.test.ts`, `stores/__tests__/homeFetchCount.test.ts`.
+  ⚠️ **Eine Wischreihe ist ein Scroller und clippt an ihrer Padding-Box** — alles, was über
+  eine Karte hinausragt, braucht dort Polster. Die Stempel („3 · to go“) hängen
+  `$card-stamp-overhang` über dem Cover und waren am Handy oben abgeschnitten (gemessen: 6 px,
+  2026-11-28). Wer einer Karte etwas Überstehendes gibt, misst es im Wisch-Scroller nach.
 
 ## ⚠️ Der Inhalt läuft HINTER der Player-Bar — jeder Scroller reserviert sie
 
