@@ -1,9 +1,9 @@
 """Derive every app icon from the one master planet.
 
-The master `planet.png` (1024 px, transparent) is the planet with a smooth rim
-and soft-edged colour bands. It replaced the 28x28 pixel planet: same five
-colours, same band layout, no stair steps. Every icon below is a resample of it,
-so there is exactly one artwork to edit.
+The master `planet.png` (1024 px, transparent) is the 28x28 pixel planet with
+its pixel interior kept as is, cut by a round anti-aliased circle instead of
+the old stair-stepped silhouette. Standalone icons add a round ink rim. Every
+icon below is a resample of it, so there is exactly one artwork to edit.
 
 Run from the repo root (only Pillow is needed):
 
@@ -36,14 +36,23 @@ def planet(diameter: int) -> Image.Image:
     return disc.resize((diameter, diameter), Image.LANCZOS)
 
 
-def on_canvas(size: int, share: float, ground: tuple[int, ...] | None = None) -> Image.Image:
-    """Planet centred on a `size` canvas, its diameter `share` of the side."""
-    canvas = Image.new("RGBA", (size, size), ground or (0, 0, 0, 0))
-    d = round(size * share)
-    disc = planet(d)
-    off = (size - d) // 2
-    canvas.alpha_composite(disc, (off, off))
-    return canvas
+def on_canvas(size: int, share: float, ground: tuple[int, ...] | None = None, rim: bool = True) -> Image.Image:
+    """Planet centred on a `size` canvas, its diameter `share` of the side.
+
+    `rim` adds the round ink rim (1/30 of the diameter, like the Android icon's
+    one cell of 30), drawn 4x larger and scaled down so it is anti-aliased.
+    """
+    ss = 4
+    big = Image.new("RGBA", (size * ss, size * ss), ground or (0, 0, 0, 0))
+    d = round(size * share) * ss
+    off = (size * ss - d) // 2
+    inner = d
+    if rim:
+        ImageDraw.Draw(big).ellipse([off, off, off + d - 1, off + d - 1], fill=INK)
+        inner = round(d * 28 / 30)
+    io = (size * ss - inner) // 2
+    big.alpha_composite(planet(inner), (io, io))
+    return big.resize((size, size), Image.LANCZOS)
 
 
 def with_moon(
@@ -85,9 +94,10 @@ def save(img: Image.Image, rel: str, **kw) -> None:
 
 def main() -> None:
     # Web: the logo and the transparent app icons keep the old proportions
-    # (planet = 7/8 of the canvas), so Logo.vue's layout does not move.
+    # (planet = 7/8 of the canvas), so Logo.vue's layout does not move. The
+    # logo has no baked rim: Logo.vue draws it in the theme's line colour.
     share = DISC
-    save(on_canvas(256, share), "client/src/assets/icons/logos/logo-subspaceradio.png")
+    save(on_canvas(256, share, rim=False), "client/src/assets/icons/logos/logo-subspaceradio.png")
     save(on_canvas(192, share), "client/public/favicon.png")
     for size in (64, 192, 512):
         save(on_canvas(size, share), f"client/public/pwa-{size}x{size}.png")
