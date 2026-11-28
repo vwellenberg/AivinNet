@@ -19,7 +19,9 @@ describe('logo tap spin under reduced motion', () => {
     })
 
     it('is not switched off again in Logo.vue', () => {
+        // A tap is a hover too: the reduced-motion hover rule must spare the tap spin.
         const reduced = LOGO.slice(LOGO.indexOf('@media (prefers-reduced-motion: reduce)'))
-        expect(reduced).not.toMatch(/logo-spin-[ab]/)
+        expect(reduced).toMatch(/\.logo-img:not\(\.logo-spin-a, \.logo-spin-b\) \{\s*animation: none;/)
+        expect(reduced).not.toMatch(/^\s*\.logo-img \{\s*animation: none;/m)
     })
 })
