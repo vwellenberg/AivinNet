@@ -240,13 +240,13 @@ Assistenten (Assistant oder Gemini).
 - **Look der Web-App** (Memphis, `client/src/assets/scss/_candy.scss`): Papiergrund mit Raster,
   Karten mit Tintenlinie und hartem Versatzschatten, türkiser Haupt-Knopf, gelbe/korallene
   Sticker; im Dunkelmodus der indigo Grund der Web-App (`values-night/colors.xml`).
-- **App-Icon = der Pixel-Planet der Web-App** (`client/src/assets/icons/logos/logo-subspaceradio.png`)
-  mit Tintenumriss und dem korallenen Mond seiner Hover-Umlaufbahn, als adaptives Icon mit
-  Monochrom-Ebene. Erzeugt aus dem 28×28-Zellraster des Planeten, **nearest-neighbour**
-  skaliert (sonst verschwimmen die Pixel) auf eine 72-Zellen-Fläche (1 Zelle = 1,5 dp), damit
-  Planet *und* Mond im 66-dp-Sicherheitskreis jeder Launcher-Maske liegen — bei 2 dp/Zelle wurde
-  der Mond von runden Masken abgeschnitten. `login_planet.png` ist dasselbe Raster in groß und
-  wird ungefiltert gezeichnet (`login_planet_crisp.xml`).
+- **App-Icon = der Planet der Web-App** (`client/src/assets/icons/logos/logo-subspaceradio.png`)
+  mit Tintenrand und dem korallenen Mond seiner Hover-Umlaufbahn, als adaptives Icon mit
+  Monochrom-Ebene. Ausgelegt auf eine 72-Zellen-Fläche (1 Zelle = 1,5 dp), damit Planet *und*
+  Mond im 66-dp-Sicherheitskreis jeder Launcher-Maske liegen — bei 2 dp/Zelle wurde der Mond
+  von runden Masken abgeschnitten. `login_planet.png` (hell: Tintenrand, `-night`: Papierrand)
+  ist dasselbe Motiv in groß. Alle PNGs erzeugt `scripts/icons/render.py` aus der einen Vorlage
+  `scripts/icons/planet.png` — Icons dort ändern, nie einzeln.
 
 ## Technisches
 

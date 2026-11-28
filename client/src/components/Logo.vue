@@ -36,7 +36,7 @@ const logoSrc = useSeasonLogo()
   overflow: visible;
 }
 
-// The one piece of chrome that is NOT a tile: the pixel planet stands on its
+// The one piece of chrome that is NOT a tile: the planet stands on its
 // own, no box around it.
 //
 // It used to sit on an ink fill, which was the only place in the app where ink
@@ -47,7 +47,7 @@ const logoSrc = useSeasonLogo()
 //
 // Dropping the box is not just a subtraction: border + padding used to eat a
 // third of the footprint, so the artwork goes from ~31px to the full 48px and
-// the pixel art is finally legible.
+// the artwork is finally legible.
 .logo-orbit-wrapper {
   position: relative;
   // One chrome footprint, like every other control in the top bar it heads.
@@ -69,7 +69,8 @@ const logoSrc = useSeasonLogo()
     width: 100%;
     height: 100%;
     object-fit: contain;
-    // What replaces the frame: a hard 2px outline hugging the pixel silhouette,
+    // What replaces the frame: a hard 2px outline hugging the silhouette (the
+    // planet's round rim, or a seasonal logo's pixel edge),
     // in the theme's line colour (ink on paper, paper on the dark ground), so
     // the planet keeps an edge on both themes without a box. Four orthogonal
     // drop-shadows are enough — they apply cumulatively, so the diagonals come
