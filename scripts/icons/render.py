@@ -25,6 +25,11 @@ INK = (0x17, 0x17, 0x1A, 255)  # $mem-line on paper
 CORAL = (0xE2, 0x57, 0x4C, 255)  # $mem-coral, the moon of the logo's hover orbit
 WHITE = (255, 255, 255, 255)
 
+# Rim width as a share of the rimmed planet's diameter: the web logo is a 44px
+# planet with a 3px rim ($candy-border-w, like every control in the top bar),
+# so 3 / (44 + 2 * 3).
+RIM = 3 / 50
+
 # The master's disc: centre 512, radius 448 (the old 28-cell planet in a 32-cell canvas).
 DISC = 448 / 512
 
@@ -39,8 +44,8 @@ def planet(diameter: int) -> Image.Image:
 def on_canvas(size: int, share: float, ground: tuple[int, ...] | None = None, rim: bool = True) -> Image.Image:
     """Planet centred on a `size` canvas, its diameter `share` of the side.
 
-    `rim` adds the round ink rim (1/30 of the diameter, like the Android icon's
-    one cell of 30), drawn 4x larger and scaled down so it is anti-aliased.
+    `rim` adds the round ink rim (RIM of the diameter, the web logo's ratio),
+    drawn 4x larger and scaled down so it is anti-aliased.
     """
     ss = 4
     big = Image.new("RGBA", (size * ss, size * ss), ground or (0, 0, 0, 0))
@@ -49,7 +54,7 @@ def on_canvas(size: int, share: float, ground: tuple[int, ...] | None = None, ri
     inner = d
     if rim:
         ImageDraw.Draw(big).ellipse([off, off, off + d - 1, off + d - 1], fill=INK)
-        inner = round(d * 28 / 30)
+        inner = round(d * (1 - 2 * RIM))
     io = (size * ss - inner) // 2
     big.alpha_composite(planet(inner), (io, io))
     return big.resize((size, size), Image.LANCZOS)
@@ -65,7 +70,7 @@ def with_moon(
 ) -> Image.Image:
     """Planet with an ink rim plus the coral moon, laid out on a cell grid.
 
-    `planet_box` = (x, y, size) of the planet including its 1-cell rim,
+    `planet_box` = (x, y, size) of the planet including its rim (RIM of size),
     `moon_box` = (x, y) of the 4-cell moon including its rim. Drawn 4x larger
     and scaled down, so rims and the moon's corners are anti-aliased too.
     """
@@ -77,8 +82,9 @@ def with_moon(
     rim = WHITE if mono else rim_colour
     draw.ellipse([x * unit, y * unit, (x + s) * unit - 1, (y + s) * unit - 1], fill=rim)
     if not mono:
-        inner = round((s - 2) * unit)
-        big.alpha_composite(planet(inner), (round((x + 1) * unit), round((y + 1) * unit)))
+        r = s * RIM
+        inner = round((s - 2 * r) * unit)
+        big.alpha_composite(planet(inner), (round((x + r) * unit), round((y + r) * unit)))
     mx, my = moon_box
     draw.rectangle([mx * unit, my * unit, (mx + 4) * unit - 1, (my + 4) * unit - 1], fill=rim)
     if not mono:

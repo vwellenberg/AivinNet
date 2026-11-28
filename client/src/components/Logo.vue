@@ -69,14 +69,16 @@ const logoSrc = useSeasonLogo()
     width: 100%;
     height: 100%;
     object-fit: contain;
-    // What replaces the frame: a hard 2px outline hugging the silhouette (the
+    // What replaces the frame: a hard outline hugging the silhouette (the
     // planet's round rim, or a seasonal logo's pixel edge),
     // in the theme's line colour (ink on paper, paper on the dark ground), so
     // the planet keeps an edge on both themes without a box. Four orthogonal
     // drop-shadows are enough — they apply cumulatively, so the diagonals come
     // out closed. No blur: this design has no soft edges.
-    filter: drop-shadow(2px 0 0 $mem-line) drop-shadow(-2px 0 0 $mem-line)
-      drop-shadow(0 2px 0 $mem-line) drop-shadow(0 -2px 0 $mem-line);
+    // $candy-border-w like every other control in the bar: at 2px it was
+    // the one thinner line next to the 3px buttons, search and avatar.
+    filter: drop-shadow($candy-border-w 0 0 $mem-line) drop-shadow(-$candy-border-w 0 0 $mem-line)
+      drop-shadow(0 $candy-border-w 0 $mem-line) drop-shadow(0 (-$candy-border-w) 0 $mem-line);
   }
 }
 
