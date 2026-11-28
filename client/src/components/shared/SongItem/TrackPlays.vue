@@ -1,6 +1,6 @@
 <template>
-    <div class="song-plays" :title="`${plays} play${playcount === 1 ? '' : 's'}`">
-        {{ plays }}
+    <div class="song-plays" :title="label" :aria-label="label">
+        <span aria-hidden="true">{{ plays }}<span class="song-plays-unit">×</span></span>
     </div>
 </template>
 
@@ -13,6 +13,10 @@ const props = defineProps<{
 
 // Format with thousands separators, matching the English UI (e.g. 4,862,498).
 const plays = computed(() => (props.playcount || 0).toLocaleString('en-US'))
+
+// The column has no header, so a bare "3" next to the album said nothing: the
+// "×" makes it read as "three times", the tooltip spells it out.
+const label = computed(() => `${plays.value} play${props.playcount === 1 ? '' : 's'}`)
 </script>
 
 <style lang="scss">
@@ -25,5 +29,9 @@ const plays = computed(() => (props.playcount || 0).toLocaleString('en-US'))
     @include mediumPhones {
         display: none;
     }
+}
+
+.song-plays-unit {
+    margin-left: 0.1em;
 }
 </style>
