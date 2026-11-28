@@ -317,7 +317,13 @@ const mobileTitle = computed(() => {
             margin-left: 0;
         }
 
+        // The title is what gets the ellipsis — not the row: an overflow on the
+        // row (.mobile-nav-title) cut the planet's contour off top and bottom.
         .mobile-nav-title-text {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
             padding: 0;
             border: none;
             background: transparent;
@@ -332,9 +338,9 @@ const mobileTitle = computed(() => {
             font-size: 1.25rem;
             font-weight: 700;
             padding-left: $small;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            // Lets the title shrink into its ellipsis instead of pushing the
+            // actions off screen; no overflow here, the logo's contour sits outside its box.
+            min-width: 0;
             display: flex;
             align-items: center;
             gap: $small;
@@ -352,9 +358,11 @@ const mobileTitle = computed(() => {
         }
 
         // Same hard ink contour the desktop logo wears (Logo.vue), no box.
+        // 2.25rem: the artwork keeps a 1/16 margin per side (sized for the
+        // desktop logo), so the planet itself measures ~32px here.
         .mobile-nav-logo {
-            width: 2rem;
-            height: 2rem;
+            width: 2.25rem;
+            height: 2.25rem;
             flex-shrink: 0;
             object-fit: contain;
             filter: drop-shadow(1.5px 0 0 $mem-line) drop-shadow(-1.5px 0 0 $mem-line)
