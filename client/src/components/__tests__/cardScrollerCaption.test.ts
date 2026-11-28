@@ -63,10 +63,31 @@ describe("the caption link carries the hatch", () => {
     // A ring as tall as the padding would run the strokes through the letters.
     const rule = block(STYLE, "&.has-route .rinfo").body;
     const ringY = /\$ring-y:\s*([\d.]+)rem/.exec(rule);
-    const padY = /padding-block:\s*([\d.]+)rem/.exec(rule);
+    const padY = /\$row-caption-pad-y:\s*([\d.]+)rem;/.exec(STYLE);
     expect(ringY, "no $ring-y given").not.toBeNull();
-    expect(padY, "no padding-block given").not.toBeNull();
+    expect(padY, "no $row-caption-pad-y defined").not.toBeNull();
     expect(Number(ringY![1])).toBeLessThan(Number(padY![1]));
+  });
+});
+
+// "Top rated" (a playlist row, so its caption links) stood 0.4rem taller than
+// "Rediscover" (no route) on the same Home (user, 2026-11-28): the 0.5rem
+// padding came with the hatch, inside `&.has-route`, and a plain caption kept
+// the sticker's 0.3rem. The height is the caption's; only the ring is the link's.
+describe("every row caption is equally tall, linked or not", () => {
+  it("pads the caption and the description in their own blocks", () => {
+    const caption = block(STYLE, "> b").body;
+    const description = block(block(STYLE, ".rdesc").body, "> a").body;
+    expect(caption, "the caption block was not found").toMatch(/mem-sticker/);
+    expect(description, "the description link block was not found").toMatch(/mem-sticker/);
+    expect(caption).toMatch(/padding-block:\s*\$row-caption-pad-y;/);
+    expect(description).toMatch(/padding-block:\s*\$row-caption-pad-y;/);
+  });
+
+  it("leaves the linked rows no padding of their own", () => {
+    const rule = block(STYLE, "&.has-route .rinfo").body;
+    expect(rule, "the linked-row block was not found").toMatch(/mem-label-hatch/);
+    expect(rule).not.toMatch(/padding/);
   });
 });
 
@@ -108,5 +129,26 @@ describe("a caption that does not fit scrolls", () => {
     const icon = block(STYLE, ".caption-icon").body;
     expect(icon).toMatch(/width: \$glyph-lone;/);
     expect(icon).toMatch(/height: \$glyph-lone;/);
+  });
+});
+
+// A linked caption wore the hatch ("pressable") but kept its fill under the
+// pointer, while the "See all" pill beside it flipped to the hover plate
+// (user, 2026-11-28: "no hover colouring on some of the buttons").
+describe("a linked caption answers the pointer", () => {
+  const linked = block(STYLE, "&.has-route .rinfo").body;
+  const hover = block(linked, "@media (hover: hover)").body;
+
+  it("flips fill, text and hatch together, on pointer devices only", () => {
+    expect(hover, "no pointer-gated hover block in the linked-row rule").not.toBe("");
+    const rule = block(hover, ".rdesc > a:hover").body;
+    expect(hover).toMatch(/\.rtitle > b:hover,\s*\.rdesc > a:hover\s*\{/);
+    expect(rule).toMatch(/background-color:\s*\$mem-hover;/);
+    expect(rule).toMatch(/color:\s*var\(--mem-hover-text\);/);
+    expect(rule).toMatch(/--label-hatch:\s*var\(--mem-hatch-hover\);/);
+  });
+
+  it("lifts like the See all pill", () => {
+    expect(block(hover, ".rdesc > a:hover").body).toMatch(/@include candy-shadow\(4px, 4px\)/);
   });
 });
