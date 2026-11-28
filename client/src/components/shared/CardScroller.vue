@@ -221,6 +221,10 @@ function getProps(item: { type: string; item?: any; with_helptext?: boolean }) {
 </script>
 
 <style lang="scss">
+// The vertical padding of a row caption and its description, one value for
+// linked and plain rows (cardScrollerCaption.test.ts).
+$row-caption-pad-y: 0.5rem;
+
 .cardscroller {
     // Abstände nach Stufe B der Mockup-Runde: je die Hälfte von $section-gap
     // oben und unten ergibt 56px zwischen zwei Zeilen (vorher 48), 32px
@@ -268,6 +272,12 @@ function getProps(item: { type: string; item?: any; with_helptext?: boolean }) {
 
             > b {
                 @include mem-sticker;
+                // Every caption is as tall as a linked one, link or not: the
+                // height came with the hatch below, so "Top rated" (a playlist,
+                // linked) stood 0.4rem taller than "Rediscover" (no route) on
+                // the same Home (user, 2026-11-28). The ring needs the room;
+                // the plate's height must not depend on whether it gets one.
+                padding-block: $row-caption-pad-y;
                 min-width: 0;
                 overflow: hidden;
                 white-space: nowrap;
@@ -317,6 +327,7 @@ function getProps(item: { type: string; item?: any; with_helptext?: boolean }) {
 
             > a {
                 @include mem-sticker;
+                padding-block: $row-caption-pad-y;
                 color: var(--look-sticker-text, #{$candy-text-muted});
                 min-width: 0;
                 overflow: hidden;
@@ -330,13 +341,12 @@ function getProps(item: { type: string; item?: any; with_helptext?: boolean }) {
     // be pressed (styling.md) — as a ring around the words, faint behind them.
     // Only with a route: without one the link points at the page it is on.
     // The sticker's own 0.3rem above and below is too thin to hold a readable
-    // ring (measured: strokes only at the corners), so a linked caption pads
-    // 0.5rem and the ring takes 0.3rem of it — the rest stays the buffer that
-    // keeps the strokes off the letters.
+    // ring (measured: strokes only at the corners), so every caption pads
+    // $row-caption-pad-y (above, linked or not) and the ring takes 0.3rem of
+    // it — the rest stays the buffer that keeps the strokes off the letters.
     &.has-route .rinfo {
         .rtitle > b,
         .rdesc > a {
-            padding-block: 0.5rem;
             @include mem-label-hatch(26px, $on: surface, $ring-x: 0.375rem, $ring-y: 0.3rem);
         }
     }
