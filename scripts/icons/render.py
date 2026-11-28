@@ -99,13 +99,12 @@ def save(img: Image.Image, rel: str, **kw) -> None:
 
 
 def main() -> None:
-    # Web logo: the planet fills its whole canvas, so it fills Logo.vue's
-    # $bar-control box like the round avatar and the square buttons beside it
-    # (at 7/8 it measured 38px in a 44px box, smaller than the 41px avatar).
-    # No baked rim: Logo.vue draws it in the theme's line colour.
-    save(on_canvas(256, 1.0, rim=False), "client/src/assets/icons/logos/logo-subspaceradio.png")
-    # The transparent app icons keep the old proportions (planet = 7/8).
+    # Web logo and transparent app icons: planet = 7/8 of the canvas. The
+    # desktop logo read too big at full bleed; the phone's logo box is sized
+    # for this margin (NavBar.vue). No baked rim on the logo: Logo.vue and
+    # NavBar.vue draw it in the theme's line colour.
     share = DISC
+    save(on_canvas(256, share, rim=False), "client/src/assets/icons/logos/logo-subspaceradio.png")
     save(on_canvas(192, share), "client/public/favicon.png")
     for size in (64, 192, 512):
         save(on_canvas(size, share), f"client/public/pwa-{size}x{size}.png")
