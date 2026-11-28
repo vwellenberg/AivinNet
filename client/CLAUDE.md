@@ -283,7 +283,7 @@ Kurzfassung: Vue 3 + Pinia + Vite, **Hash-Routing** (Deeplinks brauchen `#`), Wi
   Handy vier Zeilen für elf Chips, die halbe Bildschirmhöhe vor dem ersten Inhalt.
 - `SearchInput :on_nav="true"` in `NavBar.vue` beibehalten — nie durch Router-Link ersetzen.
 - **Das Logo ist bewusst rahmenlos** (`Logo.vue`): der Planet steht ohne Kachel, seine Kante
-  ist eine harte `drop-shadow`-Kontur in `$candy-border-w` (3 px, wie jeder Rand der Leiste) in `$mem-line`, der Ring (`.logo-orbit`) erscheint nur
+  hat einen 2-px-Ring (`$mem-ring-w`) in `$mem-line` — beim Planeten ein echter Kreis (`.logo-round`, `outline`), bei den Feiertags-Logos eine `drop-shadow`-Kontur; 3 px wirkten als Ring zu schwer. Der gestrichelte Orbit (`.logo-orbit`) erscheint nur
   beim Hover. Wer ihm wieder eine Fläche gibt, holt sich das Problem aus #318 zurück: Ink als
   *Fläche* ist sonst nirgends in der App, und im Dark-Theme liegt sie auf der Panel-Farbe
   (#17171A auf #141416) — die Kachel verschwindet, nur der Rahmen bleibt.

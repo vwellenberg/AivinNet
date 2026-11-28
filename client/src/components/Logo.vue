@@ -1,7 +1,18 @@
 <template>
-  <router-link class="aivinnet-logo" :to="{ name: 'Home' }" title="Home" @click="registerClick(planet)">
+  <router-link
+    class="aivinnet-logo"
+    :to="{ name: 'Home' }"
+    title="Home"
+    @click="onClick"
+    @pointerleave="onLeave"
+  >
     <div ref="planet" class="logo-orbit-wrapper">
-      <img :src="logoSrc" alt="AivinNet" class="logo-img" :class="{ 'logo-round': logoIsRound }" />
+      <img
+        :src="logoSrc"
+        alt="AivinNet"
+        class="logo-img"
+        :class="[{ 'logo-round': logoIsRound }, spin && `logo-spin-${spin}`]"
+      />
       <span class="logo-orbit" aria-hidden="true">
         <i class="logo-orbit-spin"><i class="logo-moon"></i></i>
       </span>
@@ -23,6 +34,24 @@ const { registerClick } = useLogoSignal()
 // Pumpkin at Halloween, bauble at Christmas (utils/seasonLogo.ts).
 const logoSrc = useSeasonLogo()
 const logoIsRound = useLogoIsRound()
+
+// A click spins the planet once, also on touch where there is no hover spin.
+// The logo lives in the NavBar, which stays mounted across routes, so the
+// navigation to Home does not cut the spin short. Two identical keyframes,
+// alternated: re-adding the same animation would not restart it.
+const spin = ref<'' | 'a' | 'b'>('')
+
+function onClick() {
+  registerClick(planet.value)
+  spin.value = spin.value === 'a' ? 'b' : 'a'
+}
+
+// Mouse only: dropping the class while the pointer is still over the logo would
+// hand the image back to the hover spin and play that again. On touch the
+// class just stays after its one run; the next tap swaps it.
+function onLeave(e: PointerEvent) {
+  if (e.pointerType === 'mouse') spin.value = ''
+}
 </script>
 
 <style lang="scss">
@@ -76,10 +105,11 @@ const logoIsRound = useLogoIsRound()
     // the planet keeps an edge on both themes without a box. Four orthogonal
     // drop-shadows are enough — they apply cumulatively, so the diagonals come
     // out closed. No blur: this design has no soft edges.
-    // $candy-border-w like every other control in the bar: at 2px it was
-    // the one thinner line next to the 3px buttons, search and avatar.
-    filter: drop-shadow($candy-border-w 0 0 $mem-line) drop-shadow(-$candy-border-w 0 0 $mem-line)
-      drop-shadow(0 $candy-border-w 0 $mem-line) drop-shadow(0 (-$candy-border-w) 0 $mem-line);
+    // $mem-ring-w, the width the design gives rings (the hover orbit too).
+    // $candy-border-w (3px) was tried: right for a tile, too heavy as a ring
+    // around a picture.
+    filter: drop-shadow($mem-ring-w 0 0 $mem-line) drop-shadow(-$mem-ring-w 0 0 $mem-line)
+      drop-shadow(0 $mem-ring-w 0 $mem-line) drop-shadow(0 (-$mem-ring-w) 0 $mem-line);
 
     // The plain planet is a disc, and four offset shadows around a disc are
     // not a ring: they stack into a rounded square, thicker on the diagonals
@@ -92,7 +122,7 @@ const logoIsRound = useLogoIsRound()
     &.logo-round {
       filter: none;
       border-radius: 50%;
-      outline: $candy-border-w solid $mem-line;
+      outline: $mem-ring-w solid $mem-line;
       outline-offset: calc(#{$bar-control} / -16 - 1px);
     }
   }
@@ -199,6 +229,35 @@ const logoIsRound = useLogoIsRound()
   animation: logo-planet-spin 0.7s $motion-curve-settle;
 }
 
+// The desktop logo's click spin (Logo.vue `onClick`). Specific enough to beat
+// the hover rule above, so a click restarts the spin while hovering; a and b
+// are the same keyframes under two names, so every click restarts it.
+.aivinnet-logo .logo-orbit-wrapper .logo-img {
+  &.logo-spin-a {
+    animation: logo-planet-spin-a 0.7s $motion-curve-settle;
+  }
+
+  &.logo-spin-b {
+    animation: logo-planet-spin-b 0.7s $motion-curve-settle;
+  }
+}
+
+@each $k in a, b {
+  @keyframes logo-planet-spin-#{$k} {
+    from {
+      transform: rotate(0deg) scale(1);
+    }
+
+    55% {
+      transform: rotate(200deg) scale(1.12);
+    }
+
+    to {
+      transform: rotate(360deg) scale(1);
+    }
+  }
+}
+
 @keyframes logo-orbit-turn {
   to {
     transform: rotate(360deg);
@@ -222,6 +281,11 @@ const logoIsRound = useLogoIsRound()
 
   .aivinnet-logo:active .logo-orbit-wrapper {
     transform: scale(0.94);
+  }
+
+  .aivinnet-logo .logo-orbit-wrapper .logo-img.logo-spin-a,
+  .aivinnet-logo .logo-orbit-wrapper .logo-img.logo-spin-b {
+    animation: none;
   }
 }
 </style>
