@@ -91,7 +91,7 @@
                 <!-- Phones: ONE native select, not a wrapping row of chips (2-3
                      lines of pills). v-if/v-else, so there is one focus target. -->
                 <div v-if="isSmallPhone" class="row-chips row-chips-phone">
-                    <div class="row-select" :class="{ 'is-picked': !!chipOf[item.key!] }">
+                    <div class="row-select">
                         <select
                             aria-label="Filter by genre"
                             :value="chipOf[item.key!] ?? ''"
@@ -344,13 +344,17 @@ watch(maxAbumCards, useDebounceFn(() => home.refetchIfWider(), 300))
 
     // Genre filter on a phone: ONE select, styled as the same pill as the
     // chips on desktop. The wrapper carries the role (fill, shadow, hatch ring);
-    // the select inside is bare. The picked state is the pressed chip's.
+    // the select inside is bare. It always names the filter in force, "Closest
+    // to you" included, so it always wears the pressed chip's fill — as wide as
+    // its words, not a bar across the row (the approved preview, 2026-11-28).
     .row-select {
         @include btn-pill($h: 2.75rem, $radius: $candy-radius-pill, $fill: $mem-panel);
         position: relative;
-        display: flex;
-        width: 100%;
-        color: $candy-text;
+        display: inline-flex;
+        max-width: 100%;
+        background-color: var(--look-selected-fill, #{$candy-pink-deep});
+        color: var(--look-selected-text, #{$mem-ink});
+        --label-hatch: var(--mem-hatch-accent);
         font-size: 0.85rem;
 
         select {
@@ -374,12 +378,6 @@ watch(maxAbumCards, useDebounceFn(() => home.refetchIfWider(), 300))
             top: 50%;
             transform: translateY(-50%);
             pointer-events: none;
-        }
-
-        &.is-picked {
-            background-color: var(--look-selected-fill, #{$candy-pink-deep});
-            color: var(--look-selected-text, #{$mem-ink});
-            --label-hatch: var(--mem-hatch-accent);
         }
     }
 
