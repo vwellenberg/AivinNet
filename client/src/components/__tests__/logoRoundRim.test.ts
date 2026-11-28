@@ -27,7 +27,9 @@ describe.each(Object.entries(FILES))('%s logo rim', (_, source) => {
         const block = m![1]
         expect(block).toMatch(/filter:\s*none/)
         expect(block).toMatch(/border-radius:\s*50%/)
-        expect(block).toMatch(/outline:[^;]*solid \$mem-line/)
+        // The design's ring width on both: a hard-coded 1.5px on the phone was
+        // drawn as 1px (fractional outlines snap down), too thin beside 3px borders.
+        expect(block).toMatch(/outline:\s*\$mem-ring-w solid \$mem-line/)
         // The artwork's 1/16 margin, plus 1px over the planet's soft edge.
         expect(block).toMatch(/outline-offset:\s*calc\([^)]*\/ -16 - 1px\)/)
     })

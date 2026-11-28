@@ -268,7 +268,10 @@ function onLeave(e: PointerEvent) {
   .aivinnet-logo:hover .logo-orbit-wrapper {
     transform: none;
 
-    .logo-img {
+    // Only the hover spin stops. A tap counts as a hover too, so a plain
+    // `.logo-img` here also killed the tap spin, which motion-policy.scss
+    // lets through on purpose.
+    .logo-img:not(.logo-spin-a, .logo-spin-b) {
       animation: none;
     }
 
@@ -281,11 +284,6 @@ function onLeave(e: PointerEvent) {
 
   .aivinnet-logo:active .logo-orbit-wrapper {
     transform: scale(0.94);
-  }
-
-  .aivinnet-logo .logo-orbit-wrapper .logo-img.logo-spin-a,
-  .aivinnet-logo .logo-orbit-wrapper .logo-img.logo-spin-b {
-    animation: none;
   }
 }
 </style>
