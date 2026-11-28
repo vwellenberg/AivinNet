@@ -155,7 +155,10 @@ $card-cover-pad: 6px;
 .card-art {
     position: relative;
     aspect-ratio: 1;
-    overflow: hidden;
+    // Not clipping: the play disc sits ON the corner (`card-play-btn`) and a
+    // stamp hangs over it (CardStamp.vue). The picture takes over the rounded
+    // corners the clip used to cut, see the next rule.
+    overflow: visible;
     @include candy-box($mem-panel, $candy-radius);
     @include candy-shadow(3px, 3px);
     // Schatten läuft nach, wie jede andere gehobene Fläche (#143).
@@ -173,15 +176,12 @@ $card-cover-pad: 6px;
     }
 }
 
-// A tile with a stamp (CardStamp.vue) lets it hang over the artwork's corner,
-// so the art stops clipping — and the picture takes over the rounded corners the
-// clip used to cut (inner radius: the frame is drawn on the art itself).
-.card-art.has-stamp {
-    overflow: visible;
-
-    > img {
-        border-radius: calc(#{$candy-radius} - #{$candy-border-w});
-    }
+// Whatever fills the artwork (a cover, a playlist's collage, a glyph) rounds
+// and clips itself to the frame's inner radius, since the box no longer clips:
+// the disc and the stamp hang out over its edge. A collage clips its own tiles.
+.card-art:not(.is-round) > :not(.play-btn):not(.card-stamp) {
+    border-radius: calc(#{$candy-radius} - #{$candy-border-w});
+    overflow: hidden;
 }
 
 // A glyph placeholder instead of a picture (folder tile, favourites tile).
