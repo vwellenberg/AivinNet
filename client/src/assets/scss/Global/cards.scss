@@ -205,8 +205,7 @@ $card-cover-pad: 6px;
 }
 
 // A round motif (artist portrait). The frame moves to the IMAGE and the box
-// opens up, because the play disc sits in the square corner OUTSIDE the circle
-// — under `overflow: hidden` it would be clipped away.
+// opens up, so the play disc can sit on the portrait's edge.
 .card-art.is-round {
     overflow: visible;
     background-color: transparent;
@@ -222,6 +221,17 @@ $card-cover-pad: 6px;
         border: $mem-picture-frame;
         border-radius: 50%;
         @include candy-shadow(3px, 3px);
+    }
+
+    // The play disc sits ON the circle's rim, at its bottom-right (45°), as it
+    // sits on the corner of a square cover. The square box's own corner lies
+    // outside the circle, and there the disc floated beside the portrait
+    // instead of on it (user, 2026-11-28). At 45° the rim is 14.645% in from
+    // the box's right and bottom edge (1 - cos 45°, halved); half the disc's
+    // 3.25rem centres it there. More specific than `card-play-btn`'s corner.
+    > .play-btn {
+        right: calc(14.645% - 1.625rem);
+        bottom: calc(14.645% - 1.625rem);
     }
 }
 

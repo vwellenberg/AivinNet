@@ -37,6 +37,18 @@ describe("card play disc on the corner", () => {
     expect(mixin).toMatch(/z-index:\s*\d+/);
   });
 
+  // A round portrait has no corner of its own: the disc goes on the rim at
+  // 45°, 14.645% in from the box's edges, centred by half its width.
+  it("sits on a round portrait's rim, not on the empty square corner", () => {
+    const round = anatomy.match(/\n\.card-art\.is-round\s*\{[^]*?\n\}/)?.[0] ?? "";
+    const disc = round.match(/> \.play-btn\s*\{([^}]*)\}/)?.[1] ?? "";
+    const half = Number(mixin.match(/width:\s*([\d.]+)rem/)?.[1]) / 2;
+    expect(disc).not.toBe("");
+    for (const side of ["right", "bottom"]) {
+      expect(disc).toMatch(new RegExp(`${side}:\\s*calc\\(14\\.645% - ${half}rem\\)`));
+    }
+  });
+
   it("lives in an art box that does not clip", () => {
     const art = anatomy.match(/\n\.card-art\s*\{[^]*?\n\}/)?.[0] ?? "";
     expect(art).not.toBe("");
