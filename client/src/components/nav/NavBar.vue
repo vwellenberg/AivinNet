@@ -24,8 +24,7 @@
                 >
                     <img
                         class="mobile-nav-logo"
-                        :class="{ 'logo-round': logoIsRound }"
-                        :class="{ 'logo-spin-once': logoSpinning }"
+                        :class="{ 'logo-round': logoIsRound, 'logo-spin-once': logoSpinning }"
                         :src="logoSrc"
                         alt=""
                         @animationend="logoSpinning = false"

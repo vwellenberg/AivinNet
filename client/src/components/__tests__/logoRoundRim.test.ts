@@ -14,7 +14,8 @@ const FILES = {
 
 describe.each(Object.entries(FILES))('%s logo rim', (_, source) => {
     it('binds .logo-round to the plain planet', () => {
-        expect(source).toMatch(/:class="\{ 'logo-round': logoIsRound \}"/)
+        // Merged into the element's one :class — a second :class is a duplicate attribute.
+        expect(source).toMatch(/:class="\{ 'logo-round': logoIsRound[ ,}]/)
         expect(source).toMatch(/const logoIsRound = useLogoIsRound\(\)/)
     })
 
