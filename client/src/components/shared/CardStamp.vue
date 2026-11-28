@@ -7,8 +7,9 @@
          Generic on purpose: "On repeat" uses it for the factor, anything else
          that wants to flag a tile (new, rare, …) hands it a different value.
 
-         It lives INSIDE `.card-art` and needs `.has-stamp` on it (cards.scss):
-         the art clips its children, and the stamp hangs over the corner.
+         It lives INSIDE `.card-art`, marked `.has-stamp`. The art box does not
+         clip (cards.scss: the play disc sits on its corner too), so the stamp
+         can hang over the edge.
          `pointer-events: none` — the whole tile is one link. -->
     <div class="card-stamp" :class="`tone-${tone}`" :data-long="value.length > 3 || undefined">
         <b class="stamp-value">{{ value }}</b>

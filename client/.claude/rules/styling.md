@@ -882,6 +882,11 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   eine Karte hinausragt, braucht dort Polster. Die Stempel („3 · to go“) hängen
   `$card-stamp-overhang` über dem Cover und waren am Handy oben abgeschnitten (gemessen: 6 px,
   2026-11-28). Wer einer Karte etwas Überstehendes gibt, misst es im Wisch-Scroller nach.
+- **Der Play-Kreis einer Kachel sitzt AUF der rechten unteren Ecke des Covers** (Nutzer,
+  2026-11-28), wie am Reihentitel und an der Continue-Karte: halb unter dem Cover, seitlich nur
+  0,625 rem, weniger als die 0,75 rem Lücke einer Wischreihe — er berührt die Nachbarkarte nie
+  (gemessen: 0 px). Dafür clippt `.card-art` nicht mehr; was die Fläche füllt (Cover, Collage,
+  Glyph), rundet und clippt sich selbst auf den Innenradius. Zensus: `cardPlayCorner.test.ts`.
 
 ## ⚠️ Der Inhalt läuft HINTER der Player-Bar — jeder Scroller reserviert sie
 

@@ -1,6 +1,6 @@
 {
   "name": "aivinnet-client",
-  "version": "1.7.188",
+  "version": "1.7.189",
   "private": true,
   "scripts": {
     "dev": "vite",
