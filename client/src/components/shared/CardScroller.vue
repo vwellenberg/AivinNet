@@ -412,11 +412,15 @@ function getProps(item: { type: string; item?: any; with_helptext?: boolean }) {
                 scrollbar-width: none;
                 // Bleed to the page edge and hand the page gutter back as the
                 // scroller's own padding. The block padding keeps the cards'
-                // 3px offset shadows (4px on hover) inside the clip; the matching
-                // negative margin keeps the row exactly as tall as before.
+                // 3px offset shadows (4px on hover) inside the clip, and on top
+                // the stamps that hang over a cover's corner (a long one, a
+                // pill, grows a little more by its 10° tilt: hence the $small
+                // on top of the overhang). The matching negative margins keep
+                // the row exactly as tall as before.
                 margin-inline: calc(0rem - #{$phone-gutter});
-                margin-block: calc(0rem - #{$small});
-                padding: $small $phone-gutter;
+                margin-top: calc(0rem - #{$card-stamp-overhang} - #{$small});
+                margin-bottom: calc(0rem - #{$small});
+                padding: calc(#{$card-stamp-overhang} + #{$small}) $phone-gutter $small;
 
                 &::-webkit-scrollbar {
                     display: none;

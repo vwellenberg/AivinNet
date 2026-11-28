@@ -1,3 +1,4 @@
+import { readFileSync } from 'fs'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
@@ -65,5 +66,27 @@ describe('CardScroller swipe rows', () => {
 
         expect(wrapper.findAll('.card')).toHaveLength(3)
         expect(wrapper.classes()).toContain('is-swipe')
+    })
+})
+
+// A swipe row is a scroller and clips at its padding box. The stamps on a
+// card ("3 · to go", "NEW") hang over the top of the cover, and on phones
+// they were cut off (2026-11-28). Both sides read one token.
+describe('swipe rows leave room for card stamps (style)', () => {
+    const stamp = readFileSync('src/components/shared/CardStamp.vue', 'utf8')
+    const scroller = readFileSync('src/components/shared/CardScroller.vue', 'utf8')
+    const swipe = scroller.slice(scroller.indexOf('&.is-swipe {'))
+
+    it('finds the swipe block', () => {
+        expect(scroller.indexOf('&.is-swipe {')).toBeGreaterThan(-1)
+    })
+
+    it('hangs the stamp by the token', () => {
+        expect(stamp).toMatch(/top:\s*calc\(0rem - #\{\$card-stamp-overhang\}\)/)
+    })
+
+    it('pads the top of the swipe track by at least the overhang, and takes it back', () => {
+        expect(swipe).toMatch(/padding:\s*calc\(#\{\$card-stamp-overhang\} \+ #\{\$small\}\)/)
+        expect(swipe).toMatch(/margin-top:\s*calc\(0rem - #\{\$card-stamp-overhang\} - #\{\$small\}\)/)
     })
 })

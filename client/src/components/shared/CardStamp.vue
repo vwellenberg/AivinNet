@@ -31,7 +31,7 @@ withDefaults(
 .card-stamp {
     position: absolute;
     z-index: 2;
-    top: -0.8rem;
+    top: calc(0rem - #{$card-stamp-overhang});
     right: -0.4rem;
     // A disc for one or two digits, a pill when the value is wider ("100×").
     min-width: 3.4rem;
