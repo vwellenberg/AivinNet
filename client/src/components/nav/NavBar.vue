@@ -367,14 +367,17 @@ const mobileTitle = computed(() => {
             height: 2.25rem;
             flex-shrink: 0;
             object-fit: contain;
-            filter: drop-shadow(1.5px 0 0 $mem-line) drop-shadow(-1.5px 0 0 $mem-line)
-                drop-shadow(0 1.5px 0 $mem-line) drop-shadow(0 -1.5px 0 $mem-line);
+            // $mem-ring-w like the desktop logo. It was 1.5px here, and the
+            // browser draws a fractional outline at the whole pixel below it:
+            // computed `outline-width: 1px` — next to the 3px pill and avatar.
+            filter: drop-shadow($mem-ring-w 0 0 $mem-line) drop-shadow(-$mem-ring-w 0 0 $mem-line)
+                drop-shadow(0 $mem-ring-w 0 $mem-line) drop-shadow(0 (-$mem-ring-w) 0 $mem-line);
 
             // The plain planet: a true circle, even all the way round (Logo.vue).
             &.logo-round {
                 filter: none;
                 border-radius: 50%;
-                outline: 1.5px solid $mem-line;
+                outline: $mem-ring-w solid $mem-line;
                 outline-offset: calc(2.25rem / -16 - 1px);
             }
         }
