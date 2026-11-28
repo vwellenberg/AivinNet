@@ -6,7 +6,7 @@ import type { RewindYears } from '@/requests/stats'
 import { HomePageItem } from '@/interfaces'
 import type { StationEntry } from '@/utils/radioDial'
 import { afterAlmostCompletePlay, cardHash, withCardAt, withoutCard } from '@/utils/homeRows'
-import { fetchCardCount, maxAbumCards } from './content-width'
+import { homeFetchCount, maxAbumCards } from './content-width'
 
 /** A "Continue listening" card's key for the ✕ (#776), as the server sent it. */
 function dismissKey(card: unknown): { type: string; hash: string } | undefined {
@@ -84,7 +84,7 @@ export default defineStore('homepage', () => {
 
     async function fetchAll(season: string | null = null) {
         fetches++
-        const limit = fetchCardCount.value
+        const limit = homeFetchCount.value
         fetchedLimit = limit
         lastSeason = season
         const mine = ++latestFetch

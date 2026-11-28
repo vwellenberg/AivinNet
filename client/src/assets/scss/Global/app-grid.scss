@@ -178,8 +178,8 @@ $app-grid-gap: 8px;
     -webkit-overflow-scrolling: touch;
 
     @include allPhones {
-        padding-left: 1rem;
-        padding-right: 1rem;
+        padding-left: $phone-gutter;
+        padding-right: $phone-gutter;
     }
 }
 

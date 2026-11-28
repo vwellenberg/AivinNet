@@ -6,7 +6,8 @@ const getHomePageData = vi.fn()
 vi.mock('../content-width', async () => {
     const { ref } = await import('vue')
 
-    return { maxAbumCards: ref(6), fetchCardCount: ref(6) }
+    const fetch = ref(6)
+    return { maxAbumCards: ref(6), fetchCardCount: fetch, homeFetchCount: fetch }
 })
 vi.mock('@/requests/home', () => ({ getHomePageData: (...args: unknown[]) => getHomePageData(...args) }))
 

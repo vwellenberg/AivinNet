@@ -301,5 +301,9 @@ $padleft: clamp(2rem, $maxpadright, $maxpadleft);
 //   calc($maxpadright + $maxpadleft)
 // );
 $padright: $padleft;
+// The side gutter of a phone page (app-grid.scss, `.content-page`). A swipe row
+// (CardScroller `swipe`) bleeds to the screen edge by exactly this much and
+// gives it back as its own padding, so both stand on one number.
+$phone-gutter: 1rem;
 
 $margright: calc(0rem - $padright);

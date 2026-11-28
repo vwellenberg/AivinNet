@@ -8,7 +8,8 @@ const fetchHome = vi.fn()
 vi.mock('../content-width', async () => {
     const { ref } = await import('vue')
 
-    return { maxAbumCards: ref(6), fetchCardCount: ref(6) }
+    const fetch = ref(6)
+    return { maxAbumCards: ref(6), fetchCardCount: fetch, homeFetchCount: fetch }
 })
 // The answer is the rows and the stations (#776); these tests are about the rows.
 vi.mock('@/requests/home', () => ({
