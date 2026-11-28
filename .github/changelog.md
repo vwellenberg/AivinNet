@@ -73,6 +73,23 @@ Silicon).
 
 ## What's new in this release
 
+A phone Home you swipe through and a rounder planet, on top of 2026.11.12.
+
+- **Home rows swipe sideways on phones**, each with a compact head. "Never
+  played" picks its genre from one menu there instead of a wall of chips.
+- **Two tiles per row** on the phone's Albums, Artists, Playlists and
+  Favorites pages, where wide tiles used to stand alone.
+- **Shorter row titles** that fit on one line: "Like …", "Weekday evenings",
+  "Artists for you", "Top rated".
+- **The planet logo has a smooth, round rim**, in the app, as favicon and as
+  app icon. A click spins it.
+- **The play button sits on the corner of each cover**, and play counts read
+  "3×" instead of a bare number.
+- The skip rankings in Stats wear the same frame as the other meters.
+
+<details>
+<summary>What v2026.11.12 brought</summary>
+
 Quicker to play, plays that always count, and a tidier phone, on top of
 2026.11.11.
 
@@ -118,6 +135,8 @@ Quicker to play, plays that always count, and a tidier phone, on top of
   the Rewind page is laid out in clear bands. Records tiles line up.
 - Toasts go away on a tap or a sideways swipe, and a focused row never hides
   behind the player bar.
+
+</details>
 
 <details>
 <summary>What v2026.11.11 brought</summary>
