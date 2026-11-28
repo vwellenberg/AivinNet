@@ -207,8 +207,8 @@ onMounted(() => {
         // over: with 1rem the tiles here were wider and closer together than
         // there, and switching tabs made them jump (user, 2026-10-24).
         @include mediumPhones {
-            grid-template-columns: repeat(auto-fill, minmax(var(--tile-min-phone, 8.5rem), 1fr));
-            gap: $card-row-gap $card-col-gap;
+            grid-template-columns: repeat(auto-fill, minmax($cardwidth-phone, 1fr));
+            gap: $card-row-gap $card-col-gap-phone;
         }
     }
 

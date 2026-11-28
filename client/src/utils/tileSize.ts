@@ -20,8 +20,14 @@ export const TILE_MAX = 288
 export const TILE_STEP = 8
 export const TILE_DEFAULT = 192
 
-/** Phones get a fixed share of the chosen size (default: 192 → 144 = the old 9rem). */
-const PHONE_SHARE = 0.75
+/**
+ * Phones get a fixed share of the chosen size: 7/12, so the default 192 gives
+ * 112 (7rem). With the phone column gap (12px, `$card-col-gap-phone`) that is
+ * two tiles per row from a 320px screen on. The old share, 3/4 (144 = 9rem)
+ * with the desktop's 32px gap, gave ONE tile per row up to ~390px: a cover as
+ * wide as the screen on Albums, Artists, Playlists (user, 2026-11-28).
+ */
+const PHONE_SHARE = 7 / 12
 
 /**
  * ...but never less than this: the tile's type label ("PLAYLIST") and a short

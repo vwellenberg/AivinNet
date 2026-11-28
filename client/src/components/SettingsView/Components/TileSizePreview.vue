@@ -28,7 +28,7 @@ import { computed, ref } from 'vue'
 
 import { content_width, win_width } from '@/stores/content-width'
 import useSettings from '@/stores/settings'
-import { CARD_GAP, cardColumns, cardMin } from '@/utils/cardColumns'
+import { cardColumns, cardGap, cardMin } from '@/utils/cardColumns'
 
 const settings = useSettings()
 
@@ -46,7 +46,7 @@ const scale = computed(() => {
 })
 
 const gridWidth = computed(() => Math.max(content_width.value, 1) * scale.value)
-const gap = computed(() => CARD_GAP * scale.value)
+const gap = computed(() => cardGap(win_width.value) * scale.value)
 const cell = computed(() => cardMin(win_width.value, settings.tile_size) * scale.value)
 
 const columns = computed(() => cardColumns(content_width.value, win_width.value, settings.tile_size))

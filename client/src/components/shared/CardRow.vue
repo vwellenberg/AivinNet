@@ -67,6 +67,7 @@ const items = computed(() => {
 
     @include mediumPhones {
         grid-template-columns: repeat(auto-fill, minmax($cardwidth-phone, 1fr));
+        column-gap: $card-col-gap-phone;
     }
 }
 </style>
