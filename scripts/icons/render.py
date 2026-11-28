@@ -25,9 +25,9 @@ INK = (0x17, 0x17, 0x1A, 255)  # $mem-line on paper
 CORAL = (0xE2, 0x57, 0x4C, 255)  # $mem-coral, the moon of the logo's hover orbit
 WHITE = (255, 255, 255, 255)
 
-# Rim width as a share of the rimmed planet's diameter: the web logo is a 44px
-# planet with a 3px rim ($candy-border-w, like every control in the top bar),
-# so 3 / (44 + 2 * 3).
+# Rim width as a share of the rimmed planet's diameter: 3 / (44 + 2 * 3), a 3px
+# rim on a 44px planet. Bolder than the in-app logo's 2px ring on purpose: the
+# icons are seen small, on a launcher, without the app around them.
 RIM = 3 / 50
 
 # The master's disc: centre 512, radius 448 (the old 28-cell planet in a 32-cell canvas).
