@@ -21,7 +21,7 @@ export const TILE_STEP = 8
 export const TILE_DEFAULT = 192
 
 /** Phones get a fixed share of the chosen size (default: 192 → 144 = the old 9rem). */
-const PHONE_SHARE = 0.75
+const PHONE_SHARE = 0.58
 
 /**
  * ...but never less than this: the tile's type label ("PLAYLIST") and a short

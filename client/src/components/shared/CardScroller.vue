@@ -236,6 +236,7 @@ function getProps(item: { type: string; item?: any; with_helptext?: boolean }) {
 
         @include mediumPhones {
             grid-template-columns: repeat(auto-fill, minmax($cardwidth-phone, 1fr));
+            column-gap: $card-col-gap-phone;
         }
     }
 

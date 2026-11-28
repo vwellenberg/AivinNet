@@ -22,6 +22,8 @@ import { phoneTileSize, TILE_DEFAULT } from '@/utils/tileSize'
 export const CARD_MIN = TILE_DEFAULT
 export const CARD_MIN_PHONE = phoneTileSize(TILE_DEFAULT)
 export const CARD_GAP = 32
+/** The column gap of a card grid on a phone (≤ MEDIUM_PHONE_MAX): `$card-col-gap-phone`. */
+export const CARD_GAP_PHONE = 12
 export const MEDIUM_PHONE_MAX = 460
 
 /** The column minimum CSS uses at this viewport width for this tile size. */
@@ -31,5 +33,11 @@ export function cardMin(viewportWidth: number, tile: number = TILE_DEFAULT): num
 
 export function cardColumns(gridWidth: number, viewportWidth: number, tile: number = TILE_DEFAULT): number {
     const min = cardMin(viewportWidth, tile)
-    return Math.max(1, Math.floor((gridWidth + CARD_GAP) / (min + CARD_GAP)))
+    const gap = cardGap(viewportWidth)
+    return Math.max(1, Math.floor((gridWidth + gap) / (min + gap)))
+}
+
+/** The column gap CSS uses at this viewport width. */
+export function cardGap(viewportWidth: number): number {
+    return viewportWidth <= MEDIUM_PHONE_MAX ? CARD_GAP_PHONE : CARD_GAP
 }

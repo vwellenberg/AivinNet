@@ -269,7 +269,7 @@ $navheight-short: 3.75rem;
 // below, which are the old fixed 12rem / 9rem. The JS mirror of the column
 // maths (utils/cardColumns.ts) reads the same number.
 $cardwidth: var(--tile-min, 12rem);
-$cardwidth-phone: var(--tile-min-phone, 9rem);
+$cardwidth-phone: var(--tile-min-phone, 7rem);
 // One spacing for EVERY cover-card grid: the Home rows (.recentitems), the
 // virtualised album/artist list and the search card pages (.cardlistrow) and
 // the discography grid. The tiles carry no surface of their own since the
@@ -279,6 +279,9 @@ $cardwidth-phone: var(--tile-min-phone, 9rem);
 // utils/cardColumns.ts; the pair is tied together by cardGridGap.test.ts.
 $card-row-gap: 2.5rem;
 $card-col-gap: 2rem;
+// On a phone (mediumPhones) the columns stand closer, like a swipe row's
+// covers: two tiles fit a row from 320px on.
+$card-col-gap-phone: 0.75rem;
 // The rhythm of a captioned section on a page (Stufe B): 24px from the caption
 // sticker to the first tile, 56px from one section's last tile to the next
 // caption. CardScroller (Home, Favorites) and PlaylistCardGroup (Playlists)
