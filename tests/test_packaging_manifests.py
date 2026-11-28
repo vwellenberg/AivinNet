@@ -210,13 +210,12 @@ class TestWindowsExeIcon:
 
         assert {16, 32, 48, 256} <= entries.keys(), f"missing standard Windows sizes: {sorted(entries)}"
 
-        # The planet is 32x32 pixel art drawn in 10px cells on a 320px canvas,
-        # so the 32px entry must equal the AppImage icon sampled at cell centres.
-        w, h, icon = _decode_png_rgba(entries[32])
+        # Both come from scripts/icons/render.py out of one 256px rendering of
+        # the planet, so the EXE's 256px entry IS the AppImage icon.
+        w, h, icon = _decode_png_rgba(entries[256])
         sw, sh, source = _decode_png_rgba((REPO_ROOT / "appimage" / "aivinnet.png").read_bytes())
-        assert (w, h, sw, sh) == (32, 32, 320, 320)
-        sampled = b"".join(source[((y * 10 + 5) * 320 + x * 10 + 5) * 4 :][:4] for y in range(32) for x in range(32))
-        assert icon == sampled
+        assert (w, h, sw, sh) == (256, 256, 256, 256)
+        assert icon == source
 
 
 def test_no_upstream_lamp_logo_is_referenced():

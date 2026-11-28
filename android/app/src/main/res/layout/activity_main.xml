@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     The web client's Memphis look: paper ground with a grid, cards with an ink line and a hard
-    offset shadow, the pixel planet on top. Signed out shows the login card, signed in the account
+    offset shadow, the planet on top. Signed out shows the login card, signed in the account
     and offline cards (MainActivity.render).
 
     The window is edge-to-edge (forced from Android 15 on with targetSdk 35+), so MainActivity
@@ -30,7 +30,7 @@
             android:layout_gravity="center_horizontal"
             android:contentDescription="@null"
             android:scaleType="fitCenter"
-            android:src="@drawable/login_planet_crisp" />
+            android:src="@drawable/login_planet" />
 
         <TextView
             android:layout_width="match_parent"

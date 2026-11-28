@@ -78,7 +78,9 @@ export default defineConfig({
             purpose: "any",
           },
           {
-            src: "pwa-512x512.png",
+            // Full-bleed paper with the planet inside the 80 % safe circle;
+            // the transparent icon would be cropped into the planet's rim.
+            src: "maskable-icon-512x512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",

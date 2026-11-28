@@ -282,7 +282,7 @@ Kurzfassung: Vue 3 + Pinia + Vite, **Hash-Routing** (Deeplinks brauchen `#`), Wi
   starten A–Z, alle anderen absteigend). Die Chip-Reihe (`SortKey`/`sortbanner-styles`) brauchte am
   Handy vier Zeilen für elf Chips, die halbe Bildschirmhöhe vor dem ersten Inhalt.
 - `SearchInput :on_nav="true"` in `NavBar.vue` beibehalten — nie durch Router-Link ersetzen.
-- **Das Logo ist bewusst rahmenlos** (`Logo.vue`): der Pixelplanet steht ohne Kachel, seine Kante
+- **Das Logo ist bewusst rahmenlos** (`Logo.vue`): der Planet steht ohne Kachel, seine Kante
   ist eine harte 2-px-`drop-shadow`-Kontur in `$mem-line`, der Ring (`.logo-orbit`) erscheint nur
   beim Hover. Wer ihm wieder eine Fläche gibt, holt sich das Problem aus #318 zurück: Ink als
   *Fläche* ist sonst nirgends in der App, und im Dark-Theme liegt sie auf der Panel-Farbe
