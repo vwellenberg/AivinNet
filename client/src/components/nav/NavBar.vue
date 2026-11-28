@@ -24,6 +24,7 @@
                 >
                     <img
                         class="mobile-nav-logo"
+                        :class="{ 'logo-round': logoIsRound }"
                         :class="{ 'logo-spin-once': logoSpinning }"
                         :src="logoSrc"
                         alt=""
@@ -79,7 +80,7 @@ const FAIRY_LIGHTS = Array.from({ length: 12 }, (_, i) => i)
 import SearchInput from '../RightSideBar/SearchInput.vue'
 import Logo from '@/components/Logo.vue'
 import { useLogoSignal } from '@/composables/useLogoSignal'
-import { SEASON_KEY, useSeasonLogo } from '@/utils/seasonLogo'
+import { SEASON_KEY, useLogoIsRound, useSeasonLogo } from '@/utils/seasonLogo'
 import HomeSvg from '@/assets/icons/home.svg'
 import PlusSvg from '@/assets/icons/plus.svg'
 import AvatarWithDropdown from './AvatarWithDropdown.vue'
@@ -101,6 +102,8 @@ const logoSpinning = ref(false)
 const { registerClick } = useLogoSignal()
 // The same seasonal dress as the desktop logo (utils/seasonLogo.ts).
 const logoSrc = useSeasonLogo()
+// The plain planet gets a true circle as outline (see Logo.vue, `.logo-round`).
+const logoIsRound = useLogoIsRound()
 // The season App.vue provides (the date, or the Appearance preview): the New Year's pill follows it.
 const season = inject(SEASON_KEY, ref(null))
 
@@ -367,6 +370,14 @@ const mobileTitle = computed(() => {
             object-fit: contain;
             filter: drop-shadow(1.5px 0 0 $mem-line) drop-shadow(-1.5px 0 0 $mem-line)
                 drop-shadow(0 1.5px 0 $mem-line) drop-shadow(0 -1.5px 0 $mem-line);
+
+            // The plain planet: a true circle, even all the way round (Logo.vue).
+            &.logo-round {
+                filter: none;
+                border-radius: 50%;
+                outline: 1.5px solid $mem-line;
+                outline-offset: calc(2.25rem / -16 - 1px);
+            }
         }
     }
 

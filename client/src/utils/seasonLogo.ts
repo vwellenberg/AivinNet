@@ -29,3 +29,13 @@ export function useSeasonLogo(): ComputedRef<string> {
     const season = inject(SEASON_KEY, ref(null))
     return computed(() => logoFor(season.value))
 }
+
+/**
+ * True while the plain planet shows. It is a disc, so its outline can be a
+ * true circle (`.logo-round`); the seasonal logos are pixel shapes and keep
+ * the drop-shadow contour.
+ */
+export function useLogoIsRound(): ComputedRef<boolean> {
+    const season = inject(SEASON_KEY, ref(null))
+    return computed(() => season.value === null)
+}

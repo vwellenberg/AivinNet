@@ -1,7 +1,7 @@
 <template>
   <router-link class="aivinnet-logo" :to="{ name: 'Home' }" title="Home" @click="registerClick(planet)">
     <div ref="planet" class="logo-orbit-wrapper">
-      <img :src="logoSrc" alt="AivinNet" class="logo-img" />
+      <img :src="logoSrc" alt="AivinNet" class="logo-img" :class="{ 'logo-round': logoIsRound }" />
       <span class="logo-orbit" aria-hidden="true">
         <i class="logo-orbit-spin"><i class="logo-moon"></i></i>
       </span>
@@ -16,12 +16,13 @@
 import { ref } from 'vue'
 
 import { useLogoSignal } from '@/composables/useLogoSignal'
-import { useSeasonLogo } from '@/utils/seasonLogo'
+import { useLogoIsRound, useSeasonLogo } from '@/utils/seasonLogo'
 
 const planet = ref<HTMLElement | null>(null)
 const { registerClick } = useLogoSignal()
 // Pumpkin at Halloween, bauble at Christmas (utils/seasonLogo.ts).
 const logoSrc = useSeasonLogo()
+const logoIsRound = useLogoIsRound()
 </script>
 
 <style lang="scss">
@@ -79,6 +80,21 @@ const logoSrc = useSeasonLogo()
     // the one thinner line next to the 3px buttons, search and avatar.
     filter: drop-shadow($candy-border-w 0 0 $mem-line) drop-shadow(-$candy-border-w 0 0 $mem-line)
       drop-shadow(0 $candy-border-w 0 $mem-line) drop-shadow(0 (-$candy-border-w) 0 $mem-line);
+
+    // The plain planet is a disc, and four offset shadows around a disc are
+    // not a ring: they stack into a rounded square, thicker on the diagonals
+    // (sqrt(2) x the width) than at the sides. A real outline on a round box is
+    // even all the way round. The artwork keeps 1/16 of the box free on every
+    // side, so a negative offset of that much lays the ring onto the planet's
+    // edge; 1px more tucks the ring over the planet's anti-aliased rim, or a
+    // hairline of the ground shows between the two. The seasonal logos are
+    // pixel shapes and keep the shadows above.
+    &.logo-round {
+      filter: none;
+      border-radius: 50%;
+      outline: $candy-border-w solid $mem-line;
+      outline-offset: calc(#{$bar-control} / -16 - 1px);
+    }
   }
 }
 
