@@ -134,7 +134,7 @@ import { useDebounceFn } from '@vueuse/core'
 import { playSources } from '@/enums'
 import useHome from '@/stores/home'
 import { SEASON_KEY } from '@/utils/seasonLogo'
-import { isSmallPhone, maxAbumCards } from '@/stores/content-width'
+import { homeFetchCount, isSmallPhone, maxAbumCards } from '@/stores/content-width'
 import updatePageTitle from '@/utils/updatePageTitle'
 
 import Browse from '@/components/HomeView/Browse.vue'
@@ -220,8 +220,9 @@ onBeforeUnmount(() => stopRestore())
 watch(season, () => void home.refreshIfLoaded(season.value))
 
 // Dragging the window wider adds columns; the rows only fill them if we fetch
-// more. Debounced so a drag is one request, not one per pixel.
-watch(maxAbumCards, useDebounceFn(() => home.refetchIfWider(), 300))
+// more. Turning a phone upright makes its rows swipe rows, which want more
+// cards too. Debounced so a drag is one request, not one per pixel.
+watch([maxAbumCards, homeFetchCount], useDebounceFn(() => home.refetchIfWider(), 300))
 </script>
 
 <style lang="scss">
@@ -368,6 +369,8 @@ watch(maxAbumCards, useDebounceFn(() => home.refetchIfWider(), 300))
             font: inherit;
             appearance: none;
             cursor: pointer;
+            // The bare select is the focus target: the app's ring, not the UA's.
+            @include focus-ring;
         }
 
         // The ▾ sits on the wrapper: a <select> takes no pseudo-elements.

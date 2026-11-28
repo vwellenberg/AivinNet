@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
+import { readFileSync } from 'fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---------------------------------------------------------------------------
@@ -90,7 +91,7 @@ beforeEach(() => {
 afterEach(() => setWidth(1024))
 
 describe('Home row actions', () => {
-    it('are icon-only discs on a phone, labelled in full for screen readers', async () => {
+    it('are labelled in full for screen readers on a phone', async () => {
         setWidth(390)
         const w = await mountHome()
 
@@ -128,5 +129,25 @@ describe('Never played genre filter', () => {
 
         expect(w.find('select[aria-label="Filter by genre"]').exists()).toBe(false)
         expect(w.findAll('.row-chip').map(c => c.text())).toEqual(['Closest to you', 'Rock'])
+    })
+})
+
+// The disc itself is CSS, which jsdom does not lay out: read the phone block of
+// main.vue's style instead. It must hide the words and give the button the
+// round primary role at the 44px target.
+describe('Home row actions on a phone (style)', () => {
+    const source = readFileSync('src/views/HomeView/main.vue', 'utf8')
+    const at = source.indexOf('@include largePhones {', source.indexOf('<style'))
+    const phone = source.slice(at)
+
+    it('finds the phone block', () => {
+        expect(at).toBeGreaterThan(-1)
+    })
+
+    it('hides the label and makes the button a round primary disc', () => {
+        expect(phone).toMatch(/\.row-action-label\s*\{\s*display:\s*none/)
+        expect(phone).toMatch(
+            /\.row-action\s*\{\s*@include btn-primary\(\$w: 2\.75rem, \$h: 2\.75rem, \$radius: \$candy-radius-pill/
+        )
     })
 })

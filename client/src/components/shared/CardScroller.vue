@@ -448,7 +448,7 @@ function getProps(item: { type: string; item?: any; with_helptext?: boolean }) {
                 align-items: flex-end;
 
                 &:has(.row-action) > b {
-                    padding-right: 30px;
+                    padding-right: 26px;
                 }
 
                 .row-action {
