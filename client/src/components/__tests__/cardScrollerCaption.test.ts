@@ -131,3 +131,24 @@ describe("a caption that does not fit scrolls", () => {
     expect(icon).toMatch(/height: \$glyph-lone;/);
   });
 });
+
+// A linked caption wore the hatch ("pressable") but kept its fill under the
+// pointer, while the "See all" pill beside it flipped to the hover plate
+// (user, 2026-11-28: "no hover colouring on some of the buttons").
+describe("a linked caption answers the pointer", () => {
+  const linked = block(STYLE, "&.has-route .rinfo").body;
+  const hover = block(linked, "@media (hover: hover)").body;
+
+  it("flips fill, text and hatch together, on pointer devices only", () => {
+    expect(hover, "no pointer-gated hover block in the linked-row rule").not.toBe("");
+    const rule = block(hover, ".rdesc > a:hover").body;
+    expect(hover).toMatch(/\.rtitle > b:hover,\s*\.rdesc > a:hover\s*\{/);
+    expect(rule).toMatch(/background-color:\s*\$mem-hover;/);
+    expect(rule).toMatch(/color:\s*var\(--mem-hover-text\);/);
+    expect(rule).toMatch(/--label-hatch:\s*var\(--mem-hatch-hover\);/);
+  });
+
+  it("lifts like the See all pill", () => {
+    expect(block(hover, ".rdesc > a:hover").body).toMatch(/@include candy-shadow\(4px, 4px\)/);
+  });
+});

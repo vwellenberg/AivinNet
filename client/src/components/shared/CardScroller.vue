@@ -348,6 +348,24 @@ $row-caption-pad-y: 0.5rem;
         .rtitle > b,
         .rdesc > a {
             @include mem-label-hatch(26px, $on: surface, $ring-x: 0.375rem, $ring-y: 0.3rem);
+            // Motion only — the paint is a cut (styling.md).
+            transition: box-shadow $motion-shadow ease-out;
+        }
+
+        // A link answers the pointer like every other pressable plate, the
+        // "See all" pill beside it included: the hover fill, its text and the
+        // hatch flip together (#422). The captions wore the hatch but kept
+        // their fill under the pointer (user, 2026-11-28). Pointer devices
+        // only: on touch `:hover` latches after the tap. More specific than
+        // the entity tint below, so it wins on a tinted row too.
+        @media (hover: hover) {
+            .rtitle > b:hover,
+            .rdesc > a:hover {
+                background-color: $mem-hover;
+                color: var(--mem-hover-text);
+                --label-hatch: var(--mem-hatch-hover);
+                @include candy-shadow(4px, 4px);
+            }
         }
     }
 
