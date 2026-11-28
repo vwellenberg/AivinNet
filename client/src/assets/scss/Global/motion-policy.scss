@@ -100,4 +100,17 @@
         animation-duration: 1.4s !important;
         animation-iteration-count: infinite !important;
     }
+
+    // Der Planet dreht sich einmal, wenn man aufs Logo tippt (Handy:
+    // `.logo-spin-once` in NavBar.vue, Desktop: `.logo-spin-a/-b` in Logo.vue).
+    // Das ist die Antwort auf einen Tipp, keine Bewegung, die von selbst kommt:
+    // einmal, 0,7 s, nur auf Verlangen. Mit der Pauschalregel lief sie in
+    // 0,01 ms — am Handy (Energiesparmodus) kam das als „Tippen mit Drehen
+    // funktioniert nicht" zurück. Das Drehen beim Hover bleibt aus.
+    .logo-spin-once,
+    .logo-spin-a,
+    .logo-spin-b {
+        animation-duration: 0.7s !important;
+        animation-delay: 0s !important;
+    }
 }

@@ -282,10 +282,5 @@ function onLeave(e: PointerEvent) {
   .aivinnet-logo:active .logo-orbit-wrapper {
     transform: scale(0.94);
   }
-
-  .aivinnet-logo .logo-orbit-wrapper .logo-img.logo-spin-a,
-  .aivinnet-logo .logo-orbit-wrapper .logo-img.logo-spin-b {
-    animation: none;
-  }
 }
 </style>
