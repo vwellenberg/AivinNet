@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { CARD_GAP, CARD_MIN, CARD_MIN_PHONE, cardColumns, cardMin } from '../cardColumns'
+import { CARD_GAP, CARD_GAP_PHONE, CARD_MIN, CARD_MIN_PHONE, cardColumns, cardGap, cardMin } from '../cardColumns'
 import { phoneTileSize, TILE_MAX, TILE_MIN, TILE_STEP } from '../tileSize'
 
 /**
@@ -25,12 +25,26 @@ describe('cardColumns', () => {
         }
     })
 
-    it('matches the CSS auto-fill column count on medium phones (9rem cards)', () => {
+    it('matches the CSS auto-fill column count on medium phones (7rem cards, 12px gap)', () => {
         for (let width = 150; width <= 460; width++) {
             expect(cardColumns(width, 400), `grid width ${width}px`).toBe(
-                cssAutoFillColumns(width, CARD_MIN_PHONE, CARD_GAP)
+                cssAutoFillColumns(width, CARD_MIN_PHONE, CARD_GAP_PHONE)
             )
         }
+    })
+
+    // The point of the phone size: a page grid holds two tiles from the
+    // smallest phone on, not one screen-wide cover (user, 2026-11-28). The
+    // widths are the measured content widths of a 320, 360 and 390px screen.
+    it('puts two tiles in a row on every phone from 320px', () => {
+        expect(cardColumns(253, 320)).toBe(2)
+        expect(cardColumns(298, 360)).toBe(2)
+        expect(cardColumns(328, 390)).toBe(2)
+    })
+
+    it('uses the phone gap only up to the mediumPhones breakpoint', () => {
+        expect(cardGap(460)).toBe(CARD_GAP_PHONE)
+        expect(cardGap(461)).toBe(CARD_GAP)
     })
 
     it('regression: half-width screens get one row, not two', () => {
@@ -48,15 +62,15 @@ describe('cardColumns', () => {
     })
 
     it('switches the card minimum on the mediumPhones viewport breakpoint', () => {
-        // Same grid width, different viewport: ≤460px viewports use the 9rem
-        // minimum from the mediumPhones media query override.
+        // Same grid width, different viewport: ≤460px viewports use the 7rem
+        // minimum and the 12px gap from the mediumPhones media query override.
         expect(cardColumns(358, 460)).toBe(2)
         expect(cardColumns(358, 461)).toBe(1)
     })
 
-    it('keeps its defaults equal to the old fixed 12rem / 9rem', () => {
+    it('keeps its defaults equal to the CSS fallbacks 12rem / 7rem', () => {
         expect(CARD_MIN).toBe(192)
-        expect(CARD_MIN_PHONE).toBe(144)
+        expect(CARD_MIN_PHONE).toBe(112)
     })
 
     it('matches the CSS auto-fill column count for every tile size and width', () => {
@@ -76,14 +90,14 @@ describe('cardColumns', () => {
         for (let tile = TILE_MIN; tile <= TILE_MAX; tile += TILE_STEP) {
             for (let width = 150; width <= 460; width += 5) {
                 expect(cardColumns(width, 400, tile), `tile ${tile}, grid ${width}px`).toBe(
-                    cssAutoFillColumns(width, phoneTileSize(tile), CARD_GAP)
+                    cssAutoFillColumns(width, phoneTileSize(tile), CARD_GAP_PHONE)
                 )
             }
         }
     })
 
     it('cardMin picks the phone share at the mediumPhones breakpoint', () => {
-        expect(cardMin(460, 256)).toBe(192)
+        expect(cardMin(460, 256)).toBe(149)
         expect(cardMin(461, 256)).toBe(256)
     })
 })

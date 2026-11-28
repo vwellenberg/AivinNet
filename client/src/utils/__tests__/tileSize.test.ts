@@ -37,13 +37,13 @@ describe('normalizeTileSize', () => {
 })
 
 describe('phoneTileSize', () => {
-    it('is the old 9rem at the default', () => {
-        expect(phoneTileSize(TILE_DEFAULT)).toBe(144)
+    it('is 7rem at the default: two tiles a row on a phone', () => {
+        expect(phoneTileSize(TILE_DEFAULT)).toBe(112)
     })
 
     it('scales with the chosen size', () => {
-        expect(phoneTileSize(256)).toBe(192)
-        // 128 * 0.75 = 96 would cut the type label ("PLAYLIST"): floor at 112.
+        expect(phoneTileSize(256)).toBe(149)
+        // 128 * 7/12 = 75 would cut the type label ("PLAYLIST"): floor at 112.
         expect(phoneTileSize(128)).toBe(112)
         expect(phoneTileSize(TILE_MIN)).toBeGreaterThanOrEqual(112)
     })
@@ -67,7 +67,7 @@ describe('applyTileSize', () => {
         applyTileSize(256, root)
 
         expect(root.style.getPropertyValue('--tile-min')).toBe('256px')
-        expect(root.style.getPropertyValue('--tile-min-phone')).toBe('192px')
+        expect(root.style.getPropertyValue('--tile-min-phone')).toBe('149px')
         expect(tileSize.value).toBe(256)
     })
 

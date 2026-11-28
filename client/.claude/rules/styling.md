@@ -861,7 +861,7 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   Such-Kartenseiten und die Discography standen bis #440 **ohne** Gap da: Seit die Kacheln keine
   eigene Fläche mehr tragen (Platten-Anatomie), stießen die Cover dort Kante an Kante — sichtbar
   nur im Vergleich mit den Home-Zeilen nebenan, und kein Diff einer einzelnen Datei sagte es.
-- **Wer `$cardwidth`, `$card-col-gap` oder den `mediumPhones`-Override (9rem) ändert, zieht die
+- **Wer `$cardwidth`, `$card-col-gap`, `$card-col-gap-phone` oder den `mediumPhones`-Override (7rem) ändert, zieht die
   Konstanten in `cardColumns.ts` mit** — beide Hälften sind aneinander getestet
   (`utils/__tests__/cardColumns.test.ts` gegen eine Nachbildung des auto-fill-Algorithmus,
   `cardGridGap.test.ts` für die Token-Spiegelung).
@@ -882,6 +882,13 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   eine Karte hinausragt, braucht dort Polster. Die Stempel („3 · to go“) hängen
   `$card-stamp-overhang` über dem Cover und waren am Handy oben abgeschnitten (gemessen: 6 px,
   2026-11-28). Wer einer Karte etwas Überstehendes gibt, misst es im Wisch-Scroller nach.
+- **Am Handy (≤ 460 px) stehen ZWEI Kacheln in einer Reihe** (Nutzer, 2026-11-28): Mindestbreite
+  7rem (7/12 der Kachelgröße) und Spaltenabstand `$card-col-gap-phone` (12 px, wie die Wischreihe).
+  Vorher 9rem plus 32 px Abstand: Von 320 bis ~390 px passte nur **eine** Kachel, ein Cover so
+  breit wie der Bildschirm auf Alben, Künstler, Playlists, Favoriten (gemessen 258/298 px, 1–2
+  Kacheln im Bild; danach 2 Spalten à 123/143/158 px, 4 Kacheln im Bild). `cardColumns` rechnet
+  am Handy mit `CARD_GAP_PHONE`; jedes Raster mit `minmax($cardwidth-phone` nimmt deshalb auch den
+  Handy-Abstand mit (Zensus in `cardGridGap.test.ts`), sonst baut CSS weniger Spalten, als JS zählt.
 - **Der Play-Kreis einer Kachel sitzt AUF der rechten unteren Ecke des Covers** (Nutzer,
   2026-11-28), wie am Reihentitel und an der Continue-Karte: etwa ein Drittel unter dem Cover,
   seitlich 0,25 rem — weniger als die 0,75 rem Lücke einer Wischreihe, er berührt die
@@ -2662,14 +2669,14 @@ Der Wert ist die **Mindest-Spaltenbreite** jedes Kartenrasters (`minmax($cardwid
 Kacheln dehnen sich danach auf den Rest.
 
 - **`$cardwidth` / `$cardwidth-phone` sind Laufzeit-Variablen** (`var(--tile-min, 12rem)`,
-  `var(--tile-min-phone, 9rem)`), geschrieben von `applyTileSize` (`utils/tileSize.ts`) auf `<html>`.
+  `var(--tile-min-phone, 7rem)`), geschrieben von `applyTileSize` (`utils/tileSize.ts`) auf `<html>`.
   **Beim Standard wird nichts geschrieben** — eine unberührte Installation rendert byte-gleich wie
   vorher; die Fallbacks sind die alten Festwerte. Ein Phone-Override schreibt man deshalb als
   `$cardwidth-phone`, nie als Literal (`cardGridGap.test.ts` verbietet `minmax(9rem, 1fr)`).
 - **Der JS-Spiegel muss dieselbe Zahl lesen:** `cardColumns(width, viewport, tileSize.value)`
   (`utils/cardColumns.ts`) zählt, wie viele Spalten CSS baut; eine Ein-Zeilen-Reihe rendert genau so
   viele Karten. `tileSize` ist ein Ref in einem eigenen Modul, weil `content-width.ts` den
-  Settings-Store nicht importieren darf (Zirkel). Telefon = 75 % der Größe, **mindestens 112 px**
+  Settings-Store nicht importieren darf (Zirkel). Telefon = 7/12 der Größe (Standard 112 px = 7rem), **mindestens 112 px**
   (bei 96 px wurde das Typ-Etikett „PLAYLIST“ abgeschnitten).
 - **Durchblick-Modus (Peek):** Solange der Regler gehalten wird, löscht `.modal.peeking` den
   Dimm-Schleier und blendet das Fenster auf 8 % (`utils/settingsPeek.ts`, `modal.vue`), damit man die

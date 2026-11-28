@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { CARD_GAP, CARD_MIN, CARD_MIN_PHONE } from "@/utils/cardColumns";
+import { CARD_GAP, CARD_GAP_PHONE, CARD_MIN, CARD_MIN_PHONE } from "@/utils/cardColumns";
 
 // ---------------------------------------------------------------------------
 // Every cover-card grid spaces its tiles with the SAME pair of tokens
@@ -122,6 +122,21 @@ describe("card grid spacing", () => {
     const phone = variables.match(/\$cardwidth-phone:\s*var\(--tile-min-phone,\s*([\d.]+)rem\)/);
     expect(phone, "$cardwidth-phone is not defined in _variables.scss").toBeTruthy();
     expect(parseFloat((phone as RegExpMatchArray)[1]) * 16).toBe(CARD_MIN_PHONE);
+
+    const phoneGap = variables.match(/\$card-col-gap-phone:\s*([\d.]+)rem/);
+    expect(phoneGap, "$card-col-gap-phone is not defined in _variables.scss").toBeTruthy();
+    expect(parseFloat((phoneGap as RegExpMatchArray)[1]) * 16).toBe(CARD_GAP_PHONE);
+  });
+
+  // cardColumns counts a phone grid with the PHONE gap. A grid that switches to
+  // the phone minimum but keeps the desktop gap builds fewer columns than JS
+  // counts, and a one-row scroller or a virtualised row wraps.
+  it("every phone card grid takes the phone column gap with the phone minimum", () => {
+    const phoneGrids = [...cardGrids()].filter(([, source]) => source.includes("minmax($cardwidth-phone"));
+    expect(phoneGrids.length, "no grid uses $cardwidth-phone — the census found nothing").toBeGreaterThan(0);
+    for (const [file, source] of phoneGrids) {
+      expect(source.includes("$card-col-gap-phone"), `${file} uses the phone minimum without $card-col-gap-phone`).toBe(true);
+    }
   });
 
   // A phone override written as a literal (`minmax(9rem, 1fr)`) would stand
