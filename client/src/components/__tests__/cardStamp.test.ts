@@ -31,9 +31,11 @@ describe("card stamp", () => {
   it("hangs over an art box that does not clip, whose picture rounds itself", () => {
     const art = anatomy.match(/\n\.card-art\s*\{[^]*?\n\}/)?.[0] ?? "";
     expect(art).toMatch(/overflow:\s*visible/);
-    expect(anatomy).toMatch(
-      /\.card-art:not\(\.is-round\) > :not\(\.play-btn\):not\(\.card-stamp\)\s*\{[^}]*border-radius[^}]*overflow:\s*hidden/
-    );
+    // Up to the rule's own closing line: the radius is a `#{…}` interpolation,
+    // whose braces end a `[^}]*` scan early.
+    const fill = anatomy.match(/\.card-art:not\(\.is-round\) > :not\(\.play-btn\):not\(\.card-stamp\)\s*\{[^]*?\n\}/)?.[0] ?? "";
+    expect(fill).toMatch(/border-radius:/);
+    expect(fill).toMatch(/overflow:\s*hidden/);
   });
 
   it("never intercepts the tile's click", () => {
