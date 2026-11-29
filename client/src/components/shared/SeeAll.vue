@@ -1,16 +1,25 @@
 <template>
     <span class="see-all">
-        <RouterLink :to="route">
+        <RouterLink v-if="route" :to="route">
             <b>{{ text || `SEE ALL` }}</b>
         </RouterLink>
+        <!-- No route = an action in place (SEE MORE / SEE LESS under the artist
+             tracks): the same sticker, a button inside it. -->
+        <button v-else type="button" :aria-expanded="expanded" @click="emit('click')">
+            <b>{{ text || `SEE ALL` }}</b>
+        </button>
     </span>
 </template>
 
 <script setup lang="ts">
 defineProps<{
-    route: string
+    route?: string
     text?: string
+    /** Button mode only: the state SEE MORE / SEE LESS toggles. */
+    expanded?: boolean
 }>()
+
+const emit = defineEmits<{ click: [] }>()
 </script>
 
 <style lang="scss">
@@ -33,6 +42,19 @@ defineProps<{
     flex-shrink: 0;
     // Motion only — the paint is a cut (styling.md).
     transition: box-shadow $motion-shadow ease-out;
+
+    // Button mode: the sticker is the plate, the button only carries the word
+    // (the link does the same through the global anchor rule).
+    button {
+        all: unset;
+        cursor: pointer;
+
+        // `all: unset` takes the focus ring too; a keyboard still needs one.
+        &:focus-visible {
+            outline: $focus-ring-w solid $mem-focus;
+            outline-offset: 0.3rem;
+        }
+    }
 
     // The text token travels with the fill (#422) and reaches the link by
     // INHERITANCE — the global anchor rule is `color: inherit`, and the sticker
