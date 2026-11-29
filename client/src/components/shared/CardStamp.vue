@@ -48,10 +48,13 @@ withDefaults(
     pointer-events: none;
     transform: rotate(10deg);
 
-    // Static fill, static ink: the stamp is the same on the light and the dark
-    // plate (a theme-aware ink on yellow would turn paper on yellow).
+    // Static fill, static ink for the WORDS: the fill is the same in both
+    // themes (a theme-aware ink on yellow would turn paper on yellow).
+    // The FRAME is not ink: it is the tile's line like every other frame
+    // (`$mem-frame`, grey in dark mode). Ink here drew the one black ring on a
+    // dark tile whose cover, plates and play disc are all grey (2026-11-29).
     color: $mem-ink;
-    border: $mem-ring-w solid $mem-ink;
+    border: $mem-ring-w $mem-frame-style $mem-frame;
     box-shadow: mem-shadow(3px, 3px);
 
     &.tone-yellow {

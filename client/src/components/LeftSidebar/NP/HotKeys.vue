@@ -107,7 +107,8 @@ const settings = useSettings()
             $w: $bar-control,
             $h: $bar-control,
             $pad: 0,
-            $glyph: $bar-glyph-play
+            $glyph: $bar-glyph-play,
+            $veil: glyph
         );
 
         .spinner {

@@ -96,7 +96,10 @@ function handlePlay() {
     $h: auto,
     $radius: $candy-radius-pill,
     $pad: 0,
-    $glyph: 1.75rem
+    // The card decides how big the disc is (`card-play-btn`, bigger on the
+    // desktop), so the glyph follows a property the card can set.
+    $glyph: var(--card-play-glyph, 1.75rem),
+    $veil: glyph
   );
   aspect-ratio: 1;
 

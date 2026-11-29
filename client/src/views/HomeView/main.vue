@@ -399,7 +399,7 @@ watch([maxAbumCards, homeFetchCount], useDebounceFn(() => home.refetchIfWider(),
     // purpose: the two have equal specificity.
     @include largePhones {
         .row-action {
-            @include btn-primary($w: 2.75rem, $h: 2.75rem, $radius: $candy-radius-pill, $pad: 0, $glyph: 1.25rem);
+            @include btn-primary($w: 2.75rem, $h: 2.75rem, $radius: $candy-radius-pill, $pad: 0, $glyph: 1.25rem, $veil: glyph);
         }
 
         .row-action-label {
