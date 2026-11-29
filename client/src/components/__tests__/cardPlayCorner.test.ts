@@ -38,7 +38,7 @@ describe("card play disc on the corner", () => {
   // Desktop (user, 2026-11-29): a bigger disc, INSIDE the picture's
   // bottom-right corner. The overhang stays the phone's.
   it("on the desktop is bigger and sits inside the picture's corner", () => {
-    const desk = mixin.match(/@include desktopPage\s*\{([^]*?)\n    \}/)?.[1] ?? "";
+    const desk = mixin.match(/@include desktopPage\s*\{([^]*?)\n {4}\}/)?.[1] ?? "";
     expect(desk).not.toBe("");
     expect(desk).toMatch(/width:\s*\$card-play-desk;/);
     expect(desk).toMatch(/right:\s*\$card-play-desk-inset;/);

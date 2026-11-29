@@ -44,7 +44,7 @@ describe("card stamp", () => {
   // (2026-11-29).
   it("draws its ring in the tile's frame colour, not static ink", () => {
     const stamp = SOURCES["/src/components/shared/CardStamp.vue"];
-    const border = stamp.match(/\n    border:\s*([^;]+);/)?.[1] ?? "";
+    const border = stamp.match(/\n {4}border:\s*([^;]+);/)?.[1] ?? "";
     expect(border).toMatch(/\$mem-frame\b/);
     expect(border).not.toMatch(/\$mem-ink/);
   });
