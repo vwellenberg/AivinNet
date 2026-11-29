@@ -51,7 +51,7 @@ const emit = defineEmits<{ click: [] }>()
 
         // `all: unset` takes the focus ring too; a keyboard still needs one.
         &:focus-visible {
-            outline: 2px solid currentColor;
+            outline: $focus-ring-w solid $mem-focus;
             outline-offset: 0.3rem;
         }
     }
