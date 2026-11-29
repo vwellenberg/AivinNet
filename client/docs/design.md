@@ -120,6 +120,7 @@ Ein Bauteil für alle (`Global/detail-head.scss`), nur die Aktionen unterscheide
 | Titel | eine Zeile, „…“ | eine Zeile, „…“ |
 | Meta | eine Zeile, „…“ | höchstens zwei Zeilen |
 
+- **Play ist überall 6rem × 44 px** (96 px), auch am Handy, wo die Aktionsleiste nicht streckt.
 - Der Text passt sich der Höhe an, nie umgekehrt. Typ immer in Großbuchstaben, Meta immer
   `$detail-meta-size`. Kein Kopf baut seinen Text selbst.
 
