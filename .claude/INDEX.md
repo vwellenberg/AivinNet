@@ -50,7 +50,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
 - **`client/.claude/rules/styling.md`** (`*.vue`, `*.scss`; **die längste Regel im Repo**, nie ganz lesen, immer per Gliederung suchen):
   - Aussehen kommt aus einer **Rolle** (`btn-*`, `mem-row-plate`, `candy-raised` …), nie Rahmen +
     Fläche + Zeiger von Hand (Zensus `handDrawnPlates`).
-  - **Schraffur heißt „drückbar" und läuft nie durch Text.** Inhaltsliste, in der jede Zeile
+  - **Schraffur heißt „drückbar" und läuft nie durch Text, auch nicht unter ein Icon** (ums
+    Icon bleibt es frei, `btn-primary($veil: glyph)`). Inhaltsliste, in der jede Zeile
     drückbar ist ⇒ `$hatch: false` an **Platte, Hover und Aktiv** (Zensus `rowHover`). Wo sie
     bleibt, unter Text `mem-hatch-clear`.
   - Text auf dem Memphis-Grund braucht eine Platte (`--mem-veil`). `$red` ist Tinte, als
@@ -76,6 +77,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
 ## Doku (nur auf Anforderung lesen)
 
 - **`docs/architecture.md`**: Backend-Bauplan (Schichten, Stores, Datenfluss).
+- **`client/docs/design.md`**: Design-Spec in Kurzform (Farben, Rahmen, Schraffur, Play-Scheibe).
+  Ändert sich eine Regel in der Styling-Regel, ändert sich die Spec im selben PR.
 - **`client/docs/architecture.md`**: Client-Bauplan (Pinia, Router, Player mit zwei `<audio>`).
 - **`client/docs/verification.md`**: UI selbst prüfen, headless (`~/uitest` auf dem Server,
   JWT prägen, Messfallen).

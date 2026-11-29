@@ -575,8 +575,8 @@ $continue-pad: 0.75rem;
     // No pop of its own: the button is printed on the card and arrives with it.
     width: $continue-row;
     padding: 0;
-    // Glyph only: the texture runs over the whole button (`$veil` in btn-primary).
-    --btn-primary-veil: none;
+    // Glyph only: clear around the ▶, texture as a ring (`$veil` in btn-primary).
+    --btn-primary-veil: #{$btn-primary-glyph-veil};
     // No svg size here: the glyph is the role's (`$glyph`, 1.75rem), the same
     // ▶ as the player bar's play button and the header "Play". It was shrunk
     // to 1.1rem at this call site, and the Continue button read as the small

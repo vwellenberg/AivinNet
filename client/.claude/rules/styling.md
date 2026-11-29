@@ -388,8 +388,11 @@ Drei Bedingungen, alle tragend:
      gebaut: 70 % von `closest-side` sind frei. Auf der runden 52-px-Play-Scheibe jeder Kachel
      blieben davon ein, zwei blasse Striche, die Scheibe war in **beiden** Themes glatt und wurde
      als „keine Schraffur im Dark Mode“ gemeldet (auf der hellen Platte fiel es nur weniger auf).
-     Ein Glyph ist kein Text, also läuft die Textur über die ganze Fläche. Erkennungszeichen
-     `$pad: 0`; der Wirt über die Klasse `.btn-primary` setzt `--btn-primary-veil: none`.
+     Die Glyph-Maske (`$btn-primary-glyph-veil`) hält genau den Glyph frei (~54 % des Radius)
+     und zeigt die Textur als Ring außen. ⚠️ **Nicht ganz weglassen:** Der erste Fix nahm die
+     Maske ganz weg, und die Striche liefen unter dem ▶ durch (Nutzer: „ums Icon herum sollte es
+     schon frei sein"). Erkennungszeichen `$pad: 0`; der Wirt über die Klasse `.btn-primary` setzt
+     `--btn-primary-veil: #{$btn-primary-glyph-veil}`.
      Zensus: `primaryGlyphTexture.test.ts`.
    - Bleibt hart: die Glyph-Abdeckung von `btn-action` — ein Icon ist kein Text.
    - Mischfarben für die Maske über `mem-alpha()`, nie `rgba($var, …)`: der Paletten-Zensus
@@ -429,8 +432,12 @@ Drei Bedingungen, alle tragend:
    Wörter und setzen `--label-clear: 9rem` (`form .btn-pill[type="submit"]`); ein längeres Label
    dort hebt den Wert an.
 
-   Icon-Buttons sind davon unberührt: Ein Glyph ist eine Strichzeichnung mit eigenem Kontrast,
-   kein Fließtext — sie tragen die Textur über die ganze Fläche. Zensus: `labelHatch.test.ts`.
+   ⚠️ **Icon-Buttons: Textur auf der Fläche, aber UMS ICON FREI** (Nutzer, 2026-11-29). Sie
+   brauchen keinen Label-Ring, die Striche laufen bis an den Rand — **nie unter dem Glyph**.
+   `btn-action` deckt den Glyph hart ab, `btn-primary` hält ihn mit `$veil: glyph` frei (Maske
+   so groß wie der Glyph, Textur als Ring außen). Hier stand bis dahin „sie tragen die Textur
+   über die ganze Fläche“, und genau so wurde es gebaut: Striche quer durchs ▶ der Play-Scheibe.
+   Zensus: `labelHatch.test.ts`, `primaryGlyphTexture.test.ts`.
 
 **Und wo sie bleibt, läuft sie unter Text nur blass** (Regel 3 oben, seit 2026-10-16; vorher „nie
 durch ein Schriftband"). Trägt eine schraffierte Fläche Text, legt `mem-hatch-clear($buffer)` auf

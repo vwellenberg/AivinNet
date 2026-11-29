@@ -37,8 +37,16 @@ describe("glyph-only primaries keep their texture", () => {
     expect(includes.some(i => i.path.endsWith("PlayBtn.vue"))).toBe(true);
   });
 
-  it("drops the mask when asked for a glyph", () => {
-    expect(primary).toMatch(/@if \$veil == glyph\s*\{\s*--btn-primary-veil:\s*none;/);
+  it("keeps the glyph clear and rings it with texture", () => {
+    expect(primary).toMatch(/@if \$veil == glyph\s*\{\s*--btn-primary-veil:\s*#\{\$btn-primary-glyph-veil\};/);
+    // Clear around the glyph, but a ring of texture left outside it: the clear
+    // zone ends before the rim (user: "around the icon it should stay free").
+    const veil = buttons.match(/\$btn-primary-glyph-veil:\s*radial-gradient\(closest-side, \$mem-hatch-veil-rest (\d+)%, #000 (\d+)%\);/);
+    expect(veil).not.toBeNull();
+    const [clear, full] = [Number(veil?.[1]), Number(veil?.[2])];
+    expect(clear).toBeGreaterThanOrEqual(54); // the glyph's half-width
+    expect(full).toBeLessThan(100);
+    expect(clear).toBeLessThan(full);
   });
 
   it("every primary without padding (a glyph only) passes $veil: glyph", () => {
@@ -51,6 +59,6 @@ describe("glyph-only primaries keep their texture", () => {
 
   it("the Continue card's ▶ (the `.btn-primary` class) drops the mask itself", () => {
     const card = styleBlock(readFileSync("src/components/HomeView/ContinueCard.vue", "utf8"));
-    expect(card).toMatch(/\.resume\s*\{[^}]*--btn-primary-veil:\s*none/);
+    expect(card).toMatch(/\.resume\s*\{[^}]*--btn-primary-veil:\s*#\{\$btn-primary-glyph-veil\}/);
   });
 });
