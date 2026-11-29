@@ -45,6 +45,10 @@ $detail-heads: ".a-header, .artist-page-header, .p-header";
     // side at every width, so the head visibly ended short of the list under
     // it on all three pages. Only the gap below stays.
     margin: 0 0 1rem;
+    // ONE height for every head (`$detail-head-h`): the text side fits into
+    // it, it does not set it. When the text set it, each head came out at its
+    // own height (191 / 210 / 215px) and stretched its square cell with it.
+    height: $detail-head-h;
     // The fill is a look token: Memphis reads its text against the panel, a
     // cover-tinted look lets the page's own tint stand as the head (#200).
     @include candy-box(var(--look-detail-head-fill, #{$mem-panel}), $candy-radius);
@@ -78,7 +82,9 @@ $detail-heads: ".a-header, .artist-page-header, .p-header";
 // right instead of stretching the plate. That is the trade — a letterboxed
 // cover in a steady plate beats a full-bleed one in a plate that jumps.
 .dh-art {
-    width: 11rem;
+    // The plate's INNER height: its frame takes $candy-border-w top and bottom,
+    // and a cell as wide as the whole plate measured 192x186.
+    width: calc(#{$detail-head-h} - 2 * #{$candy-border-w});
     aspect-ratio: 1;
     flex-shrink: 0;
     align-self: stretch;
@@ -165,7 +171,9 @@ $detail-heads: ".a-header, .artist-page-header, .p-header";
     // right instead of top to bottom.
     justify-content: space-between;
     gap: 1rem;
-    min-height: 11rem;
+    // The plate's height, not the text's (`$detail-head-h`).
+    min-height: 0;
+    overflow: hidden;
 
     // One source for the fill: the veil under the text reads it too. A look
     // that lets the page tint stand as the head (Boring) keeps it transparent.
@@ -215,10 +223,17 @@ $detail-heads: ".a-header, .artist-page-header, .p-header";
         margin: 0.25rem 0;
     }
 
+    // One line, like the title: the head has one height, and a meta line that
+    // wrapped pushed the action row out of it.
     .dh-meta {
         font-size: $detail-meta-size;
         font-weight: $detail-meta-weight;
+        line-height: 1.25;
         color: var(--look-detail-muted, currentColor);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
     }
 }
 
@@ -234,11 +249,14 @@ $detail-heads: ".a-header, .artist-page-header, .p-header";
     min-width: 0;
 }
 
-// A wrapper that only exists for the veil keeps the column's rhythm.
+// The text block of EVERY head: type, title, meta, one rhythm. It used to be
+// built per head — the album split it into a top and a bottom pushed apart by
+// `space-between`, the playlist inherited the body's 1rem gap, the artist had
+// $smaller — so the same three lines stood at three different heights.
 .dh-stack {
     display: flex;
     flex-direction: column;
-    gap: inherit;
+    gap: $smaller;
 }
 
 // ---------------------------------------------------------------------------
@@ -266,6 +284,9 @@ $detail-heads: ".a-header, .artist-page-header, .p-header";
         margin: 0 0 $small;
         display: grid;
         grid-template-columns: auto minmax(0, 1fr);
+        // The art row is the cell's square; the strip row takes what it needs.
+        height: auto;
+        grid-template-rows: $detail-head-h-phone auto;
         // The body's pastel and its dots (`.dh-body::before`, absolutely
         // positioned) now cover the plate: text and strip are one surface.
         position: relative;
@@ -305,6 +326,18 @@ $detail-heads: ".a-header, .artist-page-header, .p-header";
             // `.dh-text`'s `max-width: 100%` is the whole grid area; the
             // margins have to come off it, or a long one-word title overflows.
             max-width: calc(100% - 2 * #{$medium});
+            // Inside the square row, never taller than it.
+            max-height: calc(#{$detail-head-h-phone} - 2 * #{$small});
+            overflow: hidden;
+        }
+
+        // The phone's text column is narrow: the meta line may take two
+        // lines there, and no more (the row is the cell's square).
+        .dh-meta {
+            white-space: normal;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
         }
 
         > .dh-body > .header-actions {
@@ -314,10 +347,10 @@ $detail-heads: ".a-header, .artist-page-header, .p-header";
             padding: $small $medium $medium;
             border-top: $candy-border;
 
-            // The primary action takes the room the strip gives it.
-            .playbtnrect {
-                flex: 1;
-            }
+            // No `flex: 1` on Play: it took whatever the strip had left, so
+            // it was 194px on the artist (two actions beside it) and 142px on
+            // album and playlist (three). Play is 6rem on every head and every
+            // width (PlayBtnRect.vue), user 2026-11-29: "kleiner passt doch".
         }
     }
 
@@ -331,12 +364,11 @@ $detail-heads: ".a-header, .artist-page-header, .p-header";
     }
 
     .dh-art {
-        width: 7.5rem;
+        width: $detail-head-h-phone;
     }
 
     .dh-body {
         padding: $medium;
-        min-height: 7.5rem;
         gap: $medium;
 
         .dh-title {
@@ -348,6 +380,10 @@ $detail-heads: ".a-header, .artist-page-header, .p-header";
 // A landscape phone is wide AND short: the whole content area is ~133px tall
 // there, so the head has to become a row rather than a block.
 @include shortViewport {
+    #{$detail-heads} {
+        height: auto;
+    }
+
     .dh-art {
         width: 5.5rem;
     }
