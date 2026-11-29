@@ -29,9 +29,7 @@
              page: the list grows in place from `collapsed` to every fetched
              track. SEE ALL (the head) still opens the whole catalogue. -->
         <div v-if="canExpand" class="tt-more">
-            <button type="button" :aria-expanded="expanded" @click="expanded = !expanded">
-                {{ expanded ? 'See less' : 'See more' }}
-            </button>
+            <SeeAll :text="expanded ? 'SEE LESS' : 'SEE MORE'" :expanded="expanded" @click="expanded = !expanded" />
         </div>
         <div v-if="!tracks.length" class="error">No tracks</div>
     </div>
@@ -108,19 +106,11 @@ watch(
         --label-hatch: var(--mem-hatch-accent);
     }
 
-    // A word button under the list, so the pill role (like "Load More" in the
-    // search folders, #424). Left-aligned with the rows, where the list ends.
+    // SEE MORE / SEE LESS is the SEE ALL sticker (one look for the list's
+    // controls, user 2026-11-29), left-aligned where the list ends.
     .tt-more {
         display: flex;
         margin-top: $small;
-
-        button {
-            @include btn-pill($fill: $candy-pink-soft);
-            // The soft fill is theme-aware, so the label is too (#424).
-            color: $candy-text;
-            font-size: 0.8rem;
-            font-weight: 700;
-        }
     }
 
     .error {

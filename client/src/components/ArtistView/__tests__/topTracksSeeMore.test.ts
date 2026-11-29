@@ -38,19 +38,21 @@ describe('TopTracks SEE MORE / SEE LESS', () => {
     it('shows five, then ten, then five again', async () => {
         const w = mountList(tracks(10), ARTIST_TRACKS_COLLAPSED)
         expect(w.findAll('.song-stub')).toHaveLength(5)
+        // The same sticker as SEE ALL, not a look of its own.
+        expect(w.find('.tt-more .see-all').exists()).toBe(true)
         const btn = w.get('.tt-more button')
-        expect(btn.text()).toBe('See more')
+        expect(btn.text()).toBe('SEE MORE')
         expect(btn.attributes('aria-expanded')).toBe('false')
 
         await btn.trigger('click')
         expect(w.findAll('.song-stub')).toHaveLength(10)
-        expect(w.get('.tt-more button').text()).toBe('See less')
+        expect(w.get('.tt-more button').text()).toBe('SEE LESS')
         expect(w.get('.tt-more button').attributes('aria-expanded')).toBe('true')
 
         await w.get('.tt-more button').trigger('click')
         expect(w.findAll('.song-stub')).toHaveLength(5)
         // SEE ALL stays in the head.
-        expect(w.find('.see-all').exists()).toBe(true)
+        expect(w.find('.tt-head .see-all').exists()).toBe(true)
     })
 
     it('has no toggle when there is nothing more to show', () => {
@@ -71,6 +73,6 @@ describe('TopTracks SEE MORE / SEE LESS', () => {
         await w.setProps({ tracks: tracks(8) })
         await nextTick()
         expect(w.findAll('.song-stub')).toHaveLength(5)
-        expect(w.get('.tt-more button').text()).toBe('See more')
+        expect(w.get('.tt-more button').text()).toBe('SEE MORE')
     })
 })
