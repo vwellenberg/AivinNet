@@ -1,51 +1,98 @@
 # Design-Spec (Client)
 
-**Was gilt**, kurz und als Soll formuliert. Die Begründungen, Messungen und Fallen dazu stehen in
+**Was gilt**, kurz und als Soll formuliert. Begründungen, Messungen und Fallen stehen in
 [`.claude/rules/styling.md`](../.claude/rules/styling.md) — dort nur per Gliederung suchen
 (`grep -n '^## ' client/.claude/rules/styling.md`). Ändert sich eine Regel, ändert sie sich
 **hier und dort im selben PR**.
+
+## Achsen: Look · Modus · Farbschema
+
+- **Look** (Formsprache): **Memphis** (Standard) und **Stream**, in der Oberfläche „Boring“.
+- **Modus:** hell, dunkel, Auto. Look und Modus sind zwei Einstellungen, keine Liste.
+  Stream ist nur dunkel und überschreibt den gespeicherten Modus nicht.
+- **Farbschema:** Memphis · Lagune · Terrakotta · Eierschale, pro Gerät gespeichert. Ein Schema
+  ist nur ein Satz Property-Werte (`palettes` in `brand-colors.json`).
+- **Form und Farbe sind Laufzeit-Tokens:** Farben `--mem-*`, Form `--shape-*` (Schatten, Press,
+  Radien, Sprinkle, Doodles). Im Code immer über die Sass-Namen (`$mem-teal`, `mem-shadow()` …),
+  nie Literale.
 
 ## Farben: was sie bedeuten
 
 | Farbe | Bedeutung | Token |
 |---|---|---|
 | Teal | Wiedergabe / „mach das“ (Play, Seek-Füllung) | `$mem-teal` |
-| Gelb | aktiv / läuft gerade (laufende Zeile, Shuffle an) | `$mem-yellow` |
-| Blush | ausgewählt, weiche Füllungen | `$mem-blush` |
+| Gelb | aktiv / läuft gerade (laufende Zeile, Shuffle an, Phone-Bar-Badge) | `$mem-yellow` |
+| Blush | Etikett (LIBRARY-Sticker), weiche Füllungen | `$mem-blush` |
 | Coral | zweiter Akzent | `$mem-coral` |
 | Ink | Schrift und Glyph **auf** Akzentflächen | `$mem-ink` |
+| Kontrastfläche | **Hover** (Ink im hellen, Papier im dunklen Theme) | `--mem-hover` + `--mem-hover-text` |
 
 - Akzentflächen sind in beiden Themes **dieselbe** Farbe ⇒ Schrift und Glyph darauf bleiben Ink.
-- `$red` ist Tinte, keine Textfarbe (im Dark Mode unsichtbar).
-- Dunkelmodus: Grund dunkel reicht nicht, die Tönungen gehen mit runter.
+- Auf der gelben laufenden Zeile kein Teal oder Coral als Marke (1,24:1 bzw. 1,98:1), sondern Ink.
+- `$red` ist Tinte, keine Textfarbe (im Dark Mode unsichtbar). Alarm-Text: `$candy-text` + Gewicht.
+- **Dunkelmodus:** Grund dunkel reicht nicht, auch Tönungen, Stat-Kacheln und Doodles gehen runter.
+- **Text auf dem Grund braucht eine Platte** (`--mem-veil`); Überschriften sind **Sticker**
+  (`mem-sticker`), keine bloße Textfarbe.
 
-## Rahmen und Schatten
+## Rahmen, Radien, Schatten
 
 - **Jeder Rahmen ist eine Linie:** `$candy-border` bzw. `$mem-frame` — im Dark Mode **grau**.
 - ⚠️ **Statische Füllung heißt nicht statischer Rahmen.** Ein Sticker auf Teal/Gelb (z. B. der
   Kachel-Stempel „1 to go“) hat Ink-**Schrift**, aber einen `$mem-frame`-**Rahmen**.
-- Harte Offset-Schatten über `mem-shadow()` / `candy-shadow()`, nie von Hand.
+- Radien: `$candy-radius` (Karten, Panels, Dialoge) · `$candy-radius-sm` (Buttons, Inputs,
+  Thumbnails) · `$candy-radius-pill` (Pillen, runde Scheiben).
+- **Ein Schatten:** hart, ohne Blur, nach rechts unten, Farbe `--mem-shadow` — über
+  `candy-shadow()` / `mem-shadow()` / `candy-raised()`. Ruhe 3 px, Hover 4 px.
+- Kacheln pressen nicht (`$press: false`), sonst hüpft die Karte beim Klick auf ihren Play-Button.
+- Den Schatten trägt die **Rolle**, nicht die Button-Basis. Ein Vorfahr mit `overflow`, der bündig
+  am Inhalt endet, schneidet ihn spurlos ab.
 
 ## Schraffur („Streusel“)
 
-- **Schraffur heißt „das kann man drücken“.** Nur auf Bedienelementen, nie auf reinen
-  Beschriftungen (Sticker-Überschriften bleiben glatt).
-- **Nie durch Text.** Unter einem Label ist die Fläche frei (Schleier/Maske, weich ausgeblendet).
+- **Schraffur heißt „das kann man drücken“** — ein Bedienpunkt zwischen Nicht-Bedienpunkten.
+  Reine Beschriftungen (Sticker-Überschriften) bleiben glatt; ein **klickbarer** Sticker bekommt
+  Schraffur und Hover.
+- **Nie durch Text.** Unter einem Label ist die Fläche frei (Schleier/Maske, weich ausgeblendet):
+  breite Elemente `mem-hatch-clear` auf dem Label, kleine Wort-Buttons `mem-label-hatch` (Ring).
 - **Nie unter einem Icon.** Ein Icon-Button trägt die Textur auf der Fläche, **ums Icon bleibt
   es frei**: `btn-action` deckt den Glyph ab, `btn-primary` mit `$veil: glyph` (Maske so groß wie
   der Glyph, Textur als Ring außen).
 - Inhaltslisten, in denen jede Zeile drückbar ist: **keine** Schraffur (`$hatch: false` an
-  Platte, Hover und Aktiv).
+  Platte, Hover **und** Aktiv).
 - Strichfarbe folgt der Fläche: `$on: surface` (theme-abhängig) vs. `$on: accent` (immer Ink).
+  `$mem-soft` ist **kein** Akzent.
+- Beim Hover **rutscht** die Textur (`$mem-hatch-stir`), statt nur zu tauschen.
+- Das Muster sind die Streusel. Ausnahme: Browse-Kisten auf Home tragen Bacterio.
+- Lesetafeln mit großer Zahl (Stat-Kacheln) tragen ein **Motiv** in der Ecke, keine Textur.
 
 ## Bedienelemente
 
-- Aussehen kommt aus einer **Rolle** (`btn-primary`, `btn-action`, `btn-quiet`, `btn-pill`,
-  `mem-row-plate` …), nie Rahmen + Fläche + Zeiger von Hand.
+- Aussehen kommt aus einer **Rolle** — `btn-primary`, `btn-action`, `btn-quiet`, `btn-pill`,
+  `btn-toggle-on`, für Zeilen `mem-row-plate` — nie Rahmen + Fläche + Zeiger von Hand. Eine Rolle
+  bringt Schatten, Press, Schraffur, Hover und 44-px-Ziel mit.
+- `btn-primary` ist **die** Hauptaktion (Teal), eine pro Bildschirmbereich.
 - Glyph-Größe kommt aus der Rolle (`$glyph`), nie aus einer `svg { width }`-Regel am Aufrufer.
-- Icons über `color`, nie `fill`.
-- Touch-Ziele mindestens **44 px**.
-- Hover nur auf Zeigergeräten (`:hover` latcht auf Touch).
+- **Icons:** 24×24-Satz in `currentColor`, offene Formen als 2,4-px-Striche. Einfärben über
+  `color`, nie `fill`. `opacity` auf einem Glyph ist ein Zustand (z. B. Shuffle aus), keine Deko.
+- **Hover nur auf Zeigergeräten** (`@media (hover: hover)`, an der Quelle); `:hover` latcht auf
+  Touch und versteckt nie etwas. Farbwechsel beim Hover ist ein **Schnitt**, kein Fade.
+- **Klick-Feedback:** Zeilen bekommen die `v-wave`-Welle, Buttons das Press-Feedback ihrer Rolle.
+- Detail-Header-Aktionen in fester Reihenfolge: Play · Favorit · Pin · Zweitaktion · Overflow.
+- Kontextmenüs über `v-context-menu` (iOS kennt kein `contextmenu`).
+
+## Maße
+
+| Token | Wert | gilt für |
+|---|---|---|
+| `$bar-control` | 2.75rem · 44 px | Chrome: Top-Bar, Player-Bar, Header-Aktionen; Touch-Minimum |
+| `$control-compact` | 2rem · 32 px | Bedienelemente in einer Inhaltszeile (Track-Zeile, Queue) |
+| `$control-dense` | 1.75rem · 28 px | die Sidebar |
+| `$phone-list-row` | 3.5rem · 56 px | jede Listen-/Menüzeile am Handy (≤ 660 px), Material 3 |
+
+- Handy-Liste: Icon 24 px, Rand bis Icon 16 px, Icon bis Text 16 px, Label 16 px.
+- `$smaller` · `$small` · `$medium` · `$large` (0,25 / 0,5 / 0,75 / 1,5 rem) sind **Abstände**,
+  keine Schriftgrößen.
+- Abstand nie als Inhalt (`<br>`, `&nbsp;`).
 
 ## Play-Scheibe auf Kacheln
 
@@ -58,13 +105,26 @@
 | Textur | Ring außen, ums ▶ frei | Ring außen, ums ▶ frei |
 
 Runde Porträts (Artist): Scheibe auf dem Rand bei 45°. Quelle: `card-play-btn` in
-`_mixins.scss`.
+`_mixins.scss`. Die Kachelgröße stellt der Nutzer ein (Settings → Layout → Tile size, 128–288 px,
+Standard 192).
 
 ## Layout
 
-- App-Höhe nie aus `vh`/`dvh`.
-- Jeder Scroller reserviert die Player-Bar (`scroll-padding` aus demselben Token).
-- Daueranimationen müssen aufhören können; `prefers-reduced-motion` beachten.
+- **Breakpoints lesen die Breite** (`allPhones` ≤ 900 px, `desktopPage` darüber); einzige
+  Ausnahme `shortViewport` (quer gehaltenes Telefon, Höhe ≤ 500 px).
+- Der Desktop hat **eine** Startlinie (`$page-start`), das Handy `$phone-page-start`.
+- App-Höhe nie aus `vh`/`dvh`/`svh`/`lvh`.
+- Der Inhalt läuft hinter der Player-Bar: jeder Scroller reserviert sie (`player-bar-reserve`,
+  inkl. `scroll-padding`).
+- Ein Seitenraster neben der Sidebar fragt den **Container** (`@container`), nicht das Fenster.
+- Ein sticky Kopf über einer Liste ist eine **Platte** mit Rahmen auf allen vier Seiten.
+- Ein Dialog mit Tabs hat **eine** Höhe (Token, vom Fenster gedeckelt); der Inhalt scrollt.
+
+## Bewegung
+
+- Der Grund steht still, nur der Inhalt wandert beim Seitenwechsel.
+- Daueranimationen müssen aufhören können (das Lauflicht pausiert ohne Wiedergabe).
+- `prefers-reduced-motion` beachten.
 
 ## Abnahme
 
