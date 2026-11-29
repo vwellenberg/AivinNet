@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { crateFan } from '../crateFan'
+import { cornerDrop, crateFan } from '../crateFan'
 
 // Desktop card: 12rem tall. Cover size = round(200 x 0.62) = 124.
 const H = 200
@@ -55,7 +55,8 @@ describe('crateFan', () => {
 
     it('the middle sleeve is lifted the most, the outer ones lowest', () => {
         for (const n of [3, 5, 7]) {
-            const { slots } = crateFan(n, 900, H)
+            // The arch alone: round pictures carry no corner lift on top of it.
+            const { slots } = crateFan(n, 900, H, true)
             const mid = Math.floor(n / 2)
             const lifts = slots.map(s => s.lift)
             expect(lifts[mid]).toBe(Math.max(...lifts))
@@ -70,6 +71,31 @@ describe('crateFan', () => {
         expect(slots).toHaveLength(2)
         expect(slots[1].left).toBeCloseTo(x1(w), 6)
         expect(slots[1].left - slots[0].left).toBeCloseTo(0.9 * SIZE, 6)
+    })
+
+    // Every sleeve stands whole on the board (user, 2026-11-29): no tilted
+    // corner below lift 0, and the highest point stays inside the card above
+    // the board (2.5rem of 12rem on desktop, 1.8rem of 9rem on phones).
+    it('keeps every sleeve whole: nothing below the board, nothing past the top', () => {
+        for (const [height, board] of [[192, 40], [144, 28.8]]) {
+            for (const round of [false, true]) {
+                const { size, slots } = crateFan(9, 900, height, round)
+                for (const s of slots) {
+                    const r = (Math.abs(s.rotate) * Math.PI) / 180
+                    const reach = round ? size : size * (Math.cos(r) + Math.sin(r))
+                    const centre = s.lift + size / 2
+                    expect(centre - reach / 2).toBeGreaterThanOrEqual(-1e-6)
+                    expect(board + centre + reach / 2).toBeLessThanOrEqual(height)
+                }
+            }
+        }
+    })
+
+    it('a round picture gets no corner lift', () => {
+        const square = crateFan(5, 900, H).slots
+        const round = crateFan(5, 900, H, true).slots
+        expect(round[0].lift).toBeCloseTo(0, 6)
+        expect(square[0].lift - round[0].lift).toBeCloseTo(cornerDrop(SIZE, 14), 6)
     })
 
     it('a width of 0 renders every picture (not measured yet)', () => {

@@ -133,7 +133,7 @@ const crates = computed(() => [
     ...data.artist,
     countLabel: countLabel(data.artist.total, "artist"),
     tag: tagFor(data.artist.order),
-    fan: crateFan(data.artist.images.length, cardWidth.value, cardHeight.value),
+    fan: crateFan(data.artist.images.length, cardWidth.value, cardHeight.value, true),
   },
 ]);
 
@@ -294,8 +294,8 @@ onMounted(() => {
     min-width: 0;
     font-weight: 500;
     padding: 1.25rem 1rem;
-    // The board's height; the phone block changes it, and the fan's bottom
-    // follows it (40 % of it stands behind the board).
+    // The board's height; the phone block changes it, and the fan stands on
+    // it (utils/crateFan.ts keeps every sleeve whole above it).
     --board-h: 2.5rem;
     // A pressable card carries the hatch (#378). The name sticker reads the
     // same `--row-fill` as the card itself, so a fill swap carries over.
@@ -366,14 +366,17 @@ onMounted(() => {
     }
 
     // The fan of record sleeves: each one is positioned and tilted inline
-    // (utils/crateFan.ts), spanning the whole card. The container's bottom sits
-    // at 40 % of the board's height, so the lower part of every sleeve stands
-    // behind the board. Later sleeves paint above earlier ones (DOM order).
+    // (utils/crateFan.ts), spanning the whole card. The container's bottom is
+    // the board's top edge, and every sleeve stands on it WHOLE, tilt included:
+    // a square cover is seen square, a portrait round (user, 2026-11-29). It
+    // used to sit at 40 % of the board, so the lower part of every sleeve stood
+    // behind it and the album covers read as cut-off portraits.
+    // Later sleeves paint above earlier ones (DOM order).
     .covers {
       position: absolute;
       left: 0;
       right: 0;
-      bottom: calc(var(--board-h) * 0.4);
+      bottom: var(--board-h);
       pointer-events: none;
 
       // Until the card is measured every sleeve sits at x=0: hidden, not piled
@@ -398,8 +401,8 @@ onMounted(() => {
       }
     }
 
-    // The board: the crate's front edge, full width, across the bottom. It
-    // paints over the sleeves' lower part. Its fill is a darker shade of the
+    // The board: the crate's front edge, full width, across the bottom. The
+    // sleeves stand on it. Its fill is a darker shade of the
     // card's own fill, read through `--row-fill`, so the hover swap carries over.
     .board {
       position: absolute;
