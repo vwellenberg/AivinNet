@@ -78,7 +78,7 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
 
 - **`docs/architecture.md`**: Backend-Bauplan (Schichten, Stores, Datenfluss).
 - **`client/docs/design.md`**: Design-Spec in Kurzform (Farben, Rahmen, Schraffur, Play-Scheibe).
-  Ändert sich eine Regel in `styling.md`, ändert sich die Spec im selben PR.
+  Ändert sich eine Regel in der Styling-Regel, ändert sich die Spec im selben PR.
 - **`client/docs/architecture.md`**: Client-Bauplan (Pinia, Router, Player mit zwei `<audio>`).
 - **`client/docs/verification.md`**: UI selbst prüfen, headless (`~/uitest` auf dem Server,
   JWT prägen, Messfallen).
