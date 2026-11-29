@@ -14,8 +14,9 @@
       <div class="dh-text dh-stack">
         <div class="type dh-type">Smart playlist</div>
         <div class="title dh-title ellip" :title="info.name">{{ info.name }}</div>
-        <div class="dh-meta">{{ countText }}</div>
-        <p class="smart-rules">{{ rulesText }}</p>
+        <!-- One meta line like every head (the head has one height): the
+             count, then the rules as a sentence; the whole line is the tooltip. -->
+        <div class="dh-meta" :title="`${countText} • ${rulesText}`">{{ countText }} • {{ rulesText }}</div>
       </div>
 
       <div class="btns header-actions">
@@ -79,12 +80,6 @@ function showMenu(e: MouseEvent) {
 
 <style lang="scss">
 .smart-header {
-  .smart-rules {
-    margin: 0.25rem 0 0;
-    font-size: 0.9rem;
-    line-height: 1.35;
-    overflow-wrap: anywhere;
-  }
 
   .header-actions {
     margin-top: 0;

@@ -108,6 +108,21 @@ Runde Porträts (Artist): Scheibe auf dem Rand bei 45°. Quelle: `card-play-btn`
 `_mixins.scss`. Die Kachelgröße stellt der Nutzer ein (Settings → Layout → Tile size, 128–288 px,
 Standard 192).
 
+## Detail-Köpfe (Album, Artist, Playlist, Smart Playlist)
+
+Ein Bauteil für alle (`Global/detail-head.scss`), nur die Aktionen unterscheiden sich.
+
+| | Desktop | Handy |
+|---|---|---|
+| Höhe | `$detail-head-h` 12rem (192 px), fest | Bildzeile `$detail-head-h-phone` 7.5rem, darunter die Aktionsleiste |
+| Bild | quadratisch, so groß wie die Innenhöhe (186 px) | 120 × 120 px |
+| Text | `.dh-stack`: TYP · Titel · Meta | dasselbe |
+| Titel | eine Zeile, „…“ | eine Zeile, „…“ |
+| Meta | eine Zeile, „…“ | höchstens zwei Zeilen |
+
+- Der Text passt sich der Höhe an, nie umgekehrt. Typ immer in Großbuchstaben, Meta immer
+  `$detail-meta-size`. Kein Kopf baut seinen Text selbst.
+
 ## Bilder sind immer ganz
 
 - Ein Cover ist **quadratisch**, ein Artist-Porträt **rund** — überall gleich groß, aus einer

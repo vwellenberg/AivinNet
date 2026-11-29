@@ -77,6 +77,16 @@ $detail-title-weight: 700;
 $detail-meta-size: 14px;
 $detail-meta-weight: 700;
 
+// The detail heads' ONE height (album, artist, playlist, smart playlist): the
+// plate is exactly this tall and the media cell exactly this wide, so the
+// artwork is square on every page and the three heads line up (user,
+// 2026-11-29: the heads measured 191 / 210 / 215px, the art 176 wide but up to
+// 209 tall). The text side fits inside it: type, one title line, one meta line,
+// the action row (measured 184px of 192). Phones: the art cell and the text beside it share
+// `$detail-head-h-phone`; the action strip under them is the same everywhere.
+$detail-head-h: 12rem;
+$detail-head-h-phone: 7.5rem;
+
 $banner-height: 18rem;
 $song-item-height: 4.5rem;
 

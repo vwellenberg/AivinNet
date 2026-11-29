@@ -1,8 +1,8 @@
 <template>
     <div class="artist-info dh-body">
-        <section class="text dh-text">
+        <section class="text dh-text dh-stack">
             <div class="card-title dh-type">Artist</div>
-            <div class="artist-name dh-title" :class="`${useCircularImage ? 'ellip' : 'ellip2'}`" :title="artist.name">
+            <div class="artist-name dh-title ellip" :title="artist.name">
                 {{ artist.name }}
             </div>
             <div class="stats dh-meta">
@@ -33,18 +33,6 @@ defineProps<{
 </script>
 
 <style lang="scss">
-// Type, title and meta sizes come from `.dh-type` / `.dh-title` / `.dh-meta`
-// in the shared anatomy (Global/detail-head.scss). The 3.5rem name was the
-// fourth title size among four detail headers; it reads the shared token now.
-.artist-info {
-    .text {
-        display: flex;
-        flex-direction: column;
-        gap: $smaller;
-    }
-
-    .artist-name {
-        word-wrap: break-word;
-    }
-}
+// The text block's rhythm and the one-line title are the shared anatomy's
+// (`.dh-stack`, `.dh-title.ellip` — Global/detail-head.scss).
 </style>

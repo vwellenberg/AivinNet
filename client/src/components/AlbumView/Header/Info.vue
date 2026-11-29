@@ -1,24 +1,17 @@
 <template>
-  <!-- Two children, like every detail head: the text, then the action row.
-       The row is a direct child so the phone layout can move it into a strip
-       under the whole plate (Global/detail-head.scss); `album-lead` keeps the
-       title at the top and the meta line at the foot of the text column. -->
+  <!-- Two children, like every detail head: the text, then the action row
+       (Global/detail-head.scss). The text is the one block every head uses —
+       type, title, meta — so the album stands at the same height as the artist
+       and the playlist. It was split into a top and a bottom pushed apart by
+       `space-between`, which made it the tallest head (210px against 191). -->
   <div class="album-info dh-body">
-    <div class="album-lead">
-      <div class="top dh-text">
-        <!-- <AlbumType :album="album" /> -->
-        <div class="albumtype dh-type">{{ album.type }}</div>
-        <!-- One line, ellipsed. Balancing the title over two lines made sense
-             while the head was 18rem of free space; inside the plate every extra
-             line pushes the whole head taller and stretches the media cell into a
-             portrait crop with it. -->
-        <div id="albumheadertitle" class="title dh-title ellip" :title="album.title">{{ album.title }}</div>
-      </div>
-      <div class="bottom">
+    <div class="dh-text dh-stack">
+      <div class="albumtype dh-type">{{ album.type }}</div>
+      <!-- One line, ellipsed: the head has one height. -->
+      <div id="albumheadertitle" class="title dh-title ellip" :title="album.title">{{ album.title }}</div>
+      <div class="album-meta">
         <Versions :versions="album.versions" />
-        <div class="dh-text">
-          <Stats :album="album" />
-        </div>
+        <Stats :album="album" />
       </div>
     </div>
     <Buttons />
@@ -37,7 +30,6 @@ import updatePageTitle from "@/utils/updatePageTitle";
 import Stats from "./Stats.vue";
 import Buttons from "./Buttons.vue";
 import Versions from "./Versions.vue";
-import AlbumType from "./AlbumType.vue";
 
 const store = useAlbumStore();
 
@@ -57,84 +49,27 @@ onBeforeRouteUpdate(() => {
 </script>
 
 <style lang="scss">
-// Type, title and meta sizes come from `.dh-type` / `.dh-title` in the shared
-// anatomy (Global/detail-head.scss). The ground halos that used to sit on the
-// type and the meta line are gone with them: they existed because the text
-// stood free on the doodle ground, and it now stands on a panel.
 .album-info {
-  // The body's gap used to open only between title and meta line; the action
-  // row sat in `.bottom`, right under the meta line. With the row a child of
-  // the body, that gap would open above it too (measured +16px of head on a
-  // desktop). So the body has none, and the lead carries the old one.
-  &.dh-body {
-    gap: 0;
+  .title {
+    width: fit-content;
+    cursor: text;
   }
 
-  .album-lead {
-    flex: 1;
+  // Edition flags ("Deluxe") and the meta line share ONE row, so an album
+  // with versions is not a line taller than one without.
+  .album-meta {
     display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 1rem;
-
-    // Phones: the lead stands beside the square cover (AlbumView/main.vue);
-    // every pixel it grows is pastel under the cover. So it is tighter than
-    // the other heads' text: less gap, less margin above and below (the
-    // phone strip in Global/detail-head.scss reads the custom property).
-    @include largePhones {
-      gap: $smallest;
-      --dh-strip-text-block: #{$small};
-    }
-
-    @include shortViewport {
-      gap: $small;
-    }
-  }
-
-  .top {
-    .albumtype {
-      text-transform: capitalize;
-    }
-
-    .title {
-      width: fit-content;
-      cursor: text;
-    }
-
-    .artist {
-      font-size: 1.15rem;
-    }
-  }
-
-  .bottom {
-    margin-top: $smaller;
-
-    .stats2 {
-      text-align: center;
-      margin: 0;
-    }
-
-    // Phones: "Album by …" and the year/tracks/length line wrap to two lines
-    // each. Set flush left like the title above them (centred, the second
-    // line drifted under the first), and a little denser.
-    @include largePhones {
-      margin-top: 0;
-      line-height: 1.25;
-
-      .stats2 {
-        text-align: left;
-      }
-    }
+    align-items: center;
+    gap: $small;
+    min-width: 0;
 
     .versions {
-      margin-bottom: $medium;
-      margin-left: -$smaller;
+      display: flex;
+      flex-shrink: 0;
+    }
 
-      // &:first-child {}
-      // .master-flag {
-      //   background-color: transparent !important;
-      //   border: solid 1px !important;
-      // }
+    .versions:empty {
+      display: none;
     }
   }
 }
