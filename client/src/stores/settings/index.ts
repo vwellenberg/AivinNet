@@ -26,7 +26,6 @@ import { REPLAYGAIN_MODES, type ReplayGainMode } from '@/utils/replayGain'
 export default defineStore('settings', {
     state: () => ({
         version: '',
-        artist_top_tracks_count: 5,
         // repeat_all: true,
         // repeat_one: false,
         repeat: <'all' | 'one' | 'none'>'all',

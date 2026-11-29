@@ -6,9 +6,16 @@ import { paths } from '@/config'
 import { Album, Artist, Genre, StatItem, Track } from '@/interfaces'
 import { Routes, router } from '@/router'
 import { fetchCardCount } from '@/stores/content-width'
-import useSettingsStore from '@/stores/settings'
 import setColorsToStore from '@/utils/colortools/setColorsToStore'
 import { darkenHex } from '@/utils/colortools'
+
+/**
+ * The artist page lists its top tracks short and grows them in place
+ * (SEE MORE / SEE LESS): COLLAPSED rows first, EXPANDED after the click.
+ * Both come in the one page request, so the click needs no round trip.
+ */
+export const ARTIST_TRACKS_COLLAPSED = 5
+export const ARTIST_TRACKS_EXPANDED = 10
 
 export default defineStore('artistPage', {
     state: () => ({
@@ -34,10 +41,9 @@ export default defineStore('artistPage', {
     }),
     actions: {
         async getData(hash: string) {
-            const settings = useSettingsStore()
             const { artist, tracks, stats, albums } = await getArtistData(
                 hash,
-                settings.artist_top_tracks_count,
+                ARTIST_TRACKS_EXPANDED,
                 fetchCardCount.value
             )
 

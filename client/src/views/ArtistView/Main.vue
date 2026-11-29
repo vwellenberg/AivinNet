@@ -45,6 +45,7 @@ import GenreBanner from '@/components/AlbumView/GenreBanner.vue'
 import ArtistAlbumsFetcher from '@/components/ArtistView/AlbumsFetcher.vue'
 import Header from '@/components/ArtistView/Header.vue'
 import TopTracks from '@/components/ArtistView/TopTracks.vue'
+import { ARTIST_TRACKS_COLLAPSED } from '@/stores/pages/artist'
 import CardScroller from '@/components/shared/CardScroller.vue'
 import Stats from '@/components/Stats/Stats.vue'
 
@@ -147,6 +148,7 @@ function getTopTracksComponent(): ScrollerItem {
             playHandler: handlePlay,
             source: dropSources.artist,
             show_plays: true,
+            collapsed: ARTIST_TRACKS_COLLAPSED,
         },
     }
 }
