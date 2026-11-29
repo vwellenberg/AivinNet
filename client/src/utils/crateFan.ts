@@ -16,6 +16,14 @@
  *   deliberate.
  * - Tilt goes from -14 to +14 degrees across the row; lift is a sine arch,
  *   highest in the middle.
+ * - Every sleeve stands WHOLE on the crate's board (user, 2026-11-29): the
+ *   board's top edge is lift 0, and a tilted square is lifted by how far its
+ *   corner reaches below its own box, size x (cos + sin - 1) / 2. Before,
+ *   the lower part of every sleeve stood behind the board, so a square cover
+ *   read as a cut-off portrait and the artist circles lost their bottom. A
+ *   round picture has no corner and gets no extra lift (`round`).
+ *   Highest point, the outer sleeve: board + 1.21 x size, so 0.62 x height
+ *   leaves the board (2.5rem of 12rem, 1.8rem of 9rem) plus 8px to the top.
  *
  * Not measured yet (width or height 0, e.g. jsdom or before the first layout):
  * every picture still gets a slot, at left 0, so nothing disappears.
@@ -43,16 +51,23 @@ const LIFT_RATIO = 0.18
 
 const finite = (v: number) => (Number.isFinite(v) ? v : 0)
 
-function slotAt(i: number, n: number, left: number, size: number): CrateSlot {
+/** How far a square of `size`, turned by `deg`, reaches below its own box. */
+export function cornerDrop(size: number, deg: number): number {
+    const r = (Math.abs(deg) * Math.PI) / 180
+    return (size * (Math.cos(r) + Math.sin(r) - 1)) / 2
+}
+
+function slotAt(i: number, n: number, left: number, size: number, round: boolean): CrateSlot {
     const t = n > 1 ? i / (n - 1) : 0.5
+    const rotate = -TILT_DEG + 2 * TILT_DEG * t
     return {
         left,
-        rotate: -TILT_DEG + 2 * TILT_DEG * t,
-        lift: Math.sin(Math.PI * t) * LIFT_RATIO * size,
+        rotate,
+        lift: Math.sin(Math.PI * t) * LIFT_RATIO * size + (round ? 0 : cornerDrop(size, rotate)),
     }
 }
 
-export function crateFan(available: number, width: number, height: number): CrateFan {
+export function crateFan(available: number, width: number, height: number, round = false): CrateFan {
     const count = Math.max(0, Math.floor(finite(available)))
     const w = finite(width)
     const h = finite(height)
@@ -60,7 +75,7 @@ export function crateFan(available: number, width: number, height: number): Crat
 
     if (count === 0) return { size, slots: [] }
     if (w <= 0 || h <= 0) {
-        return { size, slots: Array.from({ length: count }, (_, i) => slotAt(i, count, 0, size)) }
+        return { size, slots: Array.from({ length: count }, (_, i) => slotAt(i, count, 0, size, round)) }
     }
 
     const x0 = -LEFT_BLEED * size
@@ -80,7 +95,7 @@ export function crateFan(available: number, width: number, height: number): Crat
         size,
         slots: Array.from({ length: n }, (_, i) => {
             const left = fills ? x0 + i * step : x1 - (n - 1 - i) * stretch
-            return slotAt(i, n, left, size)
+            return slotAt(i, n, left, size, round)
         }),
     }
 }

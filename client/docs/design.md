@@ -108,6 +108,13 @@ Runde Porträts (Artist): Scheibe auf dem Rand bei 45°. Quelle: `card-play-btn`
 `_mixins.scss`. Die Kachelgröße stellt der Nutzer ein (Settings → Layout → Tile size, 128–288 px,
 Standard 192).
 
+## Bilder sind immer ganz
+
+- Ein Cover ist **quadratisch**, ein Artist-Porträt **rund** — überall gleich groß, aus einer
+  Quelle (`.card-art` in `Global/cards.scss`, 1:1).
+- Nichts schneidet ein Bild an. Die Browse-Kisten auf Home stellen die Cover **auf** das Brett,
+  auch geneigt ganz sichtbar (`utils/crateFan.ts`, `cornerDrop`).
+
 ## Layout
 
 - **Breakpoints lesen die Breite** (`allPhones` ≤ 900 px, `desktopPage` darüber); einzige
