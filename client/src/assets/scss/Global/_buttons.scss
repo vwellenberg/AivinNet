@@ -347,17 +347,20 @@ $glyph-lone: 1.25rem;
 // in at the call site.
 // ---------------------------------------------------------------------------
 // `$veil: glyph` — for a primary that carries only a glyph (the round play disc
-// on every cover, the bar's play button, the Continue card's ▶). The texture
-// thins toward the middle because a LABEL sits there (below); on a disc the
-// clear zone is 70% of the radius, and what is left of a 28px sprinkle on a
-// 52px circle is one or two faded strokes — measured 2026-11-29, the disc read
-// smooth in both themes and was reported as "no hatch in dark mode". A glyph
-// is a drawing with its own contrast, not text (styling.md: icon buttons carry
-// the texture over the whole surface), so a glyph-only primary drops the mask.
-// A host that uses the `.btn-primary` CLASS sets `--btn-primary-veil: none`.
+// on every cover, the bar's play button, the Continue card's ▶). The label
+// mask below keeps 70% of the radius clear; on a 52px disc that left one or
+// two faded strokes, and the disc read smooth in both themes (2026-11-29).
+// A glyph-only primary keeps a clear zone the size of the GLYPH and shows the
+// texture as a ring outside it (user, 2026-11-29: "around the icon it should
+// stay free" — the first fix dropped the mask and ran strokes under the ▶).
+// The glyph is about 54% of the disc's radius (28 of 52px, 36 of 64px).
+// A host that uses the `.btn-primary` CLASS sets
+// `--btn-primary-veil: #{$btn-primary-glyph-veil}`.
+$btn-primary-glyph-veil: radial-gradient(closest-side, $mem-hatch-veil-rest 58%, #000 78%);
+
 @mixin btn-primary($w: auto, $h: 2.75rem, $radius: $candy-radius-sm, $pad: 0 1.25rem, $glyph: 1.75rem, $veil: label) {
   @if $veil == glyph {
-    --btn-primary-veil: none;
+    --btn-primary-veil: #{$btn-primary-glyph-veil};
   }
   position: relative;
   overflow: hidden; // clip the sprinkle to the rounded corners
