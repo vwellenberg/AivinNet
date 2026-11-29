@@ -66,3 +66,14 @@ describe("detail heads: one height, square art, one text block", () => {
     expect(style).not.toMatch(/font-size:/);
   });
 });
+
+// Play is one size on every head: the phone strip used to stretch it into the
+// room left beside the other actions, 194px on the artist, 142px elsewhere.
+describe("detail heads: Play has one size", () => {
+  it("the phone strip does not stretch it", () => {
+    const strip = scss.slice(scss.indexOf("> .dh-body > .header-actions {"));
+    const body = block(strip, "> .dh-body > .header-actions").body;
+    expect(body).not.toBe("");
+    expect(body).not.toMatch(/\.playbtnrect\s*\{[^}]*flex:\s*1/);
+  });
+});

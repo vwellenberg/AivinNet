@@ -347,10 +347,10 @@ $detail-heads: ".a-header, .artist-page-header, .p-header";
             padding: $small $medium $medium;
             border-top: $candy-border;
 
-            // The primary action takes the room the strip gives it.
-            .playbtnrect {
-                flex: 1;
-            }
+            // No `flex: 1` on Play: it took whatever the strip had left, so
+            // it was 194px on the artist (two actions beside it) and 142px on
+            // album and playlist (three). Play is 6rem on every head and every
+            // width (PlayBtnRect.vue), user 2026-11-29: "kleiner passt doch".
         }
     }
 
