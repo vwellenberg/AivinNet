@@ -234,6 +234,13 @@ $card-cover-pad: 6px;
     > .play-btn {
         right: calc(14.645% - 1.125rem);
         bottom: calc(14.645% - 1.125rem);
+
+        // Desktop: the bigger disc (`$card-play-desk`), still centred 0.5rem
+        // inside the rim.
+        @include desktopPage {
+            right: calc(14.645% - #{$card-play-desk * 0.5 - 0.5rem});
+            bottom: calc(14.645% - #{$card-play-desk * 0.5 - 0.5rem});
+        }
     }
 }
 

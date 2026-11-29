@@ -160,6 +160,15 @@
 //                     between covers, so it never touches the next card.
 //                     Needs `.card-art` not to clip (cards.scss).
 //   center          — bottom-centre, used for round images (ArtistCard)
+//
+// DESKTOP (user, 2026-11-29): bigger, and INSIDE the picture's bottom-right
+// corner. The overhang above stays the phone's answer (a 52px disc on a
+// ~170px cover in a swipe row, always shown). `$card-play-desk` is the size,
+// the inset is the frame plus air; the glyph grows through PlayBtn's `$glyph`.
+$card-play-desk: 4rem;
+$card-play-desk-glyph: 2.25rem;
+$card-play-desk-inset: 0.6rem;
+
 @mixin card-play-btn($placement: right) {
   .play-btn {
     position: absolute;
@@ -180,6 +189,19 @@
     } @else {
       right: -0.25rem;
       bottom: -1rem;
+    }
+
+    @include desktopPage {
+      width: $card-play-desk;
+      // Read by PlayBtn's `$glyph` — the role sizes the glyph, never an svg rule.
+      --card-play-glyph: #{$card-play-desk-glyph};
+
+      @if $placement == center {
+        left: calc(50% - #{$card-play-desk * 0.5});
+      } @else {
+        right: $card-play-desk-inset;
+        bottom: $card-play-desk-inset;
+      }
     }
   }
 

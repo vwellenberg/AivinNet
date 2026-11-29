@@ -384,6 +384,13 @@ Drei Bedingungen, alle tragend:
      Beschriftung stehen (`radial-gradient(closest-side, …)`). ⚠️ Die Hover-Schraffur liegt auf
      **derselben** maskierten Ebene, nicht auf dem Hintergrund des Buttons — dort liefe sie voll
      hinter der Beschriftung, denn die Deckflächen sind weg.
+     ⚠️ **Nur Glyph, kein Label ⇒ `$veil: glyph`** (2026-11-29). Die Maske ist für ein Label
+     gebaut: 70 % von `closest-side` sind frei. Auf der runden 52-px-Play-Scheibe jeder Kachel
+     blieben davon ein, zwei blasse Striche, die Scheibe war in **beiden** Themes glatt und wurde
+     als „keine Schraffur im Dark Mode“ gemeldet (auf der hellen Platte fiel es nur weniger auf).
+     Ein Glyph ist kein Text, also läuft die Textur über die ganze Fläche. Erkennungszeichen
+     `$pad: 0`; der Wirt über die Klasse `.btn-primary` setzt `--btn-primary-veil: none`.
+     Zensus: `primaryGlyphTexture.test.ts`.
    - Bleibt hart: die Glyph-Abdeckung von `btn-action` — ein Icon ist kein Text.
    - Mischfarben für die Maske über `mem-alpha()`, nie `rgba($var, …)`: der Paletten-Zensus
      (`paletteTokens.test.ts`) lässt keine Sass-Farbfunktion mit Variable durch.
@@ -599,6 +606,14 @@ Handy. Damit entfallen Deckfläche, `margin-left`-Ausgleich und `--row-fill`.
   größer setzt, misst gegen die echte Kachel mit zweizeiliger Zahl neu — an der **Umrisslinie**
   (`getPointAtLength` über `getScreenCTM`), nicht an `getBoundingClientRect()`: Das ist bei einem
   gedrehten Pfad die Box der gedrehten Box und meldete bei der Welle 85 statt 76 px (= „zu nah").
+
+## ⚠️ Statische Füllung heißt NICHT statischer Rahmen
+
+Teal, Gelb, Coral und Blush sind in beiden Themes dieselbe Farbe, darum bleibt die **Schrift**
+darauf Ink. Der **Rahmen** ist aber eine Linie wie jede andere und läuft über `$mem-frame`
+(`--mem-line`, im Dark Mode grau). Der Kachel-Stempel („1 to go“) schloss aus der statischen
+Füllung auf einen statischen Rahmen und war der eine schwarze Ring auf einer Kachel, deren Cover,
+Platten und Play-Scheibe alle grau gerahmt sind (2026-11-29). Zensus: `cardStamp.test.ts`.
 
 ## ⚠️ `$red` ist kein Rot, sondern statische Tinte — als TEXTFARBE im Dunkelmodus unsichtbar
 

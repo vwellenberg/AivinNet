@@ -38,6 +38,17 @@ describe("card stamp", () => {
     expect(fill).toMatch(/overflow:\s*hidden/);
   });
 
+  // The fill is static (teal/yellow/coral in both themes), and so is the ink of
+  // its words — but the RING is a frame like the cover's and the disc's. It was
+  // static ink, the one black ring on a dark tile whose frames are all grey
+  // (2026-11-29).
+  it("draws its ring in the tile's frame colour, not static ink", () => {
+    const stamp = SOURCES["/src/components/shared/CardStamp.vue"];
+    const border = stamp.match(/\n    border:\s*([^;]+);/)?.[1] ?? "";
+    expect(border).toMatch(/\$mem-frame\b/);
+    expect(border).not.toMatch(/\$mem-ink/);
+  });
+
   it("never intercepts the tile's click", () => {
     const stamp = SOURCES["/src/components/shared/CardStamp.vue"];
     expect(stamp).toMatch(/pointer-events:\s*none/);

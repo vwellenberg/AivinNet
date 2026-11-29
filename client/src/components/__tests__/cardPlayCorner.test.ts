@@ -35,6 +35,23 @@ describe("card play disc on the corner", () => {
     expect(right).toBeLessThan(0.75);
   });
 
+  // Desktop (user, 2026-11-29): a bigger disc, INSIDE the picture's
+  // bottom-right corner. The overhang stays the phone's.
+  it("on the desktop is bigger and sits inside the picture's corner", () => {
+    const desk = mixin.match(/@include desktopPage\s*\{([^]*?)\n    \}/)?.[1] ?? "";
+    expect(desk).not.toBe("");
+    expect(desk).toMatch(/width:\s*\$card-play-desk;/);
+    expect(desk).toMatch(/right:\s*\$card-play-desk-inset;/);
+    expect(desk).toMatch(/bottom:\s*\$card-play-desk-inset;/);
+    const size = (name: string) => Number(mixins.match(new RegExp(`\\$${name}:\\s*([\\d.]+)rem;`))?.[1]);
+    const phone = Number(mixin.match(/width:\s*([\d.]+)rem/)?.[1]);
+    expect(size("card-play-desk")).toBeGreaterThan(phone);
+    expect(size("card-play-desk-inset")).toBeGreaterThan(0);
+    // The glyph grows with it, through the role's `$glyph`, not an svg rule.
+    expect(desk).toMatch(/--card-play-glyph:/);
+    expect(desk).not.toMatch(/\bsvg\s*\{/);
+  });
+
   it("stands over the plate below it", () => {
     expect(mixin).toMatch(/z-index:\s*\d+/);
   });

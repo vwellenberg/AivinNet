@@ -187,6 +187,9 @@ function onContextMenu(e: MouseEvent) {
             // tucked into the corner.
             .play-btn {
                 width: 2.75rem;
+                // Its own small disc on the desktop too, so its own glyph
+                // (`card-play-btn` raises both there).
+                --card-play-glyph: 1.75rem;
                 right: 0.35rem;
                 bottom: 0.35rem;
             }

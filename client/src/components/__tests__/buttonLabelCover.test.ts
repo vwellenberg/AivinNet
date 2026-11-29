@@ -76,7 +76,11 @@ describe("btn-primary", () => {
 
     it("thins its texture toward the content instead of covering label and glyph", () => {
         const layer = rulesFor(body, "&::before")[0] ?? "";
-        expect(layer).toMatch(/mask-image:\s*radial-gradient\(closest-side, \$mem-hatch-veil-rest 70%, #000 100%\)/);
+        // Behind `--btn-primary-veil`: a glyph-only primary drops the mask
+        // (`$veil: glyph`, primaryGlyphTexture.test.ts); with a label it stays.
+        expect(layer).toMatch(
+            /mask-image:\s*var\(--btn-primary-veil, radial-gradient\(closest-side, #\{\$mem-hatch-veil-rest\} 70%, #000 100%\)\)/
+        );
         for (const selector of ["> svg", "> .text"]) {
             expect(rulesFor(body, selector).some((rule) => /background-color/.test(rule)), selector).toBe(false);
         }
