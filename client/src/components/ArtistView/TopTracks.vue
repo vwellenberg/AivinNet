@@ -13,23 +13,33 @@
         </div>
         <div class="tracks" :class="{ isSmall, isMedium }">
             <SongItem
-                v-for="(song, index) in tracks"
+                v-for="(song, index) in shown"
                 :key="index"
                 :track="song"
                 :index="total ? total - index : index + 1"
                 :is_first="index === 0"
-                :is_last="index === tracks.length - 1"
-                :band_fade="trackBandFade(index + 1, tracks.length)"
+                :is_last="index === shown.length - 1"
+                :band_fade="trackBandFade(index + 1, shown.length)"
                 :source="source"
                 :show_plays="show_plays"
                 @playThis="playHandler(index)"
             />
+        </div>
+        <!-- SEE MORE / SEE LESS under the list, like a streaming app's artist
+             page: the list grows in place from `collapsed` to every fetched
+             track. SEE ALL (the head) still opens the whole catalogue. -->
+        <div v-if="canExpand" class="tt-more">
+            <button type="button" :aria-expanded="expanded" @click="expanded = !expanded">
+                {{ expanded ? 'See less' : 'See more' }}
+            </button>
         </div>
         <div v-if="!tracks.length" class="error">No tracks</div>
     </div>
 </template>
 
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+
 import { dropSources } from '@/enums'
 import { Track } from '@/interfaces'
 import { isMedium, isSmall } from '@/stores/content-width'
@@ -37,7 +47,7 @@ import SeeAll from '../shared/SeeAll.vue'
 import SongItem from '../shared/SongItem.vue'
 import { trackBandFade } from '@/utils/songItemMethods'
 
-defineProps<{
+const props = defineProps<{
     tracks: Track[]
     route: string
     title: string
@@ -45,7 +55,19 @@ defineProps<{
     source: dropSources
     total?: number
     show_plays?: boolean
+    /** Rows shown until SEE MORE; unset = every track, no toggle. */
+    collapsed?: number
 }>()
+
+const expanded = ref(false)
+const canExpand = computed(() => !!props.collapsed && props.tracks.length > props.collapsed)
+const shown = computed(() => (canExpand.value && !expanded.value ? props.tracks.slice(0, props.collapsed) : props.tracks))
+
+// Another artist (the page component is reused across artists) starts short again.
+watch(
+    () => props.tracks,
+    () => (expanded.value = false)
+)
 </script>
 
 <style lang="scss">
@@ -84,6 +106,21 @@ defineProps<{
     .tt-head .section-title {
         @include mem-entity-tint(track);
         --label-hatch: var(--mem-hatch-accent);
+    }
+
+    // A word button under the list, so the pill role (like "Load More" in the
+    // search folders, #424). Left-aligned with the rows, where the list ends.
+    .tt-more {
+        display: flex;
+        margin-top: $small;
+
+        button {
+            @include btn-pill($fill: $candy-pink-soft);
+            // The soft fill is theme-aware, so the label is too (#424).
+            color: $candy-text;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
     }
 
     .error {

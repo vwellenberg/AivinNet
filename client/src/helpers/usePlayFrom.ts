@@ -6,7 +6,6 @@ import useArtist from '@/stores/pages/artist'
 import usePlaylist from '@/stores/pages/playlist'
 import useQueue from '@/stores/queue'
 import useTracklist from '@/stores/queue/tracklist'
-import useSettingsStore from '@/stores/settings'
 import useSmartPlaylistPage from '@/stores/pages/smartPlaylist'
 
 import { Track } from '@/interfaces'
@@ -24,11 +23,10 @@ export async function utilPlayFromArtist(index: number = 0) {
     const artist = useArtist()
     const tracklist = useTracklist()
 
-    const settings = useSettingsStore()
-
     if (artist.tracks.length === 0) return
 
-    if (artist.info.trackcount <= settings.artist_top_tracks_count) {
+    // The page already holds every track of a small artist: no second request.
+    if (artist.info.trackcount <= artist.tracks.length) {
         tracklist.setFromArtist(artist.info.artisthash, artist.info.name, artist.tracks)
         queue.playSource()
         return
