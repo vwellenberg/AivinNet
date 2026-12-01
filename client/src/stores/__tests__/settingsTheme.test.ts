@@ -42,6 +42,11 @@ describe('settings store: theme + auto dark mode', () => {
 
         expect(settings.radio_open).toBe(false)
 
+        // The Advent calendar is off to begin with too, per device.
+        expect(settings.show_advent).toBe(false)
+        settings.toggleShowAdvent()
+        expect(settings.show_advent).toBe(true)
+
         settings.setRadioOpen(true)
         expect(settings.radio_open).toBe(true)
     })

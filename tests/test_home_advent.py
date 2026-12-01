@@ -15,6 +15,7 @@ from aivinnet.lib.home.advent import (
     advent_day,
     advent_order,
     advent_picks,
+    advent_reason,
 )
 
 NOW = 1_790_000_000.0
@@ -85,6 +86,51 @@ class TestOrder:
         assert advent_order(albums, userid=1, year=2027, now=NOW) != first
 
 
+class TestReason:
+    def test_an_album_never_played_says_never(self):
+        assert advent_reason(never(1), NOW) == {"kind": "never", "plays": 0, "last_played": 0}
+
+    def test_an_album_not_played_for_months_is_quiet(self):
+        last = int(NOW - (QUIET_DAYS + 30) * DAY)
+
+        assert advent_reason(album(1, plays=4, last_played=last), NOW) == {
+            "kind": "quiet",
+            "plays": 4,
+            "last_played": last,
+        }
+
+    def test_an_album_played_lately_is_recent(self):
+        last = int(NOW - 10 * DAY)
+
+        assert advent_reason(album(1, plays=2, last_played=last), NOW) == {
+            "kind": "recent",
+            "plays": 2,
+            "last_played": last,
+        }
+
+    def test_the_quiet_boundary_is_exactly_quiet_days(self):
+        boundary = int(NOW - QUIET_DAYS * DAY)
+
+        # Exactly QUIET_DAYS ago is quiet, as in the order; one second later is recent.
+        assert advent_reason(album(1, plays=1, last_played=boundary), NOW)["kind"] == "quiet"
+        assert advent_reason(album(1, plays=1, last_played=boundary + 1), NOW)["kind"] == "recent"
+
+    def test_the_reason_agrees_with_the_position_in_the_order(self):
+        albums = [
+            album(1, plays=1, last_played=int(NOW - QUIET_DAYS * DAY)),
+            recent(2),
+            never(3),
+            quiet(4),
+        ]
+        kinds = {a.albumhash: advent_reason(a, NOW)["kind"] for a in albums}
+        rank = {"quiet": 0, "never": 1, "recent": 2}
+
+        order = advent_order(albums, userid=1, year=2026, now=NOW)
+
+        assert kinds["album01"] == "quiet"
+        assert [rank[kinds[h]] for h in order] == sorted(rank[kinds[h]] for h in order)
+
+
 class TestPicks:
     def test_the_same_inputs_give_the_same_calendar(self):
         albums = library(40)
@@ -147,7 +193,6 @@ class TestPicks:
         # Door 1 was opened today, and the album played now sits in the recent tier.
         albums = [never(n) for n in range(10)]
         decided = advent_picks(albums, userid=1, year=2026, day=2, now=NOW)
-
         played = [
             AdventAlbum(
                 albumhash=a.albumhash,
