@@ -36,9 +36,20 @@ describe('Settings → Home', () => {
         }
     })
 
-    it('gives the guest account only the per-device AivinNet FM switch', () => {
+    it('gives the guest account only the per-device switches (AivinNet FM, Advent calendar)', () => {
         expect(home.show_if).toBeUndefined()
-        expect(shownTo(['guest'])).toEqual([SettingType.binary])
+        expect(shownTo(['guest'])).toEqual([SettingType.binary, SettingType.binary])
+    })
+
+    it('switches the Advent calendar on and off, off to begin with', () => {
+        const advent = home.groups.flatMap(group => group.settings).find(setting => setting.title === 'Advent calendar')
+        expect(advent).toBeDefined()
+        expect(advent!.desc).toBe('Show the Advent calendar on Home in December, on this device.')
+        expect(advent!.state!()).toBe(false)
+
+        advent!.action()
+        expect(advent!.state!()).toBe(true)
+        expect(useSettings().show_advent).toBe(true)
     })
 
     it('switches AivinNet FM on and off, off to begin with', () => {

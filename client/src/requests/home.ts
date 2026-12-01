@@ -219,10 +219,22 @@ export async function dismissWeeklyRecap(key: string) {
     })
 }
 
-/** One door of the Advent calendar: its day, and that day's album as a Home card. */
+/**
+ * Why the door's album is on the calendar: never played, quiet for a while, or the
+ * longest-unplayed album. `last_played` is unix seconds, 0 if never.
+ */
+export interface AdventReason {
+    kind: 'never' | 'quiet' | 'recent'
+    plays: number
+    last_played: number
+}
+
+/** One door of the Advent calendar: its day, that day's album, and the reason it is there. */
 export interface AdventDoor {
     day: number
     album: Album
+    // Missing from an older server: no reason plate.
+    reason?: AdventReason
 }
 
 /** The calendar on Home: `day` is 1 to 24 in December, 0 outside it; `doors` are the doors up to today. */

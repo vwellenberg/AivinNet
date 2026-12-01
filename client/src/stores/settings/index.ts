@@ -66,6 +66,9 @@ export default defineStore('settings', {
         // (user, 2026-11-16), then folded (false) by default, both per device.
         show_radio: false,
         radio_open: false,
+        // Advent calendar on Home in December: off until switched on under Settings → Home,
+        // per device, like AivinNet FM.
+        show_advent: false,
         // Minimum width of a cover tile in px (utils/tileSize.ts), per device.
         tile_size: TILE_DEFAULT,
 
@@ -276,6 +279,9 @@ export default defineStore('settings', {
         },
         toggleShowRadio() {
             this.show_radio = !this.show_radio
+        },
+        toggleShowAdvent() {
+            this.show_advent = !this.show_advent
         },
         toggleFont() {
             this.font = this.font === 'figtree' ? 'default' : 'figtree'

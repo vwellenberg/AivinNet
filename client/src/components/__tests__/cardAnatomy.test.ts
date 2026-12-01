@@ -42,6 +42,15 @@ const NO_MENU: Record<string, string> = {
   "/src/components/shared/FavoriteCard.vue": "no favourites menu exists",
 };
 
+// Components that render the play disc WITHOUT being a row tile, with the reason.
+// The Advent calendar's stage is one album in a plate of its own, beside the
+// doors (AdventCalendar.vue): no type label, no ⋮ menu — the album opens from its
+// door or from its title. Its cover still reuses the disc, so the census below
+// lists it here instead of holding it to the tile anatomy.
+const HERO_HOSTS: Record<string, string> = {
+  "/src/components/HomeView/AdventCalendar.vue": "the calendar's stage: one album beside the doors, not a row tile",
+};
+
 /** Resolve an import specifier from CardScroller.vue to a key in SOURCES. */
 function resolve(specifier: string): string {
   if (specifier.startsWith("@/")) return specifier.replace("@/", "/src/");
@@ -148,7 +157,7 @@ function playDiscHosts(): Set<string> {
   const hosts = new Set<string>();
   for (const [file, source] of Object.entries(SOURCES)) {
     const template = source.slice(0, source.indexOf("</template>")).replace(/<!--[\s\S]*?-->/g, "");
-    if (/<PlayBtn\b/.test(template)) hosts.add(file);
+    if (/<PlayBtn\b/.test(template) && !(file in HERO_HOSTS)) hosts.add(file);
   }
   return hosts;
 }
@@ -188,6 +197,16 @@ describe("card row anatomy", () => {
     // standalone tile through as vacuously as it lets these through.
     for (const file of rowCards.values()) {
       expect(discHosts.has(file), `${file} is a row tile but the play-disc scan did not find it`).toBe(true);
+    }
+  });
+
+  it("keeps its hero exemptions honest", () => {
+    for (const [file, reason] of Object.entries(HERO_HOSTS)) {
+      expect(SOURCES[file], `HERO_HOSTS names ${file}, which does not exist`).toBeTruthy();
+      expect(reason.trim(), `HERO_HOSTS entry ${file} gives no reason`).not.toBe("");
+      expect(SOURCES[file], `${file} is in HERO_HOSTS but no longer renders a PlayBtn — drop the exemption`).toMatch(
+        /<PlayBtn\b/
+      );
     }
   });
 

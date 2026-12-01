@@ -27,6 +27,14 @@ export default <SettingCategory>{
                     state: () => useSettings().show_radio,
                     action: () => useSettings().toggleShowRadio(),
                 },
+                // Per device too, and December only on Home itself (user: off to begin with).
+                {
+                    title: 'Advent calendar',
+                    desc: 'Show the Advent calendar on Home in December, on this device.',
+                    type: SettingType.binary,
+                    state: () => useSettings().show_advent,
+                    action: () => useSettings().toggleShowAdvent(),
+                },
                 {
                     type: SettingType.home_rows,
                     show_if: ownAccount,
