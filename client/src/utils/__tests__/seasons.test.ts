@@ -15,7 +15,7 @@ vi.mock('@/router', () => ({ router: { currentRoute: { value: { name: 'other' } 
 import useSettings from '@/stores/settings'
 import appearance from '@/settings/general/theme'
 import { PALETTES } from '@/utils/theme'
-import { activeSeason, paintedPalette, seasonOn, seasonPreview, setSeasonPreview } from '@/utils/seasons'
+import { activeSeason, firstAdvent, paintedPalette, seasonOn, seasonPreview, setSeasonPreview } from '@/utils/seasons'
 
 // Local wall-clock dates. Month is 0-based in the Date constructor.
 const at = (y: number, m: number, d: number, h = 12, min = 0, s = 0, ms = 0) => new Date(y, m, d, h, min, s, ms)
@@ -57,8 +57,27 @@ describe('seasonOn: the calendar dates (local time)', () => {
         expect(seasonOn(at(2026, OCT, 31, 23, 59, 59, 999))).toBe('halloween')
     })
 
-    it('Dec 9 is no season, Dec 10 to 30 are Christmas, Dec 31 is New Year\'s Eve', () => {
-        expect(seasonOn(at(2026, DEC, 9, 23, 59, 59, 999))).toBeNull()
+    it('the first Sunday of Advent falls between 27 November and 3 December', () => {
+        expect(firstAdvent(2026)).toEqual(new Date(2026, NOV, 29))
+        expect(firstAdvent(2027)).toEqual(new Date(2027, NOV, 28))
+        expect(firstAdvent(2022)).toEqual(new Date(2022, NOV, 27)) // Nov 27 itself a Sunday
+        expect(firstAdvent(2024)).toEqual(new Date(2024, DEC, 1))
+        expect(firstAdvent(2028)).toEqual(new Date(2028, DEC, 3)) // Christmas on a Monday
+        for (const year of [2022, 2024, 2026, 2027, 2028]) expect(firstAdvent(year).getDay()).toBe(0)
+    })
+
+    it('Christmas starts on the first Sunday of Advent, the day before is none', () => {
+        expect(seasonOn(at(2026, NOV, 28, 23, 59, 59, 999))).toBeNull()
+        expect(seasonOn(at(2026, NOV, 29, 0, 0, 0, 0))).toBe('christmas')
+        expect(seasonOn(at(2026, NOV, 30))).toBe('christmas')
+        // 2028: Advent begins in December, so 30 November is still none.
+        expect(seasonOn(at(2028, NOV, 30))).toBeNull()
+        expect(seasonOn(at(2028, DEC, 2, 23, 59, 59, 999))).toBeNull()
+        expect(seasonOn(at(2028, DEC, 3, 0, 0, 0, 0))).toBe('christmas')
+    })
+
+    it('Christmas runs from Advent to Dec 30, Dec 31 is New Year\'s Eve', () => {
+        expect(seasonOn(at(2026, DEC, 1))).toBe('christmas')
         expect(seasonOn(at(2026, DEC, 10, 0, 0, 0, 0))).toBe('christmas')
         expect(seasonOn(at(2026, DEC, 24))).toBe('christmas')
         expect(seasonOn(at(2026, DEC, 25))).toBe('christmas')

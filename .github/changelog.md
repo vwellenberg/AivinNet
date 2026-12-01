@@ -369,7 +369,7 @@ A feature release on top of 2026.11.0, in time for December.
   - Glasses, bottles and party poppers turn up on the tiles now and then.
   - On New Year's Eve Home offers **Your year in music**, straight into your
     Rewind.
-- **Christmas got bigger** (10 to 30 December).
+- **Christmas got bigger** (first Sunday of Advent to 30 December).
   - A Christmas palette.
   - A bell lets itself down on its ribbon, a present tumbles along the bottom,
     penguins waddle across and a shooting star crosses the sky.
@@ -429,7 +429,7 @@ A feature release on top of 2026.10.6.
     spider come by now and then, a runner flees a horde of zombies, a vampire
     peeks over a tile and turns into a bat, and graves, pumpkins and skulls turn
     up on the tiles now and then.
-  - **Christmas** (10 to 30 December): snow, a bauble logo and a sleigh. There are
+  - **Christmas** (first Sunday of Advent to 30 December): snow, a bauble logo and a sleigh. There are
     fairy lights on the top bar, presents and cookies on the tiles, and a snowman
     peeking out.
   - Nothing moves when your system asks for reduced motion.
