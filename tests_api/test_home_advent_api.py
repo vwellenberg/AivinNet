@@ -95,6 +95,7 @@ def calendar(api_client, monkeypatch):
 
     # The calendar's caches outlive a test; each test starts with none.
     monkeypatch.setattr(advent_calendar, "_made", {})
+    monkeypatch.setattr(advent_calendar, "_reasons", {})
     monkeypatch.setattr(advent_calendar, "_plays", {})
 
     TRACKS.clear()
@@ -223,3 +224,33 @@ def test_an_empty_library_has_no_doors(calendar, monkeypatch):
     monkeypatch.setattr(AlbumStore, "albummap", {})
 
     assert advent(calendar) == {"day": 5, "doors": []}
+
+
+def test_each_door_says_why_its_album_was_picked(calendar):
+    # Nothing played yet: every album is in the "never played" tier.
+    reasons = [door["reason"] for door in advent(calendar)["doors"]]
+
+    assert reasons == [{"kind": "never", "plays": 0, "last_played": 0}] * 5
+
+
+def test_a_quiet_album_says_quiet_with_its_plays(calendar):
+    long_ago = int(pendulum.now().timestamp()) - 400 * DAY
+    scrobble(th("adv07"), long_ago)
+
+    first = advent(calendar)["doors"][0]
+
+    assert first["album"]["albumhash"] == "adv07"
+    assert first["reason"] == {"kind": "quiet", "plays": 1, "last_played": long_ago}
+
+
+def test_the_reason_stays_frozen_after_a_play_of_that_album_today(calendar):
+    before = advent(calendar)["doors"]
+    today = before[-1]["album"]["albumhash"]
+
+    # Played now, that album would be "recent"; its door was decided as "never".
+    scrobble(th(today), int(pendulum.now().timestamp()) - 60)
+    after = advent(calendar)["doors"]
+
+    assert after[-1]["album"]["albumhash"] == today
+    assert after[-1]["reason"] == {"kind": "never", "plays": 0, "last_played": 0}
+    assert [door["reason"] for door in after] == [door["reason"] for door in before]

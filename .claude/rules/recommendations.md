@@ -434,6 +434,12 @@ Nutzer und Jahr im RAM (`_made`) und entscheidet nur die fehlenden Türen neu; e
 Bibliothek verlassen hat, wird neu entschieden. Nach einem Neustart rechnet es wieder, und dann kann
 sich eine frühere Tür ändern, wenn inzwischen gespielt wurde — bewusst nicht persistiert.
 
+**Der Grund steht mit an der Tür** (`reason: {kind, plays, last_played}`, `kind` = die Stufe aus
+`advent_reason`) und wird **mit der Entscheidung eingefroren** (`_reasons` neben `_made`, gleiche
+Aufräumregeln): Wer das Album der Tür heute hört, darf aus „Seit 2 Jahren still“ kein „Zuletzt
+heute“ machen. Im Client ist die Karte ein Schalter pro Gerät (Settings → Home, **ab Werk aus**)
+und lässt sich bis zur nächsten Tür wegklicken (localStorage).
+
 Die Hörhistorie kommt aus `ScrobbleTable.plays_by_trackhash_of` (eine gruppierte Abfrage pro Nutzer,
 gecacht bis zum nächsten Play), nie pro Album.
 

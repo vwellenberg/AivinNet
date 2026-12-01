@@ -14,6 +14,10 @@ never.
 - A door decided once keeps its album (`made`): a play during the day moves
   the album out of its tier, and the door must not change under the user's
   hand. The routine that holds `made` lives in `lib/home/advent_calendar.py`.
+- Each door can say why its album was picked (`advent_reason`): the tier it
+  was drawn from (`never`, `quiet`, `recent`), with the plays behind it. The
+  tier comes from the same rule the order uses, so the reason and the position
+  cannot disagree.
 
 Pure rules, like `recap.py`: no database, no stores. Testable in the fast lane,
 strict under mypy.
@@ -24,6 +28,7 @@ import zlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from typing import Literal
 
 DAY = 86400
 
@@ -31,6 +36,8 @@ ADVENT_MONTH = 12
 ADVENT_DAYS = 24
 # "Not heard in a long time": not played for this many days.
 QUIET_DAYS = 180
+
+Tier = Literal["never", "quiet", "recent"]
 
 
 @dataclass(frozen=True)
@@ -43,6 +50,20 @@ class AdventAlbum:
     plays: int = 0
     # Timestamp of the latest of those plays, 0 when there are none.
     last_played: int = 0
+
+
+def _tier(album: AdventAlbum, now: float) -> Tier:
+    """The tier an album is drawn from: the one rule behind both the order and the reason."""
+    if album.plays == 0:
+        return "never"
+    if album.last_played <= now - QUIET_DAYS * DAY:
+        return "quiet"
+    return "recent"
+
+
+def advent_reason(album: AdventAlbum, now: float) -> dict[str, int | str]:
+    """Why a door shows this album: its tier, and the plays behind it."""
+    return {"kind": _tier(album, now), "plays": album.plays, "last_played": album.last_played}
 
 
 def advent_day(today: date) -> int:
@@ -69,7 +90,6 @@ def advent_order(
     (played before, not within `QUIET_DAYS`), never played, then the rest
     least recently played first. `skip(artisthash)` marks placeholder artists.
     """
-    cutoff = now - QUIET_DAYS * DAY
     quiet: list[str] = []
     never: list[str] = []
     recent: list[AdventAlbum] = []
@@ -77,9 +97,10 @@ def advent_order(
     for album in albums:
         if not album.artists or all(skip(artisthash) for artisthash in album.artists):
             continue
-        if album.plays == 0:
+        tier = _tier(album, now)
+        if tier == "never":
             never.append(album.albumhash)
-        elif album.last_played <= cutoff:
+        elif tier == "quiet":
             quiet.append(album.albumhash)
         else:
             recent.append(album)
