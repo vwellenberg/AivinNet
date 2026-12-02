@@ -1,3 +1,4 @@
+import { foldText } from '@/utils/foldText'
 import type { Playlist, SmartPlaylist } from '@/interfaces'
 import { nextSortQuery } from '@/utils/sortMenu'
 
@@ -55,19 +56,14 @@ export function nextPlaylistSortQuery(
     return nextSortQuery(current, key, ['name'])
 }
 
-/** Accent- and case-insensitive: "Café" matches "cafe" and "CAFÉ". */
-function fold(text: string): string {
-    return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-}
-
 /**
  * Substring match on the playlist name. A blank (or all-space) term matches
  * everything, so an empty search field shows the whole list.
  */
 export function matchesPlaylistSearch(name: string, term: string): boolean {
-    const needle = fold(term.trim())
+    const needle = foldText(term.trim())
     if (!needle) return true
-    return fold(name).includes(needle)
+    return foldText(name).includes(needle)
 }
 
 function compareNames(a: { name: string }, b: { name: string }): number {

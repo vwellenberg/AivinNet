@@ -9,55 +9,63 @@
                 width instead of being cut short to leave the button a lane.
             -->
             <div v-if="isSmallPhone" class="phone-title">Settings</div>
-            <div
-                class="group"
-                v-for="group in settingGroups.filter(g => {
-                    // return true
-                    return g.show_if ? g.show_if() : true
-                })"
-                :key="group.title"
-            >
-                <div class="gtitle" v-if="group.title">
-                    {{ group.title }}
-                </div>
-                <div class="gitems">
-                    <!--
-                        A real <button>, not a div with a @click: these twelve
-                        rows are the only way into the panes, so as divs the
-                        whole settings window was keyboard-unreachable — Tab
-                        landed on the close button and nowhere else. Same rule
-                        `controlScale.test.ts` already holds the app's other
-                        row controls to.
-                    -->
-                    <button
-                        type="button"
-                        class="gitem rounded-sm"
-                        v-for="item in group.groups"
-                        :key="item.title"
-                        :class="{
-                            active: currentGroup && item.title === currentGroup.title,
-                            about: item.title === 'About',
-                        }"
-                        @click="() => $emit('setTab', item.title || '')"
-                    >
+            <ListFind
+                :model-value="query"
+                field-id="settings-find"
+                placeholder="Search settings"
+                @update:model-value="value => emit('update:query', value)"
+            />
+            <slot name="results">
+                <div
+                    class="group"
+                    v-for="group in settingGroups.filter(g => {
+                        // return true
+                        return g.show_if ? g.show_if() : true
+                    })"
+                    :key="group.title"
+                >
+                    <div class="gtitle" v-if="group.title">
+                        {{ group.title }}
+                    </div>
+                    <div class="gitems">
                         <!--
-                            Profile shows the user's own picture, in the same
-                            glyph box as every other row (it sat outside the
-                            box, 4px left of the column). Without a picture,
-                            or if it fails to load, the row's glyph stands in.
+                            A real <button>, not a div with a @click: these twelve
+                            rows are the only way into the panes, so as divs the
+                            whole settings window was keyboard-unreachable — Tab
+                            landed on the close button and nowhere else. Same rule
+                            `controlScale.test.ts` already holds the app's other
+                            row controls to.
                         -->
-                        <span class="icon avatar" v-if="item.title === 'Profile' && auth.user.image">
-                            <Avatar :size="24" :name="auth.user.username || ''" :image="auth.user.image">
-                                <template #fallback><span class="glyph" v-html="item.icon"></span></template>
-                            </Avatar>
-                        </span>
-                        <span class="icon" v-html="item.icon" v-else></span>
-                        <span class="label">
-                            {{ item.title }}
-                        </span>
-                    </button>
+                        <button
+                            type="button"
+                            class="gitem rounded-sm"
+                            v-for="item in group.groups"
+                            :key="item.title"
+                            :class="{
+                                active: !query.trim() && currentGroup && item.title === currentGroup.title,
+                                about: item.title === 'About',
+                            }"
+                            @click="() => emit('setTab', item.title || '')"
+                        >
+                            <!--
+                                Profile shows the user's own picture, in the same
+                                glyph box as every other row (it sat outside the
+                                box, 4px left of the column). Without a picture,
+                                or if it fails to load, the row's glyph stands in.
+                            -->
+                            <span class="icon avatar" v-if="item.title === 'Profile' && auth.user.image">
+                                <Avatar :size="24" :name="auth.user.username || ''" :image="auth.user.image">
+                                    <template #fallback><span class="glyph" v-html="item.icon"></span></template>
+                                </Avatar>
+                            </span>
+                            <span class="icon" v-html="item.icon" v-else></span>
+                            <span class="label">
+                                {{ item.title }}
+                            </span>
+                        </button>
+                    </div>
                 </div>
-            </div>
+            </slot>
         </div>
     </div>
 </template>
@@ -68,15 +76,18 @@ import settingGroups from '@/settings'
 import useAuth from '@/stores/auth'
 import { isSmallPhone } from '@/stores/content-width'
 
+import ListFind from '@/components/shared/ListFind.vue'
 import Avatar from '@/components/shared/Avatar.vue'
 
 const auth = useAuth()
 
 defineProps<{
     currentGroup: SettingGroup
+    query: string
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
+    (e: 'update:query', value: string): void
     (e: 'setTab', title: string): void
 }>()
 </script>
@@ -106,13 +117,33 @@ defineEmits<{
         display: flex;
         flex-direction: column;
 
-        .group {
-            &:first-child {
-                .gitems {
-                    .gitem {
-                        margin-top: 0;
-                    }
+        // The field stands in a column: its flex basis would be a height.
+        .list-find {
+            flex: none;
+            margin-bottom: $small;
+
+            // The modal frames every input in it (modal.vue); here the field
+            // around the input is the frame.
+            input[type='search'] {
+                margin: 0;
+                padding: 0;
+                border: none;
+                border-radius: 0;
+                background-color: transparent;
+                font-size: inherit;
+                box-shadow: none;
+                outline: none;
+                // Its own ring would be a second one inside the field's.
+                &:focus-visible {
+                    outline: none;
                 }
+            }
+
+            @include largePhones {
+                height: $phone-list-row;
+                margin-top: $small;
+                margin-bottom: 0;
+                font-size: 16px; // under 16px iOS zooms the page on focus
             }
         }
     }

@@ -7,6 +7,7 @@ export default <SettingCategory>{
     groups: [
         {
             title: 'About',
+            keywords: 'version license update',
             icon: InfoSvg,
             settings: [
                 {

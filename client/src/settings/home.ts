@@ -14,6 +14,7 @@ export default <SettingCategory>{
     groups: [
         {
             title: 'Home',
+            keywords: 'rows order mixes',
             desc: 'Show, hide and order the rows on Home.',
             icon: HomeSvg,
             settings: [

@@ -47,6 +47,26 @@ describe('RangeInput', () => {
         expect(onChange).toHaveBeenCalledWith(240)
     })
 
+    it('marks the default and goes back to it, only where one is given', async () => {
+        expect(render().wrapper.find('.reset').exists()).toBe(false)
+
+        const { wrapper, onChange } = render({ default: 192, value: 240 })
+        expect(wrapper.find('.default-mark').attributes('style')).toContain('--at: 0.4')
+        expect(wrapper.find('.reset').classes()).not.toContain('off')
+        await wrapper.find('.reset').trigger('click')
+        expect(onChange).toHaveBeenCalledWith(192)
+
+        await wrapper.setProps({ value: 192 })
+        expect(wrapper.find('.reset').classes()).toContain('off')
+        wrapper.unmount()
+    })
+
+    it('treats 0 as a default like any other', () => {
+        const { wrapper } = render({ min: 0, max: 100, default: 0, value: 50 })
+        expect(wrapper.find('.reset').exists()).toBe(true)
+        expect(wrapper.find('.default-mark').attributes('style')).toContain('--at: 0')
+    })
+
     it('peeks only when asked to', async () => {
         const quiet = render()
         await quiet.wrapper.find('input').trigger('pointerdown')
