@@ -25,9 +25,17 @@ releases=$(gh api --paginate "repos/$repo/releases?per_page=100" \
     --jq '.[] | [.id, .tag_name, .draft, (.published_at // "")] | @tsv' |
     sort -t$'\t' -k4,4r)
 
+# The Android app's download (android.yml, job `publish`): one prerelease whose APK is
+# replaced on every build. Not a server release, so it neither counts nor goes.
+android_tag=android-latest
+
 kept=0
 while IFS=$'\t' read -r id tag draft _published; do
     [ -n "$id" ] || continue
+    if [ "$tag" = "$android_tag" ]; then
+        echo "skip    $tag (Android app)"
+        continue
+    fi
     label=$tag
     # An `if`, not `[ … ] && echo` in a substitution: under `set -e` an
     # assignment takes the substitution's status, and a non-draft would end the run.

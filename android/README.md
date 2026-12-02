@@ -36,7 +36,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 Oder das APK aus dem CI-Lauf (Artefakt `aivinnet-auto-apk`, siehe unten) auf das Telefon kopieren
 und öffnen. Dafür muss die Installation aus unbekannten Quellen erlaubt sein.
 
-Dann die App öffnen, Server-URL, Benutzername und Passwort eingeben und **Anmelden** drücken.
+Dann die App öffnen, Server-URL, Benutzername und Passwort eingeben und **Anmelden** drücken. Ohne
+Port in der Adresse probiert die App auch den Standard-Port `1970` (bei einer LAN-/VPN-Adresse
+zuerst, bei einer Domain nach der Adresse ohne Port, die meist ein Reverse-Proxy ist).
 Die Anmeldung gilt für das Auto, bis man auf dem Telefon **Abmelden** drückt; ein Funkloch beim
 Token-Refresh meldet **nicht** ab, nur eine Ablehnung durch den Server (401/422).
 
@@ -44,6 +46,14 @@ Token-Refresh meldet **nicht** ab, nur eine Ablehnung durch den Server (401/422)
 nicht im Heim-WLAN — eine LAN-Adresse (`http://192.168.…:1970`) funktioniert dort nicht. Also die
 Adresse eintragen, unter der der Server von außen erreichbar ist (Domain, VPN o. ä.). Für einen
 ersten Test zu Hause im WLAN geht die LAN-Adresse.
+
+### Download aufs Telefon
+
+**https://github.com/vwellenberg/AivinNet/releases/download/android-latest/aivinnet-auto.apk**
+
+Immer der neueste signierte Build von `master`, ohne GitHub-Anmeldung und ohne ZIP: auf dem Telefon
+öffnen, herunterladen, installieren. Der Link bleibt gleich; jeder Build ersetzt die Datei
+(Vorab-Release `android-latest`, Job `publish` in `android.yml`).
 
 ### Welches APK? Das signierte (`aivinnet-auto-apk`)
 

@@ -86,3 +86,46 @@ jobs:
           name: aivinnet-auto-apk
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+  # The APK as a plain download for the phone, no GitHub login and no ZIP:
+  # https://github.com/vwellenberg/AivinNet/releases/download/android-latest/aivinnet-auto.apk
+  # One prerelease, `android-latest`, whose file is replaced by every signed build. A
+  # prerelease, and never "latest": /releases/latest is what install.sh downloads the server
+  # from. scripts/prune-releases.sh skips this tag. A job of its own, so only these few
+  # lines run with write access, not the Gradle build and its plugins.
+  publish:
+    name: Publish APK
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One upload at a time, in order: an older build finishing last would otherwise replace the
+    # newer APK, and the phone refuses its lower versionCode as a downgrade.
+    concurrency:
+      group: android-publish
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - name: Download signed APK
+        id: apk
+        continue-on-error: true  # no artifact without the signing secrets; nothing to publish then
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aivinnet-auto-apk
+          path: apk
+
+      - name: Replace the APK on android-latest
+        if: steps.apk.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cp apk/app-release.apk aivinnet-auto.apk
+          if ! gh release view android-latest --repo "$REPO" >/dev/null 2>&1; then
+            gh release create android-latest --repo "$REPO" --target "$GITHUB_SHA" \
+              --prerelease --latest=false --title "Android-App (neuester Build)" \
+              --notes "Die Android-Auto-App, signiert, immer der neueste Build von master. Installieren: aivinnet-auto.apk herunterladen und öffnen (siehe android/README.md). Aktuell ist nur diese Datei; der Tag und die Quellcode-Archive bleiben auf dem ersten Build stehen."
+          fi
+          gh release upload android-latest aivinnet-auto.apk --repo "$REPO" --clobber
+          echo "APK: https://github.com/$REPO/releases/download/android-latest/aivinnet-auto.apk" >> "$GITHUB_STEP_SUMMARY"
