@@ -108,6 +108,13 @@ Runde Porträts (Artist): Scheibe auf dem Rand bei 45°. Quelle: `card-play-btn`
 `_mixins.scss`. Die Kachelgröße stellt der Nutzer ein (Settings → Layout → Tile size, 128–288 px,
 Standard 192).
 
+## Seitenbreite
+
+Standard: zentrierte Spalte von 1600 px (Fenster ab 1980 px: 1680 px). Der Nutzer kann den freien Rand in
+10-%-Schritten nutzen, bis zur vollen Breite (Settings → Layout → Page width, `utils/pageWidth.ts`);
+der Seitenrand `$alt_layout_pad` hört auf `--page-margin` und bleibt mindestens 2rem.
+Neue seitliche Abstände einer Seite über `$alt_layout_pad`, nie über eine eigene feste Breite.
+
 ## Detail-Köpfe (Album, Artist, Playlist, Smart Playlist)
 
 Ein Bauteil für alle (`Global/detail-head.scss`), nur die Aktionen unterscheiden sich.

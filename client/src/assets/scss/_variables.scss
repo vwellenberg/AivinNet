@@ -301,7 +301,8 @@ $section-caption-gap: 1.5rem;
 $section-gap: 3.5rem;
 $maxpadleft: 5rem;
 
-$alt_layout_pad: max(2rem, calc((100% - 1600px) / 2));
+// `--page-margin` is the user's page width (Settings → Layout, utils/pageWidth.ts).
+$alt_layout_pad: max(2rem, calc((100% - 1600px) / 2 * var(--page-margin, 1)));
 
 $maxpadright: calc(100% - $maxwidth);
 

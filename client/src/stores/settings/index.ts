@@ -19,6 +19,7 @@ import {
     themeForNow,
 } from '@/utils/autoTheme'
 import { normalizeLook, normalizePalette, type Look, type Palette } from '@/utils/theme'
+import { normalizePageWidth, PAGE_WIDTH_DEFAULT } from '@/utils/pageWidth'
 import { normalizeTileSize, TILE_DEFAULT } from '@/utils/tileSize'
 import { normalizeUiFont, type UiFont } from '@/utils/uiFont'
 import { REPLAYGAIN_MODES, type ReplayGainMode } from '@/utils/replayGain'
@@ -71,6 +72,8 @@ export default defineStore('settings', {
         show_advent: false,
         // Minimum width of a cover tile in px (utils/tileSize.ts), per device.
         tile_size: TILE_DEFAULT,
+        // Share of the free room beside the page in use, percent (utils/pageWidth.ts), per device.
+        page_width: PAGE_WIDTH_DEFAULT,
 
         // plugins
         use_lyrics_plugin: <boolean | undefined>false,
@@ -270,6 +273,9 @@ export default defineStore('settings', {
         },
         setTileSize(value: number) {
             this.tile_size = normalizeTileSize(value)
+        },
+        setPageWidth(value: number) {
+            this.page_width = normalizePageWidth(value)
         },
         setFont(value: UiFont) {
             this.font = value
@@ -545,6 +551,7 @@ export default defineStore('settings', {
             // The font option was stored under another name before it was renamed.
             store.font = normalizeUiFont(store.font)
             store.tile_size = normalizeTileSize(store.tile_size)
+            store.page_width = normalizePageWidth(store.page_width)
 
             // A look this build does not know (stored by a newer one, or one
             // that was removed) would leave the body with no look class at all.

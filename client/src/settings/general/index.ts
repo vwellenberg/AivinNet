@@ -10,6 +10,7 @@ import { checkLibrary, fetchMissingCoversRow } from './musicbrainz'
 import nowPlaying from './now-playing-group'
 import onlineMetadata from './online-metadata'
 import pageGradient from './page-gradient'
+import pageWidth from './page-width'
 import ratings from './ratings'
 import rootDirSettings from './root-dirs'
 import separators from './separators'
@@ -48,9 +49,9 @@ export const general = {
             // What sits where and how big: split off Appearance, which had grown
             // to fourteen rows with dark mode somewhere in the middle.
             title: 'Layout',
-            desc: 'Tile size, the sidebar, and what pages and Now Playing show.',
+            desc: 'Tile size, page width, the sidebar, and what pages and Now Playing show.',
             icon: LayoutSvg,
-            settings: [...tileSize, ...pageGradient, ...nowPlaying, ...sidebarSettings],
+            settings: [...tileSize, ...pageWidth, ...pageGradient, ...nowPlaying, ...sidebarSettings],
         },
         {
             title: 'Shortcuts',
