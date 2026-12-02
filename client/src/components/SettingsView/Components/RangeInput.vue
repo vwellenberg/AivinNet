@@ -1,17 +1,34 @@
 <template>
     <div class="rangeinput">
-        <input
-            ref="input"
-            type="range"
-            :min="min"
-            :max="max"
-            :step="step"
-            :value="value"
-            :aria-label="label"
-            :aria-valuetext="text"
-            @input="onInput"
-        />
+        <div class="track">
+            <input
+                ref="input"
+                type="range"
+                :min="min"
+                :max="max"
+                :step="step"
+                :value="value"
+                :aria-label="label"
+                :aria-valuetext="text"
+                @input="onInput"
+            />
+            <!-- Where the default sits on the track. -->
+            <span v-if="hasDefault" class="default-mark" :style="{ '--at': defaultAt }" aria-hidden="true"></span>
+        </div>
         <span class="readout">{{ text }}</span>
+        <!-- Hidden, not removed, at the default: the row must not change its
+             height under the finger that drags away from it. -->
+        <button
+            v-if="hasDefault"
+            type="button"
+            class="reset"
+            :class="{ off: value === props.default }"
+            :aria-label="`Reset ${label ?? ''} to ${defaultText}`"
+            :title="`Reset to ${defaultText}`"
+            @click.stop="onChange(props.default!)"
+        >
+            Reset
+        </button>
     </div>
 </template>
 
@@ -25,6 +42,8 @@ const props = defineProps<{
     min: number
     max: number
     step: number
+    /** The standard value: marked on the track, and what Reset goes back to. */
+    default?: number
     label?: string
     /** Hold the settings modal in peek mode while the thumb is held. */
     peek?: boolean
@@ -33,7 +52,11 @@ const props = defineProps<{
 }>()
 
 const input = ref<HTMLInputElement | null>(null)
-const text = computed(() => (props.format ? props.format(props.value) : String(props.value)))
+const print = (value: number) => (props.format ? props.format(value) : String(value))
+const hasDefault = computed(() => props.default !== undefined)
+const defaultText = computed(() => print(props.default ?? props.min))
+const defaultAt = computed(() => ((props.default ?? props.min) - props.min) / (props.max - props.min))
+const text = computed(() => print(props.value))
 
 function onInput(e: Event) {
     props.onChange(Number((e.target as HTMLInputElement).value))
@@ -48,15 +71,46 @@ onBeforeUnmount(() => release?.())
 
 <style lang="scss">
 .rangeinput {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
     align-items: center;
-    gap: $small;
+    column-gap: $small;
     width: 14rem;
     max-width: 100%;
 
     // Same geometry source as the seek and volume bars: the custom properties
     // size the track and the thumb, the thumb is centred by arithmetic.
     @include range-geometry(0.75rem, 1.5rem);
+
+    .track {
+        position: relative;
+        display: flex;
+    }
+
+    // A notch under the slider's 44px box, centred where the thumb's centre stands at the
+    // default: the thumb travels the track minus its own width.
+    .default-mark {
+        position: absolute;
+        top: calc(100% + 3px);
+        left: calc(var(--range-thumb) / 2 + var(--at) * (100% - var(--range-thumb)));
+        width: 4px;
+        height: 8px;
+        margin-left: -2px;
+        background: $mem-content-text;
+        pointer-events: none;
+    }
+
+    .reset {
+        @include btn-quiet($size: 2.75rem, $width: auto);
+        grid-column: 2;
+        justify-self: end;
+        font-weight: 700;
+        padding: 0 $smaller;
+
+        &.off {
+            visibility: hidden;
+        }
+    }
 
     input[type='range'] {
         flex: 1 1 auto;

@@ -8,6 +8,7 @@ export default <SettingCategory>{
     groups: [
         {
             title: 'Pair device',
+            keywords: 'qr code phone login',
             icon: PhoneSvg,
             settings: [
                 {

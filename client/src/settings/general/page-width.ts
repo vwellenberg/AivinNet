@@ -3,6 +3,7 @@ import { SettingType } from '../enums'
 import { content_width } from '@/stores/content-width'
 import useSettings from '@/stores/settings'
 import {
+    PAGE_WIDTH_DEFAULT,
     PAGE_WIDTH_MAX,
     PAGE_WIDTH_MIN,
     PAGE_WIDTH_MIN_COLUMN,
@@ -20,6 +21,7 @@ const pageWidth: Setting = {
         min: PAGE_WIDTH_MIN,
         max: PAGE_WIDTH_MAX,
         step: PAGE_WIDTH_STEP,
+        default: PAGE_WIDTH_DEFAULT,
         format: value => `${value} %`,
     },
     peek: true,

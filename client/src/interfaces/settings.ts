@@ -18,8 +18,9 @@ export interface Setting {
   show_if?: () => boolean;
   experimental?: boolean;
   new?: boolean;
-  // SettingType.range: the slider's bounds and how its value is printed.
-  range?: { min: number; max: number; step: number; format?: (value: number) => string };
+  // SettingType.range: the slider's bounds and how its value is printed. A
+  // `default` is marked on the track and gets a Reset button.
+  range?: { min: number; max: number; step: number; default?: number; format?: (value: number) => string };
   // Hold the settings modal see-through while the control is held, so the page
   // behind it can be judged live (utils/settingsPeek.ts).
   peek?: boolean;
@@ -31,6 +32,8 @@ export interface Setting {
 export interface SettingGroup {
   title?: string;
   desc?: string;
+  // Extra words the settings search finds this pane by.
+  keywords?: string;
   settings: Setting[];
   show_if?: () => boolean;
   experimental?: boolean;

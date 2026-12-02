@@ -1,7 +1,7 @@
 import { Setting } from '@/interfaces/settings'
 import { SettingType } from '../enums'
 import useSettings from '@/stores/settings'
-import { TILE_MAX, TILE_MIN, TILE_STEP } from '@/utils/tileSize'
+import { TILE_DEFAULT, TILE_MAX, TILE_MIN, TILE_STEP } from '@/utils/tileSize'
 
 const settings = useSettings
 
@@ -13,6 +13,7 @@ const tileSize: Setting = {
         min: TILE_MIN,
         max: TILE_MAX,
         step: TILE_STEP,
+        default: TILE_DEFAULT,
         format: value => `${value} px`,
     },
     peek: true,

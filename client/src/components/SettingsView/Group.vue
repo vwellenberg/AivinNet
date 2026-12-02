@@ -3,7 +3,7 @@
         <div class="setting pad-lg">
             <div
                 v-for="(setting, index) in group.settings.filter(s => (s.show_if ? s.show_if() : true))"
-                :key="index"
+                :key="setting.title ?? index"
                 class="setting-item"
                 :class="{
                     inactive: setting.inactive && setting.inactive(),
@@ -65,6 +65,7 @@
                         :min="setting.range.min"
                         :max="setting.range.max"
                         :step="setting.range.step"
+                        :default="setting.range.default"
                         :format="setting.range.format"
                         :label="setting.title"
                         :peek="setting.peek"

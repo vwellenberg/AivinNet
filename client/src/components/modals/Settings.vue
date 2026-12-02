@@ -21,10 +21,20 @@
         </button>
         <Sidebar
             :current-group="(currentGroup as SettingGroup)"
-            @set-tab="tab => (currentTab = tab)"
+            v-model:query="query"
+            @set-tab="openPane"
             v-if="!(isSmallPhone && showContent)"
-        />
-        <div class="content" v-if="showContent">
+        >
+            <!-- On a phone the list is the whole screen: the results take its place. -->
+            <template v-if="isSmallPhone && searching" #results>
+                <SearchResults :query="query" @open="openPane" />
+            </template>
+        </Sidebar>
+        <div class="content" v-if="!isSmallPhone && searching">
+            <div class="head"><div class="h2">Search results</div></div>
+            <div class="settingsmodalcontent"><SearchResults :query="query" @open="openPane" /></div>
+        </div>
+        <div class="content" v-else-if="showContent">
             <div class="head" v-auto-animate>
                 <div class="h2">
                     <button class="back" v-if="isSmallPhone" @click="handleGoBack">
@@ -49,6 +59,7 @@ import CloseSvg from '@/assets/icons/close.svg'
 import { SettingGroup } from '@/interfaces/settings'
 import { isSmallPhone } from '@/stores/content-width'
 import { computed, ref } from 'vue'
+import SearchResults from './settings/SearchResults.vue'
 import Content from './settings/Content.vue'
 import Sidebar from './settings/Sidebar.vue'
 
@@ -82,6 +93,14 @@ const currentGroup = computed(() => {
 
     return null
 })
+
+const query = ref('')
+const searching = computed(() => query.value.trim() !== '')
+
+function openPane(title: string) {
+    query.value = ''
+    currentTab.value = title
+}
 
 const showContent = computed(() => {
     return currentGroup.value !== null

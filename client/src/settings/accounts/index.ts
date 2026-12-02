@@ -9,6 +9,7 @@ export default <SettingCategory>{
     groups: [
         {
             title: 'Accounts',
+            keywords: 'users guest password admin roles',
             icon: UsersSvg,
             settings: [
                 {
