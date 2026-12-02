@@ -99,6 +99,11 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # One upload at a time, in order: an older build finishing last would otherwise replace the
+    # newer APK, and the phone refuses its lower versionCode as a downgrade.
+    concurrency:
+      group: android-publish
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -120,7 +125,7 @@ jobs:
           if ! gh release view android-latest --repo "$REPO" >/dev/null 2>&1; then
             gh release create android-latest --repo "$REPO" --target "$GITHUB_SHA" \
               --prerelease --latest=false --title "Android-App (neuester Build)" \
-              --notes "Die Android-Auto-App, signiert, immer der neueste Build von master. Installieren: aivinnet-auto.apk herunterladen und öffnen (siehe android/README.md)."
+              --notes "Die Android-Auto-App, signiert, immer der neueste Build von master. Installieren: aivinnet-auto.apk herunterladen und öffnen (siehe android/README.md). Aktuell ist nur diese Datei; der Tag und die Quellcode-Archive bleiben auf dem ersten Build stehen."
           fi
           gh release upload android-latest aivinnet-auto.apk --repo "$REPO" --clobber
           echo "APK: https://github.com/$REPO/releases/download/android-latest/aivinnet-auto.apk" >> "$GITHUB_STEP_SUMMARY"
