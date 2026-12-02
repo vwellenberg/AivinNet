@@ -141,22 +141,37 @@ class AivinApi private constructor(
     /** Signs in and stores the server URL and both tokens. Throws [AivinException] on failure. */
     suspend fun login(serverUrl: String, username: String, password: String): LoginResult =
         withContext(Dispatchers.IO) {
-            val base = ServerUrl.normalize(serverUrl)
-            if (base.toHttpUrlOrNull() == null) throw AivinException("Ungültige Server-URL")
+            val candidates = ServerUrl.candidates(serverUrl).filter { it.toHttpUrlOrNull() != null }
+            if (candidates.isEmpty()) throw AivinException("Ungültige Server-URL")
 
             val body = JSONObject()
                 .put("username", username)
                 .put("password", password)
                 .toString()
-                .toRequestBody(JSON_TYPE)
-            val request = Request.Builder().url("$base/auth/login").post(body).build()
 
-            val (code, text) = execute(plainClient, request)
-            if (code !in 200..299) throw loginError(code)
+            // Without a port the server's own one (1970) is tried as well, see ServerUrl.candidates. The next
+            // candidate is tried only when this one is not the server: no connection, or a 404 from some other
+            // web server on that port. Any other answer (a refused password, too many attempts) is the server's.
+            var failure: IOException? = null
+            for (base in candidates) {
+                val request = Request.Builder().url("$base/auth/login").post(body.toRequestBody(JSON_TYPE)).build()
+                val (code, text) = try {
+                    execute(plainClient, request)
+                } catch (e: IOException) {
+                    failure = e
+                    continue
+                }
+                if (code == 404) {
+                    failure = loginError(code)
+                    continue
+                }
+                if (code !in 200..299) throw loginError(code)
 
-            val tokens = AivinJson.parseLogin(text)
-            store.saveLogin(base, username, tokens.accessToken, tokens.refreshToken)
-            tokens
+                val tokens = AivinJson.parseLogin(text)
+                store.saveLogin(base, username, tokens.accessToken, tokens.refreshToken)
+                return@withContext tokens
+            }
+            throw failure ?: AivinException("Server nicht erreichbar")
         }
 
     fun logout() = store.clear()

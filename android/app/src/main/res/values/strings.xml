@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">AivinNet</string>
     <string name="server_url_hint">https://musik.example.org</string>
-    <string name="server_url_help">Muss auch unterwegs übers Mobilfunknetz erreichbar sein.</string>
+    <string name="server_url_help">Muss auch unterwegs übers Mobilfunknetz erreichbar sein. Ohne Port probiert die App auch den Standard-Port 1970.</string>
     <string name="username_hint">Benutzername</string>
     <string name="password_hint">Passwort</string>
     <string name="login_button">Anmelden</string>

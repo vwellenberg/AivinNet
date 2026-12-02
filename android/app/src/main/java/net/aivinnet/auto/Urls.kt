@@ -25,6 +25,25 @@ object ServerUrl {
         if (trimmed.isEmpty()) return ""
         return if ("://" in trimmed) trimmed else "http://$trimmed"
     }
+
+    /** The port the server listens on unless it sits behind a reverse proxy (`settings.py`, systemd unit). */
+    const val DEFAULT_PORT = 1970
+
+    /**
+     * The base URLs a login tries, in order. With a port (or a path) in what the user typed, only that.
+     * Without one the server's own port is tried too, so `192.168.1.10` or `musik.local` work without
+     * `:1970`: a private host (LAN, VPN) most likely is the server itself, so its port goes first; a
+     * domain most likely is a reverse proxy on 80/443, so the address as typed goes first.
+     */
+    fun candidates(input: String): List<String> {
+        val base = normalize(input)
+        if (base.isEmpty()) return emptyList()
+        val uri = runCatching { URI(base) }.getOrNull() ?: return listOf(base)
+        val host = uri.host ?: return listOf(base)
+        if (uri.port != -1 || !uri.path.isNullOrEmpty()) return listOf(base)
+        val withPort = "${uri.scheme}://$host:$DEFAULT_PORT"
+        return if (Transport.isPrivateHost(host)) listOf(withPort, base) else listOf(base, withPort)
+    }
 }
 
 /**
@@ -41,7 +60,7 @@ object Transport {
         return !isPrivateHost(host)
     }
 
-    private fun isPrivateHost(host: String): Boolean {
+    fun isPrivateHost(host: String): Boolean {
         if (host == "localhost" || host.endsWith(".local") || host.endsWith(".lan")) return true
         val parts = host.split('.').mapNotNull { it.toIntOrNull() }
         if (parts.size != 4 || host.count { it == '.' } != 3) return false

@@ -68,6 +68,17 @@ def test_keeps_the_newest_published_release_and_removes_the_rest(tmp_path):
     assert sorted(deleted) == ["1", "2", "4"]
 
 
+def test_the_android_download_is_neither_kept_nor_removed(tmp_path):
+    # The prerelease android-latest carries the Android APK (android.yml); it is not a
+    # server release, so it must not take the keep slot or be deleted by a server release.
+    releases = "9\\tandroid-latest\\tfalse\\t2026-12-02T10:00:00Z\\n" + RELEASES
+    result, deleted = run(tmp_path, releases=releases)
+    assert result.returncode == 0, result.stderr
+    assert "keep    v2026.11.4" in result.stdout
+    assert "9" not in deleted
+    assert sorted(deleted) == ["1", "2", "4"]
+
+
 def test_a_draft_is_never_kept_even_when_it_is_the_newest(tmp_path):
     releases = "9\\tv2026.12.0-rc1\\ttrue\\t\\n3\\tv2026.11.4\\tfalse\\t2026-11-07T11:30:00Z\\n"
     result, deleted = run(tmp_path, releases=releases)

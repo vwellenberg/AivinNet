@@ -41,4 +41,25 @@ class StreamUrlsTest {
         assertEquals("https://music.example.net", ServerUrl.normalize("https://music.example.net/"))
         assertEquals("", ServerUrl.normalize("   "))
     }
+
+    @Test
+    fun `without a port the server's own port is tried too, first for a private host`() {
+        assertEquals(listOf("http://192.168.1.10:1970", "http://192.168.1.10"), ServerUrl.candidates("192.168.1.10"))
+        assertEquals(listOf("http://musik.local:1970", "http://musik.local"), ServerUrl.candidates("musik.local/"))
+    }
+
+    @Test
+    fun `a domain is tried as typed first, it is most likely a reverse proxy`() {
+        assertEquals(
+            listOf("https://musik.example.org", "https://musik.example.org:1970"),
+            ServerUrl.candidates("https://musik.example.org"),
+        )
+    }
+
+    @Test
+    fun `a port or a path the user typed is taken as is`() {
+        assertEquals(listOf("http://192.168.1.10:8080"), ServerUrl.candidates("192.168.1.10:8080"))
+        assertEquals(listOf("https://example.org/aivinnet"), ServerUrl.candidates("https://example.org/aivinnet"))
+        assertEquals(emptyList<String>(), ServerUrl.candidates("  "))
+    }
 }
