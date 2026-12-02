@@ -66,6 +66,7 @@ import { lauflichtClasses, syncLauflicht } from "@/utils/lauflicht";
 import { paletteHtmlClasses, themeBodyClasses } from "@/utils/theme";
 import { activeSeason, paintedPalette } from "@/utils/seasons";
 import { SEASON_KEY } from "@/utils/seasonLogo";
+import { applyPageWidth } from "@/utils/pageWidth";
 import { applyTileSize } from "@/utils/tileSize";
 import { xl, xxl } from "./composables/useBreakpoints";
 
@@ -125,6 +126,13 @@ watch(
 watch(
     () => settings.tile_size,
     (size) => applyTileSize(size),
+    { immediate: true }
+);
+
+// Page width -> --page-margin on <html> (utils/pageWidth.ts).
+watch(
+    () => settings.page_width,
+    (width) => applyPageWidth(width),
     { immediate: true }
 );
 
@@ -244,6 +252,12 @@ function updateContentElemSize({ width, height }: { width: number; height: numbe
 const { width: contentBoxWidth, height: contentBoxHeight } = useElementSize(contentEl);
 onMounted(() => updateContentElemSize({ width: contentBoxWidth.value, height: contentBoxHeight.value }));
 watch([contentBoxWidth, contentBoxHeight], ([width, height]) => updateContentElemSize({ width, height }));
+// The page width changes the column inside #acontent, not #acontent itself.
+watch(
+    () => settings.page_width,
+    () => updateContentElemSize(getContentSize()),
+    { flush: "post" }
+);
 
 function handleRootDirsPrompt() {
     getRootDirs().then(dirs => {

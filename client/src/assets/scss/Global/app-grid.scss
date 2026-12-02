@@ -427,7 +427,7 @@ $app-grid-gap: 8px;
 
     @media only screen and (min-width: 1980px) {
         // NOTE: Styles for 1680px and below
-        $alt_layout_pad: max(2rem, calc((100% - 1680px) / 2));
+        $alt_layout_pad: max(2rem, calc((100% - 1680px) / 2 * var(--page-margin, 1)));
 
         .vue-recycle-scroller,
         .content-page,
