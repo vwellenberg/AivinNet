@@ -54,7 +54,8 @@
         >
             <template v-if="item.key === 'rediscover'" #actions>
                 <button
-                    class="btn-action btn-action-label row-action surprise"
+                    class="row-action surprise"
+                    :class="{ 'btn-action btn-action-label': !isSmallPhone }"
                     aria-label="Surprise me"
                     :disabled="surprising"
                     @click="surprise"
@@ -67,7 +68,8 @@
                  picked here — the row is already the server's best guess. -->
             <template v-else-if="item.key === 'never_played'" #actions>
                 <button
-                    class="btn-action btn-action-label row-action surprise"
+                    class="row-action surprise"
+                    :class="{ 'btn-action btn-action-label': !isSmallPhone }"
                     aria-label="Play one"
                     @click="playOne(rowItems(item))"
                 >
@@ -79,7 +81,8 @@
                  the queue is named after it and keeps the row's order. -->
             <template v-else-if="item.playlist" #actions>
                 <button
-                    class="btn-action btn-action-label row-action surprise"
+                    class="row-action surprise"
+                    :class="{ 'btn-action btn-action-label': !isSmallPhone }"
                     :aria-label="playButtonLabel(item.key)"
                     @click="playFromPlaylist(item.playlist!)"
                 >
@@ -395,7 +398,9 @@ watch([maxAbumCards, homeFetchCount], useDebounceFn(() => home.refetchIfWider(),
     }
 
     // Phones: the row's action is an icon-only round teal disc, the play
-    // disc's own role (PlayBtn.vue). Declared after `.surprise` above on
+    // disc's own role (PlayBtn.vue). The template drops the `.btn-action-label`
+    // classes there: their label hatch outranks the disc's own texture layer
+    // and left it smooth. Declared after `.surprise` above on
     // purpose: the two have equal specificity.
     @include largePhones {
         .row-action {
