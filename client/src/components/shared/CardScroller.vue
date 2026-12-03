@@ -432,19 +432,20 @@ $row-caption-pad-y: 0.5rem;
             .recentitems {
                 grid-template-columns: none;
                 grid-auto-flow: column;
-                // Whole tiles fill the row: three, and two on a phone held
-                // upright (below). The gap is the gutter plus room for what a
-                // tile hangs over its right side (shadow, play disc), so
-                // neither neighbour shows at the edges. Tile size has no say
-                // here: the count is fixed.
+                // Whole tiles plus a slice of the next one (one gutter wide) as
+                // the sign that the row scrolls: three, and two on a phone held
+                // upright (below). One gap per tile leaves exactly that slice
+                // in the right bleed. Tile size has no say here.
                 --swipe-tiles: 3;
-                --swipe-gap: calc(#{$phone-gutter} + #{$small});
-                grid-auto-columns: calc((100cqi - (var(--swipe-tiles) - 1) * var(--swipe-gap)) / var(--swipe-tiles));
+                --swipe-gap: 0.75rem;
+                grid-auto-columns: calc(100cqi / var(--swipe-tiles) - var(--swipe-gap));
                 column-gap: var(--swipe-gap);
                 overflow-x: auto;
                 overflow-y: hidden;
                 scroll-snap-type: x mandatory;
-                scroll-padding-inline: $phone-gutter;
+                // Past the start, the slice is shared by both sides. At the
+                // start and end the scroll limit keeps the plain gutter.
+                scroll-padding-inline: calc(#{$phone-gutter} + var(--swipe-gap) / 2);
                 scrollbar-width: none;
                 // Bleed to the page edge and hand the page gutter back as the
                 // scroller's own padding. The block padding keeps the cards'
