@@ -79,12 +79,13 @@ describe('swipe rows show whole tiles (style)', () => {
         expect(swipe).toMatch(/--swipe-tiles: 3;/)
         expect(swipe).toMatch(/@include mediumPhones \{\s*\.recentitems \{\s*--swipe-tiles: 2;/)
         expect(swipe).toMatch(
-            /grid-auto-columns: calc\(\(100cqi - \(var\(--swipe-tiles\) - 1\) \* #\{\$phone-gutter\}\) \/ var\(--swipe-tiles\)\)/
+            /grid-auto-columns: calc\(\(100cqi - \(var\(--swipe-tiles\) - 1\) \* var\(--swipe-gap\)\) \/ var\(--swipe-tiles\)\)/
         )
     })
 
-    it('keeps the gap equal to the gutter, so the next tile starts off screen', () => {
-        expect(swipe).toMatch(/column-gap: \$phone-gutter;/)
+    it('keeps the gap wider than the gutter, so neither neighbour shows at the edges', () => {
+        expect(swipe).toMatch(/--swipe-gap: calc\(#\{\$phone-gutter\} \+ #\{\$small\}\);/)
+        expect(swipe).toMatch(/column-gap: var\(--swipe-gap\);/)
         expect(swipe).toMatch(/padding: [^;]*\$phone-gutter \$small;/)
     })
 })

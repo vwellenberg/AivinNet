@@ -904,7 +904,8 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   dort die Prop `swipe` und rendert **jede** geholte Karte, nicht die Spaltenzahl — die Reihe
   scrollt seitwärts, die Spaltenregel greift dort nicht. Sichtbar sind **ganze** Kacheln: zwei bis
   460 px, darüber drei (Nutzer, 2026-12-03; vorher 112-px-Kacheln, „zweieinhalb“ im Bild). Der
-  Abstand ist der Seitenrand, damit die nächste Kachel genau am Bildschirmrand beginnt; die
+  Abstand ist der Seitenrand plus 8 px für Schatten und Play-Kreis, sonst bleibt am Rand ein Streifen
+  der Nachbarkachel stehen; die
   Kachelgröße des Nutzers wirkt in der Wischreihe deshalb nicht. Home holt deshalb auf dem Handy mindestens
   `PHONE_SWIPE_CARDS` (12) Karten je Reihe (`homeFetchCount` in `stores/content-width.ts`). Alle
   anderen Seiten mit `CardScroller` bleiben bei Spalten und Abfrage wie bisher. Zensus:
@@ -922,7 +923,7 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   Handy-Abstand mit (Zensus in `cardGridGap.test.ts`), sonst baut CSS weniger Spalten, als JS zählt.
 - **Der Play-Kreis einer Kachel sitzt AUF der rechten unteren Ecke des Covers** (Nutzer,
   2026-11-28), wie am Reihentitel und an der Continue-Karte: etwa ein Drittel unter dem Cover,
-  seitlich 0,25 rem — weniger als die Lücke einer Wischreihe (1 rem), er berührt die
+  seitlich 0,25 rem — weniger als die Lücke einer Wischreihe (1,5 rem), er berührt die
   Nachbarkarte nie. Halb darunter (der erste Wurf) las sich als „zu krass auf den Rand“. Bei
   runden Porträts sitzt er auf dem Kreisrand bei 45° (14,645 % von der Box-Kante), ebenso etwas
   nach innen; die Ecke der Box liegt außerhalb des Kreises. Dafür clippt `.card-art` nicht mehr;
