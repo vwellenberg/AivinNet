@@ -86,7 +86,7 @@ html.season-christmas.season-scrolled .season-tile-emoji {
 }
 
 // ----------------------------------------------------------------------------
-// Christmas, the top bar: fairy lights along its lower edge. Twelve small lights
+// Christmas, the top bar: fairy lights along its lower edge. Twelve small bulbs
 // (markup in components/nav/NavBar.vue, `.topnav-lights`) in the Memphis accents,
 // each twinkling on its own phase (`--light-i` staggers the delay). They are drawn
 // absolutely inside the bar, so they take no room and no pointer. Under "reduce
@@ -105,38 +105,62 @@ html.season-christmas.season-scrolled .season-tile-emoji {
 html.season-christmas .topnav > .topnav-lights {
     display: block;
 
+    // The bulb: its body is the line colour, the glass (`::after`) lies in it with a rim
+    // all round, and the socket (`::before`) sits on the bar's line. Only the glass
+    // twinkles: a fading rim would let the bar's line show through it.
     i {
+        --bulb-rim: #{$mem-hairline-w * 2};
         position: absolute;
-        // Hung ON the bar's lower edge, half above and half below it, like a
-        // garland: inside the bar they ran into the controls on a phone, where
-        // the bar is a pill and its buttons reach down to the edge.
+        // Hung from the bar's lower edge: inside the bar they ran into the controls on a
+        // phone, where the bar is a pill and its buttons reach down to the edge. And no
+        // longer than this: on desktop the page's plates start a few px below the bar.
         bottom: 0;
         // Kept off the rounded ends of the phone pill: the ends are curved.
         left: calc(8% + var(--light-i) * 7.6%);
-        width: $mem-hairline-w * 9;
-        height: $mem-hairline-w * 9;
-        border-radius: 50%;
-        border: $mem-hairline;
-        translate: -50% 50%;
-        opacity: 1;
-        animation: season-light-twinkle ($motion-settle * 8) ease-in-out infinite;
-        animation-delay: calc(var(--light-i) * #{$motion-stagger} * -5);
+        width: $mem-hairline-w * 10;
+        height: $mem-hairline-w * 13;
+        border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%;
+        background: $mem-line;
+        translate: -50% 75%;
+
+        &::before,
+        &::after {
+            content: '';
+            position: absolute;
+        }
+
+        &::before {
+            left: 50%;
+            bottom: calc(100% - #{$mem-hairline-w});
+            width: $mem-hairline-w * 6;
+            height: $mem-hairline-w * 3;
+            background: $mem-line;
+            translate: -50% 0;
+        }
+
+        &::after {
+            inset: var(--bulb-rim);
+            border-radius: inherit;
+            background: var(--light-colour);
+            animation: season-light-twinkle ($motion-settle * 8) ease-in-out infinite;
+            animation-delay: calc(var(--light-i) * #{$motion-stagger} * -5);
+        }
     }
 
     i:nth-child(5n + 1) {
-        background: $mem-coral;
+        --light-colour: #{$mem-coral};
     }
     i:nth-child(5n + 2) {
-        background: $mem-yellow;
+        --light-colour: #{$mem-yellow};
     }
     i:nth-child(5n + 3) {
-        background: $mem-teal;
+        --light-colour: #{$mem-teal};
     }
     i:nth-child(5n + 4) {
-        background: $mem-blue;
+        --light-colour: #{$mem-blue};
     }
     i:nth-child(5n + 5) {
-        background: $mem-pink;
+        --light-colour: #{$mem-pink};
     }
 }
 
