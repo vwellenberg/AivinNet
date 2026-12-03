@@ -903,10 +903,11 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
 - **Ausnahme auf dem Handy (≤ 660 px): Home-Zeilen sind Wischreihen.** Der `CardScroller` bekommt
   dort die Prop `swipe` und rendert **jede** geholte Karte, nicht die Spaltenzahl — die Reihe
   scrollt seitwärts, die Spaltenregel greift dort nicht. Sichtbar sind **ganze**
-  Kacheln (zwei bis 460 px, darüber drei; Nutzer, 2026-12-03) plus ein schmaler Anschnitt der
-  nächsten, ein Seitenrand breit. Ganz ohne Anschnitt sah niemand, dass die Reihe scrollt (Nutzer,
-  2026-12-04). Nach dem Wischen teilen sich beide Seiten den Anschnitt (`scroll-padding`). Über den
-  Covern sitzen dieselben Pfeile wie auf /stats (`mem-edge-arrow`, `useScrollEdges`). Die
+  Kacheln (zwei bis 460 px, darüber drei; Nutzer, 2026-12-03) plus ein Anschnitt der
+  nächsten (32 px). Ganz ohne Anschnitt sah niemand, dass die Reihe scrollt (Nutzer,
+  2026-12-04). Nach dem Wischen teilen sich beide Seiten den Anschnitt (`scroll-padding`). Der
+  Anschnitt läuft weich aus (`mem-edge-fade`, `useScrollEdges`, wie /stats, aber ohne Pfeile:
+  Nutzer, 2026-12-04). Die
   Kachelgröße des Nutzers wirkt in der Wischreihe nicht. ⚠️ Mit Desktop-User-Agent reserviert headless
   `scrollbar-gutter` je Seite 12 px (`.designatedOS`), die ein echtes Handy nicht hat: Randabstände mit Android-UA messen.
   Home holt deshalb auf dem Handy mindestens
