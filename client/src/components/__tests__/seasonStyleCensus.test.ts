@@ -313,6 +313,17 @@ describe('Christmas: the fairy lights on the top bar', () => {
         expect(dot).not.toMatch(/\d(\.\d+)?m?s\b/)
     })
 
+    it('is a bulb with a solid rim: only the glass twinkles, the body and socket stay', () => {
+        const bulb = blockAfter(blockAfter(seasons, 'html.season-christmas .topnav > .topnav-lights {'), 'i {')
+        // The last one: the first `::after` is the rule it shares with the socket.
+        const glass = blockAfter(bulb.slice(bulb.lastIndexOf('&::after {')), '&::after {')
+        expect(glass).toContain('season-light-twinkle')
+        expect(glass).toContain('inset: var(--bulb-rim)')
+        expect(glass).toContain('var(--light-colour)')
+        expect(bulb.split('season-light-twinkle')).toHaveLength(2)
+        expect(blockAfter(bulb, '&::before {')).toContain('background: $mem-line')
+    })
+
     it('stays lit under "reduce motion" without a rule of its own: its end frame is fully lit', () => {
         // The global policy (motion-policy.scss) runs every animation straight to its
         // end frame, so the twinkle's 100 % frame is what the lights show then.
