@@ -905,7 +905,8 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   scrollt seitwärts, die Spaltenregel greift dort nicht. Sichtbar sind **ganze**
   Kacheln (zwei bis 460 px, darüber drei; Nutzer, 2026-12-03) plus ein schmaler Anschnitt der
   nächsten, ein Seitenrand breit. Ganz ohne Anschnitt sah niemand, dass die Reihe scrollt (Nutzer,
-  2026-12-04). Nach dem Wischen teilen sich beide Seiten den Anschnitt (`scroll-padding`). Die
+  2026-12-04). Nach dem Wischen teilen sich beide Seiten den Anschnitt (`scroll-padding`). Über den
+  Covern sitzen dieselben Pfeile wie auf /stats (`mem-edge-arrow`, `useScrollEdges`). Die
   Kachelgröße des Nutzers wirkt in der Wischreihe nicht. ⚠️ Mit Desktop-User-Agent reserviert headless
   `scrollbar-gutter` je Seite 12 px (`.designatedOS`), die ein echtes Handy nicht hat: Randabstände mit Android-UA messen.
   Home holt deshalb auf dem Handy mindestens

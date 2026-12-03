@@ -101,7 +101,8 @@ describe('Home row actions', () => {
 
         const actions = w.findAll('.row-action')
         expect(actions.map(a => a.attributes('aria-label'))).toEqual(['Surprise me', 'Play one'])
-        expect(actions.every(a => a.classes().includes('btn-action-label'))).toBe(true)
+        // Icon only: the label class would mask the disc's texture away.
+        expect(actions.some(a => a.classes().includes('btn-action-label'))).toBe(false)
     })
 
     it('carry the same label on desktop, where the words stay visible', async () => {
@@ -111,6 +112,7 @@ describe('Home row actions', () => {
         const surprise = w.find('.row-action')
         expect(surprise.attributes('aria-label')).toBe('Surprise me')
         expect(surprise.find('.row-action-label').text()).toBe('Surprise me')
+        expect(surprise.classes()).toContain('btn-action-label')
     })
 })
 

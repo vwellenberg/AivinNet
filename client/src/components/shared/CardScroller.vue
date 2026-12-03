@@ -36,15 +36,35 @@
         </div>
         <!-- Between the caption and the cards: Home's genre chips. -->
         <slot name="chips" />
-        <div ref="grid" class="recentitems">
-            <component
-                :is="getComponent(i.type)"
-                v-for="(i, n) in visible"
-                :key="keys[n]"
-                class="hlistitem"
-                v-bind="getProps(i)"
-                @playThis="() => $emit('playThis', itemlist.indexOf(i))"
-            ></component>
+        <div class="swipe-track">
+            <button
+                v-if="swipes && edges.canPrev.value"
+                type="button"
+                class="swipenav prev"
+                :aria-label="`Scroll ${title} left`"
+                @click="edges.page(-1)"
+            >
+                <RightArrowSvg />
+            </button>
+            <div ref="grid" class="recentitems" @scroll.passive="edges.sync">
+                <component
+                    :is="getComponent(i.type)"
+                    v-for="(i, n) in visible"
+                    :key="keys[n]"
+                    class="hlistitem"
+                    v-bind="getProps(i)"
+                    @playThis="() => $emit('playThis', itemlist.indexOf(i))"
+                ></component>
+            </div>
+            <button
+                v-if="swipes && edges.canNext.value"
+                type="button"
+                class="swipenav next"
+                :aria-label="`Scroll ${title} right`"
+                @click="edges.page(1)"
+            >
+                <RightArrowSvg />
+            </button>
         </div>
     </div>
 </template>
@@ -52,9 +72,11 @@
 <script setup lang="ts">
 import { playSources } from '@/enums'
 import { isSmallPhone, maxAbumCards } from '@/stores/content-width'
+import RightArrowSvg from '@/assets/icons/right-arrow.svg'
+import useScrollEdges from '@/composables/useScrollEdges'
 import useCardGridColumns from '@/helpers/useCardGridColumns'
 
-import { computed, provide, ref } from 'vue'
+import { computed, provide, ref, watch } from 'vue'
 import type { Component } from 'vue'
 import { CARD_MENU_EXTRAS, CardMenuExtras } from '@/utils/cardMenu'
 import { cardKeys } from '@/utils/cardKeys'
@@ -128,7 +150,11 @@ const grid = ref<HTMLElement | null>(null)
 const measuredColumns = useCardGridColumns(grid)
 // A swipe row on a phone has no column limit: it scrolls, so every card is in
 // it. Everywhere else the columns are the limit.
-const columns = computed(() => (props.swipe && isSmallPhone.value ? Infinity : measuredColumns.value))
+const swipes = computed(() => !!props.swipe && isSmallPhone.value)
+const columns = computed(() => (swipes.value ? Infinity : measuredColumns.value))
+
+// The arrows over the cut-off edges, as on /stats.
+const edges = useScrollEdges(grid)
 
 const itemlist = computed(() => {
     if (!props.items.length) {
@@ -156,6 +182,7 @@ const itemlist = computed(() => {
  */
 const renderable = computed(() => itemlist.value.filter(i => getComponent(i.type) !== undefined))
 const visible = computed(() => renderable.value.slice(0, columns.value))
+watch([() => visible.value.length, swipes], () => edges.sync(), { flush: 'post' })
 // By what a card shows, never by the item object: a refetch hands out new
 // objects for the same cards, and keyed by object every card was rebuilt
 // (utils/cardKeys.ts).
@@ -429,26 +456,15 @@ $row-caption-pad-y: 0.5rem;
         &.is-swipe {
             container-type: inline-size;
 
-            .recentitems {
-                grid-template-columns: none;
-                grid-auto-flow: column;
-                // Whole tiles plus a slice of the next one (one gutter wide) as
-                // the sign that the row scrolls: three, and two on a phone held
-                // upright (below). One gap per tile leaves exactly that slice
-                // in the right bleed. Tile size has no say here.
+            // The row's numbers sit here, where the arrows read them too.
+            .swipe-track {
+                position: relative;
                 --swipe-tiles: 3;
                 --swipe-gap: 0.75rem;
-                grid-auto-columns: calc(100cqi / var(--swipe-tiles) - var(--swipe-gap));
-                column-gap: var(--swipe-gap);
-                overflow-x: auto;
-                overflow-y: hidden;
-                scroll-snap-type: x mandatory;
-                // Past the start, the slice is shared by both sides. At the
-                // start and end the scroll limit keeps the plain gutter.
-                scroll-padding-inline: calc(#{$phone-gutter} + var(--swipe-gap) / 2);
-                scrollbar-width: none;
-                // Bleed to the page edge and hand the page gutter back as the
-                // scroller's own padding. The block padding keeps the cards'
+                --swipe-tile: calc(100cqi / var(--swipe-tiles) - var(--swipe-gap));
+                --swipe-top: calc(#{$card-stamp-overhang} + #{$small});
+                // Bleed to the page edge; the scroller hands the gutter back as
+                // its own padding. The block padding there keeps the cards'
                 // 3px offset shadows (4px on hover) inside the clip, and on top
                 // the stamps that hang over a cover's corner (a long one, a
                 // pill, grows a little more by its 10° tilt: hence the $small
@@ -457,7 +473,36 @@ $row-caption-pad-y: 0.5rem;
                 margin-inline: calc(0rem - #{$phone-gutter});
                 margin-top: calc(0rem - #{$card-stamp-overhang} - #{$small});
                 margin-bottom: calc(0rem - #{$small});
-                padding: calc(#{$card-stamp-overhang} + #{$small}) $phone-gutter $small;
+            }
+
+            // Centred on the COVER (a square, one tile wide), not on the whole
+            // card, so the arrow stays clear of the title and the play disc.
+            .swipenav {
+                @include mem-edge-arrow;
+                top: calc(var(--swipe-top) + var(--swipe-tile) / 2 - 1.375rem);
+                bottom: auto;
+                margin: 0;
+                // Above the play disc and the stamps of the tile under it.
+                z-index: 3;
+            }
+
+            .recentitems {
+                grid-template-columns: none;
+                grid-auto-flow: column;
+                // Whole tiles plus a slice of the next one (one gutter wide) as
+                // the sign that the row scrolls: three, and two on a phone held
+                // upright (below). One gap per tile leaves exactly that slice
+                // in the right bleed. Tile size has no say here.
+                grid-auto-columns: var(--swipe-tile);
+                column-gap: var(--swipe-gap);
+                overflow-x: auto;
+                overflow-y: hidden;
+                scroll-snap-type: x mandatory;
+                // Past the start, the slice is shared by both sides. At the
+                // start and end the scroll limit keeps the plain gutter.
+                scroll-padding-inline: calc(#{$phone-gutter} + var(--swipe-gap) / 2);
+                scrollbar-width: none;
+                padding: var(--swipe-top) $phone-gutter $small;
 
                 &::-webkit-scrollbar {
                     display: none;
@@ -465,7 +510,7 @@ $row-caption-pad-y: 0.5rem;
             }
 
             @include mediumPhones {
-                .recentitems {
+                .swipe-track {
                     --swipe-tiles: 2;
                 }
             }
