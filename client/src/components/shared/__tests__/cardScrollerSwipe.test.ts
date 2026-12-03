@@ -69,6 +69,26 @@ describe('CardScroller swipe rows', () => {
     })
 })
 
+// Whole tiles, no cut-off one at the edge: two on an upright phone
+// (user, 2026-12-03; it was 112px tiles, two and a half in view).
+describe('swipe rows show whole tiles (style)', () => {
+    const scroller = readFileSync('src/components/shared/CardScroller.vue', 'utf8')
+    const swipe = scroller.slice(scroller.indexOf('&.is-swipe {'))
+
+    it('divides the row by a whole tile count, two under mediumPhones', () => {
+        expect(swipe).toMatch(/--swipe-tiles: 3;/)
+        expect(swipe).toMatch(/@include mediumPhones \{\s*\.recentitems \{\s*--swipe-tiles: 2;/)
+        expect(swipe).toMatch(
+            /grid-auto-columns: calc\(\(100cqi - \(var\(--swipe-tiles\) - 1\) \* #\{\$phone-gutter\}\) \/ var\(--swipe-tiles\)\)/
+        )
+    })
+
+    it('keeps the gap equal to the gutter, so the next tile starts off screen', () => {
+        expect(swipe).toMatch(/column-gap: \$phone-gutter;/)
+        expect(swipe).toMatch(/padding: [^;]*\$phone-gutter \$small;/)
+    })
+})
+
 // A swipe row is a scroller and clips at its padding box. The stamps on a
 // card ("3 · to go", "NEW") hang over the top of the cover, and on phones
 // they were cut off (2026-11-28). Both sides read one token.

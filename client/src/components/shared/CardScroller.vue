@@ -432,8 +432,13 @@ $row-caption-pad-y: 0.5rem;
             .recentitems {
                 grid-template-columns: none;
                 grid-auto-flow: column;
-                grid-auto-columns: min(#{$cardwidth-phone}, calc((100cqi - 2 * 0.75rem) / 2.25));
-                column-gap: 0.75rem;
+                // Whole tiles fill the row: three, and two on a phone held
+                // upright (below). The gap equals the gutter, so the next
+                // tile starts exactly at the screen edge. Tile size has no
+                // say here: the count is fixed.
+                --swipe-tiles: 3;
+                grid-auto-columns: calc((100cqi - (var(--swipe-tiles) - 1) * #{$phone-gutter}) / var(--swipe-tiles));
+                column-gap: $phone-gutter;
                 overflow-x: auto;
                 overflow-y: hidden;
                 scroll-snap-type: x mandatory;
@@ -456,9 +461,9 @@ $row-caption-pad-y: 0.5rem;
                 }
             }
 
-            @container (max-width: 279px) {
+            @include mediumPhones {
                 .recentitems {
-                    grid-auto-columns: min(#{$cardwidth-phone}, calc((100cqi - 0.75rem) / 1.7));
+                    --swipe-tiles: 2;
                 }
             }
 
