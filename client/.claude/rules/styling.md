@@ -2624,6 +2624,12 @@ die einzige Endlos-Animation auf einer ruhenden Seite (Zensus per `document.getA
 Seitdem pausiert `body.lauflicht-idle` beide Schichten, solange `queue.playing` falsch ist
 (`utils/lauflicht.ts`, Test `utils/__tests__/lauflicht.test.ts`).
 
+**Auch auf dem Compositor nie mit `filter`.** Eine animierte Ebene mit `filter` bekommt einen
+eigenen Weichzeichner-Durchgang in **jedem** Frame. Die 36 Schneeflocken mit
+`filter: drop-shadow` kosteten so 10 % einer RX 9070 XT (ohne: 0,7 %, gemessen 2026-12-03),
+während der Main-Thread unauffällig bei 0,6 % lag: Ein Performance-Profil der Seite zeigt es
+also nicht, nur die GPU-Last. Den Schatten ins Bild zeichnen. Zensus: `seasonStyleCensus.test.ts`.
+
 Wer eine neue `infinite`-Animation baut: entweder `transform`/`opacity`, oder an einen Zustand
 koppeln, der auch wieder endet. **Pausieren über `animation-play-state`, nicht über
 `motion-policy.scss`** — die erzwingt Dauer und Wiederholung mit `!important`, nie den

@@ -343,3 +343,29 @@ describe('Christmas: the snow drift is drawn, on the bar\'s real edge', () => {
         expect(source).toMatch(/\["--season-bar-h"\] = `\$\{barHeight\.value\}px`/)
     })
 })
+
+// "die Schneeflocken fressen ziemlich viel Performance" (user, 2026-12-03): each of the 36
+// flakes carried `filter: drop-shadow`, and a filter on an animated layer is an own blur
+// pass on every frame. 10 % of an RX 9070 XT, against 0.7 % with the rim in the image.
+describe('no endless season animation carries a filter', () => {
+    /** Every innermost rule body, comments stripped (they may name the filter they avoid). */
+    const bodies = [PARTICLES, SEASONS, PEEK].flatMap((path) =>
+        [...read(path).replace(/\/\/ .*$/gm, '').matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]),
+    )
+    const endless = bodies.filter((body) => /animation:[^;]* infinite/.test(body))
+
+    it('finds the endless rules, the snow among them (parser guard)', () => {
+        expect(endless.length).toBeGreaterThan(8)
+        expect(endless.some((body) => body.includes('season-snow') && body.includes('data:image/svg+xml'))).toBe(true)
+    })
+
+    it('has none with a filter or a backdrop-filter', () => {
+        expect(endless.filter((body) => /(^|[\s;-])filter:/.test(body))).toEqual([])
+    })
+
+    it('keeps the dark rim of the flake, drawn in the image: white alone vanishes on the paper', () => {
+        const flake = endless.find((body) => body.includes('data:image/svg+xml')) ?? ''
+        expect(flake).toContain('stroke="%23000" stroke-opacity=')
+        expect(flake).toContain('viewBox="-4 -4 26 26"')
+    })
+})
