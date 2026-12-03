@@ -289,8 +289,8 @@ $cardwidth-phone: var(--tile-min-phone, 7rem);
 // utils/cardColumns.ts; the pair is tied together by cardGridGap.test.ts.
 $card-row-gap: 2.5rem;
 $card-col-gap: 2rem;
-// On a phone (mediumPhones) the columns stand closer, like a swipe row's
-// covers: two tiles fit a row from 320px on.
+// On a phone (mediumPhones) the columns stand closer than on the
+// desktop: two tiles fit a row from 320px on.
 $card-col-gap-phone: 0.75rem;
 // The rhythm of a captioned section on a page (Stufe B): 24px from the caption
 // sticker to the first tile, 56px from one section's last tile to the next
