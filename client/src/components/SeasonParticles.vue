@@ -200,14 +200,22 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
 }
 
 // Snow: a white snowflake falling from above the top edge, swaying as it goes.
+//
+// White alone vanishes on the light paper, so a soft dark rim keeps it on both modes. The
+// rim is three wider, faint strokes IN the image, never `filter: drop-shadow`: a filter on
+// an animated layer is an own blur pass per flake on every frame. 36 of them were 10 % of
+// an RX 9070 XT at 166 fps, against 0.7 % without (measured 2026-12-03). The image is
+// rastered once, and the compositor only moves it.
 .season-flake {
+    // The artwork is 18 units of a 26-unit box: 4 on each side are the rim's room, so the
+    // box is that much bigger than the flake and pulled back by it.
+    --flake-box: calc(var(--season-size) * 26 / 18);
     top: 0;
-    width: var(--season-size);
-    height: var(--season-size);
-    background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><path fill="none" stroke="%23FFFFFF" stroke-width="1.6" stroke-linecap="round" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/></svg>') center / contain no-repeat;
+    width: var(--flake-box);
+    height: var(--flake-box);
+    margin: calc(var(--season-size) * -4 / 18);
+    background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 26 26"><g fill="none" stroke-linecap="round"><path stroke="%23000" stroke-opacity="0.04" stroke-width="7" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/><path stroke="%23000" stroke-opacity="0.07" stroke-width="5" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/><path stroke="%23000" stroke-opacity="0.13" stroke-width="3.2" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/><path stroke="%23FFFFFF" stroke-width="1.6" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/></g></svg>') center / contain no-repeat;
     opacity: 0.9;
-    // White alone vanishes on the light paper; a soft dark rim keeps it on both modes.
-    filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.45));
     animation: season-snow var(--season-dur) linear var(--season-delay) infinite backwards;
 }
 
