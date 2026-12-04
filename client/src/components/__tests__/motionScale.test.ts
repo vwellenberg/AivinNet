@@ -81,6 +81,12 @@ const EXCEPTIONS: Record<string, { values: string[]; why: string }> = {
     // (at once on open so the menu can take focus, after the fade on close).
     'src/components/ContextMenu.vue': { values: ['0s'], why: 'visibility flips, never fades' },
     'src/components/Contextmenu/ContextItem.vue': { values: ['0s'], why: 'visibility flips, never fades' },
+    // The Rewind story (client/.claude/rules/rewind-story.md).
+    'src/components/RewindStory/RewindStory.vue': { values: ['0s'], why: 'zero-delay fallback of the arrival delay `--d`' },
+    'src/components/RewindStory/parts/StoryTape.vue': { values: ['5s', '0.34s'], why: 'cassette reels loop; rewinding spins them fast' },
+    'src/components/RewindStory/parts/StoryConfetti.vue': { values: ['1.15s'], why: 'one-off celebration burst (a character piece, like Global/confetti.scss)' },
+    // 365 cells on the scale's stagger would take 15 s to fill in.
+    'src/components/RewindStory/slides/MinutesSlide.vue': { values: ['5ms'], why: 'per-day stagger of the year calendar' },
 }
 
 const DECL = /(?<![-\w])(transition|animation)(-duration|-delay)?\s*:[^;{}]*;/g

@@ -314,6 +314,7 @@ passende Datei gelesen wird:
 | `stores-and-state.md` | `src/stores/**`, `src/utils/playlistMove.ts`, `src/utils/dragReorder.ts`, `src/helpers/playlistTrackEdits.ts`, `src/utils/shufflePicker.ts`, `src/requests/**` | Playlist-Schreibpfade, optimistische Rollbacks, Zufall-im-Getter, virtualisierte Queue |
 | `device-sync.md` | `src/stores/devicesync.ts`, `src/utils/deviceSync/**`, `src/components/DeviceSync/**`, `src/components/modals/Devices.vue`, `src/views/PairView.vue` | Seams, Timing, Auto-Rejoin, Feld-Bugs |
 | `infinite-scroll.md` | `src/components/ArtistView/AlbumsFetcher.vue`, `src/components/shared/GenericTrackPagination.vue`, `src/views/AlbumListView/main.vue`, `src/views/FolderView.vue`, `src/views/SearchView/*.vue`, `src/stores/pages/itemlist.ts` | Sichtbarkeit statt Remount als Auslöser, Ketten-Bremse, `useAxios` löst bei Fehlern **auf**, Blättern übers Listenende |
+| `rewind-story.md` | `src/components/RewindStory/**`, `src/utils/rewindSlides.ts`, `src/composables/useStoryPlayback.ts`, `src/views/Rewind/**` | Rewind als Story: wer was macht, Schwellen nur in `rewindSlides.ts`, neues Bild anlegen, Bedienung, Maß und Grund |
 | `testing.md` | `src/**/__tests__/**`, `vite.config.ts` | Vitest-Fallen, Fixtures |
 
 ⚠️ **Die „greift bei"-Spalte ist keine Prosa, sondern das `paths:`-Frontmatter der jeweiligen

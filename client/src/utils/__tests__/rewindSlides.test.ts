@@ -5,8 +5,11 @@ import {
     BUILT,
     FORMATS,
     STORY_MIN_PLAYS,
+    artistNames,
     calendarCuts,
     calendarShade,
+    endCard,
+    firstLine,
     hasSlide,
     sleeplessLine,
     slideNumbers,
@@ -243,5 +246,33 @@ describe('slideNumbers', () => {
         }
         expect(slideNumbers('minutes', payload())?.rows).toHaveLength(12)
         expect(slideNumbers('start', payload())).toBeNull()
+    })
+})
+
+describe('the first play', () => {
+    it('opens the year within its first week, else it is where the year began', () => {
+        expect(firstLine(Date.UTC(2026, 0, 1, 0, 14) / 1000, 2026)).toBe('The year had just begun.')
+        expect(firstLine(Date.UTC(2026, 0, 7, 23) / 1000, 2026)).toBe('The year had just begun.')
+        expect(firstLine(Date.UTC(2026, 2, 3) / 1000, 2026)).toBe('That is where your year began.')
+    })
+})
+
+describe('the J-card at the end', () => {
+    it('lists what the year found, numbered over two sides', () => {
+        const lines = endCard(payload())
+        expect(lines.map(l => `${l.key} ${l.label}`)).toEqual(['A1 Minutes', 'A2 World', 'A3 Album', 'A4 Artist', 'B1 Song', 'B2 Playlist', 'B3 Format'])
+        expect(lines[0].value).toBe('6,000')
+        expect(lines[6].value).toBe('LP')
+    })
+
+    it('leaves out what a small year does not have', () => {
+        const p = payload({ listener: null }, { worlds: [], albums: [], artists: [], songs: [], playlists: [] })
+        expect(endCard(p)).toEqual([{ key: 'A1', label: 'Minutes', value: '6,000' }])
+    })
+
+    it('names a group of artists without running long', () => {
+        expect(artistNames(['A'])).toBe('A')
+        expect(artistNames(['A', 'B', 'C'])).toBe('A, B & C')
+        expect(artistNames(['A', 'B', 'C', 'D'])).toBe('A & 3 others')
     })
 })

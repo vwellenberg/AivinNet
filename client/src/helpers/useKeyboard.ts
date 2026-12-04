@@ -6,6 +6,7 @@ import { controlOwnsKey, focusCameFromKeyboard, trackFocusOrigin } from "@/utils
 import { handleFindShortcut } from "@/utils/pageFind";
 import { isQuickPlayShortcut, openQuickPlay } from "@/stores/quickPlay";
 import { closeShortcutsHelp, shortcutsHelpOpen, toggleShortcutsHelp } from "@/stores/shortcutsHelp";
+import { rewindStoryOpen } from "@/stores/rewindStory";
 
 let key_down_fired = "";
 
@@ -19,6 +20,12 @@ export default function (queue: typeof useQueue, modal: typeof useModal) {
 
   window.addEventListener("keydown", (e: KeyboardEvent) => {
     const target = e.target as HTMLElement;
+
+    // The Rewind story lies over everything and answers its own keys. One that
+    // gets here came from outside it (a click on its backdrop moved the focus):
+    // it does nothing, so Space cannot start the player behind the story and
+    // Ctrl+P cannot open quick play over it.
+    if (rewindStoryOpen.value) return;
 
     // Before the input check: Cmd/Ctrl+F inside the page's own search field
     // selects it again rather than opening the browser's find over it. Not while

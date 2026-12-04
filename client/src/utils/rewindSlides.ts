@@ -1,5 +1,5 @@
 /**
- * The Rewind story's slides (docs: the story spec): which ones a year gets,
+ * The Rewind story's slides (client/.claude/rules/rewind-story.md): which ones a year gets,
  * their tags on the cassette, their steps and the words that change with the
  * numbers. Pure, so every rule is a test; the slides only draw.
  *
@@ -7,7 +7,7 @@
  * A3). The thresholds live here and nowhere else.
  */
 
-import type { RewindPayload, RewindStory } from '@/utils/rewind'
+import { minutes, type RewindPayload, type RewindStory } from '@/utils/rewind'
 
 export type SlideId =
     | 'start'
@@ -301,6 +301,48 @@ export function calendarShade(seconds: number, cuts: readonly number[]): number 
     if (seconds < cuts[1]) return 2
     if (seconds < cuts[2]) return 3
     return 4
+}
+
+// The first play counts as the start of the year within its first week.
+const FIRST_WEEK_DAYS = 7
+
+/** The line under the first play's moment. */
+export function firstLine(timestamp: number, year: number): string {
+    const days = (timestamp * 1000 - Date.UTC(year, 0, 1)) / 86_400_000
+    return days < FIRST_WEEK_DAYS ? 'The year had just begun.' : 'That is where your year began.'
+}
+
+export interface EndLine {
+    /** "A1", "B2": the J-card's track numbers. */
+    key: string
+    label: string
+    value: string
+}
+
+/** "Red Hot Chili Peppers", "Bob & Alice", "Bob & 3 others" */
+export function artistNames(names: readonly string[]): string {
+    if (names.length < 2) return names[0] ?? ''
+    if (names.length > 3) return `${names[0]} & ${names.length - 1} others`
+    return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`
+}
+
+/**
+ * The year on the J-card at the end: what the slides found, one line each,
+ * numbered like the tracks of a tape (side A, then side B). A line whose slide
+ * has nothing to say is left out.
+ */
+export function endCard(p: RewindPayload): EndLine[] {
+    const story = p.story
+    if (!story) return []
+    const lines: [string, string][] = [['Minutes', minutes(p.seconds)]]
+    if (hasSlide('worlds', p, story)) lines.push(['World', shownWorlds(story)[0].name])
+    if (story.albums[0]?.title) lines.push(['Album', story.albums[0].title])
+    if (story.artists[0]) lines.push(['Artist', artistNames(story.artists[0].names)])
+    if (story.songs[0]) lines.push(['Song', `${story.songs[0].title}, ${story.songs[0].artist}`])
+    if (hasSlide('playlists', p, story)) lines.push(['Playlist', story.playlists[0].name])
+    if (hasSlide('format', p, story) && p.listener) lines.push(['Format', FORMATS[p.listener.kind]])
+    const sideA = Math.ceil(lines.length / 2)
+    return lines.map(([label, value], i) => ({ key: i < sideA ? `A${i + 1}` : `B${i - sideA + 1}`, label, value }))
 }
 
 // ---------------------------------------------------------------------------
