@@ -929,11 +929,19 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
 
 Bis 2026-12-04 kosteten Pille, Punktestreifen und Leiste dauerhaft 265 von 844 px. Jetzt (Nutzer):
 
-- **Oben die Leiste wie zuvor, aber sie scrollt weg.** `#acontent` beginnt an der Bildschirmkante,
+- **Oben die Leiste wie zuvor, aber sie gleitet weg.** `#acontent` beginnt an der Bildschirmkante,
   ohne Rahmen. `.topnav` ist absolut darüber: der deckende Punktestreifen mit Unterkante und der
-  weißen Pille (73 px, `$phone-topbar-h`; der Punkterand ist nur 4 px oben/unten und 6 px seitlich, vom Nutzer gegen 12 und 8 px gewählt), und wandert mit der Seite weg: `App.vue` schreibt den
-  Scrollstand als `--topbar-shift` (`utils/phoneTopBar.ts`), höchstens die **gemessene** Höhe der
-  Bar (quer ist sie kürzer). Nur der **Seiten**-Scroller zählt, sonst holt jede waagerechte
+  weißen Pille (73 px, `$phone-topbar-h`; der Punkterand ist nur 4 px oben/unten und 6 px seitlich, vom Nutzer gegen 12 und 8 px gewählt), und gleitet weg: `App.vue` folgt dem
+  Scrollstand nicht pixelweise, sondern über eine Schwelle: ab 40 px setzt es `data-away` an der Bar,
+  unter 12 px nimmt es das wieder weg (`utils/phoneTopBar.ts`), und eine CSS-Transition schiebt sie
+  auf ihrer eigenen Ebene (`will-change`) ganz hinaus, samt Lichterkette. ⚠️ **Pixelweise wurde es
+  nie flüssig** (Nutzer, 2026-12-04): Als Custom Property an `#app-grid` erbte jedes Element der App
+  den Wert, jedes Scroll-Ereignis berechnete ~2700 Elemente neu (664 ms pro Frame bei 4× gedrosselter
+  CPU). Als eigener Transform der Bar war es 10× billiger und lief trotzdem dem Scrollen des
+  Compositors hinterher. Allgemein: Was sich pro Frame ändert, gehört an das kleinste Element, das
+  es braucht, und was nur zwei Zustände hat, wird ein Attribut plus Transition. Ein Attribut und
+  keine Klasse, weil Vue `className` bei jeder Änderung der `:class`-Bindung neu schreibt.
+  Allgemein: Ein Wert, der sich pro Frame ändert, gehört an das kleinste Element, das ihn braucht. Nur der **Seiten**-Scroller zählt, sonst holt jede waagerechte
   Kartenreihe (`scrollTop` immer 0) die Leiste zurück. Die Suche heftet sie an, denn ihr Feld ist
   der einzige Weg zu einer Eingabe. Fokus in der Leiste holt sie zurück. Ein Zwischenstand ganz
   ohne Fläche (und ohne Leiste auf Seiten mit eigenem Kopf) war dem Nutzer zu kahl.

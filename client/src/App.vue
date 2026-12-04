@@ -64,7 +64,7 @@ import handleShortcuts from "@/helpers/useKeyboard";
 import { countDownOnStart } from "@/helpers/almostCompleteCountdown";
 import { lauflichtClasses, syncLauflicht } from "@/utils/lauflicht";
 import { paletteHtmlClasses, themeBodyClasses } from "@/utils/theme";
-import { isPageScroller, topBarShift } from "@/utils/phoneTopBar";
+import { createTopBarWriter, isPageScroller } from "@/utils/phoneTopBar";
 import { activeSeason, paintedPalette } from "@/utils/seasons";
 import { SEASON_KEY } from "@/utils/seasonLogo";
 import { applyPageWidth } from "@/utils/pageWidth";
@@ -220,7 +220,7 @@ router.afterEach(() => {
     (document.getElementById("acontent") as HTMLElement).scrollTo(0, 0);
     // The new page is in the DOM after the tick. A component Vue Router reuses
     // keeps its scroller and its offset, any other starts at the top.
-    nextTick(() => setTopBarShift(pageScroller?.isConnected ? pageScroller.scrollTop : 0));
+    nextTick(() => updateTopBar(pageScroller?.isConnected ? pageScroller.scrollTop : 0));
 });
 
 onStartTyping((e: KeyboardEvent) => {
@@ -328,14 +328,13 @@ import { defineComponent } from "vue";
 // stops, so the bar auto-hides again.
 // The phone's top bar travels with the page (utils/phoneTopBar.ts).
 let pageScroller: HTMLElement | null = null;
-function setTopBarShift(scrollTop: number) {
-    const pinned = window.location.hash.startsWith("#/search");
-    // Its height is the travel: the bar ends exactly off screen, and a
-    // landscape phone's shorter bar needs no second number.
-    const travel = document.querySelector<HTMLElement>(".topnav")?.offsetHeight ?? 0;
-    document
-        .getElementById("app-grid")
-        ?.style.setProperty("--topbar-shift", `${topBarShift(scrollTop, pinned, travel)}px`);
+const topBar = createTopBarWriter(() => document.querySelector<HTMLElement>(".topnav"));
+function updateTopBar(scrollTop: number) {
+    topBar.write(scrollTop, window.location.hash.startsWith("#/search"), isMobile.value);
+}
+function onTopBarResize() {
+    // Phone to desktop (or back) without a scroll: the bar must follow.
+    updateTopBar(pageScroller?.isConnected ? pageScroller.scrollTop : 0);
 }
 
 let scrollHideTimer: ReturnType<typeof setTimeout> | undefined;
@@ -360,7 +359,7 @@ function handleGlobalScroll(event: Event) {
     const target = event.target as HTMLElement | null;
     if (target instanceof HTMLElement && isPageScroller(target)) {
         pageScroller = target;
-        setTopBarShift(target.scrollTop);
+        updateTopBar(target.scrollTop);
     }
     if (!target?.classList?.contains("scroller")) return;
     const page = target.closest(".v-scroll-page") as HTMLElement | null;
@@ -372,9 +371,11 @@ export default defineComponent({
     mounted() {
         this.applyClassBasedOnAgent();
         window.addEventListener("scroll", handleGlobalScroll, { capture: true, passive: true });
+        window.addEventListener("resize", onTopBarResize, { passive: true });
     },
     beforeUnmount() {
         window.removeEventListener("scroll", handleGlobalScroll, true);
+        window.removeEventListener("resize", onTopBarResize);
     },
     methods: {
         applyClassBasedOnAgent() {
