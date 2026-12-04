@@ -40,6 +40,7 @@ from aivinnet.lib.playlist_maintenance import (
     record_added_at,
     remove_trackhashes,
 )
+from aivinnet.lib.rewind import PlayRow
 from aivinnet.models.enums import FavType
 from aivinnet.utils.auth import get_current_userid, hash_password
 
@@ -845,6 +846,24 @@ class ScrobbleTable(Base):
 
         for i in result.scalars():
             yield tracklog_to_dataclass(i)
+
+    @classmethod
+    def plays_in_period(cls, start_time: int, end_time: int, userid: int) -> list[PlayRow]:
+        """
+        One user's plays of a period, oldest first, in the four columns Rewind
+        counts with. Not `get_all_in_period`: a year of whole rows as objects
+        took more than a second on the request thread, these take a fifth of one.
+        """
+        result = cls.rows(
+            select(cls.trackhash, cls.timestamp, cls.duration, cls.source)
+            .where(cls.userid == userid)
+            .where(and_(cls.timestamp >= start_time, cls.timestamp <= end_time))
+            .order_by(cls.timestamp, cls.id)
+        )
+        return [
+            PlayRow(trackhash, int(timestamp), int(duration or 0), source or "")
+            for trackhash, timestamp, duration, source in result.all()
+        ]
 
     @classmethod
     def get_last_entry(cls, userid: int):

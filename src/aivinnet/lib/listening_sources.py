@@ -11,7 +11,15 @@ from collections.abc import Container, Iterable
 
 # Where a play was started from (the client's `getSource`, `stores/tracker.ts`),
 # by prefix. A generated playlist (`homerows.CUSTOM_PLAYLISTS`) counts as Home.
-SOURCES = (("al:", "album"), ("pl:", "playlist"), ("ar:", "artist"), ("fo:", "folder"), ("pf:", "playlist"))
+# "rw:" is "Play my <year>" at the end of a Rewind: a list the server made.
+SOURCES = (
+    ("al:", "album"),
+    ("pl:", "playlist"),
+    ("ar:", "artist"),
+    ("fo:", "folder"),
+    ("pf:", "playlist"),
+    ("rw:", "home"),
+)
 SOURCE_SEARCH = "q:"
 SOURCE_FAVORITE = "favorite"
 # Plays that name no kind of listener: a single track, the queue, an old client.

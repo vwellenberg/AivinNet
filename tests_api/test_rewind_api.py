@@ -24,6 +24,11 @@ def rewind_api(home, api_client, monkeypatch):  # noqa: F811 - the imported fixt
     monkeypatch.setattr(scrobble_api, "get_current_userid", lambda: api.userid)
     monkeypatch.setattr(scrobble_api, "_rewinds", {})
     monkeypatch.setattr(scrobble_api, "_rewind_years", {})
+    # The fixture's library. Not a root of the config: `resolve()` would put a
+    # drive letter in front of it on Windows.
+    import aivinnet.lib.recipes.rewind_story as story_cards
+
+    monkeypatch.setattr(story_cards, "root_prefixes", lambda *_: {"/music/"})
     # The users outlive a test: what one saw, the next must not have seen.
     from aivinnet.db.userdata import UserTable
     from aivinnet.models.user import REWIND_SEEN_KEY
@@ -376,3 +381,201 @@ def test_the_guest_account_marks_nothing(rewind_api):
     finally:
         if created:
             UserTable.remove_by_username("guest")
+
+
+# ---------------------------------------------------------------------------
+# The story: `story` in the same answer, and "Play my <year>".
+# ---------------------------------------------------------------------------
+
+
+def a_years_worth(year: int = LAST, userid: int = 1):
+    """60 plays of RHCP, FNM and PRIMUS: enough for a story."""
+    for n in range(40):
+        play(th(RHCP, 1 + n % 4), local(year, 1 + n % 12, 1 + n % 28), duration=200, userid=userid)
+    for n in range(15):
+        play(th(FNM, 1), local(year, 3, 4, 8 + n % 12), duration=100, userid=userid)
+    for n in range(5):
+        play(th(PRIMUS, 2), local(year, 6, 1 + n), duration=50, userid=userid)
+
+
+def own_playlist(name: str = "Road trip", userid: int = 1) -> int:
+    from aivinnet.db.userdata import PlaylistTable
+
+    return PlaylistTable.add_one(
+        {
+            "name": name,
+            "last_updated": 0,
+            "image": None,
+            "userid": userid,
+            "settings": {},
+            "trackhashes": [],
+            "extra": {},
+        }
+    )
+
+
+def test_a_year_has_a_story(rewind_api):
+    a_years_worth()
+
+    story = rewind(rewind_api, LAST)["story"]
+
+    assert story["counts"] == {"tracks": 6, "albums": 3, "artists": 3, "worlds": 3, "playlists": 0}
+    assert [a["names"] for a in story["artists"]] == [["Red Hot Chili Peppers"], ["Faith No More"], ["Primus"]]
+    assert story["artists"][0]["image"]
+    assert [a["albumhash"] for a in story["albums"]] == [RHCP, FNM, PRIMUS]
+    assert story["albums"][0]["image"] == f"{RHCP}.webp?pathhash=ph-Blood Sugar"
+    assert story["albums"][0]["seconds"] == 8000
+    assert story["obsession"] == {"trackhash": th(FNM, 1), "date": f"{LAST}-03-04", "plays": 15}
+    assert sum(story["month_seconds"]) == 8000 + 1500 + 250
+
+
+def test_every_slide_names_a_track_it_can_play(rewind_api):
+    a_years_worth()
+
+    story = rewind(rewind_api, LAST)["story"]
+
+    named = [story["first"], story["obsession"]["trackhash"]]
+    for rows in ("albums", "artists", "worlds", "playlists"):
+        named += [row["sample"] for row in story[rows]]
+    named += [song["trackhash"] for song in story["songs"]]
+    assert len(named) > 10
+    for trackhash in named:
+        assert story["samples"][trackhash]["filepath"].endswith(".flac")
+        assert story["samples"][trackhash]["duration"] == 200
+
+
+def test_the_worlds_are_names_not_paths(rewind_api):
+    a_years_worth()
+
+    worlds = rewind(rewind_api, LAST)["story"]["worlds"]
+
+    assert worlds
+    assert all("/" not in world["name"] and "folder" not in world for world in worlds)
+
+
+def test_a_quiet_year_has_a_report_and_no_story(rewind_api):
+    play(th(RHCP, 1), local(LAST, 1, 1))
+
+    body = rewind(rewind_api, LAST)
+
+    assert body["plays"] == 1
+    assert body["story"] is None
+
+
+def test_the_playlists_of_the_story_are_the_users_own(rewind_api):
+    a_years_worth()
+    mine, theirs = own_playlist("Road trip"), own_playlist("Not mine", userid=2)
+    for n in range(5):
+        play(th(MILES, 1), local(LAST, 2, 1 + n), source=f"pl:{mine}")
+        play(th(MILES, 2), local(LAST, 2, 1 + n), source=f"pl:{theirs}")
+        play(th(MILES, 3), local(LAST, 2, 1 + n), source="pl:onrepeat")
+
+    story = rewind(rewind_api, LAST)["story"]
+
+    assert [(p["id"], p["name"], p["plays"]) for p in story["playlists"]] == [(mine, "Road trip", 5)]
+    assert story["playlists"][0]["image"] is None
+    assert [cover.split("?")[0] for cover in story["playlists"][0]["covers"]] == [f"{MILES}.webp"]
+
+
+def test_the_year_before_is_there_to_compare_with(rewind_api):
+    a_years_worth()
+    for n in range(20):
+        play(th(MILES, 1), local(LAST - 1, 9, 1 + n))
+
+    before = rewind(rewind_api, LAST)["story"]["previous"]
+
+    assert before["year"] == LAST - 1
+    assert before["first_ever"] is True
+    assert before["first_day"] == f"{LAST - 1}-09-01"
+    assert before["artist"]["names"] == ["Miles Davis"]
+    assert before["album"]["albumhash"] == MILES
+    assert before["sample"] == th(MILES, 1)
+
+
+def test_a_year_with_music_before_it_is_no_arrival(rewind_api):
+    a_years_worth()
+    play(th(MILES, 1), local(LAST - 2, 1, 1))
+    for n in range(20):
+        play(th(MILES, 1), local(LAST - 1, 9, 1 + n))
+
+    assert rewind(rewind_api, LAST)["story"]["previous"]["first_ever"] is False
+
+
+def test_the_first_year_has_nothing_to_compare_with(rewind_api):
+    a_years_worth()
+
+    assert rewind(rewind_api, LAST)["story"]["previous"] is None
+
+
+def test_a_play_that_grows_is_a_new_rewind(rewind_api):
+    from aivinnet.db.userdata import ScrobbleTable
+
+    a_years_worth()
+    before = rewind(rewind_api, LAST)["seconds"]
+    last = ScrobbleTable.change_marker(1)[1]
+    from sqlalchemy import update
+
+    next(ScrobbleTable.execute(update(ScrobbleTable).where(ScrobbleTable.id == last).values(duration=150), commit=True))
+
+    assert rewind(rewind_api, LAST)["seconds"] == before + 100
+
+
+def test_a_change_in_the_library_is_a_new_rewind(rewind_api, monkeypatch):
+    from aivinnet.store.tracks import TrackStore
+
+    a_years_worth()
+    rewind(rewind_api, LAST)
+    entry = TrackStore.trackhashmap[th(RHCP, 1)]
+    monkeypatch.setattr(entry.tracks[0], "filepath", "/music/moved.flac")
+    monkeypatch.setattr(TrackStore, "generation", TrackStore.generation + 1)
+
+    assert rewind(rewind_api, LAST)["story"]["samples"][th(RHCP, 1)]["filepath"] == "/music/moved.flac"
+
+
+def test_another_users_story_stays_theirs(rewind_api):
+    a_years_worth(userid=2)
+
+    assert rewind(rewind_api, LAST)["story"] is None
+
+
+def test_play_my_year(rewind_api):
+    a_years_worth()
+
+    body = rewind_api.get(f"/logger/rewind/tracks?year={LAST}").get_json()
+
+    assert body["year"] == LAST
+    # By time listened, like the charts: 2000 s each for RHCP, then FNM's 1500.
+    assert {t["trackhash"] for t in body["tracks"][:4]} == {th(RHCP, n) for n in (1, 2, 3, 4)}
+    assert [t["trackhash"] for t in body["tracks"][4:]] == [th(FNM, 1), th(PRIMUS, 2)]
+    assert body["tracks"][0]["filepath"]
+
+
+def test_play_my_year_takes_so_many_and_leaves_out_what_is_gone(rewind_api, monkeypatch):
+    import aivinnet.api.scrobble as scrobble_api
+
+    a_years_worth()
+    for n in range(30):
+        play("gone", local(LAST, 2, 1 + n % 28), duration=900)
+    monkeypatch.setattr(scrobble_api, "REWIND_TRACKS", 5)
+
+    tracks = rewind_api.get(f"/logger/rewind/tracks?year={LAST}").get_json()["tracks"]
+
+    assert len(tracks) == 5
+    assert "gone" not in {t["trackhash"] for t in tracks}
+
+
+def test_play_my_year_opens_with_the_rewind(rewind_api, clock):
+    play(th(MILES, 1), local(*THIS_YEAR))
+    clock(datetime(THIS, 12, 30, 23, 59))
+
+    res = rewind_api.get(f"/logger/rewind/tracks?year={THIS}")
+
+    assert res.status_code == 404
+    assert res.get_json()["opens"] == f"{THIS}-12-31"
+
+
+def test_plays_of_play_my_year_count_as_home(rewind_api):
+    for n in range(5):
+        play(th(MILES, 1), local(LAST, 2, 1 + n), source=f"rw:{LAST}")
+
+    assert rewind(rewind_api, LAST)["listener"] == {"kind": "home", "share": 1.0}
