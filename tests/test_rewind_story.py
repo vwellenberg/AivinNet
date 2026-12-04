@@ -94,6 +94,12 @@ class TestWhen:
         assert numbers["hour_seconds"][9] == 300
         assert numbers["hour_seconds"][23] == 120
 
+    def test_a_play_from_an_old_client_is_other_and_names_no_source(self):
+        # The filler plays have an empty source: "other", never named, but a play.
+        plays = [*filler(), *[Play("a/x/1", at(1, 5), 100, "al:x")] * STORY_MIN_PLAYS]
+
+        assert story(plays)["sources"] == [("album", 0.5)]
+
 
 class TestWorlds:
     def test_the_top_folders_are_the_worlds(self):
@@ -137,6 +143,19 @@ class TestWorlds:
 
         assert {w["name"] for w in numbers["worlds"]} == {"a", "c", "fill"}
         assert "/" not in "".join(w["name"] for w in numbers["worlds"])
+
+    def test_a_track_in_a_root_or_outside_every_root_is_no_world_but_its_minutes_count(self):
+        def elsewhere(trackhash: str) -> StoryTrack:
+            folder = "/music/" if trackhash.startswith("a/") else "/elsewhere/z/"
+            return StoryTrack(folder=folder, length=200)
+
+        plays = [*filler(), Play("a/x/1", at(1, 5), 900), Play("b/y/1", at(1, 6), 100)]
+
+        numbers = story(plays, track_of=elsewhere)
+
+        assert numbers["worlds"] == []
+        assert sum(numbers["month_seconds"]) == STORY_MIN_PLAYS + 1000
+        assert sum(numbers["day_seconds"].values()) == STORY_MIN_PLAYS + 1000
 
 
 class TestAlbumsAndArtists:
@@ -183,9 +202,12 @@ class TestAlbumsAndArtists:
         assert {a["artisthashes"][0]: a["new"] for a in numbers["artists"][:2]} == {"a": False, "c": True}
 
     def test_only_placeholder_artists_leave_no_card(self):
-        numbers = story([Play("va/comp/1/va", at(1, 5), 900)] * STORY_MIN_PLAYS)
+        plays = [Play("va/comp/1/va", at(12, 1) + i, duration=1) for i in range(STORY_MIN_PLAYS)]
+
+        numbers = story(plays)
 
         assert numbers["artists"] == []
+        assert numbers["counts"]["artists"] == 0
 
 
 class TestSongs:

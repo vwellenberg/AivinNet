@@ -181,7 +181,8 @@ def build_story(
         trackhash = play.trackhash
         if trackhash not in facts:
             facts[trackhash] = facts_of(trackhash)
-            about[trackhash] = track_of(trackhash)
+            if facts[trackhash] is not None:
+                about[trackhash] = track_of(trackhash)
         if facts[trackhash] is None:
             continue
 
