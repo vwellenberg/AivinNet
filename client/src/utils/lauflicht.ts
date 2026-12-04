@@ -2,12 +2,14 @@
  * Body classes for the Lauflicht (running light around the now-playing cover).
  *
  * `lauflicht-off` / `lauflicht-subtle` come from the setting. `lauflicht-idle`
- * pauses both animations while nothing plays: the comet spins a registered
- * `--np-angle` into a conic-gradient, which the browser can only repaint on the
- * main thread — every frame, for as long as the tab is visible. It was the one
- * animation running forever on an otherwise idle page, even with playback
- * stopped. Paused (not hidden), the ring still shows where it was; it resumes
- * the moment playback does, which is also what the ring means: "this is playing".
+ * pauses both animations while nothing plays. The comet spins via
+ * `transform: rotate()` on its own plane (`.lauflicht-comet::before`), so the
+ * compositor runs it without a main-thread repaint; it was not always so — an
+ * animated `--np-angle` fed a conic-gradient and repainted every frame. Idling
+ * still pauses it: a long-running animation must be able to stop, and a
+ * stopped ring is the honest "nothing plays" state. Paused (not hidden), the
+ * ring still shows where it was; it resumes the moment playback does, which is
+ * also what the ring means: "this is playing".
  */
 export type LauflichtLevel = 'off' | 'subtle' | 'normal'
 

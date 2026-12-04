@@ -100,7 +100,7 @@ describe('reduced motion', () => {
         // The Lauflicht keeps running (slower): frozen, it reads as a broken
         // effect rather than as consideration — it is the "something is playing"
         // indicator, and a still one states something false.
-        expect(policy).toMatch(/lauflicht-rim::before/)
+        expect(policy).toMatch(/lauflicht-rim \.lauflicht-comet::before/)
         expect(policy).toMatch(/animation-duration: 18s !important/)
 
         // The marquee keeps scrolling too (slower, the component computes the

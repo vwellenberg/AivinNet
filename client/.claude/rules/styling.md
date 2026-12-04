@@ -2644,6 +2644,14 @@ eigenen Weichzeichner-Durchgang in **jedem** Frame. Die 36 Schneeflocken mit
 während der Main-Thread unauffällig bei 0,6 % lag: Ein Performance-Profil der Seite zeigt es
 also nicht, nur die GPU-Last. Den Schatten ins Bild zeichnen. Zensus: `seasonStyleCensus.test.ts`.
 
+**Regel:** Eine Daueranimation animiert nur `transform`/`opacity`. Seit 2026-12-04 dreht der Komet
+über `transform: rotate()` auf einer Kindebene (`.lauflicht-comet::before`) statt über `--np-angle`:
+gemessen beim Abspielen (Home mit Weihnachts-Saison, 1440×900 und 390×844, Trace über 6 s),
+master gegen Umbau: Main-Frames 60 → 2–3/s, Paints 120 → 0/s, Main-Thread 270–380 → 12–21 ms/s.
+Jeder dieser Main-Frames restylte außerdem alle anderen laufenden Animationen der Seite — daher
+kamen die Zusatzkosten, die zuerst dem Schnee zugeschrieben wurden. Ein eingefrorener Komet ist
+im Bild gleich (Pixelvergleich Player-Leiste ~0 %).
+
 Wer eine neue `infinite`-Animation baut: entweder `transform`/`opacity`, oder an einen Zustand
 koppeln, der auch wieder endet. **Pausieren über `animation-play-state`, nicht über
 `motion-policy.scss`** — die erzwingt Dauer und Wiederholung mit `!important`, nie den
@@ -2651,7 +2659,7 @@ Play-State, und das muss so bleiben.
 
 ## ⚠️ Das Lauflicht: Ring AUSSERHALB des Rahmens, und alle Kometen in einem Takt
 
-Der Ring (`.lauflicht-rim::before`, `inset: 0`, `border-radius: inherit`) liegt auf einem
+Der Ring (`.lauflicht-comet`, `inset: 0`, `border-radius: inherit`) liegt auf einem
 **Wrapper**, der Ink-Rahmen auf dem Bild darin. Zwei Radien heißt: Der engere Bildradius
 (`$candy-radius`, 14 px) ragte am großen Now-Playing-Cover unter dem runderen Ring (1rem) hervor,
 gemeldet als „schwarzer Rand in den Ecken außerhalb des Glows". Gleicher Radius reicht auch nicht:

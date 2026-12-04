@@ -1,4 +1,5 @@
-import { readFileSync } from 'fs'
+import { readdirSync, readFileSync } from 'fs'
+import { join } from 'path'
 import { describe, expect, it } from 'vitest'
 
 import { lauflichtClasses, syncLauflicht } from '../lauflicht'
@@ -43,13 +44,13 @@ describe('lauflicht party stylesheet', () => {
     const css = readFileSync('src/assets/scss/Global/lauflicht.scss', 'utf8')
 
     it('runs the comet faster under the party class', () => {
-        const block = css.match(/body\.lauflicht-party \.lauflicht-rim \{\s*&::before \{\s*animation-duration: (\d+)s;/)
-        expect(block, 'body.lauflicht-party .lauflicht-rim::before block').not.toBeNull()
+        const block = css.match(/body\.lauflicht-party \.lauflicht-rim \.lauflicht-comet::before \{\s*animation-duration: (\d+)s;/)
+        expect(block, 'body.lauflicht-party .lauflicht-rim .lauflicht-comet::before block').not.toBeNull()
         expect(Number(block![1])).toBeLessThan(11)
     })
 
     it('keeps subtle + party faster than subtle alone', () => {
-        const block = css.match(/body\.lauflicht-party\.lauflicht-subtle \.lauflicht-rim \{\s*&::before \{\s*animation-duration: (\d+)s;/)
+        const block = css.match(/body\.lauflicht-party\.lauflicht-subtle \.lauflicht-rim \.lauflicht-comet::before \{\s*animation-duration: (\d+)s;/)
         expect(block, 'subtle + party block').not.toBeNull()
         expect(Number(block![1])).toBeLessThan(16)
     })
@@ -66,7 +67,7 @@ describe('lauflicht stylesheet', () => {
     it('pauses comet and glow under body.lauflicht-idle', () => {
         const block = css.match(/body\.lauflicht-idle \.lauflicht-rim \{([\s\S]*?)\n\}/)
         expect(block, 'body.lauflicht-idle .lauflicht-rim block').not.toBeNull()
-        expect(block![1]).toMatch(/&::before,\s*&::after\s*\{\s*animation-play-state:\s*paused;/)
+        expect(block![1]).toMatch(/&::after,\s*\.lauflicht-comet::before\s*\{\s*animation-play-state:\s*paused;/)
     })
 
     it('is not overridden by the reduced-motion policy', () => {
@@ -137,5 +138,50 @@ describe('player-bar cover Lauflicht', () => {
 
     it('does not scale the comet down', () => {
         expect(bar).not.toMatch(/--lauflicht-scale:\s*0?\.\d/)
+    })
+})
+
+// The comet must spin on the compositor: a keyframe that animates anything but
+// `transform` (an angle property feeding a conic-gradient) repaints the main
+// thread every frame. Measured 2026-12-04: ~56 main frames/s while playing.
+describe('lauflicht compositor guard', () => {
+    const css = readFileSync('src/assets/scss/Global/lauflicht.scss', 'utf8')
+
+    it('animates only transform in np-comet-spin', () => {
+        const frames = css.match(/@keyframes np-comet-spin \{([\s\S]*?)\n\}/)
+        expect(frames, '@keyframes np-comet-spin').not.toBeNull()
+        const props = [...frames![1].matchAll(/([a-z-]+)\s*:/g)].map(m => m[1])
+        expect(props.length).toBeGreaterThan(0)
+        expect(new Set(props)).toEqual(new Set(['transform']))
+    })
+
+    it('has no animated custom-property angle anywhere in client/src', () => {
+        const files = (readdirSync('src', { recursive: true }) as string[])
+            .filter(f => /\.(vue|ts|scss)$/.test(f) && !f.includes('__tests__'))
+        const hits = files.filter(f => {
+            const text = readFileSync(join('src', f), 'utf8')
+            return /@property\s+--np-angle/.test(text) || /var\(--np-angle/.test(text)
+        })
+        expect(hits, `np-angle still used in: ${hits.join(', ')}`).toEqual([])
+    })
+})
+
+// Each rim carries its comet as a child span: the ring is that child, the
+// glimmer stays on the rim's ::after. TrackTitle only has a rim when current.
+describe('lauflicht comet child in each rim', () => {
+    const left = readFileSync('src/components/BottomBar/Left.vue', 'utf8')
+    const header = readFileSync('src/components/NowPlaying/Header.vue', 'utf8')
+    const title = readFileSync('src/components/shared/SongItem/TrackTitle.vue', 'utf8')
+
+    it('puts the comet inside the player-bar cover rim', () => {
+        expect(left).toMatch(/class="np-image lauflicht-rim[\s\S]*?<span class="lauflicht-comet"[\s\S]*?<\/RouterLink>/)
+    })
+
+    it('puts the comet inside the Now Playing cover rim', () => {
+        expect(header).toMatch(/class="np-image lauflicht-rim"[\s\S]*?<span class="lauflicht-comet"[\s\S]*?<\/RouterLink>/)
+    })
+
+    it('puts the comet inside the playing row rim only when current', () => {
+        expect(title).toMatch(/<span class="art-frame" :class="\{ 'lauflicht-rim': is_current \}">[\s\S]*?<span v-if="is_current" class="lauflicht-comet"/)
     })
 })
