@@ -234,12 +234,20 @@ function stopWatching() {
 }
 
 // Once per year and page. A 403 (the shared guest account) is an answer too.
+// One request at a time: the story's end and the report's end can both ask
+// while the first answer is still on its way.
+const marking = new Set<number>()
 async function markSeen(year: number) {
-    if (marked.has(year)) return
-    const res = await markRewindSeen(year)
-    if (res?.status === 200 || res?.status === 403) {
-        marked.add(year)
-        if (data.value?.year === year) stopWatching()
+    if (marked.has(year) || marking.has(year)) return
+    marking.add(year)
+    try {
+        const res = await markRewindSeen(year)
+        if (res?.status === 200 || res?.status === 403) {
+            marked.add(year)
+            if (data.value?.year === year) stopWatching()
+        }
+    } finally {
+        marking.delete(year)
     }
 }
 

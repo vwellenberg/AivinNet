@@ -13,9 +13,9 @@
             <button
                 type="button"
                 class="rs-side is-prev"
-                :class="{ 'is-off': bare || playback.index.value === 0 }"
+                :class="{ 'is-off': bare || atFirst }"
                 aria-label="Previous"
-                @click="playback.prev()"
+                @click="back()"
             >
                 <ArrowSvg />
             </button>
@@ -173,6 +173,13 @@ function start() {
     playback.next()
 }
 
+// Back stops at the first slide: the start waits for its button, and a listener
+// sent back there would find no tap, swipe or arrow that moves on.
+const atFirst = computed(() => playback.index.value <= 1 && playback.step.value === 0)
+function back() {
+    if (!atFirst.value) playback.prev()
+}
+
 function togglePause() {
     if (playback.isPaused('user')) playback.resume('user')
     else playback.pause('user')
@@ -187,8 +194,20 @@ function frame(now: number) {
     const dt = last ? Math.min(100, now - last) : 0
     last = now
     playback.tick(dt)
-    raf = requestAnimationFrame(frame)
+    raf = playback.running.value ? requestAnimationFrame(frame) : 0
 }
+
+// Frames only while a timed step runs: paused, waiting for a tap or without
+// motion, the clock rests instead of waking the page 60 times a second.
+watch(
+    playback.running,
+    run => {
+        if (!run || raf) return
+        last = 0
+        raf = requestAnimationFrame(frame)
+    },
+    { immediate: true }
+)
 
 function onVisibility() {
     if (document.hidden) playback.pause('hidden')
@@ -237,11 +256,11 @@ function onUp(e: PointerEvent) {
     if (d.hold) return playback.resume('hold')
     if (bare.value) return
     const dx = e.clientX - d.x
-    if (Math.abs(dx) > SWIPE_PX) return dx < 0 ? playback.next() : playback.prev()
+    if (Math.abs(dx) > SWIPE_PX) return dx < 0 ? playback.next() : back()
     if (Math.abs(e.clientY - d.y) > SWIPE_PX) return
     const box = stageEl.value?.getBoundingClientRect()
     if (!box?.width) return
-    if ((e.clientX - box.left) / box.width < BACK_ZONE) playback.prev()
+    if ((e.clientX - box.left) / box.width < BACK_ZONE) back()
     else playback.next()
 }
 
@@ -290,7 +309,7 @@ function onKeydown(e: KeyboardEvent) {
         playback.next()
     } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
-        playback.prev()
+        back()
     } else if (e.key === ' ' && !onButton && auto) {
         e.preventDefault()
         togglePause()
@@ -332,7 +351,6 @@ onMounted(() => {
     rewindStoryOpen.value = true
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     rootEl.value?.focus({ preventScroll: true })
-    raf = requestAnimationFrame(frame)
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onCancel)

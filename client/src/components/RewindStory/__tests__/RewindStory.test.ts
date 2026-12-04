@@ -150,6 +150,15 @@ describe('the Rewind story frame', () => {
         expect(document.activeElement).toBe(root())
     })
 
+    it('back stops at the first slide: the start would leave nothing that moves on', async () => {
+        await open()
+        await toSlide(1)
+        key('ArrowLeft')
+        await flushPromises()
+        expect(slideId()).toBe('first')
+        expect(document.querySelector('.rs-side.is-prev')!.classList.contains('is-off')).toBe(true)
+    })
+
     it('Space pauses and plays, outside a button', async () => {
         await open()
         await toSlide(1)

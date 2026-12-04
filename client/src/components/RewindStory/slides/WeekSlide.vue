@@ -18,7 +18,7 @@
         </div>
         <div class="rs-plate rs-veil rs-in" style="--d: 0.9s">
             <p>
-                Loudest hour: <b>{{ shape.hour }}:00 to {{ shape.hour + 1 }}:00</b>, with {{ hours(story.hour_seconds[shape.hour]) }} over the year.
+                Loudest hour: <b>{{ shape.hour }}:00 to {{ (shape.hour + 1) % 24 }}:00</b>, with {{ hours(story.hour_seconds[shape.hour]) }} over the year.
                 Loudest day: <b>{{ weekdayName(shape.day) }}</b>.
             </p>
         </div>

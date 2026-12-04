@@ -370,6 +370,25 @@ describe('Rewind', () => {
             expect(replace).toHaveBeenCalledWith({ name: 'RewindView', params: { year: '2026' } })
         })
 
+        it('asks once while the answer is on its way, however often it is told', async () => {
+            route.query = { story: '1' }
+            let answer: (v: unknown) => void = () => {}
+            vi.mocked(markRewindSeen)
+                .mockReset()
+                .mockImplementation(() => new Promise(r => (answer = r)) as any)
+            vi.mocked(getRewind).mockResolvedValue({ status: 200, data: withStory } as any)
+
+            const w = page()
+            await settle()
+            const story = w.findComponent(StoryStandIn)
+            story.vm.$emit('seen')
+            story.vm.$emit('seen')
+            answer({ status: 200, data: {} })
+            await flushPromises()
+
+            expect(markRewindSeen).toHaveBeenCalledOnce()
+        })
+
         it('marks the year seen when the story says so', async () => {
             route.query = { story: '1' }
             vi.mocked(markRewindSeen).mockReset().mockResolvedValue({ status: 200, data: {} } as any)
