@@ -276,8 +276,9 @@ Der Meilenstein ist dagegen live: `ScrobbleTable.plays_of` zählt per SQL COUNT 
 
 `GET /logger/calendar` (#525) und `GET /logger/rewind` (#527) lesen viele Plays im
 Request-Thread — deshalb **gruppiert** der Kalender in SQL, und beide **cachen pro User** bis zum
-nächsten Play (`ScrobbleTable.change_marker`: Anzahl + höchste ID; der Kalender zusätzlich bis
-zum nächsten Tag, Rewind nur das zuletzt geöffnete Jahr). Wer dort etwas ergänzt, rechnet es in
+nächsten Play (`ScrobbleTable.listening_marker`: Anzahl, höchste ID und Hörsekunden, damit auch
+ein Play zählt, der nur länger wird; der Kalender zusätzlich bis zum nächsten Tag, Rewind nur das
+zuletzt geöffnete Jahr und bis zum nächsten Rescan). Wer dort etwas ergänzt, rechnet es in
 den gecachten Payload hinein, nicht daneben.
 
 **Die Hör-Uhr** (`GET /logger/clock?period=…`, #535) folgt dagegen dem Zeitraum der Kacheln:
@@ -323,6 +324,33 @@ Kalenderfeld vom 1. Januar die Tür zum Vorjahr (`utils/rewind.rewindDoor`; für
 Link, der erst beim Fokus erscheint). Am nächsten 1. Januar ist das neue Jahr ungesehen und wieder
 laut (auf Home) — außer es wurde am 31. Dezember schon bis zum Ende angesehen. Gespeichert in `UserTable.extra["rewind_seen"]`, das `User.todict()` wie das Home-Layout
 draußen lässt (`models/user.PRIVATE_EXTRA_KEYS`). Das Gastkonto markiert nichts (403).
+
+**Die Story: ein Feld `story` in `GET /logger/rewind`** (Dezember 2026). Die Zahlen der
+antippbaren Rewind-Story rechnet `lib/rewind_story.py` (rein, strikt unter mypy) in Hashes; Namen
+und Cover setzt `lib/recipes/rewind_story.py`. Ältere Clients stört das Feld nicht.
+
+- `null` unter **50** Plays im Jahr; das Vorjahr (`previous`) erst ab **20** Plays.
+- Artists, die ≥ **70 %** ihrer Hörzeit auf denselben Stücken teilen, bekommen eine Karte
+  (Komponisten-Teams), gesucht unter den 40 meistgehörten.
+- „Welten“ sind die erste Ordnerebene unter der Bibliothek (Wurzeln aus `root_prefixes`, die
+  nähere gewinnt). Trägt ein Ordner ≥ **60 %**, zählt überall die zweite Ebene. `worlds` und `root`
+  tragen nur den **Namen**, nie einen Pfad.
+- Playlists nur die eigenen, erzeugte nie. Stücke, die nicht mehr in der Bibliothek sind, zählen
+  nicht, Platzhalter-Artists auch nicht.
+- Was ein Bild abspielt, reist einmal in `samples` (Trackhash → Datei, Titel, Dauer); die Bilder
+  nennen nur den Hash.
+
+⚠️ **Plays liest `ScrobbleTable.plays_in_period`, nicht das ORM**: vier Spalten als `PlayRow`
+statt ganzer Zeilen. Gemessen an einer Kopie einer großen Datenbank auf dem Server: Das Lesen
+eines Jahres fiel von 1,25–1,65 s auf 0,18–0,20 s, der ganze Aufruf mit Story und Vorjahr von
+2,0–2,8 s auf 0,43–0,48 s. Bei einem Single-Thread-Server steht die App so lange für alle.
+Der Zwischenspeicher hängt an `listening_marker` **und** `TrackStore.generation`: Die Story nennt
+Dateipfade zum Abspielen, und ein Rescan verschiebt sie.
+
+**„Play my <Jahr>“**: `GET /logger/rewind/tracks?year=` liefert die **100** meistgehörten Stücke
+nach Hörzeit, nur aus der Bibliothek, mit derselben Öffnungsregel (404 mit `opens`). Gespielt
+werden sie mit der Quelle `rw:<jahr>`, die `lib/listening_sources.py` als „home“ zählt wie andere
+vom Server gebaute Listen.
 
 ⚠️ **Beide zählen Tage in der Zone der C-Bibliothek, nicht in pendulums** — der Kalender, weil er
 in SQL gruppiert (`database.md`), Rewind, damit „Your biggest day“ derselbe Tag ist wie im
