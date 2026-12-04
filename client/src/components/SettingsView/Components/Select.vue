@@ -40,7 +40,9 @@ const optionsWithActive = computed(() => {
 <style lang="scss">
 .setting-select {
     display: flex;
-    flex-shrink: 0;
+    // The frame clips (below), so segments that do not fit must wrap: cut off
+    // they would be gone.
+    flex-wrap: wrap;
     @include candy-box($mem-panel, $candy-radius-sm);
     // Same raised control as the toggle beside it — it had the 3px frame but
     // no shadow, so two controls in the same column sat on different planes.
@@ -53,6 +55,7 @@ const optionsWithActive = computed(() => {
         // Restated for the <button>: the base reset zeroes padding and switches
         // the display, both of which the segment's geometry relies on.
         display: block;
+        flex: 1 1 auto;
         background-color: transparent;
         border: none;
         font: inherit;
@@ -80,12 +83,12 @@ const optionsWithActive = computed(() => {
     }
 
     // Four segments (the Colour scheme, #395) do not fit a phone: "Memphis
-    // Lagune Terrakotta Eierschale" needs ~364px against ~340px of row, and a
-    // control that cannot shrink pushes the whole settings pane sideways. So
-    // there they stack two by two inside the same frame — still one control,
-    // still one plate, nothing cut off.
+    // Lagune Terrakotta Eierschale" needs ~364px, and the row around it another
+    // ~70px. So there they stack two by two inside the same frame — still one
+    // control, still one plate, nothing cut off. Asked of the group, not the
+    // window (Group.vue): a tablet's pane beside the list is as narrow.
     &.is-many {
-        @include mediumPhones {
+        @container settings-group (max-width: 28rem) {
             display: grid;
             grid-template-columns: 1fr 1fr;
         }

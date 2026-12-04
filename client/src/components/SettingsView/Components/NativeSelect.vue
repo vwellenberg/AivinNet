@@ -35,7 +35,9 @@ function onChange(e: Event) {
 <style lang="scss">
 .setting-native-select {
     display: block;
-    flex-shrink: 0;
+    // The cap sits on the frame and the list fills it: on the list itself it
+    // was a fixed 16rem that no row could shrink.
+    max-width: 16rem;
     position: relative;
     @include candy-box($mem-panel, $candy-radius-sm);
     // Same raised plane as the segmented select and the toggle.
@@ -44,10 +46,10 @@ function onChange(e: Event) {
 
     select {
         display: block;
+        width: 100%;
         appearance: none;
         -webkit-appearance: none;
         min-height: 2.75rem; // 44 px touch target
-        max-width: 16rem;
         padding: 0 2rem 0 0.75rem;
         border: none;
         outline: none;

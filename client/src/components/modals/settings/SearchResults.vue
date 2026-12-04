@@ -59,6 +59,8 @@ const hits = computed(() => searchSettings(settingGroups, props.query))
         .setting {
             padding-top: $small;
             padding-left: 0;
+            // The sidebar around the results brings the phone's inset.
+            padding-right: $smaller;
         }
     }
 }
