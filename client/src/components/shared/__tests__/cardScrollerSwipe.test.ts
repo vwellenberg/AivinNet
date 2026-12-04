@@ -69,8 +69,8 @@ describe('CardScroller swipe rows', () => {
     })
 })
 
-// The same arrows as the sideways rows on /stats, only where there is more.
-describe('CardScroller swipe arrows', () => {
+// The edge fades like the sideways rows on /stats, only where there is more.
+describe('CardScroller swipe edges', () => {
     async function scrolled(scrollLeft: number) {
         const wrapper = mountRow({ swipe: true })
         const row = wrapper.find('.recentitems')
@@ -80,14 +80,14 @@ describe('CardScroller swipe arrows', () => {
             scrollLeft: { value: scrollLeft, configurable: true },
         })
         await row.trigger('scroll')
-        return wrapper.findAll('.swipenav').map(b => b.attributes('aria-label'))
+        return row.classes().filter(c => c.startsWith('has-'))
     }
 
-    it('point where the row goes on', async () => {
+    it('fade where the row goes on', async () => {
         setWidth(390)
-        expect(await scrolled(0)).toEqual(['Scroll Row right'])
-        expect(await scrolled(300)).toEqual(['Scroll Row left', 'Scroll Row right'])
-        expect(await scrolled(1016)).toEqual(['Scroll Row left'])
+        expect(await scrolled(0)).toEqual(['has-next'])
+        expect(await scrolled(300)).toEqual(['has-prev', 'has-next'])
+        expect(await scrolled(1016)).toEqual(['has-prev'])
     })
 
     it('stay away above the phone breakpoint', async () => {
@@ -104,13 +104,14 @@ describe('swipe rows show whole tiles and a slice (style)', () => {
 
     it('divides the row by a whole tile count, two under mediumPhones', () => {
         expect(swipe).toMatch(/--swipe-tiles: 3;/)
-        expect(swipe).toMatch(/@include mediumPhones \{\s*\.swipe-track \{\s*--swipe-tiles: 2;/)
+        expect(swipe).toMatch(/@include mediumPhones \{\s*\.recentitems \{\s*--swipe-tiles: 2;/)
     })
 
-    it('takes one gap off every tile, which leaves the slice in the right bleed', () => {
-        expect(swipe).toContain('--swipe-tile: calc(100cqi / var(--swipe-tiles) - var(--swipe-gap));')
+    it('leaves room for the slice and fades it out', () => {
+        expect(swipe).toContain('grid-auto-columns: calc((100cqi - var(--swipe-peek)) / var(--swipe-tiles) - var(--swipe-gap));')
         expect(swipe).toMatch(/column-gap: var\(--swipe-gap\);/)
-        expect(swipe).toContain('scroll-padding-inline: calc(#{$phone-gutter} + var(--swipe-gap) / 2);')
+        expect(swipe).toContain('scroll-padding-inline: calc(#{$phone-gutter} + (var(--swipe-gap) + var(--swipe-peek)) / 2);')
+        expect(swipe).toContain('@include mem-edge-fade(')
     })
 })
 
@@ -131,8 +132,7 @@ describe('swipe rows leave room for card stamps (style)', () => {
     })
 
     it('pads the top of the swipe track by at least the overhang, and takes it back', () => {
-        expect(swipe).toMatch(/--swipe-top: calc\(#\{\$card-stamp-overhang\} \+ #\{\$small\}\);/)
-        expect(swipe).toMatch(/padding: var\(--swipe-top\) \$phone-gutter \$small;/)
+        expect(swipe).toMatch(/padding:\s*calc\(#\{\$card-stamp-overhang\} \+ #\{\$small\}\)/)
         expect(swipe).toMatch(/margin-top:\s*calc\(0rem - #\{\$card-stamp-overhang\} - #\{\$small\}\)/)
     })
 })
