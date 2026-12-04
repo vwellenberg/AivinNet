@@ -76,7 +76,7 @@ const ACCENT: Record<SlideId, string> = {
 }
 
 /** The slides drawn so far; the rest are counted but not shown (story PRs 3–4). */
-export const BUILT: ReadonlySet<SlideId> = new Set(['start', 'first', 'minutes', 'week', 'end'])
+export const BUILT: ReadonlySet<SlideId> = new Set(['start', 'first', 'minutes', 'week', 'worlds', 'albums', 'flip', 'end'])
 
 const lower = (s: string) => s.trim().toLocaleLowerCase('en')
 

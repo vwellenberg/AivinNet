@@ -114,7 +114,7 @@ describe('storySlides', () => {
 
     it('draws only what is built, counting the rest', () => {
         // Story PR 2: five slides drawn, all twelve counted for the minimum.
-        expect(ids(payload(), BUILT)).toEqual(['start', 'first:A1', 'minutes:A2', 'week:A3', 'end'])
+        expect(ids(payload(), BUILT)).toEqual(['start', 'first:A1', 'minutes:A2', 'week:A3', 'worlds:A4', 'albums:A5', 'end'])
     })
 
     it('has no flip when a side would be a single slide, and then one side', () => {
