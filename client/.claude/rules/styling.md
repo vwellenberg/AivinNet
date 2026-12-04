@@ -1209,11 +1209,17 @@ Lagune: Suche/Ordner 19,9) — nachgezogen über Helligkeit, nicht über den Far
 Charakter bleibt. Wer ein Schema umfärbt, bekommt die Abweichung als Test-Meldung mit
 ΔE-Zahl.
 
-⚠️ **Vier Segmente passen auf kein Telefon.** Die Settings-Auswahl (`Select.vue`) darf nicht
-schrumpfen; „Memphis Lagune Terrakotta Eierschale" braucht ~364 px gegen ~340 px Zeile, und die
-ganze Settings-Spalte wurde breiter — jede Zeile rechts abgeschnitten (gemessen: 428 px Inhalt in
-340 px). Ab vier Optionen trägt die Auswahl `is-many` und stapelt sich bis 460 px Breite 2×2 im
-selben Rahmen. Headless bei 390 px gegen master vermessen (rechte Kante 374 px wie vorher).
+⚠️ **Eine Settings-Zeile, die nicht passt, schnitt ALLE rechts ab** (zweimal: die vier Segmente
+des Farbschemas, #395, dann am 360-px-Handy die Zeitzonen-Liste von „Auto dark mode", 2026-12-04).
+Ursache war nicht das eine Bedienelement, sondern die Spur: `.settingsgroup` und `.setting` waren
+Grids mit `auto`-Spalte, und die ist so breit wie ihre breiteste Zeile; das Fenster clippt.
+Deshalb `minmax(0, 1fr)` an beiden, `.options` mit `min-width: 0` (das Bedienelement schrumpft, statt
+die Platte zu sprengen), und breite Bedienelemente (`WIDE_TYPES` in `Group.vue`: select, dropdown,
+range) rutschen unter ihren Text, sobald beides nicht nebeneinander passt. Ein neues Bedienelement
+bekommt also **keine feste Breite, die nicht schrumpfen darf**. Die Segment-Auswahl clippt an ihrem
+Rahmen und umbricht deshalb (`flex-wrap`); ab vier Optionen (`is-many`) stapelt sie sich 2×2, gefragt
+wird die Gruppe (`@container settings-group`), nicht das Fenster: Neben der Bereichsliste eines
+hochkanten Tablets ist die Spalte schmaler als am Handy. Zensus: `settingsRowFit.test.ts`.
 
 **Platzhalter-Cover** (#395 Schritt 3): Die Server-Bilder `default/track/artist.webp` sind ein
 Tinten-Glyph auf **transparenter** Kachel. Die Farbe malt `Global/cover-placeholders.scss` als

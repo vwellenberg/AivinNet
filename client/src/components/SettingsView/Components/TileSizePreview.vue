@@ -73,8 +73,8 @@ const tiles = [
 
 <style lang="scss">
 .tilepreview {
-    // A full-width row under the slider (the row is a two-column grid).
-    grid-column: 1 / -1;
+    // A full-width line under the slider (the row is a wrapping flex line).
+    flex: 0 0 100%;
     display: grid;
     gap: $small;
     min-width: 0;

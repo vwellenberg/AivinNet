@@ -8,7 +8,7 @@
                 :class="{
                     inactive: setting.inactive && setting.inactive(),
                     'is-list': setting.type === SettingType.root_dirs,
-                    'has-select': setting.type === SettingType.select,
+                    'wide-control': WIDE_TYPES.includes(setting.type),
                     panel: PANEL_TYPES.includes(setting.type),
                 }"
             >
@@ -170,11 +170,25 @@ const PANEL_TYPES = [
     SettingType.home_not_interested,
     SettingType.keyboard_shortcuts,
 ]
+
+/**
+ * Types whose control can be wider than half the row. Those rows wrap: the
+ * control stands beside the text while both fit, and moves under it when not.
+ */
+const WIDE_TYPES = [SettingType.select, SettingType.dropdown, SettingType.range]
 </script>
 
 <style lang="scss">
 .settingsgroup {
     display: grid;
+    // Not `auto`, here and on `.setting`: an auto column is as wide as its
+    // widest row, so ONE control that does not fit cut EVERY row off on the
+    // right (the pane clips) — on a 360px phone, the Time zone list of Auto
+    // dark mode.
+    grid-template-columns: minmax(0, 1fr);
+    // The rows ask how wide THEY are, not the window: beside the sidebar of a
+    // portrait tablet the pane is narrower than on a phone.
+    container: settings-group / inline-size;
     gap: $small;
     margin-top: 2rem;
     padding-bottom: 2rem;
@@ -207,6 +221,7 @@ const PANEL_TYPES = [
         // The plates need room: `overflow: hidden` on the scrolling pane would
         // otherwise crop the 3px offset shadow of the last row flush (#397).
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: $small;
         // Longhands on purpose: the shorthand would outrank the `.pad-lg` class
         // this element also carries and zero its top/left padding, which puts
@@ -214,6 +229,12 @@ const PANEL_TYPES = [
         // 6px line.
         padding-right: $smaller;
         padding-bottom: $smaller;
+
+        // A phone has no scrollbar lane beside the rows: the right inset is
+        // the left one, and both plates' edges line up with the close button.
+        @include largePhones {
+            padding-right: 1rem;
+        }
 
         .inactive {
             opacity: 0.5;
@@ -223,7 +244,7 @@ const PANEL_TYPES = [
 
     .setting > * {
         display: grid;
-        grid-template-columns: 1fr max-content;
+        grid-template-columns: minmax(0, 1fr) max-content;
         gap: $small;
 
         @include smallPhones {
@@ -292,6 +313,10 @@ const PANEL_TYPES = [
 
         .options {
             margin: auto 0;
+            // A flex item's `auto` minimum is its content: without this the
+            // control would run out of the plate instead of shrinking.
+            min-width: 0;
+            max-width: 100%;
         }
 
         .text {
@@ -328,18 +353,22 @@ const PANEL_TYPES = [
         }
     }
 
-    // A segmented select can be wider than half the row — the Theme select with
-    // four looks (#259) — and in the two-column grid above it squeezed its
-    // description into a column one word wide. These rows wrap instead: the
-    // control stays beside the text while both fit, and moves under it when
-    // not. Side by side the geometry is the grid's (same gap, text filling the
-    // rest, control centred by its auto margin).
-    .setting > .setting-item.has-select {
+    // A wide control — the Theme select with four looks (#259), the Time zone
+    // list, a slider — squeezed its description into a column one word wide in
+    // the two-column grid above. These rows wrap instead: the control stays
+    // beside the text while both fit, and moves under it when not. Side by side
+    // the geometry is the grid's (same gap, text filling the rest, control
+    // centred by its auto margin).
+    .setting > .setting-item.wide-control {
         display: flex;
         flex-wrap: wrap;
 
         .text {
-            flex: 1 1 14rem;
+            flex: 1 1 10rem;
+
+            @include largePhones {
+                flex-basis: 14rem;
+            }
         }
 
         @include smallPhones {

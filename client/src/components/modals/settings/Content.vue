@@ -18,6 +18,13 @@ defineProps<{
     width: 100%;
     padding: 0 1rem;
     height: 100%;
+
+    // The rows bring 1rem of their own (Group.vue); twice that is a fifth of a
+    // 360px phone.
+    @include largePhones {
+        padding: 0;
+    }
+
     // Fills the `1fr` row of .content; min-height:0 lets it scroll within the
     // modal box instead of overflowing past the viewport (the old
     // `100vh - Xrem` max-height pushed its bottom off-screen and got clipped).
