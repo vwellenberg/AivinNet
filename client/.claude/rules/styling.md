@@ -2646,9 +2646,11 @@ also nicht, nur die GPU-Last. Den Schatten ins Bild zeichnen. Zensus: `seasonSty
 
 **Regel:** Eine Daueranimation animiert nur `transform`/`opacity`. Seit 2026-12-04 dreht der Komet
 über `transform: rotate()` auf einer Kindebene (`.lauflicht-comet::before`) statt über `--np-angle`:
-gemessen ~56 Main-Frames/s und 430–610 ms Main-Thread pro Sekunde beim Abspielen. Die angemeldete
-Property restylte außerdem jede andere laufende Animation der Seite bei jedem dieser Frames (der
-Weihnachts-Schnee kostete 100–200 ms/s).
+gemessen beim Abspielen (Home mit Weihnachts-Saison, 1440×900 und 390×844, Trace über 6 s),
+master gegen Umbau: Main-Frames 60 → 2–3/s, Paints 120 → 0/s, Main-Thread 270–380 → 12–21 ms/s.
+Jeder dieser Main-Frames restylte außerdem alle anderen laufenden Animationen der Seite — daher
+kamen die Zusatzkosten, die zuerst dem Schnee zugeschrieben wurden. Ein eingefrorener Komet ist
+im Bild gleich (Pixelvergleich Player-Leiste ~0 %).
 
 Wer eine neue `infinite`-Animation baut: entweder `transform`/`opacity`, oder an einen Zustand
 koppeln, der auch wieder endet. **Pausieren über `animation-play-state`, nicht über
