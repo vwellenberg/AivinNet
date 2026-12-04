@@ -6,6 +6,24 @@
         :style="layerVars"
         aria-hidden="true"
     >
+        <!--
+            The snow on the player bar's top edge (Christmas). The wrapper falls off the screen while the page
+            scrolls (its own `season-scrolled` class, see the script); the drift inside is keyed by the page change
+            and by the scroll's restart, so each of those clears it and it grows again from zero. It comes FIRST in
+            the layer: the particles paint over it, so the rising field never hides the snow, the sleigh or the penguins.
+        -->
+        <span
+            v-if="season === 'christmas'"
+            ref="fall"
+            class="season-drift-fall"
+            :style="{ '--season-fall-dur': `${SEASON_FALL_S}s` }"
+        >
+            <span
+                :key="`${navigation}:${restart}`"
+                class="season-drift"
+                :style="{ '--season-drift-dur': `${DRIFT_FILL_S}s` }"
+            />
+        </span>
         <span
             v-for="(p, i) in particles"
             :key="i"
@@ -26,23 +44,6 @@
                 :key="k"
                 class="season-spark"
                 :style="sparkVars(s)"
-            />
-        </span>
-        <!--
-            The snow on the player bar's top edge (Christmas). The wrapper falls off the screen while the page
-            scrolls (its own `season-scrolled` class, see the script); the drift inside is keyed by the page change
-            and by the scroll's restart, so each of those clears it and it grows again from zero.
-        -->
-        <span
-            v-if="season === 'christmas'"
-            ref="fall"
-            class="season-drift-fall"
-            :style="{ '--season-fall-dur': `${SEASON_FALL_S}s` }"
-        >
-            <span
-                :key="`${navigation}:${restart}`"
-                class="season-drift"
-                :style="{ '--season-drift-dur': `${DRIFT_FILL_S}s` }"
             />
         </span>
     </div>
@@ -109,7 +110,9 @@ watch(fall, (el, _before, onCleanup) => {
     // wrapper snaps back) and restarts the drift, so a shorter settle cut a short scroll's fall
     // off halfway and the rest of the snow vanished (measured: 500 ms into a 800 ms fall).
     const settleMs = Math.max(SCROLL_SETTLE_MS, SEASON_FALL_S * 1000);
-    const watcher = watchSeasonScroll({ root: el, settleMs, onSettle: () => restart.value++ });
+    // `gestures`: a page that fits the screen has no scroller, and a wheel turn or a swipe over it
+    // must clear the drift all the same, or after an hour the screen stays white until a page change.
+    const watcher = watchSeasonScroll({ root: el, settleMs, gestures: true, onSettle: () => restart.value++ });
     scroll = watcher;
     onCleanup(() => {
         watcher.stop();
@@ -555,8 +558,9 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
 // below them the field is solid white. The humps' tiles sit at the top of the field,
 // 0.75rem tall, with their centre at the bottom of each tile, so they point upwards.
 // The faint dark rim is the same humps, 2 px higher, drawn UNDER the white ones: it keeps
-// the white edge visible on light paper. No filter: a filter on an animated layer is a
-// blur pass on every frame (see the `.season-flake` note above).
+// the white edge visible on light paper. The white humps sit 2 px down and the rim at the
+// top of the box, because a background is clipped at the box: a rim above it is never drawn.
+// No filter: a filter on an animated layer is a blur pass on every frame (see the `.season-flake` note above).
 .season-drift {
     position: absolute;
     top: 0;
@@ -567,11 +571,11 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
     // edge the nearest side is 0 px away, the ellipse has no height and nothing is painted
     // (the first cut of this drift drew nothing at all).
     background:
-        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 0 0 / 3.2rem 0.75rem repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 1.3rem 0 / 5.1rem 0.75rem repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, rgb(0 0 0 / 0.12) 92%, transparent) 0 -2px / 3.2rem 0.75rem repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, rgb(0 0 0 / 0.12) 92%, transparent) 1.3rem -2px / 5.1rem 0.75rem repeat-x,
-        linear-gradient(#ffffff, #ffffff) 0 0.75rem / 100% calc(100% - 0.75rem) no-repeat;
+        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 0 2px / 3.2rem 0.75rem repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 1.3rem 2px / 5.1rem 0.75rem repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, rgb(0 0 0 / 0.12) 92%, transparent) 0 0 / 3.2rem 0.75rem repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, rgb(0 0 0 / 0.12) 92%, transparent) 1.3rem 0 / 5.1rem 0.75rem repeat-x,
+        linear-gradient(#ffffff, #ffffff) 0 calc(0.75rem + 2px) / 100% calc(100% - 0.75rem - 2px) no-repeat;
     // Starts below the bar (its own height down), so at 0 s it is hidden behind the bar.
     transform: translate3d(0, 100%, 0);
     animation: season-drift-fill var(--season-drift-dur) linear both;

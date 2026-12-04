@@ -9,6 +9,7 @@ import { CHASE_ZOMBIES_MAX, CHASE_ZOMBIES_MIN, MAX_PARTICLES, SEASON_FALL_S, ZOM
 const scrollWatch = vi.hoisted(() => ({
     root: undefined as HTMLElement | undefined,
     settleMs: undefined as number | undefined,
+    gestures: undefined as boolean | undefined,
     onSettle: undefined as (() => void) | undefined,
     stop: undefined as ReturnType<typeof vi.fn> | undefined,
     reset: undefined as ReturnType<typeof vi.fn> | undefined,
@@ -18,9 +19,10 @@ vi.mock('@/utils/seasonScrolled', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@/utils/seasonScrolled')>()
     return {
         ...actual,
-        watchSeasonScroll: (options: { root?: HTMLElement; settleMs?: number; onSettle?: () => void } = {}) => {
+        watchSeasonScroll: (options: { root?: HTMLElement; settleMs?: number; gestures?: boolean; onSettle?: () => void } = {}) => {
             scrollWatch.root = options.root
             scrollWatch.settleMs = options.settleMs
+            scrollWatch.gestures = options.gestures
             scrollWatch.onSettle = options.onSettle
             scrollWatch.stop = vi.fn()
             scrollWatch.reset = vi.fn()
@@ -380,6 +382,20 @@ describe('SeasonParticles: a shooting star, and the snow drift on the bar', () =
         // shorter than the fall cut a short scroll's fall off halfway (500 ms into 800 ms).
         expect(scrollWatch.settleMs).toBeGreaterThanOrEqual(SEASON_FALL_S * 1000)
         wrapper.unmount()
+    })
+
+    it('also counts a scroll gesture, so a page without a scroller can clear the drift', async () => {
+        const wrapper = mount(SeasonParticles, { props: { season: 'christmas' } })
+        await wrapper.vm.$nextTick()
+        expect(scrollWatch.gestures).toBe(true)
+        wrapper.unmount()
+    })
+
+    it('puts the drift first in the layer, so the particles paint over the rising field', () => {
+        const wrapper = mount(SeasonParticles, { props: { season: 'christmas' } })
+        const layer = wrapper.find('.season-particles').element
+        expect(layer.firstElementChild?.classList.contains('season-drift-fall')).toBe(true)
+        expect(wrapper.findAll('.season-particle').length).toBeGreaterThan(0)
     })
 
     it('stops the scroll watcher on unmount', async () => {

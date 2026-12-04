@@ -1,5 +1,7 @@
 /**
- * "The page is being scrolled" for the Halloween decorations (utils/seasonTileEmojis.ts).
+ * "The page is being scrolled" for the season decorations: the Halloween tiles
+ * (utils/seasonTileEmojis.ts, class on <html>) and the Christmas snow drift
+ * (components/SeasonParticles.vue, class on the drift's own wrapper: `root`).
  *
  * A capture-phase, passive `scroll` listener on the document sees the scroll of
  * every element (scroll events do not bubble, but do pass the capture phase).
@@ -9,8 +11,8 @@
  * switched off all the time: the horizontal card rows on Home, the sidebar, a
  * virtual list measuring itself on load, a programmatic scroll, a marquee.
  *
- * While a real page scroll runs, `html.season-scrolled` is set: the decorations
- * fade. After the page has been still for `settleMs`, the class goes and
+ * While a real page scroll runs, `season-scrolled` is set on `root` (default
+ * `<html>`): the decorations fade. After the page has been still for `settleMs`, the class goes and
  * `onSettle` runs, which is the moment the decorations start again from nothing.
  */
 
@@ -42,6 +44,21 @@ export interface SeasonScrollOptions {
      * checked on top of this, whatever the answer here.
      */
     isPageScroller?: (el: Element) => boolean
+    /**
+     * Also count the scroll GESTURE over the page content (a vertical wheel turn
+     * or a vertical swipe), even when nothing moves: a page that fits the screen
+     * has no scroller, and a decoration that only a scroll clears (the snow
+     * drift) would otherwise stay until the next page change. Default: off.
+     */
+    gestures?: boolean
+}
+
+/** How far a finger has to travel vertically before a swipe counts, in px. */
+export const SWIPE_THRESHOLD_PX = 8
+
+/** Whether an event target sits in the page content (the gesture check). */
+function inPageContent(target: EventTarget | null): boolean {
+    return target instanceof Element && isInPageContent(target)
 }
 
 /** The default page-scroller test: an element inside the page content, not the content box itself. */
@@ -80,12 +97,7 @@ export function watchSeasonScroll(options: SeasonScrollOptions = {}): SeasonScro
         timer = undefined
     }
 
-    const onScroll = (event: Event) => {
-        const el = event.target
-        // The document itself, or a node that is not an element, is never the page scroller.
-        if (!(el instanceof Element)) return
-        if (!isVerticalPageScroll(el, lastTop, isPageScroller)) return
-
+    const mark = () => {
         root.classList.add(SEASON_SCROLLED_CLASS)
         cancel()
         timer = setTimeout(() => {
@@ -95,7 +107,40 @@ export function watchSeasonScroll(options: SeasonScrollOptions = {}): SeasonScro
         }, settleMs)
     }
 
-    target.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    const onScroll = (event: Event) => {
+        const el = event.target
+        // The document itself, or a node that is not an element, is never the page scroller.
+        if (!(el instanceof Element)) return
+        if (!isVerticalPageScroll(el, lastTop, isPageScroller)) return
+        mark()
+    }
+
+    const onWheel = (event: Event) => {
+        const e = event as WheelEvent
+        if (e.deltaY === 0 || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return
+        if (inPageContent(e.target)) mark()
+    }
+
+    let touchStart: { x: number; y: number } | undefined
+    const onTouchStart = (event: Event) => {
+        const t = (event as TouchEvent).touches[0]
+        touchStart = t && inPageContent(event.target) ? { x: t.clientX, y: t.clientY } : undefined
+    }
+    const onTouchMove = (event: Event) => {
+        const t = (event as TouchEvent).touches[0]
+        if (!touchStart || !t) return
+        const dy = Math.abs(t.clientY - touchStart.y)
+        const dx = Math.abs(t.clientX - touchStart.x)
+        if (dy >= SWIPE_THRESHOLD_PX && dy > dx) mark()
+    }
+
+    const listen = { capture: true, passive: true } as const
+    target.addEventListener('scroll', onScroll, listen)
+    if (options.gestures) {
+        target.addEventListener('wheel', onWheel, listen)
+        target.addEventListener('touchstart', onTouchStart, listen)
+        target.addEventListener('touchmove', onTouchMove, listen)
+    }
 
     return {
         reset() {
@@ -105,6 +150,9 @@ export function watchSeasonScroll(options: SeasonScrollOptions = {}): SeasonScro
         stop() {
             cancel()
             target.removeEventListener('scroll', onScroll, { capture: true })
+            target.removeEventListener('wheel', onWheel, { capture: true })
+            target.removeEventListener('touchstart', onTouchStart, { capture: true })
+            target.removeEventListener('touchmove', onTouchMove, { capture: true })
             root.classList.remove(SEASON_SCROLLED_CLASS)
         },
     }

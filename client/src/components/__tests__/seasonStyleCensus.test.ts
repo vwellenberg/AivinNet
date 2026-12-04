@@ -265,6 +265,15 @@ describe('Christmas: the shooting star streaks with a gold trail, and the snow d
         expect(drift).toMatch(/transform:\s*translate3d\(0,\s*100%,\s*0\)/)
     })
 
+    it('draws the dark rim inside the box: a background above it is clipped, so the white humps sit 2 px down', () => {
+        const drift = blockAfter(seasonParticles, '.season-drift {')
+        // The rim humps at the top of the box, the white ones 2 px below them.
+        expect(drift).toMatch(/rgb\(0 0 0 \/ 0\.12\) 92%, transparent\) 0 0 \//)
+        expect(drift).toMatch(/#ffffff 92%, transparent\) 0 2px \//)
+        // No layer starts above the box (a negative y is never painted).
+        expect(drift).not.toMatch(/\) [\d.]+(rem|px)? -\d/)
+    })
+
     it('falls off the screen only in the scrolled state, with the transition declared there and nowhere else', () => {
         const scrolled = blockAfter(seasonParticles, '.season-drift-fall.season-scrolled {')
         expect(scrolled).toContain('translate3d(0, 110vh, 0)')
