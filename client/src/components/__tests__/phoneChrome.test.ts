@@ -49,9 +49,14 @@ describe('phone: the content starts at the top of the screen', () => {
         // Opaque: the page runs under it unseen.
         expect(phone).toMatch(/background-color: \$mem-ground;/)
         expect(phone).toMatch(/border-bottom: \$candy-border;/)
-        expect(phone).toMatch(/translateY\(calc\(-1 \* var\(--topbar-shift/)
-        // A focused control must never sit off screen.
-        expect(phone).toMatch(/&:has\(:focus-visible\) \{\s*transform: none;/)
+        // Slides away in one transition on its own layer (App.vue sets the
+        // attribute), past the lights that hang below it.
+        expect(phone).toMatch(/will-change: transform;/)
+        expect(phone).toMatch(/transition: transform \$motion-settle \$motion-curve-settle;/)
+        expect(phone).toMatch(/&\[data-away\] \{\s*transform: translateY\(calc\(-100% - #\{\$mem-hairline-w \* 16\}\)\);/)
+        expect(GRID).not.toMatch(/--topbar-shift/)
+        // A focused control must never sit off screen: after the away rule.
+        expect(phone).toMatch(/&\[data-away\][\s\S]*&:has\(:focus-visible\) \{\s*transform: none;/)
     })
 
     it('its pill is the group of controls, white on the dots', () => {

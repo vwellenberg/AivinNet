@@ -116,8 +116,9 @@ $app-grid-gap: 8px;
     // On a phone it is the dotted strip (the dots: NavBar.vue) with the white
     // pill in it (`.right`, NavBar.vue), as it stood before (user, 2026-12-04).
     // It takes no grid row: it floats over the content, which starts under it,
-    // and is carried off by the page's scroll — App.vue writes the offset to
-    // --topbar-shift. The strip is opaque, so the page runs under it unseen.
+    // and slides away once the page is scrolled past a line, in one transition:
+    // App.vue sets `data-away` (utils/phoneTopBar.ts says why not per pixel).
+    // The strip is opaque, so the page runs under it unseen.
     @include allPhones {
         display: flex;
         align-items: center;
@@ -131,10 +132,20 @@ $app-grid-gap: 8px;
         padding: 0 6px;
         background-color: $mem-ground;
         border-bottom: $candy-border;
-        transform: translateY(calc(-1 * var(--topbar-shift, 0px)));
+        // Its own compositor layer: the slide moves the painted strip (dots,
+        // pill, shadows) and never paints it again.
+        will-change: transform;
+        transition: transform $motion-settle $motion-curve-settle;
+
+        // Away: past its own height, and past the Christmas lights that hang
+        // below it (13 hairlines, _seasons.scss).
+        &[data-away] {
+            transform: translateY(calc(-100% - #{$mem-hairline-w * 16}));
+        }
 
         // Tabbing into it brings it back; focus must never be off screen. Not
         // `:focus-within`: a tapped button keeps its focus and would pin the bar.
+        // After the rule above, at the same specificity.
         &:has(:focus-visible) {
             transform: none;
         }
