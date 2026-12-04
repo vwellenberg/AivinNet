@@ -38,6 +38,7 @@
                 <!-- Keyed by the track: a new track is a new image, so the sticker
                      slaps down again instead of the cover swapping in place. -->
                 <img :key="queue.currenttrackhash" :src="paths.images.thumb.small + queue.currenttrack?.image" alt="" />
+                <span class="lauflicht-comet" aria-hidden="true" />
                 <div class="expandicon">
                     <ExpandSvg />
                 </div>

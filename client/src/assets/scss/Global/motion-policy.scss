@@ -60,7 +60,7 @@
     // ein. Fror der Komet dort ein, las sich das nicht als Rücksichtnahme,
     // sondern als kaputter Effekt — der Ring ist die Anzeige "hier läuft
     // gerade etwas", und eine stehende Laufanzeige ist eine falsche Aussage.
-    .lauflicht-rim::before {
+    .lauflicht-rim .lauflicht-comet::before {
         animation-duration: 18s !important;
         animation-iteration-count: infinite !important;
     }

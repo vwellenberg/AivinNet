@@ -13,6 +13,7 @@
                 class="np-image lauflicht-rim"
             >
                 <img class="rounded" :src="paths.images.thumb.large + queue.currenttrack?.image" />
+                <span class="lauflicht-comet" aria-hidden="true" />
             </RouterLink>
             <NowPlayingInfo @handle-fav="handleFav" />
             <!-- Played time, bar, total time on ONE line: the two times label

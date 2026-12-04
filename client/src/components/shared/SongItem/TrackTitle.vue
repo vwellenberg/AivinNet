@@ -7,9 +7,11 @@
            that travels with it belongs to whatever list this row is in, and a
            drop target reading it as its own position moves the wrong track. -->
       <!-- The frame carries the tilt and, on the playing row, the Lauflicht:
-           the ring and its comet are pseudo-elements, and an <img> has none. -->
+           the glimmer is a pseudo-element, and the comet a child span, because
+           an <img> has neither pseudo-elements nor children. -->
       <span class="art-frame" :class="{ 'lauflicht-rim': is_current }">
         <img :src="imguri + track.image" class="album-art image rounded-sm" draggable="false" />
+        <span v-if="is_current" class="lauflicht-comet" aria-hidden="true" />
       </span>
       <div class="thumb-play-overlay" v-if="!is_current">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
