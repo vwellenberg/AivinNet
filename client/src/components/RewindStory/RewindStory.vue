@@ -119,11 +119,14 @@ import { rewindStoryOpen } from '@/stores/rewindStory'
 import type { RewindPayload, RewindStory } from '@/utils/rewind'
 import { slideNumbers, type Slide, type SlideId } from '@/utils/rewindSlides'
 
+import AlbumsSlide from './slides/AlbumsSlide.vue'
 import EndSlide from './slides/EndSlide.vue'
 import FirstSlide from './slides/FirstSlide.vue'
+import FlipSlide from './slides/FlipSlide.vue'
 import MinutesSlide from './slides/MinutesSlide.vue'
 import StartSlide from './slides/StartSlide.vue'
 import WeekSlide from './slides/WeekSlide.vue'
+import WorldsSlide from './slides/WorldsSlide.vue'
 
 /**
  * The Rewind story (client/.claude/rules/rewind-story.md): the year as tappable full-screen
@@ -140,6 +143,9 @@ const SLIDES: Partial<Record<SlideId, Component>> = {
     first: FirstSlide,
     minutes: MinutesSlide,
     week: WeekSlide,
+    worlds: WorldsSlide,
+    albums: AlbumsSlide,
+    flip: FlipSlide,
     end: EndSlide,
 }
 

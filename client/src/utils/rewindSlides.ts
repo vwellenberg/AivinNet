@@ -7,7 +7,7 @@
  * A3). The thresholds live here and nowhere else.
  */
 
-import { minutes, type RewindPayload, type RewindStory } from '@/utils/rewind'
+import { minutes, playCount, type RewindPayload, type RewindStory } from '@/utils/rewind'
 
 export type SlideId =
     | 'start'
@@ -76,7 +76,7 @@ const ACCENT: Record<SlideId, string> = {
 }
 
 /** The slides drawn so far; the rest are counted but not shown (story PRs 3–4). */
-export const BUILT: ReadonlySet<SlideId> = new Set(['start', 'first', 'minutes', 'week', 'end'])
+export const BUILT: ReadonlySet<SlideId> = new Set(['start', 'first', 'minutes', 'week', 'worlds', 'albums', 'flip', 'end'])
 
 const lower = (s: string) => s.trim().toLocaleLowerCase('en')
 
@@ -303,6 +303,91 @@ export function calendarShade(seconds: number, cuts: readonly number[]): number 
     return 4
 }
 
+// ---------------------------------------------------------------------------
+// Worlds: the folders the year came out of
+// ---------------------------------------------------------------------------
+
+/** From this share of the year in one top folder, the slide says so. */
+export const ROOT_ONE_FOLDER = 0.6
+/** Floors in the tower. */
+export const TOWER_MAX = 6
+
+/** The tower's floors, biggest first (the ground floor). */
+export function towerWorlds(story: RewindStory) {
+    return shownWorlds(story).slice(0, TOWER_MAX)
+}
+
+/** The worlds slide's headline, and the ground floor named under it. */
+export function worldsWords(story: RewindStory): { title: string; ground: string; groundTime: string } {
+    const worlds = shownWorlds(story)
+    const ground = worlds[0]
+    const root = story.root
+    const title =
+        root && root.share >= ROOT_ONE_FOLDER
+            ? `${pct(root.share)} of your year came out of one folder: ${root.name}.`
+            : `You lived in ${worlds.length} worlds.`
+    return { title, ground: ground?.name ?? '', groundTime: ground ? `${Math.round(ground.seconds / 3600).toLocaleString('en')} h` : '' }
+}
+
+// ---------------------------------------------------------------------------
+// Albums: the crate, from the last place to the first
+// ---------------------------------------------------------------------------
+
+/** Records in the crate. */
+export const CRATE_MAX = 5
+
+/** The crate's records, number one first. */
+export function crateAlbums(story: RewindStory) {
+    return story.albums.slice(0, CRATE_MAX)
+}
+
+export interface CrateStep {
+    head: string
+    hint: string
+    /** The sticker on the crate: "Top 5", then "#5" … "#1". */
+    rank: string
+    title: string
+    sub: string
+    /** Index into `crateAlbums` of the record shown, null on the first step. */
+    at: number | null
+    /** Number one is out: the slide celebrates. */
+    top: boolean
+}
+
+/**
+ * What the crate says on each step. Step 0 shows the crate; step s (1 … k)
+ * pulls out place k − s + 1, so the last step is number one.
+ */
+export function crateStep(p: RewindPayload, story: RewindStory, step: number): CrateStep {
+    const albums = crateAlbums(story)
+    const k = albums.length
+    const total = story.counts.albums.toLocaleString('en')
+    if (step <= 0 || !k) {
+        return {
+            head: `You played ${total} albums.`,
+            hint: 'Tap or swipe through the crate to find your number one.',
+            rank: `Top ${k}`,
+            title: `${total} records, ${k} that mattered`,
+            sub: `Start at number ${k}`,
+            at: null,
+            top: false,
+        }
+    }
+    const at = k - Math.min(step, k)
+    const a = albums[at]
+    const top = at === 0
+    const artist = artistNames((a.albumartists ?? []).map(x => x.name))
+    return {
+        head: top ? 'Your album of the year.' : `You played ${total} albums.`,
+        hint: top ? `${pct(p.seconds ? a.seconds / p.seconds : 0)} of everything you heard.` : `${at} more to go`,
+        rank: `#${at + 1}`,
+        title: a.title ?? '',
+        sub: [artist, hoursMinutes(a.seconds), playCount(a.plays)].filter(Boolean).join(' · '),
+        at,
+        top,
+    }
+}
+
 // The first play counts as the start of the year within its first week.
 const FIRST_WEEK_DAYS = 7
 
@@ -406,6 +491,20 @@ export function slideNumbers(id: SlideId, p: RewindPayload): SlideNumbers | null
                 note: `The listened time of every play. ${HERE}`,
                 head: ['Month', 'Minutes'],
                 rows: story.month_seconds.map((s, i) => [MONTHS[i], minutesOf(s)]),
+            }
+        case 'worlds':
+            return {
+                title: 'Your folders',
+                note: `The folders your plays came from, ${story.counts.worlds.toLocaleString('en')} in all. ${HERE}`,
+                head: ['Folder', 'Time'],
+                rows: story.worlds.map(w => [w.name, hoursMinutes(w.seconds)]),
+            }
+        case 'albums':
+            return {
+                title: 'Top albums',
+                note: `Ranked by time listened. ${HERE}`,
+                head: ['Album', 'Plays', 'Time'],
+                rows: story.albums.map(a => [a.title ?? '', a.plays.toLocaleString('en'), hoursMinutes(a.seconds)]),
             }
         case 'week':
             return {

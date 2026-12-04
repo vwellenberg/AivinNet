@@ -67,7 +67,8 @@ describe('the Rewind story frame', () => {
 
     async function open() {
         const p = payload()
-        const slides = storySlides(p)!
+        // The frame's own slides, fixed: the indices below do not move as slides are added.
+        const slides = storySlides(p, new Set(['start', 'first', 'minutes', 'week', 'end']))!
         expect(slides.map(s => s.id)).toEqual(['start', 'first', 'minutes', 'week', 'end'])
         wrapper = mount(RewindStory, { props: { payload: p, slides }, attachTo: document.body })
         await flushPromises()

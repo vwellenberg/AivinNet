@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest'
 import type { RewindPayload, RewindStory, StorySample } from '../rewind'
 import {
     BUILT,
+    CRATE_MAX,
     FORMATS,
+    TOWER_MAX,
     STORY_MIN_PLAYS,
     artistNames,
     calendarCuts,
     calendarShade,
+    crateStep,
     endCard,
     firstLine,
     hasSlide,
@@ -15,8 +18,10 @@ import {
     slideNumbers,
     stepsOf,
     storySlides,
+    towerWorlds,
     weekShape,
     weekWords,
+    worldsWords,
     type SlideId,
 } from '../rewindSlides'
 import { LISTENERS } from '../rewind'
@@ -109,7 +114,7 @@ describe('storySlides', () => {
 
     it('draws only what is built, counting the rest', () => {
         // Story PR 2: five slides drawn, all twelve counted for the minimum.
-        expect(ids(payload(), BUILT)).toEqual(['start', 'first:A1', 'minutes:A2', 'week:A3', 'end'])
+        expect(ids(payload(), BUILT)).toEqual(['start', 'first:A1', 'minutes:A2', 'week:A3', 'worlds:A4', 'albums:A5', 'end'])
     })
 
     it('has no flip when a side would be a single slide, and then one side', () => {
@@ -274,5 +279,80 @@ describe('the J-card at the end', () => {
         expect(artistNames(['A'])).toBe('A')
         expect(artistNames(['A', 'B', 'C'])).toBe('A, B & C')
         expect(artistNames(['A', 'B', 'C', 'D'])).toBe('A & 3 others')
+    })
+})
+
+describe('the worlds', () => {
+    const world = (name: string, share: number) => ({ name, seconds: share * 100_000, share, sample: 's1' })
+
+    it('builds the tower from the worlds worth a floor, at most six, biggest at the bottom', () => {
+        const worlds = [0.3, 0.2, 0.12, 0.1, 0.09, 0.08, 0.06, 0.03].map((x, i) => world(`w${i}`, x))
+        const floors = towerWorlds(story({ worlds }))
+        expect(TOWER_MAX).toBe(6)
+        expect(floors.map(w => w.name)).toEqual(['w0', 'w1', 'w2', 'w3', 'w4', 'w5'])
+    })
+
+    it('says "one folder" from 60 % in one top folder, else counts the worlds', () => {
+        const worlds = [world('Rock', 0.5), world('Jazz', 0.3), world('Tiny', 0.02)]
+        expect(worldsWords(story({ worlds, root: { name: 'Music', share: 0.6 } })).title).toBe('60% of your year came out of one folder: Music.')
+        expect(worldsWords(story({ worlds, root: { name: 'Music', share: 0.59 } })).title).toBe('You lived in 2 worlds.')
+        expect(worldsWords(story({ worlds, root: null })).title).toBe('You lived in 2 worlds.')
+    })
+
+    it('names the ground floor and its hours', () => {
+        const w = worldsWords(story({ worlds: [world('Rock', 0.5), world('Jazz', 0.3)] }))
+        expect(w.ground).toBe('Rock')
+        expect(w.groundTime).toBe('14 h')
+    })
+})
+
+describe('the crate', () => {
+    const albums = (n: number) =>
+        Array.from({ length: n }, (_, i) => ({
+            albumhash: `al${i}`,
+            title: `Album ${i}`,
+            image: `al${i}.webp?pathhash=p${i}`,
+            albumartists: [{ name: `Band ${i}`, artisthash: `ar${i}` }],
+            ...totals(i),
+            seconds: 36_000 - i * 3600,
+            plays: 40 - i,
+        }))
+
+    it('shows the crate first, then pulls out the records from the last place to number one', () => {
+        const p = payload({}, { albums: albums(7), counts: { tracks: 10, albums: 214, artists: 5, worlds: 3, playlists: 1 } })
+        const story = p.story!
+        expect(CRATE_MAX).toBe(5)
+        expect(stepsOf('albums', story)).toHaveLength(6)
+
+        const open = crateStep(p, story, 0)
+        expect(open).toMatchObject({ head: 'You played 214 albums.', rank: 'Top 5', title: '214 records, 5 that mattered', sub: 'Start at number 5', at: null, top: false })
+
+        expect([1, 2, 3, 4, 5].map(s => crateStep(p, story, s).rank)).toEqual(['#5', '#4', '#3', '#2', '#1'])
+        const fifth = crateStep(p, story, 1)
+        expect(fifth).toMatchObject({ at: 4, title: 'Album 4', hint: '4 more to go', head: 'You played 214 albums.' })
+        expect(fifth.sub).toBe('Band 4 · 6 h · 36 plays')
+
+        const one = crateStep(p, story, 5)
+        expect(one).toMatchObject({ at: 0, top: true, head: 'Your album of the year.', title: 'Album 0' })
+        // 10 h of the year's 100 h.
+        expect(one.hint).toBe('10% of everything you heard.')
+    })
+
+    it('is as big as the year has records, three at the least', () => {
+        const p = payload({}, { albums: albums(3) })
+        expect(crateStep(p, p.story!, 0).rank).toBe('Top 3')
+        expect(crateStep(p, p.story!, 1).rank).toBe('#3')
+        expect(crateStep(p, p.story!, 3)).toMatchObject({ rank: '#1', top: true })
+    })
+
+    it('has the albums and folders behind the slides as tables', () => {
+        const p = payload({}, { albums: albums(7) })
+        expect(slideNumbers('albums', p)?.head).toEqual(['Album', 'Plays', 'Time'])
+        expect(slideNumbers('albums', p)?.rows[0]).toEqual(['Album 0', '40', '10 h'])
+        expect(slideNumbers('albums', p)?.rows).toHaveLength(7)
+        expect(slideNumbers('worlds', p)?.rows).toEqual([
+            ['rock', '1 min'],
+            ['jazz', '1 min'],
+        ])
     })
 })
