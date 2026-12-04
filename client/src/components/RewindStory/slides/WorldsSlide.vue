@@ -80,12 +80,15 @@ const slabs = computed(() => {
     .rs-slab {
         @include candy-shadow(4px, 4px);
         display: flex;
-        flex: none;
+        // Each floor is as tall as its share, but never thinner than its words:
+        // when a small world hits the floor, the big ones give up the room.
+        flex: 0 1 auto;
         align-items: center;
         gap: 0.6em;
         box-sizing: border-box;
         width: var(--w, 100%);
         height: var(--hh);
+        min-height: 2em;
         margin-top: -0.12em;
         padding: 0 0.7em 0 0.55em;
         overflow: hidden;

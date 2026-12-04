@@ -67,3 +67,10 @@ und wie sie aussehen.
 - **Was dauernd läuft** (Schweben, Spulen), trägt `rs-loop` und steht bei Pause still.
 - **Ankommen** ist eine Animation (`rs-in`, Verzögerung `--d`), kein Übergang: Sie läuft, wenn
   das Bild entsteht, und nicht bei jedem Schritt.
+- **Etikett ≠ Überschrift:** `rs-sticker` ist die Überschrift eines Bildes, und der Stream-Look
+  leert Überschrift-Aufkleber (`--look-sticker-fill: transparent`). Ein Etikett, das auf einem
+  Bild oder Cover sitzt (Rang in der Plattenkiste), nimmt `mem-sticker($fill: …)` und behält
+  seine Fläche in jedem Look — sonst steht es dort nackt auf dem Cover.
+- **Größe nach Anteil braucht eine Untergrenze** (Etagen im Welten-Turm: `min-height`, die
+  großen geben Platz ab). Mit den eigenen Daten fällt das nie auf; erst ein Jahr, in dem ein Wert
+  alles dominiert, macht die kleinen dünner als ihre Schrift. Im Browser mit solchen Zahlen prüfen.
