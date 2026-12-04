@@ -540,6 +540,12 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
         bottom: calc(var(--season-bar-h, #{$bottombarheight-phone}) - 2px);
     }
 
+    // On the player card, inside its round corners.
+    @include phoneStack {
+        left: calc(#{$small} + #{$candy-radius});
+        right: calc(#{$small} + #{$candy-radius});
+    }
+
     @include shortViewport {
         bottom: calc(var(--season-bar-h, #{$bottombarheight-short}) - 2px);
     }

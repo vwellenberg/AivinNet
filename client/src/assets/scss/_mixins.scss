@@ -79,6 +79,16 @@
   }
 }
 
+/* A phone held upright (or a window that narrow): the player bar stacks the
+   player card over the navigation. The exact complement of `shortViewport`
+   within `allPhones`, where the same parts stand in one row. Synced with
+   `isPhoneStack` in content-width.ts. */
+@mixin phoneStack {
+  @media only screen and (max-width: 900px) and (min-height: 500.02px), only screen and (max-width: 900px) and (orientation: portrait) {
+    @content;
+  }
+}
+
 /* The landscape phone bar, when its one row runs out of width. Measured on the
    built client (Now Playing, 760x350), the row has a fixed cost of 512px —
    padding 32, row gaps 24, cover 48, transport 164, navigation 228, the track

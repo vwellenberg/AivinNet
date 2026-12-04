@@ -159,6 +159,11 @@ onMounted(() => {
     gap: $small;
     padding-top: 1rem;
 
+    // The search field floats above them on a phone.
+    @include allPhones {
+        padding-top: calc(var(--phone-top) + #{$smaller});
+    }
+
     // The chips are the first thing on the desktop page: `$page-start`.
     @include desktopPage {
         padding-top: $page-start;
@@ -170,6 +175,21 @@ onMounted(() => {
     // should breathe like every other alt-layout page.
     &.is_alt_layout .vue-recycle-scroller {
       padding-top: 0 !important;
+    }
+  }
+
+  // …and above the chips' page nothing of the top bar is left to clear.
+  // (`#acontent` because the rule it takes back carries it.)
+  #acontent &.has_query .page .vue-recycle-scroller,
+  #acontent &.has_query .page .content-page {
+    @include allPhones {
+      padding-top: 0;
+    }
+  }
+
+  &:not(.has_query) .search-page-top-results {
+    @include allPhones {
+      padding-top: calc(var(--phone-top) + #{$smaller});
     }
   }
 

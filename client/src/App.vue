@@ -43,7 +43,7 @@
 <script setup lang="ts">
 // @libraries
 import { onStartTyping, useElementSize } from "@vueuse/core";
-import { computed, onBeforeUnmount, onMounted, provide, Ref, ref, watch } from "vue";
+import { computed, onBeforeUnmount, nextTick, onMounted, provide, Ref, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
 // @stores
@@ -64,6 +64,7 @@ import handleShortcuts from "@/helpers/useKeyboard";
 import { countDownOnStart } from "@/helpers/almostCompleteCountdown";
 import { lauflichtClasses, syncLauflicht } from "@/utils/lauflicht";
 import { paletteHtmlClasses, themeBodyClasses } from "@/utils/theme";
+import { isPageScroller, topBarShift } from "@/utils/phoneTopBar";
 import { activeSeason, paintedPalette } from "@/utils/seasons";
 import { SEASON_KEY } from "@/utils/seasonLogo";
 import { applyPageWidth } from "@/utils/pageWidth";
@@ -217,6 +218,9 @@ watch(
 router.afterEach(() => {
     navigations.value += 1;
     (document.getElementById("acontent") as HTMLElement).scrollTo(0, 0);
+    // The new page is in the DOM after the tick. A component Vue Router reuses
+    // keeps its scroller and its offset, any other starts at the top.
+    nextTick(() => setTopBarShift(pageScroller?.isConnected ? pageScroller.scrollTop : 0));
 });
 
 onStartTyping((e: KeyboardEvent) => {
@@ -322,6 +326,18 @@ import { defineComponent } from "vue";
 // don't bubble, so we listen in the capture phase to catch inner scroll
 // containers too. The `is-scrolling` class is removed shortly after scrolling
 // stops, so the bar auto-hides again.
+// The phone's top bar travels with the page (utils/phoneTopBar.ts).
+let pageScroller: HTMLElement | null = null;
+function setTopBarShift(scrollTop: number) {
+    const pinned = window.location.hash.startsWith("#/search");
+    // Its height is the travel: the bar ends exactly off screen, and a
+    // landscape phone's shorter bar needs no second number.
+    const travel = document.querySelector<HTMLElement>(".topnav")?.offsetHeight ?? 0;
+    document
+        .getElementById("app-grid")
+        ?.style.setProperty("--topbar-shift", `${topBarShift(scrollTop, pinned, travel)}px`);
+}
+
 let scrollHideTimer: ReturnType<typeof setTimeout> | undefined;
 function handleGlobalScroll(event: Event) {
     const el = document.documentElement;
@@ -342,6 +358,10 @@ function handleGlobalScroll(event: Event) {
     // card rails — those have `scrollTop === 0` at all times, so reacting to
     // them would snap the veil back to the top of a page that is scrolled.
     const target = event.target as HTMLElement | null;
+    if (target instanceof HTMLElement && isPageScroller(target)) {
+        pageScroller = target;
+        setTopBarShift(target.scrollTop);
+    }
     if (!target?.classList?.contains("scroller")) return;
     const page = target.closest(".v-scroll-page") as HTMLElement | null;
     if (page) page.style.setProperty("--veil-scroll", `${target.scrollTop}px`);

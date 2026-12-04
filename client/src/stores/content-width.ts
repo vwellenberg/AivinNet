@@ -144,6 +144,9 @@ export const homeFetchCount = computed(() =>
 /** Keep in step with the `shortViewport` mixin in `assets/scss/_mixins.scss`. */
 export const isShort = computed(() => win_height.value <= SHORT_HEIGHT && win_width.value > win_height.value)
 
+/** Keep in step with the `phoneStack` mixin: the player card over the navigation (BottomBar.vue). */
+export const isPhoneStack = computed(() => isMobile.value && !isShort.value)
+
 /**
  * The player bar is the PHONE bar (cover, title, transport, devices/unmute)
  * rather than the rich group — see BottomBar/Left.vue. Upright phones below

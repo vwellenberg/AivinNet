@@ -143,6 +143,10 @@ Ein Bauteil für alle (`Global/detail-head.scss`), nur die Aktionen unterscheide
 - **Breakpoints lesen die Breite** (`allPhones` ≤ 900 px, `desktopPage` darüber); einzige
   Ausnahme `shortViewport` (quer gehaltenes Telefon, Höhe ≤ 500 px).
 - Der Desktop hat **eine** Startlinie (`$page-start`), das Handy `$phone-page-start`.
+- **Handy:** Der Inhalt beginnt an der Bildschirmkante, ohne Rahmen. Die Top-Bar (weiße Pille in einem
+  schmalen Punkterand, 73 px) liegt darüber und scrollt mit der Seite weg (Suche: angeheftet). Unten hochkant: Player-Karte
+  mit Progress als Fußlinie (nur Anzeige), darunter die Navigationsplatte mit 44-px-Tasten, gepunktet
+  wie der Streifen oben.
 - App-Höhe nie aus `vh`/`dvh`/`svh`/`lvh`.
 - Der Inhalt läuft hinter der Player-Bar: jeder Scroller reserviert sie (`player-bar-reserve`,
   inkl. `scroll-padding`).

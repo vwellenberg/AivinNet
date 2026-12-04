@@ -6,8 +6,8 @@
             use_sidebar: settings.use_sidebar && isSmall,
         }"
     >
-        <!-- Christmas: fairy lights along the bar's lower edge, drawn in CSS only (Global/_seasons.scss). -->
-        <span class="topnav-lights" aria-hidden="true"><i v-for="n in FAIRY_LIGHTS" :key="n" :style="{ '--light-i': String(n) }" /></span>
+        <!-- Christmas: fairy lights along the bar's lower edge (Global/_seasons.scss). -->
+        <FairyLights />
         <div class="left">
             <Logo v-if="!isMobile" class="nav-logo" />
             <!-- New Year's Eve: the clock to midnight, beside the logo on desktop (#674). -->
@@ -73,10 +73,8 @@ import { openSearchFocused } from '@/utils/openSearch'
 import { lookHasModes } from '@/utils/theme'
 import { xl } from './../../composables/useBreakpoints'
 
-// The fairy lights of the Christmas season: one per index, staggered in the CSS.
-const FAIRY_LIGHTS = Array.from({ length: 12 }, (_, i) => i)
-
 import SearchInput from '../RightSideBar/SearchInput.vue'
+import FairyLights from '@/components/shared/FairyLights.vue'
 import Logo from '@/components/Logo.vue'
 import { useLogoSignal } from '@/composables/useLogoSignal'
 import { SEASON_KEY, useLogoIsRound, useSeasonLogo } from '@/utils/seasonLogo'
@@ -176,10 +174,14 @@ const mobileTitle = computed(() => {
     // and the dots fade out over the next 15%.
     &::before {
         @include mem-halftone($reach: null, $edges: 10%);
-        // Not inside the phone pill: there the dots cover the strip AROUND it,
-        // drawn by the grid (app-grid.scss, user 2026-10-15).
+        // A phone's bar is the strip AROUND the pill, dotted edge to edge, and
+        // the pill stays white (it is `.right`, painted above the dots). Whole
+        // tiles, stretched a hair; around the pill only a crumb rim shows
+        // ($phone-topbar-h).
         @include allPhones {
-            display: none;
+            -webkit-mask-image: none;
+            mask-image: none;
+            background-repeat: round;
         }
     }
     > * {
@@ -253,6 +255,16 @@ const mobileTitle = computed(() => {
 
         @include allPhones {
             gap: unset;
+            // The pill: on a phone the bar's surface is this group, not the
+            // full-width row (app-grid.scss).
+            padding: 6px 8px;
+            border-radius: $candy-radius-pill;
+            background-color: $candy-white;
+            border: $candy-border;
+
+            @include shortViewport {
+                padding: 3px 6px;
+            }
 
             // Let the title's flex: 1 push the action + toggle + avatar to the
             // right edge. The desktop auto-margin would otherwise absorb the free
