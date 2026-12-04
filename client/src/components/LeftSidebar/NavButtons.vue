@@ -285,8 +285,8 @@ function onNavClick(e: MouseEvent, menu: NavItem, navigate: (e?: MouseEvent) => 
   }
 
   // The phone bar: five plates, each its own button with its own offset
-  // shadow, glyphs only. 56px high ($phone-nav-control) instead of the
-  // chrome's 44px: they are the most-used targets on the phone.
+  // shadow, glyphs only, on the chrome's 44px ($phone-nav-control). They stood
+  // at 56px until the phone bar was made compact (user, 2026-12-04).
   //
   // History (2026-11-25, two preview rounds): a segmented bar with the active
   // page's name in its segment (#922) was built and taken back the same night —
@@ -338,6 +338,19 @@ function onNavClick(e: MouseEvent, menu: NavItem, navigate: (e?: MouseEvent) => 
     .nav-item > div {
       padding: 2px 0;
       justify-content: center;
+
+      // Around the glyph the hatch stays free (styling.md), as on the
+      // glyph-only primaries (`btn-primary($veil: glyph)`). The label's cover
+      // fades out over 34px on the right — wider than this 28px box — so here
+      // it covered next to nothing and the strokes ran up to the glyph
+      // (user, 2026-12-04). A round clear zone a few px past the glyph instead,
+      // inside the plate (38px inner height: 5px each side of the glyph).
+      &::before {
+        inset: -5px -8px;
+        border-radius: 50%;
+        -webkit-mask-image: radial-gradient(closest-side, #000 70%, transparent 100%);
+        mask-image: radial-gradient(closest-side, #000 70%, transparent 100%);
+      }
     }
 
     // The glyph margins exist to space a label that is hidden here — but they

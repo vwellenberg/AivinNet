@@ -314,29 +314,40 @@ describe('Christmas: the tile emoji sink while they fade', () => {
     })
 })
 
-describe('Christmas: the fairy lights on the top bar', () => {
+describe('Christmas: the fairy lights', () => {
     const seasons = read(SEASONS)
+    const lightsSrc = read('src/components/shared/FairyLights.vue')
     const navbar = read('src/components/nav/NavBar.vue')
+    const bottombar = read('src/components/BottomBar/BottomBar.vue')
 
     it('reads the lights markup and stylesheet (parser guard)', () => {
-        expect(navbar).toContain('class="topnav-lights"')
+        expect(lightsSrc).toContain('class="fairy-lights"')
         expect(seasons).toContain('@keyframes season-light-twinkle')
     })
 
     it('is decoration: hidden from assistive tech, and takes no pointer', () => {
-        expect(navbar).toMatch(/class="topnav-lights"\s+aria-hidden="true"/)
-        expect(blockAfter(seasons, '.topnav > .topnav-lights')).toContain('pointer-events: none')
-        expect(blockAfter(seasons, 'html.season-christmas .topnav > .topnav-lights')).toContain('display: block')
+        expect(lightsSrc).toMatch(/class="fairy-lights"\s+aria-hidden="true"/)
+        expect(blockAfter(seasons, '.topnav > .fairy-lights {')).toContain('pointer-events: none')
+        expect(blockAfter(seasons, 'html.season-christmas .fairy-lights')).toContain('display: block')
+    })
+
+    // On every width they hang from the top bar's lower edge — on a phone the
+    // dotted strip's, below the pill (user, 2026-12-04: a round on the player
+    // card was taken back once the bar had its strip again).
+    it('hangs from the top bar everywhere, and nowhere else', () => {
+        expect(navbar).toContain('<FairyLights />')
+        expect(bottombar).not.toContain('FairyLights')
+        expect(seasons).not.toContain('.player-card > .fairy-lights')
     })
 
     it('sits absolutely in the bar, so it takes no room and shifts no layout', () => {
-        const lights = blockAfter(seasons, '.topnav > .topnav-lights')
+        const lights = blockAfter(seasons, '.topnav > .fairy-lights {')
         expect(lights).toContain('position: absolute')
         expect(lights).toContain('height: 0')
     })
 
     it('twinkles on a staggered phase, with motion tokens only', () => {
-        const dot = blockAfter(seasons, 'html.season-christmas .topnav > .topnav-lights {')
+        const dot = blockAfter(seasons, 'html.season-christmas .fairy-lights {')
         expect(dot).toContain('--light-i')
         expect(dot).toMatch(/animation-delay:\s*calc\(var\(--light-i\)/)
         expect(dot).toMatch(/\$motion-settle\s*\*\s*8/)
@@ -344,7 +355,7 @@ describe('Christmas: the fairy lights on the top bar', () => {
     })
 
     it('is a bulb with a solid rim: only the glass twinkles, the body and socket stay', () => {
-        const bulb = blockAfter(blockAfter(seasons, 'html.season-christmas .topnav > .topnav-lights {'), 'i {')
+        const bulb = blockAfter(blockAfter(seasons, 'html.season-christmas .fairy-lights {'), 'i {')
         // The last one: the first `::after` is the rule it shares with the socket.
         const glass = blockAfter(bulb.slice(bulb.lastIndexOf('&::after {')), '&::after {')
         expect(glass).toContain('season-light-twinkle')
@@ -359,7 +370,7 @@ describe('Christmas: the fairy lights on the top bar', () => {
         // end frame, so the twinkle's 100 % frame is what the lights show then.
         const twinkle = blockAfter(seasons, '@keyframes season-light-twinkle')
         expect(twinkle).toMatch(/100%\s*\{\s*opacity:\s*1;?\s*\}/)
-        expect(seasons).not.toMatch(/prefers-reduced-motion[^}]*\{[^}]*topnav-lights/)
+        expect(seasons).not.toMatch(/prefers-reduced-motion[^}]*\{[^}]*fairy-lights/)
     })
 })
 

@@ -1,7 +1,15 @@
 <template>
     <div class="b-bar">
+        <!-- One card on an upright phone (frame, shadow, the progress line as
+             its foot); everywhere else the wrapper is `display: contents` and
+             its two blocks are columns of the bar itself. -->
+        <div class="player-card">
         <LeftGroup @handleFav="handleFav" />
-        <div class="center">
+        <!-- A read-out, not a control: 4px are no target for a finger, and one
+             would sit between the card and the navigation. Seeking is on the
+             Now Playing page. -->
+        <ProgressLine v-if="isPhoneStack" />
+        <div v-else class="center">
             <div v-if="!isMobile" class="with-time">
                 <div class="time time-current">
                     <div class="numbers">
@@ -20,6 +28,7 @@
             </div>
             <Progress />
         </div>
+        </div>
         <RightGroup v-if="!isMobile" @handleFav="handleFav" />
         <Navigation v-else />
         <!-- Autoplay-block overlay for remote group joins; the bottom bar is
@@ -31,7 +40,7 @@
 <script setup lang="ts">
 import { favType } from '@/enums'
 import favoriteHandler from '@/helpers/favoriteHandler'
-import { isMobile } from '@/stores/content-width'
+import { isMobile, isPhoneStack } from '@/stores/content-width'
 import { formatSeconds } from '@/utils'
 
 import useQStore from '@/stores/queue'
@@ -42,6 +51,7 @@ import Progress from '@/components/LeftSidebar/NP/Progress.vue'
 import Navigation from '@/components/LeftSidebar/NavButtons.vue'
 
 import LeftGroup from './Left.vue'
+import ProgressLine from './ProgressLine.vue'
 import RightGroup from './Right.vue'
 
 const queue = useQStore()
@@ -61,9 +71,13 @@ function handleFav() {
 .b-bar {
     position: relative;
     display: grid;
-    > * {
+    > *,
+    > .player-card > * {
         position: relative;
         z-index: 1;
+    }
+    > .player-card {
+        display: contents;
     }
     // The centre is a TRACK that gives way first: never narrower than its own
     // content (clock · five transport buttons · clock, ~382px), never wider
@@ -95,13 +109,9 @@ function handleFav() {
         flex-direction: column;
         align-items: unset;
         gap: $small;
-        padding: $medium 1rem;
 
-        // The seek bar used to be decoration on phones: a 1px line, the whole
-        // .center block set to `pointer-events: none`, and the thumb hidden on
-        // :hover — which on a touch screen sticks after the first tap, so the
-        // knob vanished as soon as you touched it and could never be dragged.
-        // It is a real control now: a touch-sized track, a visible knob, and
+        // The seek bar of a landscape phone (an upright one shows the progress
+        // line instead). A touch-sized track, a visible knob, and
         // `touch-action: none` so a horizontal drag scrubs instead of being
         // swallowed as a page scroll/swipe.
         // A slider is the one control that stays thinner than 44px — the knob
@@ -115,6 +125,55 @@ function handleFav() {
 
         .center #progress {
             touch-action: none;
+        }
+    }
+
+    // An upright phone: the player card, then the navigation plate. Every
+    // control keeps its role (frame, shadow, texture); what went is the room
+    // around them. 141px instead of 179 — the measurement behind
+    // $bottombarheight-phone, so re-measure when a number here moves.
+    @include phoneStack {
+        // `height: 100%` resolves against the grid row, and the row is sized
+        // by this bar: the content decides.
+        height: auto;
+        padding: 0;
+        gap: $phone-card-gap;
+
+        > .player-card {
+            display: block;
+            margin: 0 calc(#{$small} + 3px) 0 $small;
+            background-color: $candy-white;
+            border: $candy-border;
+            border-radius: $candy-radius;
+            @include candy-shadow(3px, 3px);
+        }
+
+        .left-group {
+            max-width: none;
+            padding: 5px 11px 8px $small;
+
+            .np-cover,
+            .np-image {
+                height: $bar-control;
+            }
+        }
+
+        // The plate the buttons stand on is printed like the top bar's strip
+        // (NavBar.vue): dots edge to edge, whole tiles, under the plates.
+        .side-nav-container {
+            padding: 6px calc(#{$small} + 7px) 9px calc(#{$small} + 4px);
+            background-color: $candy-white;
+            border-top: $candy-border;
+
+            &::before {
+                @include mem-halftone($reach: null);
+                background-repeat: round;
+            }
+
+            > .nav-item {
+                position: relative;
+                z-index: 1;
+            }
         }
     }
 

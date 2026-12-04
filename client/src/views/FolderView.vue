@@ -263,6 +263,19 @@ onMounted(() => {
         padding: $small $medium;
         @include candy-box;
         @include candy-shadow(3px, 3px);
+
+        // The phone's top bar stands above it. The room is the plate's own
+        // margin for the same reason as above, and the wrapper sticks that much
+        // higher, so the stuck plate sits $small below the screen edge.
+        @include allPhones {
+            margin-top: var(--phone-top);
+        }
+    }
+
+    .scroller > div.vue-recycle-scroller__slot:first-child {
+        @include allPhones {
+            top: calc(#{$small} - var(--phone-top));
+        }
     }
 }
 </style>

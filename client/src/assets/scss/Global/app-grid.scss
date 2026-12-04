@@ -33,32 +33,20 @@ $app-grid-gap: 8px;
             'content'
             'bottombar';
         grid-template-rows: auto 1fr auto;
-        // No row gap: the content runs behind the player bar anyway, so the
-        // only gap a phone showed was the one under the nav row — bare ground
-        // under the dotted strip, or two dot rows below the pill against one
-        // above once the strip reached across it (user, 2026-10-17). The
-        // pill's own margins are the space now, the same above and below.
+        // No row gap: nothing on a phone is laid out around the content. It
+        // owns the whole screen, and the top bar (below) and the player bar
+        // float over it.
         row-gap: 0;
 
-        // The top bar is a floating pill here, and the dots cover the whole
-        // strip AROUND it — the nav row, screen top to content, edge to edge —
-        // while the pill stays white (user, 2026-10-15; before that phones wore
-        // no dots in the top bar, 2026-10-12, and the pill's own dots stay off:
-        // NavBar.vue). Drawn by the grid, not the pill: drawn by the pill they
-        // would cover its white, and a layer behind it (z-index -1) lands under
-        // the body's background, which html and body both paint. A positioned
-        // grid child placed with `grid-area` takes that area as its box, so the
-        // strip is exactly the nav row, the pill's margins included; it comes
-        // first in the tree, so the pill (positioned too) paints over it.
-        &::before {
-            @include mem-halftone($reach: null);
-            grid-area: nav;
-            // Whole tiles, stretched a hair to fit: the first and the last row
-            // sit the same distance from their edge, so the pill, centred in
-            // the strip, has the same single row above and below it. With the
-            // plain repeat the rows start at the top and land wherever the
-            // pill's height leaves them at the bottom.
-            background-repeat: round;
+        // The room the top bar takes on the page's first screen. Every page
+        // scroller pads by it (see "phone top" below).
+        --phone-top: #{$phone-topbar-h};
+    }
+
+    // A landscape phone: the bar shrinks to one row (`.topnav` below).
+    @include shortViewport {
+        @include allPhones {
+            --phone-top: #{$navheight-short};
         }
     }
 
@@ -84,6 +72,33 @@ $app-grid-gap: 8px;
     border: $candy-border;
     border-bottom: none;
     border-radius: $candy-radius $candy-radius 0 0;
+
+    // On a phone the content IS the screen: from its top edge, without a frame
+    // around it (user, 2026-12-04). The dotted strip and the pill that stood
+    // above it cost 86px on every page.
+    @include allPhones {
+        grid-row: 1 / -1;
+        margin-right: 0;
+        border: none;
+        border-radius: 0;
+    }
+}
+
+// Phone top: every page scroller starts below the top bar, which scrolls away
+// with it. The same scrollers the desktop gives `$page-start`; the search and
+// folder views run their own (SearchView, FolderView.vue).
+@include allPhones {
+    #acontent .vue-recycle-scroller,
+    #acontent .content-page,
+    #acontent .p-edit-scroller {
+        padding-top: var(--phone-top);
+    }
+
+    // Nested: the outer one gives the start.
+    #acontent #lyricscontent,
+    #acontent .content-page .vue-recycle-scroller {
+        padding-top: 0;
+    }
 }
 
 .topnav {
@@ -98,17 +113,31 @@ $app-grid-gap: 8px;
     background-color: $candy-white;
     border-bottom: $candy-border;
 
+    // On a phone it is the dotted strip (the dots: NavBar.vue) with the white
+    // pill in it (`.right`, NavBar.vue), as it stood before (user, 2026-12-04).
+    // It takes no grid row: it floats over the content, which starts under it,
+    // and is carried off by the page's scroll — App.vue writes the offset to
+    // --topbar-shift. The strip is opaque, so the page runs under it unseen.
     @include allPhones {
         display: flex;
-        gap: $smaller;
-        height: unset;
-        padding: 6px 8px;
-        // The same space above and below: the dotted strip is the nav row and
-        // nothing else (no row gap on phones, see #app-grid).
-        margin: $medium 1rem;
-        border-radius: $candy-radius-pill;
-        background-color: $candy-white;
-        border: $candy-border;
+        align-items: center;
+        position: absolute;
+        inset: 0 0 auto;
+        // Over the player bar (50): the avatar's menu opens down across it.
+        z-index: 51;
+        height: $phone-topbar-h;
+        // The pill sits a crumb row in from every edge: 4px above and below
+        // (the height above), 6px at the sides.
+        padding: 0 6px;
+        background-color: $mem-ground;
+        border-bottom: $candy-border;
+        transform: translateY(calc(-1 * var(--topbar-shift, 0px)));
+
+        // Tabbing into it brings it back; focus must never be off screen. Not
+        // `:focus-within`: a tapped button keeps its focus and would pin the bar.
+        &:has(:focus-visible) {
+            transform: none;
+        }
     }
 
     @include shortViewport {
@@ -117,20 +146,6 @@ $app-grid-gap: 8px;
         // 72px — 12px past its 60px row, so the one-row chrome this viewport is
         // about never happened for the top bar.
         height: $navheight-short;
-
-        // The phone pill keeps its shape, on a shorter row: it is centred in
-        // what the grid row has left over (auto margins), so it shrinks with
-        // the row instead of growing past it onto the content card, and the
-        // dotted strip around it stays the same above and below — here too
-        // thin for a dot row, so the dots flank the pill left and right only.
-        // Nested under allPhones on purpose — a flat DESKTOP window is also a
-        // short viewport, and the pill's margin/padding used to land on the
-        // full-width bar there, which has no pill to shape.
-        @include allPhones {
-            height: unset;
-            margin: auto 1rem;
-            padding: 3px 6px;
-        }
     }
 }
 
@@ -141,6 +156,19 @@ $app-grid-gap: 8px;
     background-color: $candy-white;
     position: relative;
     z-index: 50;
+
+    // Upright phones: no bar, two parts over the running content — the player
+    // as a raised card, the navigation as a plate below it (BottomBar.vue). The
+    // gaps around the card belong to the page, taps included.
+    @include phoneStack {
+        border-top: none;
+        background-color: transparent;
+        pointer-events: none;
+
+        > * {
+            pointer-events: auto;
+        }
+    }
 }
 
 // The playlist edit mode (components/PlaylistView/EditList.vue) takes the whole

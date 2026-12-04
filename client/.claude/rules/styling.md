@@ -579,22 +579,13 @@ Handy. Damit entfallen Deckfläche, `margin-left`-Ausgleich und `--row-fill`.
   Fehler, denn die Messung lieferte einfach „zweizeilig“. Wer ein Layout per Höhe misst, prüft,
   ob eine `min-height` den Inhalt überdeckt. Gemessen am echten `StatItem` pro Frame (Space
   Grotesk, Figtree): Wortposition über den ganzen Zählvorgang konstant.
-- **Am Handy punktet die Top-Bar UM die Pille herum, nicht in ihr** (Nutzer, 2026-10-15): Die
-  ganze Nav-Zeile von der Bildschirmkante bis zum Inhalt, ohne Maske, die Pille bleibt weiß. Die
-  Ebene malt das **Grid** (`#app-grid::before` mit `grid-area: nav`: ein positioniertes
-  Grid-Kind nimmt den Bereich als Box), nicht die Pille. ⚠️ `z-index: -1` hinter der Pille geht
-  hier **nicht**: `html` und `body` malen beide eine Hintergrundfarbe, also wird der Body-Grund
-  als normaler Block **über** jeder negativen Ebene gemalt — die Punkte waren einfach weg, ohne
-  Fehler. Zensus: `halftoneEdges.test.ts`.
-  **Oben und unten je EINE Reihe** (Nutzer, 2026-10-17): Der Streifen reichte über den
-  8-px-Zeilenabstand bis zur Inhaltskarte, also standen unten 20 px Punkte gegen 12 oben (zwei
-  Reihen gegen eine). Am Handy gibt es deshalb **keinen Zeilenabstand** im Grid (der Inhalt
-  läuft ohnehin hinter der Player-Leiste, der einzige sichtbare Abstand war dieser), der Streifen
-  ist genau die Nav-Zeile, und die Pille sitzt mit gleichem Margin oben und unten — quer
-  (`shortViewport`, feste Zeilenhöhe) per `margin: auto` zentriert; dort ist der Rest zu schmal
-  für eine Reihe, die Punkte flankieren die Pille nur links und rechts. Dazu
-  `background-repeat: round`: ganze Kacheln, minimal gestreckt — die erste und die letzte Reihe
-  stehen gleich weit von ihrer Kante, egal wie hoch die Pille ist.
+- **Am Handy punktet die Top-Bar UM die Pille herum, nicht in ihr** (Nutzer, 2026-10-15): Die Bar
+  ist dort der Streifen, die Pille ist ihre Gruppe `.right`, weiß und darüber gemalt. Die Punkte
+  sind das eigene `::before` der Bar ohne Maske, mit `background-repeat: round` (ganze Kacheln;
+  seit 2026-12-04 nur ein Krümelrand von 4 px um die Pille, siehe „Die Chrome am Handy“). ⚠️ Die Pille selbst kann die Punkte nicht
+  hinter sich legen: Ein `z-index: -1` im eigenen Stapelkontext landet **über** ihrer Fläche. Bis
+  2026-12-04 malte deshalb das Grid den Streifen (`grid-area: nav`), seitdem schwebt die Bar ohne
+  Grid-Zeile (siehe „Die Chrome am Handy“). Zensus: `halftoneEdges.test.ts`.
 - ⚠️ **Die Punktfarbe antwortet auf die Fläche darunter, wie die Schraffur** (`$on` in
   `mem-halftone`): Auf Grund und Panels liest sie `--mem-halftone-dot` (Ink hell, im Dunkelmodus
   leises Paper bei 22 %), auf einer Akzent-Pastellfläche (Continue-Karte) bleibt sie statisches
@@ -934,6 +925,34 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   was die Fläche füllt (Cover, Collage, Glyph), rundet und clippt sich selbst auf den
   Innenradius. Zensus: `cardPlayCorner.test.ts`.
 
+## ⚠️ Die Chrome am Handy: der Inhalt IST der Bildschirm
+
+Bis 2026-12-04 kosteten Pille, Punktestreifen und Leiste dauerhaft 265 von 844 px. Jetzt (Nutzer):
+
+- **Oben die Leiste wie zuvor, aber sie scrollt weg.** `#acontent` beginnt an der Bildschirmkante,
+  ohne Rahmen. `.topnav` ist absolut darüber: der deckende Punktestreifen mit Unterkante und der
+  weißen Pille (73 px, `$phone-topbar-h`; der Punkterand ist nur 4 px oben/unten und 6 px seitlich, vom Nutzer gegen 12 und 8 px gewählt), und wandert mit der Seite weg: `App.vue` schreibt den
+  Scrollstand als `--topbar-shift` (`utils/phoneTopBar.ts`), höchstens die **gemessene** Höhe der
+  Bar (quer ist sie kürzer). Nur der **Seiten**-Scroller zählt, sonst holt jede waagerechte
+  Kartenreihe (`scrollTop` immer 0) die Leiste zurück. Die Suche heftet sie an, denn ihr Feld ist
+  der einzige Weg zu einer Eingabe. Fokus in der Leiste holt sie zurück. Ein Zwischenstand ganz
+  ohne Fläche (und ohne Leiste auf Seiten mit eigenem Kopf) war dem Nutzer zu kahl.
+- **Jeder Scroller gibt `var(--phone-top)` als Start.** ⚠️ Ein `sticky`-Kopf nicht: Blink zieht das
+  Scroller-Padding von der Klebefläche ab, der Kopf klebte um die Bar-Höhe zu tief. Bei den Ordnern ist der Platz
+  deshalb ein Margin der Platte, den ein negatives `top` beim Kleben zurücknimmt.
+- **Unten zwei Teile** (`phoneStack`, hochkant): die Player-**Karte** (Rahmen, Schatten, Progress als
+  Fußlinie) und die Navigationsplatte. `.b-bar` selbst nimmt keine Taps, der Spalt gehört der Seite.
+  Die Linie ist reine Anzeige; gespult wird in Now Playing. Quer bleibt die eine Zeile mit Seek-Bar.
+- **Die Navigationsplatte ist bedruckt wie der Streifen oben** (Nutzer, 2026-12-04): Punkte von Kante
+  zu Kante, ganze Kacheln, die Tasten darüber. Oben und unten tragen dieselbe Textur.
+- **Auf den Tasten bleibt ums Glyph eine runde freie Zone.** Die Label-Deckung (`mem-hatch-clear`)
+  blendet rechts über 34 px aus, das Glyph-Kästchen ist aber nur 28 px breit: Sie deckte fast nichts,
+  und die Streusel liefen bis ans Icon. Eine Deckung, die breiter ausblendet, als ihr Kasten ist,
+  ist keine.
+- Die Lichterkette hängt an der Unterkante des Streifens oben, wie am Desktop, und scrollt mit ihm
+  weg. Eine Runde lang stand sie auf der Player-Karte, solange oben keine Kante war. Zensus:
+  `phoneChrome.test.ts`, `seasonStyleCensus.test.ts`.
+
 ## ⚠️ Der Inhalt läuft HINTER der Player-Bar — jeder Scroller reserviert sie
 
 `#acontent` spannt die Grid-Zeilen 2–4 (`grid-row: 2 / 4`), damit der Memphis-Grund hinter der Bar
@@ -971,8 +990,8 @@ Drei Dinge, die daran hängen:
   über das Scroll-Ende hinaus. `#p-view` (Playlists) setzte 2rem per ID-Selektor gegen die
   Klassen-Reserve, `#lyricscontent` 4rem: die letzten Karten bzw. Zeilen blieben unter der Bar
   (Lyrics am Handy: 92 px). Ein `.content-page`-Wirt setzt nur die Seiten.
-- **Die Handy-Bar-Zeile ist `auto`, das Token also eine Messung.** `$bottombarheight-phone` stand
-  bei 164 px, die Bar misst 179 px (jede Breite 320–900, mit und ohne laufenden Titel): Die
+- **Die Handy-Bar-Zeile ist `auto`, das Token also eine Messung** (heute 141 px)**.** `$bottombarheight-phone` stand
+  bei 164 px, die Bar maß damals 179 px (jede Breite 320–900, mit und ohne laufenden Titel): Die
   letzte Erhöhung war der Navigation gefolgt (+12 px), aber das Token lag schon vorher 15 px
   daneben. Ändert sich der Inhalt der Bar, neu messen: `innerHeight - .b-bar.top`.
 - **In einer Songzeile fokussiert Tab einen Link IN der Zeile**, und der Browser holt nur ihn
