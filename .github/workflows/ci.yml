@@ -58,6 +58,7 @@ jobs:
           src/aivinnet/lib/skip_rate.py
           src/aivinnet/lib/date_added.py
           src/aivinnet/lib/rewind.py
+          src/aivinnet/lib/rewind_story.py
           src/aivinnet/lib/home/layout.py
           src/aivinnet/lib/discoveries.py
           src/aivinnet/lib/listening_sources.py

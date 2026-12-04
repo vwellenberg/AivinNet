@@ -15,7 +15,7 @@ top track either.
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from datetime import date, datetime, tzinfo
-from typing import Any, Protocol
+from typing import Any, NamedTuple, Protocol
 
 from aivinnet.lib.home.discover import TrackFacts, time_slot
 from aivinnet.lib.listening_sources import source_kind, source_shares
@@ -30,6 +30,23 @@ REWIND_NEW_NAMED = 3
 
 class RewindPlay(Protocol):
     """The fields of `models.logger.TrackLog` Rewind reads."""
+
+    # Read-only, so a row of a query (`ScrobbleTable.plays_in_period`) is one too.
+    @property
+    def trackhash(self) -> str: ...
+
+    @property
+    def timestamp(self) -> int: ...
+
+    @property
+    def duration(self) -> int: ...
+
+    @property
+    def source(self) -> str: ...
+
+
+class PlayRow(NamedTuple):
+    """One play as `ScrobbleTable.plays_in_period` reads it."""
 
     trackhash: str
     timestamp: int
