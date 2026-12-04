@@ -304,6 +304,14 @@
       "required": []
     }
   },
+  "GET /logger/rewind/tracks": {
+    "query": {
+      "allowed": [
+        "year"
+      ],
+      "required": []
+    }
+  },
   "GET /logger/rewind/years": {},
   "GET /logger/skips": {
     "query": {

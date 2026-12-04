@@ -16,6 +16,7 @@ from aivinnet.lib import playlistlib
 from aivinnet.lib.discoveries import first_heard_in
 from aivinnet.lib.extras import get_extra_info
 from aivinnet.lib.first_play_cache import first_plays_of
+from aivinnet.lib.home.discover import TrackFacts
 from aivinnet.lib.home.homerows import CUSTOM_PLAYLISTS
 from aivinnet.lib.library_stats import LibraryFile, explored, library_file, library_totals
 from aivinnet.lib.listening_calendar import build_calendar
@@ -29,6 +30,7 @@ from aivinnet.lib.recipes.continuelistening import ContinueListening
 from aivinnet.lib.recipes.homerows import almost_complete_played, track_facts
 from aivinnet.lib.recipes.recents import RecentlyPlayed
 from aivinnet.lib.recipes.records import board_of
+from aivinnet.lib.recipes.rewind_story import story_payload
 from aivinnet.lib.records import celebrated
 from aivinnet.lib.rewind import build_rewind, finished_years, fresh_year, is_new_years_eve, is_open_year, seen_years
 from aivinnet.lib.server_card import SERVER_TOTALS
@@ -714,7 +716,7 @@ class RewindQuery(BaseModel):
 # per user, so switching through the years holds no more than one page. The
 # years a Rewind opens for are cached alongside: grouping every play by year
 # is a scan as well.
-_rewinds: dict[int, tuple[tuple[tuple[int, bool], int, tuple[int, int]], dict]] = {}
+_rewinds: dict[int, tuple[tuple, dict]] = {}
 _rewind_years: dict[int, tuple[tuple[tuple[int, bool], tuple[int, int]], list[int]]] = {}
 
 
@@ -786,6 +788,48 @@ def mark_rewind_seen(body: RewindSeenBody):
     return {"seen": seen, "fresh": fresh_year(years, seen)}, 200
 
 
+def _asked_year(
+    userid: int, today: date, marker: tuple[int, int, int], asked: int | None
+) -> tuple[int, list[int], dict | None]:
+    """The year a Rewind is asked for, the open years, and the answer when that year is not open."""
+    years = _finished_years(userid, today, marker[:2])
+    year = asked or (years[-1] if years else today.year - 1)
+    if is_open_year(year, today):
+        return year, years, None
+    opens = f"{year}-12-31"
+    return year, years, {"error": f"Rewind {year} opens on December 31, {year}", "opens": opens, "years": years}
+
+
+# "Play my <year>": how many of the year's tracks it plays.
+REWIND_TRACKS = 100
+
+
+@api.get("/rewind/tracks")
+def get_rewind_tracks(query: RewindQuery):
+    """
+    The year's most heard tracks, for "Play my <year>" at the end of the story:
+    by time listened like the charts, only those still in the library. Opens
+    when the year's Rewind does.
+    """
+    userid = get_current_userid()
+    today = _today()
+    year, _, closed = _asked_year(userid, today, ScrobbleTable.listening_marker(userid), query.year)
+    if closed:
+        return closed, 404
+
+    bounds = _year_bounds(year)
+    rows = ScrobbleTable.plays_by_trackhash_in_period(*bounds, userid) if bounds else []
+    rows.sort(key=lambda row: (-row[2], row[0]))
+    tracks = []
+    for trackhash, _, _ in rows:
+        found = TrackStore.get_tracks_by_trackhashes([trackhash])
+        if found:
+            tracks.append(serialize_track(found[0]))
+        if len(tracks) == REWIND_TRACKS:
+            break
+    return {"year": year, "tracks": tracks}, 200
+
+
 @api.get("/rewind")
 def get_rewind(query: RewindQuery):
     """
@@ -801,14 +845,14 @@ def get_rewind(query: RewindQuery):
     """
     userid = get_current_userid()
     today = _today()
-    marker = ScrobbleTable.change_marker(userid)
-    years = _finished_years(userid, today, marker)
-    year = query.year or (years[-1] if years else today.year - 1)
-    if not is_open_year(year, today):
-        opens = f"{year}-12-31"
-        return {"error": f"Rewind {year} opens on December 31, {year}", "opens": opens, "years": years}, 404
+    # Listened seconds are in it: a play still growing changes the numbers too.
+    marker = ScrobbleTable.listening_marker(userid)
+    year, years, closed = _asked_year(userid, today, marker, query.year)
+    if closed:
+        return closed, 404
 
-    key = (_open_key(today), year, marker)
+    # The library too: the story names files to play, and a rescan moves them.
+    key = (_open_key(today), year, marker, TrackStore.generation)
     cached = _rewinds.get(userid)
     if cached is None or cached[0] != key:
         cached = (key, _build_rewind(userid, year, years))
@@ -831,19 +875,27 @@ def _year_bounds(year: int) -> tuple[int, int] | None:
 
 
 def _build_rewind(userid: int, year: int, years: list[int]) -> dict:
-    bounds = _year_bounds(year)
+    bounds, before = _year_bounds(year), _year_bounds(year - 1)
     plays: list = []
     heard_before: set[str] = set()
+    # Three counts over the same tracks: each track's facts are worked out once.
+    known: dict[str, TrackFacts | None] = {}
+
+    def facts_of(trackhash: str) -> TrackFacts | None:
+        if trackhash not in known:
+            known[trackhash] = track_facts(trackhash)
+        return known[trackhash]
+
     if bounds:
-        plays = list(ScrobbleTable.get_all_in_period(*bounds, userid))
+        plays = ScrobbleTable.plays_in_period(*bounds, userid)
         for trackhash in ScrobbleTable.trackhashes_before(bounds[0], userid):
-            facts = track_facts(trackhash)
+            facts = facts_of(trackhash)
             if facts:
                 heard_before.update(facts.track_artists or facts.artists)
 
     numbers = build_rewind(
         plays,
-        track_facts,
+        facts_of,
         None,
         heard_before,
         skip=PLACEHOLDER_ARTIST_HASHES.__contains__,
@@ -890,6 +942,16 @@ def _build_rewind(userid: int, year: int, years: list[int]) -> dict:
         "new_artists_top": [a for a in map(artist, numbers["new_artists_top"]) if a],
         "listener": numbers["listener"],
         "time_of_day": numbers["time_of_day"],
+        "story": story_payload(
+            year,
+            years,
+            plays,
+            ScrobbleTable.plays_in_period(*before, userid) if before else [],
+            facts_of,
+            heard_before,
+            first_play[0] if first_play else None,
+            {str(p.id): p for p in PlaylistTable.get_all()},
+        ),
     }
 
 
