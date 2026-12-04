@@ -27,7 +27,7 @@
                 </template>
             </div>
             <div class="rs-crate rs-in" style="--d: 0.3s">
-                <span class="rs-crate-rank rs-sticker" :class="{ 'is-top': c.top }">{{ c.rank }}</span>
+                <span class="rs-crate-rank" :class="{ 'is-top': c.top }">{{ c.rank }}</span>
                 <h3>{{ c.title }}</h3>
                 <small>{{ c.sub }}</small>
             </div>
@@ -135,11 +135,17 @@ const records = computed(() =>
         }
     }
 
+    // A label, not a heading: it keeps its own plate in every look (the Stream
+    // look empties heading stickers, and the rank sat bare on the cover).
     .rs-crate-rank {
+        @include mem-sticker($fill: $mem-paper, $pad: 0.15em 0.55em);
         position: absolute;
         top: -1.1em;
         left: 0.8em;
         font-size: 1.2em;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
 
         &.is-top {
             background-color: var(--mem-yellow);
