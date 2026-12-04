@@ -4,6 +4,7 @@ import {
     PAGE_CONTENT_SELECTOR,
     SCROLL_SETTLE_MS,
     SEASON_SCROLLED_CLASS,
+    SWIPE_THRESHOLD_PX,
     isVerticalPageScroll,
     watchSeasonScroll,
     type SeasonScrollWatch,
@@ -215,5 +216,60 @@ describe('isVerticalPageScroll', () => {
 
     it('scopes the default page test to the page content box', () => {
         expect(PAGE_CONTENT_SELECTOR).toBe('#acontent')
+    })
+})
+
+describe('watchSeasonScroll: gestures', () => {
+    const scrolled = () => root().classList.contains(SEASON_SCROLLED_CLASS)
+    const wheel = (el: Element, deltaY: number, deltaX = 0) =>
+        el.dispatchEvent(new WheelEvent('wheel', { deltaY, deltaX, bubbles: true }))
+    const touch = (el: Element, type: string, x: number, y: number) => {
+        const e = new Event(type, { bubbles: true })
+        Object.defineProperty(e, 'touches', { value: [{ clientX: x, clientY: y }] })
+        el.dispatchEvent(e)
+    }
+
+    it('ignores a wheel turn without the option (the Halloween tiles keep their behaviour)', () => {
+        watch()
+        wheel(pageScroller, 120)
+        expect(scrolled()).toBe(false)
+    })
+
+    it('counts a vertical wheel turn over the page content, even when nothing scrolls, and settles', () => {
+        const onSettle = vi.fn()
+        watch({ gestures: true, onSettle })
+        wheel(pageScroller, 120)
+        expect(scrolled()).toBe(true)
+        vi.advanceTimersByTime(SCROLL_SETTLE_MS)
+        expect(scrolled()).toBe(false)
+        expect(onSettle).toHaveBeenCalledTimes(1)
+    })
+
+    it('ignores a sideways wheel turn and a wheel outside the page content', () => {
+        watch({ gestures: true })
+        wheel(pageScroller, 10, 80)
+        const outside = document.createElement('div')
+        document.body.appendChild(outside)
+        wheel(outside, 120)
+        outside.remove()
+        expect(scrolled()).toBe(false)
+    })
+
+    it('counts a vertical swipe past the threshold, not a tap or a sideways swipe', () => {
+        watch({ gestures: true })
+        touch(pageScroller, 'touchstart', 100, 300)
+        touch(pageScroller, 'touchmove', 103, 300 + SWIPE_THRESHOLD_PX - 1)
+        expect(scrolled()).toBe(false)
+        touch(pageScroller, 'touchmove', 160, 300 + SWIPE_THRESHOLD_PX + 2)
+        expect(scrolled()).toBe(false)
+        touch(pageScroller, 'touchmove', 104, 300 - SWIPE_THRESHOLD_PX - 4)
+        expect(scrolled()).toBe(true)
+    })
+
+    it('stops listening to gestures on stop', () => {
+        const w = watch({ gestures: true })
+        w.stop()
+        wheel(pageScroller, 120)
+        expect(scrolled()).toBe(false)
     })
 })
