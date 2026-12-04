@@ -2,12 +2,13 @@ import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import SeasonParticles from '@/components/SeasonParticles.vue'
-import { CHASE_ZOMBIES_MAX, CHASE_ZOMBIES_MIN, MAX_PARTICLES, ZOMBIE_GLYPHS, SPARK_MAX, SPARK_MIN } from '@/utils/seasonParticles'
+import { CHASE_ZOMBIES_MAX, CHASE_ZOMBIES_MIN, MAX_PARTICLES, SEASON_FALL_S, ZOMBIE_GLYPHS, SPARK_MAX, SPARK_MIN } from '@/utils/seasonParticles'
 
 // The scroll watcher is replaced by a recorder: the test settles a scroll by calling
 // the `onSettle` the component handed over, and checks that the watcher is stopped.
 const scrollWatch = vi.hoisted(() => ({
     root: undefined as HTMLElement | undefined,
+    settleMs: undefined as number | undefined,
     onSettle: undefined as (() => void) | undefined,
     stop: undefined as ReturnType<typeof vi.fn> | undefined,
     reset: undefined as ReturnType<typeof vi.fn> | undefined,
@@ -17,8 +18,9 @@ vi.mock('@/utils/seasonScrolled', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@/utils/seasonScrolled')>()
     return {
         ...actual,
-        watchSeasonScroll: (options: { root?: HTMLElement; onSettle?: () => void } = {}) => {
+        watchSeasonScroll: (options: { root?: HTMLElement; settleMs?: number; onSettle?: () => void } = {}) => {
             scrollWatch.root = options.root
+            scrollWatch.settleMs = options.settleMs
             scrollWatch.onSettle = options.onSettle
             scrollWatch.stop = vi.fn()
             scrollWatch.reset = vi.fn()
@@ -369,6 +371,15 @@ describe('SeasonParticles: a shooting star, and the snow drift on the bar', () =
         expect(wrapper.findAll('.season-drift')).toHaveLength(1)
         // The falling wrapper stays: only the drift inside remounts.
         expect(wrapper.find('.season-drift-fall').element).toBe(fall)
+    })
+
+    it('counts the page as still no sooner than the fall takes, so a short scroll falls all the way', async () => {
+        const wrapper = mount(SeasonParticles, { props: { season: 'christmas' } })
+        await wrapper.vm.$nextTick()
+        // The settle drops the class (the wrapper snaps back) and restarts the drift: a settle
+        // shorter than the fall cut a short scroll's fall off halfway (500 ms into 800 ms).
+        expect(scrollWatch.settleMs).toBeGreaterThanOrEqual(SEASON_FALL_S * 1000)
+        wrapper.unmount()
     })
 
     it('stops the scroll watcher on unmount', async () => {

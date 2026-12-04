@@ -56,7 +56,7 @@ import { computed, onMounted, ref, watch } from "vue";
 // @utils
 import { crossing, DRIFT_FILL_S, hangs, particlesFor, SEASON_FALL_S, type Particle, type Ribbon, type Spark } from "@/utils/seasonParticles";
 import type { Season } from "@/utils/seasons";
-import { watchSeasonScroll, type SeasonScrollWatch } from "@/utils/seasonScrolled";
+import { SCROLL_SETTLE_MS, watchSeasonScroll, type SeasonScrollWatch } from "@/utils/seasonScrolled";
 
 // `navigation` counts the page changes (App.vue): a change re-keys the snow drift, so it starts over.
 const props = withDefaults(defineProps<{ season: Season | null; navigation?: number }>(), { navigation: 0 });
@@ -105,7 +105,11 @@ onMounted(() => {
 // and no listener; the wrapper going away (unmount included) stops it.
 watch(fall, (el, _before, onCleanup) => {
     if (!el) return;
-    const watcher = watchSeasonScroll({ root: el, onSettle: () => restart.value++ });
+    // The page counts as still no sooner than the fall takes: the settle drops the class (the
+    // wrapper snaps back) and restarts the drift, so a shorter settle cut a short scroll's fall
+    // off halfway and the rest of the snow vanished (measured: 500 ms into a 800 ms fall).
+    const settleMs = Math.max(SCROLL_SETTLE_MS, SEASON_FALL_S * 1000);
+    const watcher = watchSeasonScroll({ root: el, settleMs, onSettle: () => restart.value++ });
     scroll = watcher;
     onCleanup(() => {
         watcher.stop();
