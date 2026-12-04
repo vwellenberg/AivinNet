@@ -7,7 +7,7 @@
  * A3). The thresholds live here and nowhere else.
  */
 
-import { minutes, playCount, type RewindPayload, type RewindStory } from '@/utils/rewind'
+import { dayLabel, minutes, playCount, type RewindPayload, type RewindStory } from '@/utils/rewind'
 
 export type SlideId =
     | 'start'
@@ -75,10 +75,26 @@ const ACCENT: Record<SlideId, string> = {
     end: 'paper',
 }
 
-/** The slides drawn so far; the rest are counted but not shown (story PRs 3–4). */
-export const BUILT: ReadonlySet<SlideId> = new Set(['start', 'first', 'minutes', 'week', 'worlds', 'albums', 'flip', 'end'])
+/** The slides that can be drawn; a slide is only shown once it is in here. */
+export const BUILT: ReadonlySet<SlideId> = new Set([
+    'start',
+    'first',
+    'minutes',
+    'week',
+    'worlds',
+    'albums',
+    'flip',
+    'cards',
+    'song',
+    'playlists',
+    'age',
+    'format',
+    'time',
+    'end',
+])
 
 const lower = (s: string) => s.trim().toLocaleLowerCase('en')
+const ownKey = (table: object, key: string) => Object.prototype.hasOwnProperty.call(table, key)
 
 /** The worlds worth a tower: each at least `WORLD_MIN_SHARE` of the time. */
 export function shownWorlds(story: RewindStory) {
@@ -114,7 +130,8 @@ export function hasSlide(id: SlideId, p: RewindPayload, story: RewindStory): boo
         case 'age':
             return story.release.median !== null && story.release.covered >= AGE_MIN_COVERED
         case 'format':
-            return Boolean(p.listener && FORMATS[p.listener.kind])
+            // Own keys only: a kind is server data, and `constructor` is no format.
+            return Boolean(p.listener && ownKey(FORMATS, p.listener.kind))
         case 'time':
             return story.previous !== null
         case 'flip':
@@ -143,13 +160,9 @@ export function stepsOf(id: SlideId, story: RewindStory): StepTime[] {
             return [null]
         case 'cards':
             return [null, ...story.artists.slice(0, 5).map(() => null)]
-        case 'song': {
-            const steps: StepTime[] = []
-            if (story.mosaic.length >= MOSAIC_MIN) steps.push(4200)
-            steps.push(10000)
-            if (story.songs.length >= 5) steps.push(8500)
-            return steps
-        }
+        case 'song':
+            // The cover wall, the song of the year, the top songs: each only when there is enough.
+            return songPhases(story).map(phase => SONG_TIMES[phase])
         case 'playlists':
             return [10500]
         case 'age':
@@ -388,6 +401,316 @@ export function crateStep(p: RewindPayload, story: RewindStory, step: number): C
     }
 }
 
+// ---------------------------------------------------------------------------
+// Side B helpers
+// ---------------------------------------------------------------------------
+
+/** "26 h", or "45 min" under an hour (a minute at the least, unless nothing): the round numbers on cards and spines. */
+export function roundTime(seconds: number): string {
+    if (seconds <= 0) return '0 min'
+    if (seconds < 3600) return `${Math.max(1, Math.round(seconds / 60))} min`
+    return `${Math.round(seconds / 3600).toLocaleString('en')} h`
+}
+
+/** "Jan 3, 2026": the day of a play, in the viewer's clock. */
+export function playDate(timestamp: number): string {
+    return new Date(timestamp * 1000).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+// ---------------------------------------------------------------------------
+// Cards: the top artists as trading cards, from the last place to the first
+// ---------------------------------------------------------------------------
+
+/** Cards in the pack. */
+export const PACK_MAX = 5
+
+/** The pack's cards, number one first. */
+export function packArtists(story: RewindStory) {
+    return story.artists.slice(0, PACK_MAX)
+}
+
+export interface PackStep {
+    head: string
+    hint: string
+    /** Index into `packArtists` of the card on top, null while the pack is closed. */
+    at: number | null
+    /** Number one is out: the slide celebrates. */
+    top: boolean
+    /** The button under the cards; null while the pack is closed. */
+    button: string | null
+}
+
+/**
+ * What the pack says on each step. Step 0 shows the closed pack; step s (1 … k)
+ * deals place k − s + 1, so the last step is number one.
+ */
+export function packStep(p: RewindPayload, story: RewindStory, step: number): PackStep {
+    const k = packArtists(story).length
+    const total = story.counts.artists.toLocaleString('en')
+    const head = `You listened to ${total} artists.`
+    if (step <= 0 || !k) return { head, hint: `Your top ${k} are in the pack. Tap to open it.`, at: null, top: false, button: null }
+    const at = k - Math.min(step, k)
+    const top = at === 0
+    return {
+        head: top ? 'Your top artist.' : head,
+        hint: top ? 'Your number one. Tap the card to turn it.' : 'Tap the card to turn it.',
+        at,
+        top,
+        button: top ? (hasSlide('song', p, story) ? 'On to the songs' : 'Next') : 'Next card',
+    }
+}
+
+export interface ArtistCard {
+    rank: string
+    /** "New in 2026" for an artist first heard this year, else "Back again". */
+    badge: string
+    name: string
+    image: string | null
+    listened: string
+    share: string
+    plays: string
+    tracks: string
+    /** "120 of 300": days with this artist, of the days with music. */
+    days: string
+    met: string
+    /** The artist's most played track this year, or '' when it is gone. */
+    track: string
+    months: number[]
+}
+
+/** Front and back of card `i` (0 = number one). */
+export function artistCard(p: RewindPayload, story: RewindStory, i: number): ArtistCard {
+    const a = story.artists[i]
+    return {
+        rank: `#${i + 1}`,
+        badge: a.new ? `New in ${p.year}` : 'Back again',
+        name: artistNames(a.names),
+        image: a.image,
+        listened: roundTime(a.seconds),
+        share: `${(a.share * 100).toFixed(1)}%`,
+        plays: a.plays.toLocaleString('en'),
+        tracks: a.tracks.toLocaleString('en'),
+        days: `${a.days.toLocaleString('en')} of ${p.days.toLocaleString('en')}`,
+        met: playDate(a.first),
+        track: (a.sample && story.samples[a.sample]?.title) || '',
+        months: a.month_seconds,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Song: the cover wall, the song of the year, the top five
+// ---------------------------------------------------------------------------
+
+export type SongPhase = 'wall' | 'song' | 'top'
+
+/** Songs in the top list; the list only shows with this many. */
+export const TOP_SONGS = 5
+/** "n× in a day" from this many plays on one day. */
+export const BEST_DAY_MIN = 3
+
+const SONG_TIMES: Record<SongPhase, number> = { wall: 4200, song: 10000, top: 8500 }
+
+/** The song slide's steps: the wall only with enough covers, the list only with enough songs. */
+export function songPhases(story: RewindStory): SongPhase[] {
+    const phases: SongPhase[] = []
+    if (story.mosaic.length >= MOSAIC_MIN) phases.push('wall')
+    phases.push('song')
+    if (story.songs.length >= TOP_SONGS) phases.push('top')
+    return phases
+}
+
+export function songWords(story: RewindStory) {
+    const s = story.songs[0]
+    return {
+        wall: `${story.counts.tracks.toLocaleString('en')} different songs. One stayed longest.`,
+        title: s.title,
+        sub: [s.artist, s.album].filter(Boolean).join(' · '),
+        together: hoursMinutes(s.seconds),
+        over: `together, over ${playCount(s.plays)}`,
+        /** Null under `BEST_DAY_MIN` plays on the best day. */
+        bestDay: s.best_day.plays >= BEST_DAY_MIN ? { count: `${s.best_day.plays}× in a day`, day: dayLabel(s.best_day.date) } : null,
+        met: playDate(s.first),
+        months: s.month_plays,
+        topTitle: 'The five you stayed with longest.',
+    }
+}
+
+/** The top list: rank, title, artist, time. */
+export function topSongs(story: RewindStory) {
+    return story.songs.slice(0, TOP_SONGS).map((s, i) => ({ rank: i + 1, image: s.image, title: s.title, artist: s.artist, time: hoursMinutes(s.seconds) }))
+}
+
+// ---------------------------------------------------------------------------
+// Playlists: the mixtapes on the shelf
+// ---------------------------------------------------------------------------
+
+/** Spines on the shelf. */
+export const SPINES_MAX = 5
+
+export function playlistWords(story: RewindStory): { title: string; line: string } {
+    const n = story.counts.playlists
+    const shown = Math.min(SPINES_MAX, story.playlists.length)
+    const title = `${pct(story.playlist_share)} of your plays came from playlists you made.`
+    if (n <= 1) return { title, line: 'All of it from this one:' }
+    const rest = shown >= n ? 'Longest first:' : `These ${shown} ran the longest:`
+    return { title, line: `You put on ${n.toLocaleString('en')} of them. ${rest}` }
+}
+
+/** The spines, longest first; `length` is the time against the longest, 0–1. */
+export function playlistSpines(story: RewindStory) {
+    const shown = story.playlists.slice(0, SPINES_MAX)
+    const longest = shown[0]?.seconds || 1
+    return shown.map(pl => ({ id: pl.id, name: pl.name, image: pl.image, covers: pl.covers.slice(0, 4), time: roundTime(pl.seconds), length: pl.seconds / longest }))
+}
+
+// ---------------------------------------------------------------------------
+// Age: how old the music is, as a guess
+// ---------------------------------------------------------------------------
+
+/** Release years before this share the first bar. */
+export const AGE_FROM = 1975
+// Release years before this are tags gone wrong, not music.
+const AGE_FLOOR = 1900
+
+export const AGE_VERDICT = { right: 'Spot on.', wrong: 'Not quite.', none: 'Your music is' } as const
+
+/** Half of the listening came out in the last this many years (at least 1). */
+export function musicAge(p: RewindPayload, story: RewindStory): number {
+    return Math.max(1, p.year - (story.release.median ?? p.year))
+}
+
+/**
+ * The three answers to the guess: the right one and two wrong ones, worked out
+ * from the right one (no chance in a getter, so the slide reads the same twice).
+ * All at least 1, all different, smallest first. Where the right one stands
+ * changes with the number: both wrong ones below, one on each side, or both above.
+ */
+export function ageChoices(n: number): number[] {
+    const above = [Math.round(n * 1.6) + 2, Math.round(n * 2.6) + 5]
+    const pick = [
+        [Math.round(n * 0.35), Math.round(n * 0.65)],
+        [Math.round(n * 0.45), n * 2 + 3],
+        above,
+    ][n % 3]
+    const ok = (xs: number[]) => xs.every(x => x >= 1 && x !== n) && xs[0] !== xs[1]
+    return [n, ...(ok(pick) ? pick : above)].sort((a, b) => a - b)
+}
+
+export function ageWords(p: RewindPayload, story: RewindStory) {
+    const age = musicAge(p, story)
+    const years = (k: number) => `${k} ${k === 1 ? 'year' : 'years'}`
+    return {
+        age,
+        question: 'Half of your listening was released in the last … years. Take a guess.',
+        choices: ageChoices(age).map(n => ({ n, label: years(n) })),
+        unit: age === 1 ? 'year old.' : 'years old.',
+        line: `Half of your listening came out in ${p.year - age} or later.`,
+    }
+}
+
+/** Listening by release year, in bars of five years; the first bar holds everything before `AGE_FROM`. */
+export function ageBuckets(story: RewindStory, year: number): { label: string; tip: string; seconds: number }[] {
+    const years = story.release.years.filter(([y]) => y >= AGE_FLOOR && y <= year)
+    if (!years.length) return []
+    const early = years.some(([y]) => y < AGE_FROM)
+    const start = early ? AGE_FROM : Math.floor(Math.min(...years.map(([y]) => y)) / 5) * 5
+    const out: { label: string; tip: string; seconds: number }[] = []
+    if (early) {
+        const sec = years.filter(([y]) => y < AGE_FROM).reduce((a, [, s]) => a + s, 0)
+        out.push({ label: `<${String(AGE_FROM).slice(2)}`, tip: `Before ${AGE_FROM}: ${roundTime(sec)}`, seconds: sec })
+    }
+    for (let y = start; y <= year; y += 5) {
+        const sec = years.filter(([r]) => r >= y && r < y + 5).reduce((a, [, s]) => a + s, 0)
+        out.push({ label: out.length % 2 ? '' : `’${String(y).slice(2)}`, tip: `${y} to ${y + 4}: ${roundTime(sec)}`, seconds: sec })
+    }
+    return out
+}
+
+// ---------------------------------------------------------------------------
+// Format: the year as a format on the shelf
+// ---------------------------------------------------------------------------
+
+/** The six formats the slot machine rolls through. */
+export const FORMAT_ROLL = ['Single', 'Radio', 'LP', 'Jukebox', 'Crate', 'Mixtape'] as const
+
+/** The reel: twice through the other formats, then the listener's. */
+export function formatRoll(name: string): string[] {
+    const others = FORMAT_ROLL.filter(f => f !== name)
+    return [...others, ...others, name]
+}
+
+// Per listener kind: the opening words and where the plays came from.
+const FORMAT_LINES: Record<string, [string, string]> = {
+    album: ['Front to back, the way records were made.', 'started on an album'],
+    playlist: ['You don’t wait for an algorithm.', 'came from your own playlists'],
+    artist: ['Straight to the artist, every time.', 'started on an artist'],
+    folder: ['You dig through the shelves yourself.', 'started in a folder'],
+    home: ['You let the radio pick.', 'started from Home'],
+    search: ['You know what you want and type it in.', 'started from a search'],
+    favorites: ['On repeat.', 'came from your favorites'],
+}
+
+export function formatWords(p: RewindPayload, story: RewindStory): { title: string; name: string; line: string } | null {
+    const kind = p.listener?.kind
+    if (!p.listener || !kind || !ownKey(FORMATS, kind)) return null
+    const [lead, from] = FORMAT_LINES[kind]
+    const end = story.finished !== null ? `, and ${pct(story.finished)} of all your plays ran to the end.` : '.'
+    return { title: 'Six ways to listen. Yours is the…', name: FORMATS[kind], line: `${lead} ${pct(p.listener.share)} of your plays ${from}${end}` }
+}
+
+// ---------------------------------------------------------------------------
+// Time machine: the year before against this one
+// ---------------------------------------------------------------------------
+
+/** From this factor on, "n times as much music". */
+export const MORE_FROM = 1.2
+/** Up to this factor, "a quieter year". */
+export const QUIETER_UPTO = 0.8
+
+/** The headline: step 0 is the year before, step 1 this year. */
+export function timeHead(p: RewindPayload, story: RewindStory, step: number): string {
+    const prev = story.previous
+    if (!prev) return ''
+    if (step <= 0) return prev.first_ever ? `Back to ${prev.year}. You arrived on ${dayLabel(prev.first_day)}.` : `Back to ${prev.year}.`
+    const f = prev.seconds ? p.seconds / prev.seconds : 1
+    if (f >= MORE_FROM) return `${p.year}. ${f.toFixed(1)} times as much music.`
+    if (f <= QUIETER_UPTO) return `${p.year}. A quieter year.`
+    return `${p.year}. About as much music as the year before.`
+}
+
+export interface YearPane {
+    year: number
+    minutes: string
+    days: string
+    artist: { name: string; image: string | null } | null
+    album: { title: string; image: string } | null
+}
+
+/** The two years side by side: the year before first. */
+export function timePanes(p: RewindPayload, story: RewindStory): [YearPane, YearPane] | null {
+    const prev = story.previous
+    if (!prev) return null
+    const days = (n: number) => `minutes on ${n.toLocaleString('en')} ${n === 1 ? 'day' : 'days'}`
+    const artist = story.artists[0]
+    const album = story.albums[0]
+    return [
+        {
+            year: prev.year,
+            minutes: minutes(prev.seconds),
+            days: days(prev.days),
+            artist: prev.artist ? { name: artistNames(prev.artist.names), image: prev.artist.image } : null,
+            album: prev.album ? { title: prev.album.title ?? '', image: prev.album.image ?? '' } : null,
+        },
+        {
+            year: p.year,
+            minutes: minutes(p.seconds),
+            days: days(p.days),
+            artist: artist ? { name: artistNames(artist.names), image: artist.image } : null,
+            album: album ? { title: album.title ?? '', image: album.image ?? '' } : null,
+        },
+    ]
+}
+
 // The first play counts as the start of the year within its first week.
 const FIRST_WEEK_DAYS = 7
 
@@ -467,6 +790,17 @@ function hoursMinutes(s: number): string {
 
 const HERE = 'Only plays of tracks still in your library count.'
 
+// Where a play was started, as the numbers sheet names it.
+const SOURCE_NAMES: Record<string, string> = {
+    album: 'Albums',
+    playlist: 'Your playlists',
+    artist: 'Artists',
+    folder: 'Folders',
+    home: 'Home',
+    search: 'Search',
+    favorites: 'Favorites',
+}
+
 export function slideNumbers(id: SlideId, p: RewindPayload): SlideNumbers | null {
     const story = p.story
     if (!story) return null
@@ -506,6 +840,56 @@ export function slideNumbers(id: SlideId, p: RewindPayload): SlideNumbers | null
                 head: ['Album', 'Plays', 'Time'],
                 rows: story.albums.map(a => [a.title ?? '', a.plays.toLocaleString('en'), hoursMinutes(a.seconds)]),
             }
+        case 'cards':
+            return {
+                title: 'Top artists',
+                note: `Ranked by time listened. Artists who share at least 70% of their listened time on the same tracks share one card. ${HERE}`,
+                head: ['Artist', 'Plays', 'Time'],
+                rows: story.artists.map(a => [artistNames(a.names), a.plays.toLocaleString('en'), hoursMinutes(a.seconds)]),
+            }
+        case 'song':
+            return {
+                title: 'Top songs',
+                note: `Ranked by time listened, so long tracks rank above short ones. ${HERE}`,
+                head: ['Song', 'Plays', 'Time'],
+                rows: story.songs.map(x => [`${x.title}, ${x.artist}`, x.plays.toLocaleString('en'), hoursMinutes(x.seconds)]),
+            }
+        case 'playlists':
+            return {
+                title: 'Top playlists',
+                note: `Plays started from each of your playlists. ${HERE}`,
+                head: ['Playlist', 'Plays', 'Time'],
+                rows: story.playlists.map(pl => [pl.name, pl.plays.toLocaleString('en'), hoursMinutes(pl.seconds)]),
+            }
+        case 'age':
+            return {
+                title: 'Release years',
+                note: `${pct(story.release.covered)} of your listening has a release year in its tags. The age is the middle of that part.`,
+                head: ['Years', 'Time'],
+                rows: ageBuckets(story, p.year)
+                    .filter(b => b.seconds)
+                    .map(b => [b.tip.split(':')[0], hoursMinutes(b.seconds)]),
+            }
+        case 'format': {
+            const rows = story.sources.map(([kind, share]) => [ownKey(SOURCE_NAMES, kind) ? SOURCE_NAMES[kind] : kind, pct(share)])
+            if (story.finished !== null) rows.push(['Played to the end', pct(story.finished)])
+            return { title: 'How you listened', note: 'Where your plays were started from.', head: ['From', 'Share'], rows }
+        }
+        case 'time': {
+            const prev = story.previous
+            if (!prev) return null
+            return {
+                title: 'Year by year',
+                note: prev.first_ever ? `Your ${prev.year} starts with your first play, on ${dayLabel(prev.first_day)}. ${HERE}` : HERE,
+                head: ['', String(prev.year), String(p.year)],
+                rows: [
+                    ['Minutes', minutes(prev.seconds), minutes(p.seconds)],
+                    ['Plays', prev.plays.toLocaleString('en'), p.plays.toLocaleString('en')],
+                    ['Days', prev.days.toLocaleString('en'), p.days.toLocaleString('en')],
+                    ['Songs', prev.tracks.toLocaleString('en'), story.counts.tracks.toLocaleString('en')],
+                ],
+            }
+        }
         case 'week':
             return {
                 title: 'By weekday',
