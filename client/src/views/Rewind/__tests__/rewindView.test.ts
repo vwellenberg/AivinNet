@@ -2,13 +2,30 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { reactive } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const route = reactive<{ name: string; params: Record<string, string> }>({ name: 'RewindView', params: {} })
+// Shaped like vue-router's route: `query` is always there, empty or not.
+const route = reactive<{ name: string; params: Record<string, string>; query: Record<string, string> }>({ name: 'RewindView', params: {}, query: {} })
 const replace = vi.fn()
 
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ replace }) }))
 vi.mock('@/router', () => ({ Routes: { artist: 'ArtistView', album: 'AlbumView', Rewind: 'RewindView' } }))
 vi.mock('@/requests/stats', () => ({ getRewind: vi.fn(), markRewindSeen: vi.fn() }))
 vi.mock('@/utils/updatePageTitle', () => ({ default: vi.fn() }))
+// Which slides a year gets is rewindSlides' business (its own tests); here a
+// payload with a story has one. The story itself is a stand-in that only says
+// "close" and "seen" — the frame has its own tests.
+vi.mock('@/utils/rewindSlides', () => ({ storySlides: vi.fn((p: any) => (p.story ? [{ id: 'start' }, { id: 'end' }] : null)) }))
+vi.mock('@/components/RewindStory/RewindStory.vue', async () => {
+    const { defineComponent, h } = await import('vue')
+    // __esModule: the lazy loader takes `default` only from what looks like a module.
+    return {
+        __esModule: true,
+        default: defineComponent({
+            props: { payload: { type: Object, required: true }, slides: { type: Array, required: true } },
+            emits: ['close', 'seen'],
+            setup: () => () => h('div', { class: 'story-stand-in' }),
+        }),
+    }
+})
 vi.mock('@/utils/rewindStoryImage', () => ({
     canShareImage: vi.fn(() => false),
     renderStory: vi.fn(async () => new Blob(['png'], { type: 'image/png' })),
@@ -19,6 +36,7 @@ vi.mock('@/utils/rewindStoryImage', () => ({
 import RewindView from '@/views/Rewind/main.vue'
 import { getRewind, markRewindSeen } from '@/requests/stats'
 import { canShareImage, renderStory, saveBlob, shareImage } from '@/utils/rewindStoryImage'
+import StoryStandIn from '@/components/RewindStory/RewindStory.vue'
 
 // As GET /logger/rewind sends it (#527).
 const year2026 = {
@@ -81,6 +99,7 @@ describe('Rewind', () => {
     beforeEach(() => {
         route.name = 'RewindView'
         route.params = {}
+        route.query = {}
         replace.mockReset()
         vi.mocked(getRewind).mockReset()
     })
@@ -293,6 +312,97 @@ describe('Rewind', () => {
     })
 
     // Seen to the end (#572): only reaching the last plate marks the year.
+    describe('the story over the report', () => {
+        const withStory = { ...year2026, story: {} }
+        // The story is loaded on demand: its import resolves a turn later.
+        async function settle() {
+            await flushPromises()
+            await new Promise(r => setTimeout(r))
+            await flushPromises()
+        }
+
+        it("lies over the report at ?story=1, and closing replaces the address with the report's", async () => {
+            route.params = { year: '2026' }
+            route.query = { story: '1' }
+            vi.mocked(getRewind).mockResolvedValue({ status: 200, data: withStory } as any)
+
+            const w = page()
+            await settle()
+
+            const story = w.findComponent(StoryStandIn)
+            expect(story.exists()).toBe(true)
+            // The report stays underneath: closing shows it at once.
+            expect(w.find('.rewind-end').exists()).toBe(true)
+            story.vm.$emit('close')
+            expect(replace).toHaveBeenCalledWith({ name: 'RewindView', params: { year: '2026' } })
+        })
+
+        it('closing at /rewind keeps /rewind: the year is not loaded twice', async () => {
+            route.query = { story: '1' }
+            vi.mocked(getRewind).mockResolvedValue({ status: 200, data: withStory } as any)
+
+            const w = page()
+            await settle()
+            w.findComponent(StoryStandIn).vm.$emit('close')
+
+            expect(replace).toHaveBeenCalledWith({ name: 'RewindView', params: {} })
+        })
+
+        it('is not there without ?story=1', async () => {
+            vi.mocked(getRewind).mockResolvedValue({ status: 200, data: withStory } as any)
+
+            const w = page()
+            await settle()
+
+            expect(w.find('.story-stand-in').exists()).toBe(false)
+            expect(replace).not.toHaveBeenCalled()
+        })
+
+        it('a story asked for where the year has none: the report, at its own address', async () => {
+            route.params = { year: '2026' }
+            route.query = { story: '1' }
+            vi.mocked(getRewind).mockResolvedValue({ status: 200, data: year2026 } as any)
+
+            const w = page()
+            await settle()
+
+            expect(w.find('.story-stand-in').exists()).toBe(false)
+            expect(replace).toHaveBeenCalledWith({ name: 'RewindView', params: { year: '2026' } })
+        })
+
+        it('asks once while the answer is on its way, however often it is told', async () => {
+            route.query = { story: '1' }
+            let answer: (v: unknown) => void = () => {}
+            vi.mocked(markRewindSeen)
+                .mockReset()
+                .mockImplementation(() => new Promise(r => (answer = r)) as any)
+            vi.mocked(getRewind).mockResolvedValue({ status: 200, data: withStory } as any)
+
+            const w = page()
+            await settle()
+            const story = w.findComponent(StoryStandIn)
+            story.vm.$emit('seen')
+            story.vm.$emit('seen')
+            answer({ status: 200, data: {} })
+            await flushPromises()
+
+            expect(markRewindSeen).toHaveBeenCalledOnce()
+        })
+
+        it('marks the year seen when the story says so', async () => {
+            route.query = { story: '1' }
+            vi.mocked(markRewindSeen).mockReset().mockResolvedValue({ status: 200, data: {} } as any)
+            vi.mocked(getRewind).mockResolvedValue({ status: 200, data: withStory } as any)
+
+            const w = page()
+            await settle()
+            w.findComponent(StoryStandIn).vm.$emit('seen')
+            await flushPromises()
+
+            expect(markRewindSeen).toHaveBeenCalledExactlyOnceWith(2026)
+        })
+    })
+
     describe('seen to the end', () => {
         // What the page hands the observer (the DOM type is unknown to this lint).
         type Seen = (entries: { isIntersecting: boolean }[]) => void
@@ -371,6 +481,20 @@ describe('Rewind', () => {
             expect(markRewindSeen).toHaveBeenCalledTimes(2)
             expect(observed.filter(o => o.el)).toHaveLength(0)
             vi.useRealTimers()
+        })
+
+        it('rests while the story lies over the report, and watches once it is closed', async () => {
+            route.query = { story: '1' }
+            vi.mocked(getRewind).mockResolvedValue({ status: 200, data: { ...year2026, story: {} } } as any)
+
+            const w = page()
+            await flushPromises()
+            // On a tall screen the report's end is "in view" under the story.
+            expect(observed.filter(o => o.el)).toHaveLength(0)
+
+            route.query = {}
+            await flushPromises()
+            expect(observed.some(o => o.el === w.find('.rewind-end').element)).toBe(true)
         })
 
         it('has no end to reach when the year did not load', async () => {

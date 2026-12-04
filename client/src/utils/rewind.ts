@@ -34,6 +34,87 @@ export interface RewindPayload {
     new_artists_top: RewindCard[]
     listener: { kind: string; share: number } | null
     time_of_day: { band: string; share: number } | null
+    /** The story's numbers (`null` under 50 plays; missing from an older server). */
+    story?: RewindStory | null
+}
+
+/** A track a slide plays: the file and the words, sent once in `samples`. */
+export interface StorySample {
+    trackhash: string
+    filepath: string
+    title: string
+    artist: string
+    album: string
+    image: string
+    duration: number
+    extra?: Record<string, unknown>
+}
+
+interface StoryTotals {
+    seconds: number
+    plays: number
+    first: number
+    month_seconds: number[]
+    days: number
+    tracks: number
+    /** A trackhash in `samples`, or null when the track is gone. */
+    sample: string | null
+}
+
+export interface RewindStory {
+    /** Listened seconds per server day, "2026-01-03" → seconds. */
+    day_seconds: Record<string, number>
+    month_seconds: number[]
+    /** Monday first. */
+    weekday_seconds: number[]
+    hour_seconds: number[]
+    counts: { tracks: number; albums: number; artists: number; worlds: number; playlists: number }
+    root: { name: string; share: number } | null
+    worlds: { name: string; seconds: number; share: number; sample: string | null }[]
+    albums: (RewindCard & StoryTotals & { albumhash: string })[]
+    artists: (StoryTotals & {
+        artisthashes: string[]
+        names: string[]
+        image: string | null
+        new: boolean
+        share: number
+    })[]
+    songs: (StorySample & {
+        seconds: number
+        plays: number
+        first: number
+        month_plays: number[]
+        best_day: { date: string; plays: number }
+    })[]
+    mosaic: string[]
+    playlists: {
+        id: number
+        name: string
+        image: string | null
+        covers: string[]
+        seconds: number
+        plays: number
+        sample: string | null
+    }[]
+    playlist_share: number
+    release: { median: number | null; covered: number; years: [number, number][] }
+    finished: number | null
+    sources: [string, number][]
+    obsession: { trackhash: string | null; date: string; plays: number } | null
+    first: string | null
+    previous: {
+        year: number
+        first_ever: boolean
+        seconds: number
+        plays: number
+        days: number
+        tracks: number
+        first_day: string
+        artist: { names: string[]; image: string | null } | null
+        album: RewindCard | null
+        sample: string | null
+    } | null
+    samples: Record<string, StorySample>
 }
 
 /** Where most plays were started from, as a kind of listener. */

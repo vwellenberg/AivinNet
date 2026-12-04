@@ -1,0 +1,69 @@
+---
+paths:
+  - "src/components/RewindStory/**"
+  - "src/utils/rewindSlides.ts"
+  - "src/composables/useStoryPlayback.ts"
+  - "src/views/Rewind/**"
+---
+
+# Rewind als Story
+
+Das Jahr als antippbare Vollbild-Story über dem Rewind-Bericht (`/rewind/<jahr>?story=1`). Die
+Zahlen kommen fertig vom Server (`story` in `GET /logger/rewind`, siehe
+`.claude/rules/api-endpoints.md`); der Client entscheidet nur, **welche** Bilder ein Jahr bekommt
+und wie sie aussehen.
+
+## Wer was macht
+
+| Datei | Aufgabe |
+|---|---|
+| `utils/rewindSlides.ts` | rein: welche Bilder, Kennungen (A1 …), Schritte und Dauern, Texte, **alle Schwellen** |
+| `composables/useStoryPlayback.ts` | rein: Bild, Schritt, Uhr, Pausen, Balken im Kopf — ohne DOM und Timer |
+| `components/RewindStory/RewindStory.vue` | der Rahmen: Dialog, Kopf, Zahlenblatt, Tippen/Wischen/Halten, Tasten, Fokus |
+| `components/RewindStory/slides/*.vue` | ein Bild je Datei; **zeichnet nur** und meldet `next`/`start`/`again`/`close` |
+| `components/RewindStory/parts/*.vue` | Bausteine: Formen, Kassette, Balken, Konfetti |
+| `views/Rewind/main.vue` | lädt wie immer, öffnet die Story bei `?story=1`, Schließen **ersetzt** die Adresse |
+
+- **Eine Schwelle steht nur in `rewindSlides.ts`.** Ein Bild, das selbst entscheidet, ob es etwas
+  zu sagen hat, macht die Kennungen falsch: Fehlt ein Bild, rücken die anderen auf (kein A1 → A3),
+  und das weiß nur die Liste.
+- **Neues Bild:** Bedingung in `hasSlide`, Schritte in `stepsOf`, Datei unter `slides/`, Eintrag in
+  `SLIDES` (Rahmen) und in `BUILT`. Erst `BUILT` macht es sichtbar; die Mindestzahl von vier
+  Inhaltsbildern zählt schon alle zwölf, damit eine Story nicht davon abhängt, wie viele gebaut sind.
+- **Gesehen** heißt: das Ende-Bild wurde erreicht (`seen` einmal je Öffnen). Der Wächter am Ende
+  des Berichts ruht, solange die Story darüberliegt — sonst hakt der verdeckte Bericht auf einem
+  hohen Bildschirm das Jahr ab.
+
+## Bedienung
+
+- Tippen: linke 30 % zurück, Rest weiter. Wischen ab 45 px, Halten ab 280 ms pausiert.
+  Knöpfe, Links und alles mit `data-ui` (Diagramme, das Zahlenblatt) behalten ihren Tipp —
+  sonst blättert ein Tipp in die Tabelle das Bild weiter und schließt das Blatt mit.
+- Jede Pause hat eine **eigene Quelle** (`user`, `hold`, `sheet`, `hidden`). Loslassen hebt nur das
+  Halten auf, nicht die Pause des Nutzers; ein Bildwechsel hebt nur die des Nutzers auf.
+- Tasten: Der Dialog fängt sie ab (`stopPropagation`, außer Ctrl/Cmd). ⚠️ **Der Fokus fällt
+  heraus**, sobald der gedrückte Knopf mit seinem Bild verschwindet („Press rewind“) oder ein
+  Klick neben der Bühne landet — dann kommen die Tasten am Fenster an. Die Story beantwortet sie
+  dort trotzdem und holt den Fokus zurück (`onStrayKey`), und `useKeyboard` ruht, solange
+  `stores/rewindStory.ts` gesetzt ist — sonst startet die Leertaste den Player dahinter. Gefunden
+  erst im Browser: Im Test blieb der Fokus, wo er war.
+- „Weniger Bewegung“: keine Automatik (jedes Bild wartet auf einen Tipp), kein Hochzählen, der
+  Start springt direkt aufs erste Bild. Der Rest erledigt `motion-policy.scss`.
+
+## Aussehen
+
+- **Ebene 80:** über Leisten und Player (70), unter Kontextmenü (1000) und Meldungen (1003).
+- **Maß:** `1em = min(Bühnenbreite / 24, (Bühnenhöhe − Kopf − Fuß) / 37,5)`. Alles im Bild in
+  `em`, damit jedes Bild ohne Scrollen passt; Kopf und Fuß in `rem`. Breite Fenster zeigen die
+  Bühne als Hochkant-Karte (Container-Query auf `rs-root`), nie über `vh`.
+- **Grund:** hell ist das Bild seine Akzentfarbe (`--rs-accent`, eine `--mem-*`-Rolle aus
+  `ACCENT`), dunkel ein Hauch davon auf dem Grund (`--rs-tint: 16%`). Text direkt auf dem Grund
+  nur als Schlagzeile und kurzer Satz; alles Längere auf einer Platte (`rs-plate`).
+- **„Nichts“ im Diagramm** (Tag ohne Musik, Balken null) ist `--rs-empty`, ein Hauch der
+  Textfarbe — nicht `--mem-track`: Das ist im Stream-Look hell, und der leerste Tag sähe am
+  hellsten aus.
+- **Formen** (`parts/StoryShapes.vue`) sind Deko: `aria-hidden`, und ohne Motiv im Look
+  (`--shape-motif: none`) weg.
+- **Was dauernd läuft** (Schweben, Spulen), trägt `rs-loop` und steht bei Pause still.
+- **Ankommen** ist eine Animation (`rs-in`, Verzögerung `--d`), kein Übergang: Sie läuft, wenn
+  das Bild entsteht, und nicht bei jedem Schritt.

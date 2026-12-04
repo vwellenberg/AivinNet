@@ -155,11 +155,12 @@
                 <div ref="end" class="rewind-end" aria-hidden="true"></div>
             </template>
         </div>
+        <RewindStory v-if="storyOpen && data && slides" :payload="data" :slides="slides" @close="closeStory" @seen="markSeen(data.year)" />
     </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { paths } from '@/config'
@@ -182,6 +183,7 @@ import {
     trackLine,
 } from '@/utils/rewind'
 import { storyFilename } from '@/utils/rewindStory'
+import { storySlides } from '@/utils/rewindSlides'
 import { canShareImage, renderStory, saveBlob, shareImage } from '@/utils/rewindStoryImage'
 import { accentAt } from '@/utils/statAccents'
 import updatePageTitle from '@/utils/updatePageTitle'
@@ -231,20 +233,34 @@ function stopWatching() {
     watcher = null
 }
 
+// Once per year and page. A 403 (the shared guest account) is an answer too.
+// One request at a time: the story's end and the report's end can both ask
+// while the first answer is still on its way.
+const marking = new Set<number>()
+async function markSeen(year: number) {
+    if (marked.has(year) || marking.has(year)) return
+    marking.add(year)
+    try {
+        const res = await markRewindSeen(year)
+        if (res?.status === 200 || res?.status === 403) {
+            marked.add(year)
+            if (data.value?.year === year) stopWatching()
+        }
+    } finally {
+        marking.delete(year)
+    }
+}
+
 function watchEnd() {
     stopWatching()
     const year = data.value?.year
-    if (!year || marked.has(year) || !end.value || typeof IntersectionObserver !== 'function') return
+    // Not while the story lies over the report: its end may be in view on a
+    // tall screen without anyone having read it (.claude/rules/rewind-story.md).
+    if (!year || storyOpen.value || marked.has(year) || !end.value || typeof IntersectionObserver !== 'function') return
     watcher = new IntersectionObserver(entries => {
         clearTimeout(dwell)
         if (!entries.some(e => e.isIntersecting)) return
-        dwell = setTimeout(async () => {
-            const res = await markRewindSeen(year)
-            if (res?.status === 200 || res?.status === 403) {
-                marked.add(year)
-                if (data.value?.year === year) stopWatching()
-            }
-        }, SEEN_AFTER_MS)
+        dwell = setTimeout(() => markSeen(year), SEEN_AFTER_MS)
     })
     watcher.observe(end.value)
 }
@@ -273,9 +289,34 @@ async function load() {
     // year still finds the way to the last one.
     if (ok || notYet) years.value = res.data.years ?? []
     updatePageTitle(data.value ? `Rewind ${data.value.year}` : 'Rewind')
+    // A story asked for where the year has none: the report, at its own address.
+    if (data.value && route.query.story === '1' && !slides.value) closeStory()
     await nextTick()
     watchEnd()
 }
+
+// ---- The story (client/.claude/rules/rewind-story.md) ----------------------
+// It lies over the report as `?story=1`: one request for both, the browser's
+// back button leaves it, and a reload stays in it. Closing replaces the address
+// with the report's, so back does not reopen it.
+const RewindStory = defineAsyncComponent(() => import('@/components/RewindStory/RewindStory.vue'))
+const slides = computed(() => (data.value ? storySlides(data.value) : null))
+const storyOpen = computed(() => route.query.story === '1' && Boolean(slides.value))
+
+// The same address without the story: `/rewind` stays `/rewind`, so the year
+// is not loaded a second time.
+function closeStory() {
+    const year = route.params.year
+    router.replace({ name: Routes.Rewind, params: year ? { year } : {} })
+}
+
+// The report's end watcher rests while the story is up and looks again once it
+// is closed.
+watch(storyOpen, async open => {
+    if (open) return stopWatching()
+    await nextTick()
+    watchEnd()
+})
 
 function showYear(year: number) {
     router.replace({ name: Routes.Rewind, params: { year } })

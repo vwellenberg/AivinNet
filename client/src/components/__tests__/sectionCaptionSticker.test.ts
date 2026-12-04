@@ -46,7 +46,18 @@ const NOT_ON_THE_GROUND: Record<string, string> = {
   "components/ShortcutsHelp.vue": "on the candy panel of the shortcut overlay",
   // The list is rendered inside the overlay panel or the settings panel, never on the ground.
   "components/shared/ShortcutList.vue": "inside the shortcut overlay or the settings panel",
+  // The Rewind story covers the page: its frame paints each slide's own ground
+  // (the slide's accent) with hand-placed shapes kept off the words, and its
+  // numbers sheet is a paper panel. A key ending in "/" covers the folder: every
+  // slide sits on the same stage by construction.
+  "components/RewindStory/RewindStory.vue": "the story's numbers sheet, a paper panel over the story",
+  "components/RewindStory/slides/": "on the story's stage: the slide's accent ground, shapes placed off the words",
 };
+
+/** The surface a host names, by its file or by a folder entry ("…/"). */
+function surfaceOf(path: string): string | undefined {
+  return NOT_ON_THE_GROUND[path] ?? Object.entries(NOT_ON_THE_GROUND).find(([key]) => key.endsWith("/") && path.startsWith(key))?.[1];
+}
 
 /** Every `.scss` under the given root, relative to `src/`. */
 function scssFiles(root: string, prefix = ""): string[] {
@@ -105,14 +116,14 @@ describe("section captions on the page ground are stickers", () => {
     expect(HOSTS.length).toBeGreaterThan(5);
     for (const known of Object.keys(NOT_ON_THE_GROUND)) {
       expect(
-        HOSTS.map(h => h.path),
+        HOSTS.some(h => (known.endsWith("/") ? h.path.startsWith(known) : h.path === known)),
         `${known} no longer renders a heading — drop its entry`
-      ).toContain(known);
+      ).toBe(true);
     }
   });
 
   it.each(HOSTS)("$path either stickers its caption or names its surface", ({ path, source }) => {
-    if (NOT_ON_THE_GROUND[path]) return;
+    if (surfaceOf(path)) return;
 
     // Comments stripped: the prose above these rules names the mixin, so raw
     // source would stay green after the rule itself was deleted.
@@ -314,7 +325,7 @@ describe("a caption sticker keeps the page's leading edge", () => {
   });
 
   it.each(HOSTS)("$path leaves its caption on the leading edge", ({ path, source }) => {
-    if (NOT_ON_THE_GROUND[path]) return;
+    if (surfaceOf(path)) return;
 
     const style = styleBlock(source);
     for (const tag of headings(source)) {

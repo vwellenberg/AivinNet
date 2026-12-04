@@ -138,6 +138,18 @@ Ein Bauteil für alle (`Global/detail-head.scss`), nur die Aktionen unterscheide
 - Nichts schneidet ein Bild an. Die Browse-Kisten auf Home stellen die Cover **auf** das Brett,
   auch geneigt ganz sichtbar (`utils/crateFan.ts`, `cornerDrop`).
 
+## Rewind-Story
+
+Vollbild über allem (Ebene 80), Regeln: [`.claude/rules/rewind-story.md`](../.claude/rules/rewind-story.md).
+
+- Ein Bild ist **seine Akzentfarbe** (dunkel: ein Hauch davon auf dem Grund); Text darauf nur als
+  Schlagzeile und kurzer Satz, alles Längere auf einer Platte.
+- Eigene Formen, weil es keine Rolle dafür gibt: die **Kassette** (Seite A gelb, Seite B
+  türkis), die **J-Card** am Ende (Papier, Kopf lavendel, vier Farbstreifen) und die
+  **Memphis-Formen** um die Worte (Deko, fallen ohne Motiv weg).
+- Maß: `1em` = ein 24stel der Bühnenbreite, von der Höhe gedeckelt; breite Fenster zeigen die
+  Bühne als Hochkant-Karte zwischen zwei Pfeilen.
+
 ## Layout
 
 - **Breakpoints lesen die Breite** (`allPhones` ≤ 900 px, `desktopPage` darüber); einzige
