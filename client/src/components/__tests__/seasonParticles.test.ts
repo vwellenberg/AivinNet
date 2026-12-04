@@ -4,6 +4,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SeasonParticles from '@/components/SeasonParticles.vue'
 import { CHASE_ZOMBIES_MAX, CHASE_ZOMBIES_MIN, MAX_PARTICLES, ZOMBIE_GLYPHS, SPARK_MAX, SPARK_MIN } from '@/utils/seasonParticles'
 
+// The scroll watcher is replaced by a recorder: the test settles a scroll by calling
+// the `onSettle` the component handed over, and checks that the watcher is stopped.
+const scrollWatch = vi.hoisted(() => ({
+    root: undefined as HTMLElement | undefined,
+    onSettle: undefined as (() => void) | undefined,
+    stop: undefined as ReturnType<typeof vi.fn> | undefined,
+    reset: undefined as ReturnType<typeof vi.fn> | undefined,
+}))
+
+vi.mock('@/utils/seasonScrolled', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@/utils/seasonScrolled')>()
+    return {
+        ...actual,
+        watchSeasonScroll: (options: { root?: HTMLElement; onSettle?: () => void } = {}) => {
+            scrollWatch.root = options.root
+            scrollWatch.onSettle = options.onSettle
+            scrollWatch.stop = vi.fn()
+            scrollWatch.reset = vi.fn()
+            return { reset: scrollWatch.reset, stop: scrollWatch.stop }
+        },
+    }
+})
+
 // The layer is CSS animation over a handful of DOM nodes, so these tests check
 // what is drawn and when it is not: no season, reduced motion, the cap, and the
 // hidden-tab pause. The motion itself is the stylesheet's.
@@ -310,7 +333,7 @@ describe('SeasonParticles: a shooting star, and the snow drift on the bar', () =
         const christmas = mount(SeasonParticles, { props: { season: 'christmas' } })
         const drift = christmas.find('.season-drift')
         expect(drift.exists()).toBe(true)
-        expect((drift.element as HTMLElement).style.getPropertyValue('--season-drift-dur')).toBe('210s')
+        expect((drift.element as HTMLElement).style.getPropertyValue('--season-drift-dur')).toBe('3600s')
 
         const halloween = mount(SeasonParticles, { props: { season: 'halloween' } })
         expect(halloween.find('.season-drift').exists()).toBe(false)
@@ -330,5 +353,29 @@ describe('SeasonParticles: a shooting star, and the snow drift on the bar', () =
         const before = wrapper.find('.season-drift').element
         await wrapper.setProps({ season: 'christmas' })
         expect(wrapper.find('.season-drift').element).toBe(before)
+    })
+
+    it('starts the drift over when a page scroll settles: the wrapper falls, the drift is a new element', async () => {
+        const wrapper = mount(SeasonParticles, { props: { season: 'christmas', navigation: 3 } })
+        await wrapper.vm.$nextTick()
+        const fall = wrapper.find('.season-drift-fall').element
+        const before = wrapper.find('.season-drift').element
+        expect(scrollWatch.onSettle).toBeTypeOf('function')
+        // The class goes on the wrapper itself, not on <html> (shared with SeasonTileEmojis.vue).
+        expect(scrollWatch.root).toBe(fall)
+        scrollWatch.onSettle?.()
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('.season-drift').element).not.toBe(before)
+        expect(wrapper.findAll('.season-drift')).toHaveLength(1)
+        // The falling wrapper stays: only the drift inside remounts.
+        expect(wrapper.find('.season-drift-fall').element).toBe(fall)
+    })
+
+    it('stops the scroll watcher on unmount', async () => {
+        const wrapper = mount(SeasonParticles, { props: { season: 'christmas' } })
+        await wrapper.vm.$nextTick()
+        const stop = scrollWatch.stop
+        wrapper.unmount()
+        expect(stop).toHaveBeenCalledTimes(1)
     })
 })

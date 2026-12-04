@@ -281,10 +281,16 @@ export const PRESENT_GLYPH = '🎁'
 /** The shooting star across the upper sky, U+2B50. */
 export const STAR_GLYPH = '⭐'
 /**
- * How long the snow on the player bar takes to settle into a full drift, in seconds:
- * "over a few minutes" (SeasonParticles.vue, `.season-drift`). A page change clears it.
+ * How long the snow on the player bar takes to fill the whole screen above the bar, in
+ * seconds: an hour (SeasonParticles.vue, `.season-drift`). A page change clears it, and so
+ * does a settled page scroll (the layer falls off the screen, then starts over).
  */
-export const DRIFT_SETTLE_S = 210
+export const DRIFT_FILL_S = 3600
+/**
+ * How long the snow layer takes to fall off the screen when the page scrolls, in seconds
+ * (SeasonParticles.vue, `.season-drift-fall`). The snap back on the settled scroll has none.
+ */
+export const SEASON_FALL_S = 0.8
 
 /**
  * The kinds that hang from the top edge on a thread (`hangs`): the spider and the

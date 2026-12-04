@@ -28,27 +28,46 @@
                 :style="sparkVars(s)"
             />
         </span>
-        <!-- The snow on the player bar's top edge (Christmas). Keyed by the page change, so each one clears it. -->
+        <!--
+            The snow on the player bar's top edge (Christmas). The wrapper falls off the screen while the page
+            scrolls (its own `season-scrolled` class, see the script); the drift inside is keyed by the page change
+            and by the scroll's restart, so each of those clears it and it grows again from zero.
+        -->
         <span
             v-if="season === 'christmas'"
-            :key="navigation"
-            class="season-drift"
-            :style="{ '--season-drift-dur': `${DRIFT_SETTLE_S}s` }"
-        />
+            ref="fall"
+            class="season-drift-fall"
+            :style="{ '--season-fall-dur': `${SEASON_FALL_S}s` }"
+        >
+            <span
+                :key="`${navigation}:${restart}`"
+                class="season-drift"
+                :style="{ '--season-drift-dur': `${DRIFT_FILL_S}s` }"
+            />
+        </span>
     </div>
 </template>
 
 <script setup lang="ts">
 // @libraries
 import { useDocumentVisibility, useEventListener, useMediaQuery, useResizeObserver } from "@vueuse/core";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
 // @utils
-import { crossing, DRIFT_SETTLE_S, hangs, particlesFor, type Particle, type Ribbon, type Spark } from "@/utils/seasonParticles";
+import { crossing, DRIFT_FILL_S, hangs, particlesFor, SEASON_FALL_S, type Particle, type Ribbon, type Spark } from "@/utils/seasonParticles";
 import type { Season } from "@/utils/seasons";
+import { watchSeasonScroll, type SeasonScrollWatch } from "@/utils/seasonScrolled";
 
 // `navigation` counts the page changes (App.vue): a change re-keys the snow drift, so it starts over.
 const props = withDefaults(defineProps<{ season: Season | null; navigation?: number }>(), { navigation: 0 });
+
+// Counts the page scrolls that have settled: each one clears the drift too (see the template).
+const restart = ref(0);
+// The drift's wrapper: it carries the scroll watcher's class itself, so the fall and the restart
+// come from ONE watcher. On <html> the class is shared with SeasonTileEmojis.vue's watcher, which
+// can drop it a task before ours settles: the old drift would snap back up for a frame.
+const fall = ref<HTMLElement | null>(null);
+let scroll: SeasonScrollWatch | undefined;
 
 // A hanger's thread colour, as theme tokens (`--season-ribbon`, the hanger rules below).
 const RIBBON: Record<Ribbon, string> = { line: "var(--mem-line)", gold: "var(--mem-gold)", red: "var(--mem-coral)" };
@@ -80,6 +99,25 @@ onMounted(() => {
     bar.value = document.querySelector<HTMLElement>(".b-bar");
     measureBar();
 });
+
+// A page scroll makes the drift fall off; once the page is still it starts over from zero. The
+// watcher lives as long as the wrapper does: no Christmas, or "reduce motion", means no wrapper
+// and no listener; the wrapper going away (unmount included) stops it.
+watch(fall, (el, _before, onCleanup) => {
+    if (!el) return;
+    const watcher = watchSeasonScroll({ root: el, onSettle: () => restart.value++ });
+    scroll = watcher;
+    onCleanup(() => {
+        watcher.stop();
+        if (scroll === watcher) scroll = undefined;
+    });
+});
+
+// A page change starts the drift over, and a scroll still running must not carry its fall into the new page.
+watch(
+    () => props.navigation,
+    () => scroll?.reset(),
+);
 useResizeObserver(bar, measureBar);
 useEventListener(window, "resize", measureBar, { passive: true });
 
@@ -474,29 +512,22 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
     }
 }
 
-// The snow on the player bar's top edge (Christmas): a drift of soft humps that settles in
-// over a few minutes (--season-drift-dur, DRIFT_SETTLE_S). It sits in the fixed layer below
-// the bar (z-index 40, the bar is 50), so the bar covers its foot and nothing reflows. Each
-// page change re-keys it, so it starts over. Under "reduce motion" the layer is not drawn.
-.season-drift {
+// The snow on the player bar's top edge (Christmas): a solid white field that rises from the
+// bar over an hour (--season-drift-dur, DRIFT_FILL_S) until it covers the whole screen above
+// the bar. It sits in the fixed layer below the bar (z-index 40, the bar is 50), so the bar
+// covers its foot and nothing reflows. Page changes re-key it, and a settled page scroll
+// restarts it (the wrapper falls off the screen meanwhile). Under "reduce motion" the layer
+// is not drawn.
+//
+// The wrapper carries the box: the area above the bar, from the top of the window down to the
+// bar's real top edge (`--season-bar-h`, measured in the script, 2 px of its foot behind the bar;
+// the token is only the fallback until it is measured).
+.season-drift-fall {
     position: absolute;
     left: 0;
     right: 0;
-    // On the bar's real top edge (`--season-bar-h`, measured in the script), 2 px of
-    // its foot behind the bar; the token is only the fallback until it is measured.
+    top: 0;
     bottom: calc(var(--season-bar-h, #{$bottombarheight}) - 2px);
-    height: 0.75rem;
-    transform-origin: 50% 100%;
-    // Explicit radii, not the nearest-side keyword: with the centre ON the bottom
-    // edge the nearest side is 0 px away, the ellipse has no height and nothing is painted
-    // (the first cut of this drift drew nothing at all).
-    // Two rows of humps in different widths, offset, so the drift reads as snow
-    // and not as a row of teeth.
-    background:
-        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 0 100% / 3.2rem 70% repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 1.3rem 100% / 5.1rem 100% repeat-x;
-    filter: drop-shadow(0 -1px 1px rgb(0 0 0 / 0.2));
-    animation: season-drift-settle var(--season-drift-dur) ease-out both;
 
     @include allPhones {
         bottom: calc(var(--season-bar-h, #{$bottombarheight-phone}) - 2px);
@@ -507,16 +538,51 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
     }
 }
 
+// On a page scroll the whole layer slides down out of view. The transition is declared ONLY
+// in this state, so leaving it snaps back with no upward animation (the drift remounts then).
+// The class is the wrapper's own (the script's watcher puts it there, not on <html>).
+.season-drift-fall.season-scrolled {
+    transform: translate3d(0, 110vh, 0);
+    transition: transform var(--season-fall-dur) ease-in;
+}
+
+// The drift itself fills its wrapper. Its top edge carries the humps (a row of soft
+// humps, two rows in different widths, offset, so it reads as snow and not as teeth);
+// below them the field is solid white. The humps' tiles sit at the top of the field,
+// 0.75rem tall, with their centre at the bottom of each tile, so they point upwards.
+// The faint dark rim is the same humps, 2 px higher, drawn UNDER the white ones: it keeps
+// the white edge visible on light paper. No filter: a filter on an animated layer is a
+// blur pass on every frame (see the `.season-flake` note above).
+.season-drift {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    // Explicit radii, not the nearest-side keyword: with the centre ON the bottom
+    // edge the nearest side is 0 px away, the ellipse has no height and nothing is painted
+    // (the first cut of this drift drew nothing at all).
+    background:
+        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 0 0 / 3.2rem 0.75rem repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 1.3rem 0 / 5.1rem 0.75rem repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, rgb(0 0 0 / 0.12) 92%, transparent) 0 -2px / 3.2rem 0.75rem repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, rgb(0 0 0 / 0.12) 92%, transparent) 1.3rem -2px / 5.1rem 0.75rem repeat-x,
+        linear-gradient(#ffffff, #ffffff) 0 0.75rem / 100% calc(100% - 0.75rem) no-repeat;
+    // Starts below the bar (its own height down), so at 0 s it is hidden behind the bar.
+    transform: translate3d(0, 100%, 0);
+    animation: season-drift-fill var(--season-drift-dur) linear both;
+}
+
 .season-particles.is-paused .season-drift {
     animation-play-state: paused;
 }
 
-@keyframes season-drift-settle {
+@keyframes season-drift-fill {
     from {
-        transform: scaleY(0);
+        transform: translate3d(0, 100%, 0);
     }
     to {
-        transform: scaleY(1);
+        transform: translate3d(0, 0, 0);
     }
 }
 

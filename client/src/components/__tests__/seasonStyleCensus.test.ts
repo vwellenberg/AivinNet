@@ -233,23 +233,44 @@ describe('Christmas: the shooting star streaks with a gold trail, and the snow d
         expect(shoot).toMatch(/1\.2%\s*\{[^}]*var\(--season-to\)/)
     })
 
-    it('settles the drift over the stored settle time, with motion tokens and no literal duration', () => {
+    it('fills the field over the stored fill time, with motion tokens and no literal duration', () => {
         const drift = blockAfter(seasonParticles, '.season-drift {')
-        expect(drift).toContain('animation: season-drift-settle var(--season-drift-dur)')
+        expect(drift).toContain('animation: season-drift-fill var(--season-drift-dur)')
         expect(drift).not.toMatch(/\d+(\.\d+)?m?s\b/)
-        const settle = blockAfter(seasonParticles, '@keyframes season-drift-settle')
-        expect(settle).toContain('scaleY(0)')
-        expect(settle).toContain('scaleY(1)')
+        const fill = blockAfter(seasonParticles, '@keyframes season-drift-fill')
+        expect(fill).toContain('translate3d(0, 100%, 0)')
+        expect(fill).toContain('translate3d(0, 0, 0)')
     })
 
     it('sits on the player bar\'s top edge from the bar\'s own tokens, out of the flow, on every layout', () => {
+        const fall = blockAfter(seasonParticles, '.season-drift-fall {')
+        expect(fall).toContain('position: absolute')
+        expect(fall).toContain('bottom: calc(var(--season-bar-h, #{$bottombarheight}) - 2px)')
+        expect(fall).toContain('@include allPhones')
+        expect(fall).toContain('var(--season-bar-h, #{$bottombarheight-phone}) - 2px')
+        expect(fall).toContain('@include shortViewport')
+        expect(fall).toContain('var(--season-bar-h, #{$bottombarheight-short}) - 2px')
+    })
+
+    it('has no filter on the falling wrapper or the moving drift (a per-frame blur pass)', () => {
+        expect(blockAfter(seasonParticles, '.season-drift-fall {')).not.toMatch(/filter:/)
+        expect(blockAfter(seasonParticles, '.season-drift {')).not.toMatch(/filter:/)
+    })
+
+    it('animates only transform on the drift, and is no longer a 0.75rem strip', () => {
+        const fill = blockAfter(seasonParticles, '@keyframes season-drift-fill')
+        expect(fill).not.toMatch(/(top|bottom|height|left|right|width):/)
         const drift = blockAfter(seasonParticles, '.season-drift {')
-        expect(drift).toContain('position: absolute')
-        expect(drift).toContain('bottom: calc(var(--season-bar-h, #{$bottombarheight}) - 2px)')
-        expect(drift).toContain('@include allPhones')
-        expect(drift).toContain('var(--season-bar-h, #{$bottombarheight-phone}) - 2px')
-        expect(drift).toContain('@include shortViewport')
-        expect(drift).toContain('var(--season-bar-h, #{$bottombarheight-short}) - 2px')
+        expect(drift).not.toMatch(/\bheight:\s*0\.75rem;/)
+        expect(drift).toMatch(/transform:\s*translate3d\(0,\s*100%,\s*0\)/)
+    })
+
+    it('falls off the screen only in the scrolled state, with the transition declared there and nowhere else', () => {
+        const scrolled = blockAfter(seasonParticles, '.season-drift-fall.season-scrolled {')
+        expect(scrolled).toContain('translate3d(0, 110vh, 0)')
+        expect(scrolled).toMatch(/transition:\s*transform var\(--season-fall-dur\)/)
+        const base = blockAfter(seasonParticles, '.season-drift-fall {')
+        expect(base).not.toMatch(/transition:/)
     })
 
     it('is paused with the layer when the tab is hidden', () => {
@@ -341,7 +362,7 @@ describe('Christmas: the snow drift is drawn, on the bar\'s real edge', () => {
     const drift = blockAfter(source, '.season-drift {')
 
     it('reads the drift (parser guard)', () => {
-        expect(drift).toContain('season-drift-settle')
+        expect(drift).toContain('season-drift-fill')
     })
 
     it('draws its humps with explicit radii, never closest-side at the edge', () => {
@@ -350,7 +371,7 @@ describe('Christmas: the snow drift is drawn, on the bar\'s real edge', () => {
     })
 
     it('stands on the measured bar height, the token only as fallback', () => {
-        expect(drift).toMatch(/bottom:\s*calc\(var\(--season-bar-h, #\{\$bottombarheight\}\)/)
+        expect(blockAfter(source, '.season-drift-fall {')).toMatch(/bottom:\s*calc\(var\(--season-bar-h, #\{\$bottombarheight\}\)/)
         expect(source).toMatch(/\["--season-bar-h"\] = `\$\{barHeight\.value\}px`/)
     })
 })
