@@ -2,9 +2,17 @@
     <!-- Keyed by POSITION, not by album/artist: this row is recycled by a
          virtual scroller, and a key that follows the item turns every recycle
          into a fresh set of tiles that replay their staggered arrival
-         mid-scroll (census: components/__tests__/scrollerRecycling.test.ts). -->
-    <div class="cardlistrow">
-        <component v-for="(item, i) in items" :key="i" :is="item.component" v-bind="item.props" />
+         mid-scroll (census: components/__tests__/scrollerRecycling.test.ts).
+         A tile handed a NEW item arrives again on purpose, see `rearrive`
+         below — that is the one build-up while scrolling these grids keep. -->
+    <div ref="row" class="cardlistrow">
+        <component
+            v-for="(item, i) in items"
+            :key="i"
+            :is="item.component"
+            v-bind="item.props"
+            data-arrive-on-scroll
+        />
     </div>
 </template>
 
@@ -13,7 +21,9 @@ import { Album, Artist, Playlist } from '@/interfaces'
 import AlbumCard from './AlbumCard.vue'
 import ArtistCard from './ArtistCard.vue'
 import PlaylistCard from '../PlaylistsList/PlaylistCard.vue'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { rearrive } from '@/utils/arrivalLatch'
+import { cardItemKey } from '@/utils/cardItemKey'
 
 const props = defineProps<{
     items: Album[] | Artist[] | Playlist[]
@@ -50,6 +60,25 @@ const items = computed(() => {
         return i
     })
 })
+
+// A recycled row is handed other albums when the scroller moves it (until
+// 2026-12-05 the tiles kept their nodes, took the new titles at once, and their
+// arrival was latched: nothing built up, only the covers swapped one by one). Each
+// tile whose item changed is released from the arrival latch and steps in
+// again, staggered by its column. Post-flush: the tile shows its new item
+// before the animation restarts, never the old one stepping in.
+const row = ref<HTMLElement | null>(null)
+watch(
+    () => props.items.map(cardItemKey),
+    (now, before) => {
+        const tiles = row.value?.children
+        if (!tiles) return
+        now.forEach((key, i) => {
+            if (before[i] !== undefined && before[i] !== key && tiles[i]) rearrive(tiles[i])
+        })
+    },
+    { flush: 'post' }
+)
 </script>
 
 <style lang="scss">

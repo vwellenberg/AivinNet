@@ -948,7 +948,10 @@ $mem-hatch-stir: 9px 6px;
   // an, und die bauten sich mitten in der Bewegung auf (Playlist: 13 Zeilen).
   // `:not([data-arrival-started])`: Was schon angefangen hat — der Aufbau, in
   // den jemand nach 100 ms hineinscrollt —, läuft zu Ende, statt zu springen.
-  .vue-recycle-scroller[data-scrolled] .vue-recycle-scroller__item-view &:not([data-arrival-started]) {
+  // `:not([data-arrive-on-scroll])`: die Kacheln des Alben-/Künstler-Rasters
+  // (CardRow) kommen auch beim Scrollen an, sobald sie ein neues Item zeigen
+  // (Nutzer, 2026-12-05; utils/arrivalLatch.ts, `rearrive`).
+  .vue-recycle-scroller[data-scrolled] .vue-recycle-scroller__item-view &:not([data-arrival-started]):not([data-arrive-on-scroll]) {
     animation: none;
   }
 }

@@ -10,8 +10,19 @@
         @click.capture="armCoverMorph(coverImg, $event)"
     >
         <CardTypeLabel type="album" />
-        <div class="with-img card-art no-scroll" :class="{ 'has-stamp': stamp }">
-            <img ref="coverImg" class="shadow-lg" :src="imguri + album.image" alt="" />
+        <div
+            class="with-img card-art lands-cover no-scroll"
+            :class="{ 'has-stamp': stamp }"
+            :data-cover-loading="coverLoading ? '' : undefined"
+        >
+            <img
+                ref="coverImg"
+                class="shadow-lg"
+                :src="imguri + album.image"
+                alt=""
+                @load="coverLanded"
+                @error="coverLanded"
+            />
             <!-- What a Home row says about the album, per user: "Recently added"
                  stamps one not played yet (#533; "to you", because the line
                  under the cover says whether it is new to the library), "On this
@@ -79,6 +90,7 @@ import { showAlbumContextMenu } from '@/helpers/contextMenuHandler'
 import { CARD_MENU_EXTRAS } from '@/utils/cardMenu'
 import { isTypeEcho } from '@/utils/cardTypes'
 import { armCoverMorph } from '@/utils/coverMorph'
+import { useCoverLanding } from '@/composables/useCoverLanding'
 
 const route = useRoute()
 const contextMenuFlag = ref(false)
@@ -91,6 +103,8 @@ const props = defineProps<{
     artist_page?: boolean
     hide_artists?: boolean
 }>()
+
+const { loading: coverLoading, landed: coverLanded } = useCoverLanding(coverImg, () => imguri + props.album.image)
 
 function getVersions(ver1: string[], ver2: string[] = []) {
     const diff = ver1.filter(x => !ver2.includes(x))
