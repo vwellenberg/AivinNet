@@ -519,6 +519,26 @@ export function songPhases(story: RewindStory): SongPhase[] {
     return phases
 }
 
+/** Tiles on the cover wall: 6 across, 11 down. */
+export const WALL_TILES = 66
+
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
+
+/**
+ * The wall's tiles: every cover once before any repeats, and from 7 covers on
+ * (the wall needs `MOSAIC_MIN`) no cover beside or above itself. The tiles walk
+ * the list in steps that share no factor with its length: a fixed step of 29
+ * met a year of 29 covers with the same picture on all 66 tiles, and one of 58
+ * with two.
+ */
+export function wallTiles(covers: string[], count = WALL_TILES): string[] {
+    const n = covers.length
+    if (!n) return []
+    let step = 29
+    while (gcd(step, n) !== 1) step++
+    return Array.from({ length: count }, (_, i) => covers[(i * step) % n])
+}
+
 export function songWords(story: RewindStory) {
     const s = story.songs[0]
     return {
