@@ -67,6 +67,17 @@ describe('a recycled card row', () => {
         }
     })
 
+    it('leaves a re-partitioned row be: a resize is no arrival', async () => {
+        // Five columns become four: every tile gets the next album along.
+        const w = row([album('a1'), album('a2'), album('a3'), album('a4'), album('a5')])
+        const tiles = [...tilesOf(w)]
+        tiles.forEach(arrived)
+
+        await w.setProps({ items: [album('a5'), album('a6'), album('a7'), album('a8')] })
+
+        for (const tile of [...tilesOf(w)]) expect(tile.hasAttribute(ARRIVED_ATTR)).toBe(true)
+    })
+
     it('leaves a tile be that keeps its album, as the last row filling up does', async () => {
         const w = row([album('a1'), album('a2')])
         ;[...tilesOf(w)].forEach(arrived)

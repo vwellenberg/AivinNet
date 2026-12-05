@@ -73,6 +73,12 @@ watch(
     (now, before) => {
         const tiles = row.value?.children
         if (!tiles) return
+        // A different LENGTH is a re-partition (the grid gained or lost a
+        // column: window, sidebar handle, rotation) or the last row filling up.
+        // Neither is something arriving: a resize would replay the wave over
+        // the whole grid at every breakpoint. (Cost: a recycle onto the short
+        // last row of the list just shows its tiles.)
+        if (now.length !== before.length) return
         now.forEach((key, i) => {
             if (before[i] !== undefined && before[i] !== key && tiles[i]) rearrive(tiles[i])
         })

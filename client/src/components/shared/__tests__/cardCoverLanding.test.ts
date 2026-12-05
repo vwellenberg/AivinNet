@@ -104,8 +104,11 @@ describe('the stylesheet half', () => {
     it('keeps a calm tile under every cover, not only while it loads', () => {
         // Bound to the loading flag, the pastel would flip to panel in the
         // frame the cover starts to fade in.
-        const waitingTile = cards.slice(cards.indexOf('.card-type-label.is-#{$name} ~ .card-art.lands-cover'))
-        expect(waitingTile).toMatch(/^[^@]*background-color: mem-pastel\(\$colour\)/)
-        expect(waitingTile.slice(0, 300)).not.toContain('data-cover-loading')
+        const at = cards.indexOf('@each $name, $colour in $mem-entities {\n    .card-type-label.is-#{$name} ~ .card-art.lands-cover {')
+        expect(at, 'the waiting tile moved').toBeGreaterThanOrEqual(0)
+        const block = cards.slice(at, at + cards.slice(at).search(/^}/m) + 1)
+        expect(block).toMatch(/&:not\(\.is-round\) \{\s*background-color: mem-pastel\(\$colour\);/)
+        expect(block).toMatch(/&\.is-round::before \{\s*background-color: mem-pastel\(\$colour\);/)
+        expect(block).not.toContain('data-cover-loading')
     })
 })

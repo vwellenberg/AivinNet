@@ -7,7 +7,7 @@
         }"
         class="album-card"
         :class="{ 'context-menu-open': contextMenuFlag }"
-        @click.capture="armCoverMorph(coverImg, $event)"
+        @click.capture="armCoverMorph(coverLoading ? null : coverImg, $event)"
     >
         <CardTypeLabel type="album" />
         <div
