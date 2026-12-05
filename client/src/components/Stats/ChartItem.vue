@@ -22,16 +22,16 @@
                 <span class="name">{{ itemName }}</span>
                 <span v-if="trend?.is_new" class="new-sticker">New</span>
             </div>
-            <div class="artist" v-if="isAlbumOrTrack">
+            <div v-if="isAlbumOrTrack" class="artist">
                 <ArtistName
                     :artists="asTrack.artists ? asTrack.artists : asTrack.albumartists"
                     :albumartists="asTrack.albumartists"
                 />
             </div>
-            <div class="artist" v-if="isArtist || isPlaylist">
+            <div v-if="isArtist || isPlaylist" class="artist">
                 {{ asArtist.extra['playcount'] }} track plays
             </div>
-            <div class="meter" v-if="meter_pct !== null">
+            <div v-if="meter_pct !== null" class="meter">
                 <i :style="{ width: meter_pct + '%' }"></i>
             </div>
         </div>
