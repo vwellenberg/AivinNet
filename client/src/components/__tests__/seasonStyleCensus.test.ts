@@ -331,7 +331,7 @@ describe('Christmas: the snow caps on plates and buttons', () => {
     it('falls with translate and opacity only, as the layer\'s fall', () => {
         const fall = blockAfter(seasons, '.season-cap.is-falling {')
         const props = [...fall.matchAll(/^\s*([a-z-]+):/gm)].map((m) => m[1]).sort()
-        expect(props).toEqual(['opacity', 'translate', 'transition'])
+        expect(props).toEqual(['opacity', 'transition', 'translate'])
         expect(fall).not.toMatch(/filter:/)
     })
 

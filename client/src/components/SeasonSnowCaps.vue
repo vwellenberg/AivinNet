@@ -1,12 +1,13 @@
 <template>
-    <!-- Two fixed layers, the spans are drawn into them from the measured rects (utils/seasonSnowCaps.ts). The lists
-         never re-render for it, so Vue owns the layers and nothing else. -->
     <div
         v-if="!lessMotion"
         class="season-caps"
         :style="{ '--season-cap-dur': `${DRIFT_SETTLE_S}s` }"
         aria-hidden="true"
     >
+        <!-- Two fixed layers, the spans are drawn into them from the measured rects (utils/seasonSnowCaps.ts). The
+             lists never re-render for it, so Vue owns the layers and nothing else. Inside the root: a comment before
+             it would make the component a fragment in the dev build. -->
         <div ref="contentLayer" class="season-cap-layer is-content" :class="{ 'is-paused': hidden }" />
         <div ref="chromeLayer" class="season-cap-layer is-chrome" :class="{ 'is-paused': hidden }" />
     </div>
