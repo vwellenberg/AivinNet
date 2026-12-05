@@ -6,7 +6,7 @@ from multiprocessing import Pool, cpu_count
 from aivinnet import settings
 from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
-from aivinnet.lib.taglib import extract_thumb, get_tags
+from aivinnet.lib.taglib import extract_thumb, get_tags, read_before_artist_rule
 from aivinnet.models.album import Album
 from aivinnet.models.artist import Artist
 from aivinnet.models.track import Track
@@ -61,7 +61,10 @@ class IndexTracks:
         # A changed file is re-read into a new row, and that row must not be
         # "added" today: the change was a tag edit or a cover, not new music.
         self.tag_untagged(untagged, added={t["filepath"]: t["added"] for t in modified_tracks})
-        self.extract_thumb_with_overwrite(modified_tracks)
+        # Only a file that changed: a cover picked online lives in the
+        # thumbnails alone, and the embedded one must not replace it on a
+        # file that was merely read again.
+        self.extract_thumb_with_overwrite([t for t in modified_tracks if t["changed"]])
 
     @staticmethod
     def extract_thumb_with_overwrite(tracks: list[dict[str, str]]):
@@ -114,18 +117,24 @@ class IndexTracks:
                 continue
 
             try:
-                if track.last_mod == round(os.path.getmtime(track.filepath)):
-                    unmodified_paths.add(track.filepath)
-                    continue
+                changed = track.last_mod != round(os.path.getmtime(track.filepath))
             except (FileNotFoundError, OSError) as e:
                 log.warning(e)  # REVIEW More informations = good
                 to_remove.add(track.filepath)
+                changed = True
+
+            # An unchanged file is read again only when its row may hold the
+            # file's ARTISTS tag instead of TPE1 (lib/taglib.py, ARTISTS_KEY).
+            if not changed and not read_before_artist_rule(track.extra):
+                unmodified_paths.add(track.filepath)
+                continue
 
             modified_tracks.append(
                 {
                     "filepath": track.filepath,
                     "albumhash": track.albumhash,
                     "added": track.added,
+                    "changed": changed,
                 }
             )
 
