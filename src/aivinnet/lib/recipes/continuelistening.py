@@ -58,7 +58,8 @@ def album_year(albumhash: str) -> int | None:
     The album's release year for its card: the year most of its tracks are
     tagged with, or None when none carries one. Read per track through
     `Track.release_year()`, which knows that an untagged file's `date` is its
-    mtime — `Album.date` would show the year a folder was copied.
+    mtime. Not `Album.date`: that is the EARLIEST tagged year, and one early
+    bonus track would date the whole album.
     """
     years = [y for t in AlbumStore.get_album_tracks(albumhash) if (y := t.release_year())]
     return Counter(years).most_common(1)[0][0] if years else None

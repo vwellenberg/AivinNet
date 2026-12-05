@@ -22,12 +22,18 @@ const props = defineProps<{
 }>();
 
 const statsText = computed(() => {
-  const is_single = props.album.is_single;
+  const { album } = props;
 
-  // hide track count if it's a single, also add an s to track if it's plural
-  return `• ${releaseYear(props.album.date)} ${
-    !is_single ? `• ${props.album.trackcount.toLocaleString()} Track${props.album.trackcount > 1 ? "s" : ""}` : ""
-  } • ${formatSeconds(props.album.duration, true)}`;
+  // No year when no track has a year tag (`date` 0), and no track count on a
+  // single: a part that is not there takes its "•" with it.
+  return [
+    releaseYear(album.date),
+    album.is_single ? "" : `${album.trackcount.toLocaleString()} Track${album.trackcount > 1 ? "s" : ""}`,
+    formatSeconds(album.duration, true),
+  ]
+    .filter(Boolean)
+    .map((part) => `• ${part}`)
+    .join(" ");
 });
 </script>
 

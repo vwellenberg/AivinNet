@@ -429,6 +429,47 @@ def test_a_year_has_a_story(rewind_api):
     assert sum(story["month_seconds"]) == 8000 + 1500 + 250
 
 
+@pytest.fixture()
+def covers_on_disk():
+    """Large thumbnails for some of the library's albums, gone again after the test."""
+    from aivinnet.settings import Paths
+
+    written = []
+
+    def write(*albumhashes: str) -> None:
+        for albumhash in albumhashes:
+            path = Paths().lg_thumb_path / f"{albumhash}.webp"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"cover")
+            written.append(path)
+
+    yield write
+    for path in written:
+        path.unlink(missing_ok=True)
+
+
+def walled(mosaic: list[str]) -> list[str]:
+    return [image.split(".webp")[0] for image in mosaic]
+
+
+def test_the_cover_wall_holds_real_covers_only(rewind_api, covers_on_disk):
+    """Primus has no art: on the wall it would be a note tile, so it stays off."""
+    a_years_worth()
+    covers_on_disk(RHCP, FNM)
+
+    assert walled(rewind(rewind_api, LAST)["story"]["mosaic"]) == [RHCP, FNM]
+
+
+def test_the_cover_wall_stops_when_it_is_full(rewind_api, covers_on_disk, monkeypatch):
+    import aivinnet.lib.recipes.rewind_story as story_cards
+
+    a_years_worth()
+    covers_on_disk(RHCP, FNM, PRIMUS)
+    monkeypatch.setattr(story_cards, "STORY_MOSAIC", 2)
+
+    assert walled(rewind(rewind_api, LAST)["story"]["mosaic"]) == [RHCP, FNM]
+
+
 def test_every_slide_names_a_track_it_can_play(rewind_api):
     a_years_worth()
 

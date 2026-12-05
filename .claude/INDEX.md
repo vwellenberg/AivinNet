@@ -41,7 +41,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
   geguardet, sie vergiften die Session und verstecken DB-Bugs. CI läuft in UTC. Was in welchen PR
   gehört. Windows-Pfade (POSIX speichern). `e2e/`.
 - **`.claude/rules/track-tags.md`** (Track-/Album-Modelle, Hashing, Tag-Lib): trackhash =
-  Titel + Album + Interpreten, nicht die Datei. Server bereinigt Namen beim Laden. Ein Hash, mehrere
+  Titel + Album + Interpreten, nicht die Datei. Server bereinigt Namen beim Laden. Interpret:
+  `TPE1` vor ARTISTS, nie die Frame-Reihenfolge (mutagen sortiert beim Speichern um). Ein Hash, mehrere
   Dateien. DB-Hashes teils SHA1-Ära, immer aus der API holen. `album_artist` geht in den
   albumhash ein. Was der Indexer überspringt.
 
@@ -60,6 +61,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
     zentriert seine Spur (`grid-template-columns: minmax(0, 1fr)`).
   - `:hover` latcht auf Touch. App-Höhe nie aus `vh`. Scroller reservieren die Player-Bar, auch für den Fokus (`scroll-padding`, aus demselben Token).
     Daueranimationen müssen aufhören können und laufen nur über `transform`/`opacity`.
+    Angekommen wird beim Seitenaufbau, nur Kachelraster (`CardRow`) kommen auch beim Scrollen an; ein
+    Cover zeigt bis zum Laden nichts statt des alten Bilds (`useCoverLanding`).
 - **`client/.claude/rules/stores-and-state.md`** (`src/stores/**`, Queue-/Playlist-Utils,
   `src/requests/**`): Nie die geladene Tracklist als ganze Liste senden. Optimistisch
   heißt Rollback. Kein Zufall im Getter. Shuffle merkt sich Indizes, jede Queue-Mutation zieht sie
@@ -72,7 +75,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
 - **`client/.claude/rules/rewind-story.md`** (`components/RewindStory/**`, `utils/rewindSlides.ts`,
   `useStoryPlayback.ts`, `views/Rewind/**`): Schwellen nur in `rewindSlides.ts` (Kennungen rücken
   auf). Bilder zeichnen nur. Pausen je Quelle. Ebene 80, 1em aus der Bühne, nie `vh`. „Gesehen“ am
-  Ende-Bild, der Bericht-Wächter ruht.
+  Ende-Bild, der Bericht-Wächter ruht. Etikett auf einem Bild ≠ Überschrift. Knopf und Inhalt
+  getrennt, sobald der Inhalt eine Liste trägt. Ebenen (Formen, Konfetti) nimmt die Rahmen-Regel aus.
 - **`client/.claude/rules/testing.md`** (`src/**/__tests__/**`): `?raw` liefert bei
   `.scss` leer, also `readFileSync`. Ein Zensus über Bezeichner ist wertlos, jede Regel einmal
   rot stellen. `flushPromises` statt `nextTick`. Realistische Fixtures. Neue Request-Funktion ⇒

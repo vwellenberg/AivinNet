@@ -341,6 +341,11 @@ sich ihr `last_mod` ändert — die 455 Titel, die der Doppel-Schnitt verstümme
 „H.A.M"), standen nach dem Fix weiter so da. Bestand gezielt nachziehen, und zwar per
 `/metadata/album/apply` (Dateipfad): der neue Titel ändert den trackhash, der Weg zieht
 Playlists/Favoriten mit. Ein erzwungener Voll-Rescan täte das **nicht**.
+Ohne Handarbeit geht es, wenn der Parser jede Zeile, die er liest, **markiert** und sich an der
+Zeile erkennen lässt, wo die alte Regel anders entschieden haben kann. Dann liest `filter_modded`
+genau diese Zeilen neu, und ein einmaliger Scan beim Start zieht über `_carry_references` die
+Referenzen mit. Vorbild ist die Interpret-Regel unten (`read_before_artist_rule`,
+`index_if_read_before_artist_rule`).
 
 ⚠️ `CD - Album - 01 Titel` ist **kein** Lesefehler: Bei Dream.Corp heißt der Künstler wirklich
 „CD" (Bandcamp-Tag). Vor einer Massenkorrektur die Rohtags der Datei ansehen (`ffprobe`), nicht
@@ -354,6 +359,49 @@ zerfallen — sonst steht jeder Sammelordner loser Singles auf der Liste.
 
 Beim Nachziehen per Skript auf den **Schaden** filtern (beide Tags leer), nicht auf die
 Namensform `NN - Titel` — sonst überschreibt man Nachbardateien, die schon richtig getaggt waren.
+
+## ⚠️ Interpret: das Artist-Tag vor ARTISTS, nie die Reihenfolge in der Datei
+
+tinytag 2 legt **zwei** Tags auf `artist`: das eigentliche Artist-Tag (ID3 `TPE1`, Vorbis `ARTIST`,
+MP4 `©ART`, WMA `Author`) und das Mehrwert-Tag ARTISTS (ID3 `TXXX:ARTISTS`, Vorbis/MP4 `ARTISTS`,
+WMA `WM/ARTISTS`). Es gewinnt, was in der Datei **zuerst** steht, das andere landet unsichtbar in
+`other`. Deezer-Downloads tragen beide mit verschiedenen Werten (Kingdom Come: `TPE1`
+„Warhorse Studio Orchestra“, ARTISTS „Jan Valta;Adam Sporka“; ToeJam & Earl: `TPE1` vier Namen,
+ARTISTS „Cody Wright“). Und **mutagen sortiert beim Speichern jedes ID3-Frame um** (`TIT2`,
+`TPE1`, … vorn, `TXXX` hinten). Jeder Schreibvorgang drehte also Interpret und trackhash: am
+2026-12-04 schrieb die Genre-Bereinigung nur `TCON`, und 62 Dateien bekamen einen anderen
+Interpreten. Belegt am Backup: dieselben Frames, nur in anderer Reihenfolge. Bei FLAC/Ogg hängt
+mutagen ein neu gesetztes `ARTIST` **hinten** an. Ein Interpret-Edit im Tag-Editor blieb dort
+unsichtbar, sobald die Datei auch ARTISTS trug.
+
+Seitdem gilt: **das Artist-Tag gewinnt, wo immer es steht. ARTISTS zählt nur, wenn die Datei
+keins hat**, und dann wie bisher mit seinem ersten Wert. Ein ID3v1-Interpret zählt als
+Artist-Tag: Er ist das `TPE1`-Feld im alten Format, und tinytag füllt `artist` aus ihm, wenn ID3v2
+es leer ließ. Bei einer MP3 mit ARTISTS, ohne `TPE1` und mit ID3v1-Block gewinnt deshalb v1, auf
+30 Zeichen gekürzt. tinytag kennt für das alles keinen Schalter.
+`taglib._keep_artists_tag_apart()` biegt beim Import die vier Mapping-Einträge auf
+`other.artists` um, also in jedem Prozess, auch in den Scan-Workern. Benennt ein tinytag-Release
+eine dieser Tabellen um, steht eine Warnung im Log, und
+`tests/test_artist_tag_precedence.py::test_tinytag_still_has_every_mapping_this_rewrites` wird
+rot. Für MP4 und WMA gibt es keine Fixture, dort ist das der einzige Wächter.
+
+Warum `TPE1` und nicht ARTISTS, obwohl Picard ARTISTS als saubere Mehrwert-Liste schreibt: `TPE1`
+zeigt jeder andere Player. Es ist auch das einzige Interpret-Tag, das diese App schreibt
+(`tag_writer`). Bei Picard-Dateien steht `TPE1` ohnehin vorn, weil Picard mit mutagen speichert,
+für sie ändert sich also nichts. Die Namen trennt `split_artists` auch aus `TPE1`.
+
+**Bestand:** Jede neu gelesene Zeile trägt `extra["artist_rule"]`. Die alte Regel legte alle
+Interpret-Werte in `extra["artist"]` ab. Eine Zeile **ohne** Markierung **mit** mehr als einem
+Wert kann also den ARTISTS-Wert halten. Genau diese liest der Scan neu, auch bei unveränderter
+mtime. Der Start scannt dafür einmal, wenn es solche Zeilen gibt und ihre Dateien da sind. Eine
+nur neu gelesene Datei bekommt **kein** neues Cover aus der Datei: ein online gewähltes Cover
+liegt nur in den Thumbnails. Live am 2026-12-05 (nur lesend geprüft): 168 Zeilen werden einmal
+neu gelesen, **0** von 12 947 ändern ihren Interpreten. Die 62 gedrehten Dateien stehen seit dem
+Schreibvorgang ohnehin auf `TPE1`. Test mit echtem Scan, Favorit und Play:
+`tests_api/test_artist_rule_rescan.py`.
+
+Die WAV-Falle weiter unten ist dieselbe Mechanik eine Ebene höher (zwei Tag-Blöcke statt zwei
+Tags). Sie ist **nicht** mit gelöst: dort entscheidet weiter die Reihenfolge der Chunks.
 
 ## ⚠️ `album_artist` geht in den albumhash ein
 
@@ -413,6 +461,17 @@ eines Artists bei „2020“ ein Jahrzehnt zu früh. Leser für Tag-Daten: Serve
 `Track.release_year()`: Ohne Jahres-Tag steht in `date` die mtime (`date == last_mod`), und das
 ist kein Erscheinungsjahr; `serialize_track` schickt es als `year`. Echte Zeitpunkte (hinzugefügt,
 gespielt) bleiben lokal (`formatDate`).
+
+**Alben und Artists lesen dieselbe Regel** — `Track.release_date()` gibt den Zeitstempel des Tags
+oder `0` ohne Jahres-Tag, und `create_albums`/`create_artists` nehmen daraus das früheste **echte**
+Datum (`utils/dates.earliest_release`, `0` verliert gegen jedes Datum, auch gegen ein negatives
+vor 1970). Ohne Jahr bei allen Tracks bleibt `date` 0: kein Jahr in der Karte, kein Dekaden-Chip,
+und `/getall` sortiert solche Alben nach Datum in **beiden** Richtungen ans Ende (nach Titel).
+Vorher nahmen sie `min(track.date)` mit den mtimes darin — nach einem Genre-Lauf über 11.974
+Dateien zeigten am 2026-12-04 317 von 455 ungetaggten Alben „2026“. Ebenso die Ordneransicht:
+„Release Date“ (`sortlib.sort_tracks`, Schlüssel `date`, auch „Ordner als Playlist speichern“)
+sortiert nach `release_date()`, Dateien ohne Jahr stehen in beiden Richtungen hinten. Bekannte
+Lücke: Ein Tag „1970“ ist Zeitstempel 0 und liest sich überall als „kein Jahr“.
 
 `parse_date` nimmt nur noch eine Jahreszahl vorn (mit Monat/Tag, wenn sie folgen) oder eine
 alleinstehende vierstellige Jahreszahl. `pendulum.parse(strict=False)` machte aus „1“ den 1. des

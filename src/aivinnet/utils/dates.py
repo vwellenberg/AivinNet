@@ -46,6 +46,20 @@ def tag_year(timestamp: int | float | None) -> int | None:
         return None
 
 
+def earliest_release(a: int, b: int) -> int:
+    """
+    The earlier of two release dates from tags, where `0` is no date at all.
+
+    An album or artist is as old as its earliest release. A track without a
+    year tag says nothing about that: a plain `min()` let its 0 win (no year
+    for a whole album), and before `Track.release_date` its mtime (the year
+    the files were last written). A date before 1970 is negative, and a date.
+    """
+    if a and b:
+        return min(a, b)
+    return a or b
+
+
 def timestamp_to_time_passed(timestamp: str | int | float):
     """
     Converts a timestamp to time passed. e.g. 2 minutes ago, 1 hour ago, yesterday, 2 days ago, 2 weeks ago, etc.

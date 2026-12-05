@@ -175,6 +175,58 @@ $card-cover-pad: 6px;
         width: 100%;
         height: 100%;
         object-fit: cover;
+        // The cover lands (see "THE COVER WAITS" below).
+        transition: opacity $motion-settle $motion-curve;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// THE COVER WAITS FOR ITS OWN PICTURE (useCoverLanding, user 2026-12-05).
+//
+// An <img> whose `src` changes keeps the old picture until the new one has
+// loaded, so a tile the scroller recycled showed the previous album's cover
+// under its new title and then snapped. While `data-cover-loading` is set the
+// picture is hidden AT ONCE (no fade-out of a stranger's cover) and fades in
+// when it lands. A paint fade, not a movement: the tile's arrival stays the
+// one gesture (`mem-arrival`).
+//
+// What shows meanwhile is a calm tile, as for the server's own placeholders
+// (cover-placeholders.scss): the entity's pastel in the square frame, and for
+// a portrait the framed disc it is about to fill. Permanent, not only while
+// loading: under an opaque cover nobody sees it, and a waiting tile that left
+// with the loading flag would flip to panel just as the cover starts to fade.
+// ---------------------------------------------------------------------------
+.card-art[data-cover-loading] > img {
+    opacity: 0;
+    transition: none;
+}
+
+.card-art.lands-cover.is-round {
+    &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border: $mem-picture-frame;
+        border-radius: 50%;
+        @include candy-shadow(3px, 3px);
+    }
+
+    // Above the disc: both are auto-stacked, and a positioned element paints
+    // after a static one.
+    > img {
+        position: relative;
+    }
+}
+
+@each $name, $colour in $mem-entities {
+    .card-type-label.is-#{$name} ~ .card-art.lands-cover {
+        &:not(.is-round) {
+            background-color: mem-pastel($colour);
+        }
+
+        &.is-round::before {
+            background-color: mem-pastel($colour);
+        }
     }
 }
 

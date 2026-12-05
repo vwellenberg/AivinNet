@@ -2,8 +2,25 @@ import { describe, expect, it } from 'vitest'
 
 import type { RewindPayload, RewindStory, StorySample } from '../rewind'
 import {
+    AGE_VERDICT,
     BUILT,
     CRATE_MAX,
+    FORMAT_ROLL,
+    ageBuckets,
+    ageChoices,
+    ageWords,
+    artistCard,
+    formatRoll,
+    formatWords,
+    packStep,
+    playlistSpines,
+    playlistWords,
+    roundTime,
+    songPhases,
+    songWords,
+    timeHead,
+    timePanes,
+    topSongs,
     FORMATS,
     TOWER_MAX,
     STORY_MIN_PLAYS,
@@ -113,8 +130,13 @@ describe('storySlides', () => {
     })
 
     it('draws only what is built, counting the rest', () => {
-        // Story PR 2: five slides drawn, all twelve counted for the minimum.
-        expect(ids(payload(), BUILT)).toEqual(['start', 'first:A1', 'minutes:A2', 'week:A3', 'worlds:A4', 'albums:A5', 'end'])
+        // A slide not built yet is left out like a slide without data; all twelve count for the minimum.
+        const some = new Set<SlideId>(['start', 'first', 'minutes', 'week', 'end'])
+        expect(ids(payload(), some)).toEqual(['start', 'first:A1', 'minutes:A2', 'week:A3', 'end'])
+    })
+
+    it('has every slide built', () => {
+        expect(ids(payload(), BUILT)).toEqual(ids(payload(), ALL))
     })
 
     it('has no flip when a side would be a single slide, and then one side', () => {
@@ -133,8 +155,8 @@ describe('storySlides', () => {
     })
 
     it('counts slides that are not drawn yet towards the minimum', () => {
-        // Built: only start/first/minutes/week/end — three content slides — but the year has more.
-        expect(storySlides(payload(), BUILT)).not.toBeNull()
+        // Built: only start/first/minutes/end — two content slides — but the year has more.
+        expect(storySlides(payload(), new Set<SlideId>(['start', 'first', 'minutes', 'end']))).not.toBeNull()
     })
 
     it('paints every slide in a palette role', () => {
@@ -180,6 +202,8 @@ describe('hasSlide', () => {
 
     it('needs a listener with a format', () => {
         expect(hasSlide('format', payload({ listener: { kind: 'other', share: 1 } }), s)).toBe(false)
+        // A kind is server data: an inherited key is no format.
+        expect(hasSlide('format', payload({ listener: { kind: 'constructor', share: 1 } }), s)).toBe(false)
         for (const kind of Object.keys(LISTENERS)) expect(FORMATS[kind], kind).toBeDefined()
     })
 })
@@ -354,5 +378,209 @@ describe('the crate', () => {
             ['rock', '1 min'],
             ['jazz', '1 min'],
         ])
+    })
+})
+
+describe('the pack of cards', () => {
+    const p = payload()
+    const st = p.story!
+
+    it('opens on the closed pack, then deals from the last place to number one', () => {
+        expect(packStep(p, st, 0)).toMatchObject({ head: 'You listened to 5 artists.', hint: 'Your top 5 are in the pack. Tap to open it.', at: null, button: null })
+        expect([1, 2, 3, 4, 5].map(i => packStep(p, st, i).at)).toEqual([4, 3, 2, 1, 0])
+        expect(packStep(p, st, 1)).toMatchObject({ hint: 'Tap the card to turn it.', button: 'Next card', top: false })
+        expect(packStep(p, st, 5)).toMatchObject({ head: 'Your top artist.', hint: 'Your number one. Tap the card to turn it.', button: 'On to the songs', top: true })
+    })
+
+    it('says plain "Next" at number one when no song slide follows', () => {
+        const q = payload({}, { songs: [] })
+        expect(packStep(q, q.story!, 5).button).toBe('Next')
+    })
+
+    it('holds as many cards as the year has artists', () => {
+        const q = payload({}, { artists: st.artists.slice(0, 3) })
+        expect(packStep(q, q.story!, 0).hint).toBe('Your top 3 are in the pack. Tap to open it.')
+        expect(packStep(q, q.story!, 1).at).toBe(2)
+    })
+
+    it('fills both faces of a card', () => {
+        const q = payload({}, { artists: [{ ...st.artists[0], new: true, share: 0.042, seconds: 26 * 3600, plays: 1234, days: 120 }] })
+        const card = artistCard(q, q.story!, 0)
+        expect(card).toMatchObject({ rank: '#1', badge: 'New in 2026', name: 'Artist 0', listened: '26 h', share: '4.2%', plays: '1,234', days: '120 of 200', track: 'T s1' })
+        expect(artistCard(p, st, 1).badge).toBe('Back again')
+    })
+
+    it('leaves the top track empty when its track is gone', () => {
+        const q = payload({}, { artists: [{ ...st.artists[0], sample: 'gone' }] })
+        expect(artistCard(q, q.story!, 0).track).toBe('')
+    })
+})
+
+describe('the song of the year', () => {
+    it('shows the wall only with enough covers, the top list only with five songs', () => {
+        expect(songPhases(story())).toEqual(['wall', 'song', 'top'])
+        expect(songPhases(story({ mosaic: Array(17).fill('c.webp') }))).toEqual(['song', 'top'])
+        expect(songPhases(story({ songs: story().songs.slice(0, 4) }))).toEqual(['wall', 'song'])
+        // The steps follow the phases.
+        expect(stepsOf('song', story({ mosaic: [] })).length).toBe(2)
+    })
+
+    it('counts "n× in a day" from three plays on one day', () => {
+        const s = story()
+        expect(songWords(s).bestDay).toBeNull()
+        const three = story({ songs: [{ ...s.songs[0], best_day: { date: '2026-05-04', plays: 3 } }] })
+        expect(songWords(three).bestDay).toEqual({ count: '3× in a day', day: 'Monday, May 4' })
+    })
+
+    it('words the song and the wall', () => {
+        const w = songWords(story({ counts: { tracks: 1234, albums: 5, artists: 5, worlds: 3, playlists: 1 } }))
+        expect(w.wall).toBe('1,234 different songs. One stayed longest.')
+        expect(w.title).toBe('T s0')
+        expect(w.sub).toBe('A · L')
+        expect(w.over).toBe('together, over 5 plays')
+        expect(topSongs(story()).map(x => x.rank)).toEqual([1, 2, 3, 4, 5])
+    })
+})
+
+describe('the mixtapes', () => {
+    const pl = (id: number, seconds: number) => ({ id, name: `P${id}`, image: null, covers: ['a', 'b', 'c', 'd', 'e'], seconds, plays: 3, sample: null })
+
+    it('says the share and how many were put on', () => {
+        const many = story({ playlists: [1, 2, 3, 4, 5, 6].map(i => pl(i, 100 - i)), counts: { tracks: 1, albums: 1, artists: 1, worlds: 1, playlists: 12 }, playlist_share: 0.31 })
+        expect(playlistWords(many)).toEqual({ title: '31% of your plays came from playlists you made.', line: 'You put on 12 of them. These 5 ran the longest:' })
+        const two = story({ playlists: [pl(1, 9), pl(2, 3)], counts: { tracks: 1, albums: 1, artists: 1, worlds: 1, playlists: 2 } })
+        expect(playlistWords(two).line).toBe('You put on 2 of them. Longest first:')
+        expect(playlistWords(story()).line).toBe('All of it from this one:')
+    })
+
+    it('measures each spine against the longest, five at most, four covers each', () => {
+        const spines = playlistSpines(story({ playlists: [1, 2, 3, 4, 5, 6].map(i => pl(i, i === 1 ? 7200 : 3600)) }))
+        expect(spines).toHaveLength(5)
+        expect(spines.map(x => x.length)).toEqual([1, 0.5, 0.5, 0.5, 0.5])
+        expect(spines[0]).toMatchObject({ time: '2 h', covers: ['a', 'b', 'c', 'd'] })
+    })
+})
+
+describe('the age guess', () => {
+    it('offers the right answer and two wrong ones, all different, at least 1, smallest first', () => {
+        for (let n = 1; n <= 120; n++) {
+            const c = ageChoices(n)
+            expect(c).toContain(n)
+            expect(new Set(c).size).toBe(3)
+            expect(Math.min(...c)).toBeGreaterThanOrEqual(1)
+            expect(c).toEqual([...c].sort((a, b) => a - b))
+        }
+    })
+
+    it('moves the right answer around, and gives the same answers twice', () => {
+        // Low, middle and high: the order alone does not give it away.
+        expect(ageChoices(6).indexOf(6)).toBe(2)
+        expect(ageChoices(7).indexOf(7)).toBe(1)
+        expect(ageChoices(8).indexOf(8)).toBe(0)
+        expect(ageChoices(7)).toEqual(ageChoices(7))
+    })
+
+    it('reads the median as an age, one year at the least', () => {
+        const w = ageWords(payload(), story())
+        expect(w.age).toBe(27)
+        expect(w.line).toBe('Half of your listening came out in 1999 or later.')
+        expect(w.choices.map(c => c.text)).toContain('27 years')
+        const q = payload({}, { release: { median: 2026, covered: 1, years: [] } })
+        const fresh = ageWords(q, q.story!)
+        expect(fresh.age).toBe(1)
+        expect(fresh.unit).toBe('year old.')
+        expect(AGE_VERDICT.none).toBe('Your music is')
+    })
+
+    it('buckets release years in fives, everything before 1975 in the first bar', () => {
+        const b = ageBuckets(story({ release: { median: 1999, covered: 1, years: [[1968, 3600], [1974, 3600], [1999, 7200], [2026, 60]] } }), 2026)
+        expect(b[0]).toEqual({ axis: '<75', tip: 'Before 1975: 2 h', seconds: 7200 })
+        expect(b[1].tip).toBe('1975 to 1979: 0 min')
+        expect(b.at(-1)).toMatchObject({ tip: '2025 to 2029: 1 min', seconds: 60 })
+        expect(b.reduce((a, x) => a + x.seconds, 0)).toBe(14460)
+        // Every other bar is labelled.
+        expect(b.slice(0, 4).map(x => x.axis)).toEqual(['<75', '', '’80', ''])
+    })
+
+    it('starts at the first year with music when nothing is older than 1975', () => {
+        const b = ageBuckets(story({ release: { median: 2010, covered: 1, years: [[2003, 100], [2012, 100]] } }), 2026)
+        expect(b[0].tip.startsWith('2000 to 2004')).toBe(true)
+        // Tags from before 1900 are mistakes, not music.
+        expect(ageBuckets(story({ release: { median: 2010, covered: 1, years: [[1, 100], [2012, 100]] } }), 2026)[0].tip.startsWith('2010')).toBe(true)
+    })
+})
+
+describe('the format', () => {
+    it('rolls through the other five twice and lands on the listener’s', () => {
+        const roll = formatRoll('Mixtape')
+        expect(roll).toHaveLength(11)
+        expect(roll.at(-1)).toBe('Mixtape')
+        expect(roll.slice(0, -1)).not.toContain('Mixtape')
+        expect(new Set(roll)).toEqual(new Set(FORMAT_ROLL))
+    })
+
+    it('has a format on the reel for every listener', () => {
+        for (const name of Object.values(FORMATS)) expect(FORMAT_ROLL).toContain(name)
+    })
+
+    it('says where the plays came from, and how many ran to the end', () => {
+        const w = formatWords(payload({ listener: { kind: 'playlist', share: 0.41 } }), story({ finished: 0.73 }))
+        expect(w).toEqual({
+            title: 'Six ways to listen. Yours is the…',
+            name: 'Mixtape',
+            line: 'You don’t wait for an algorithm. 41% of your plays came from your own playlists, and 73% of all your plays ran to the end.',
+        })
+        expect(formatWords(payload(), story({ finished: null }))?.line).toBe('Front to back, the way records were made. 60% of your plays started on an album.')
+        expect(formatWords(payload({ listener: null }), story())).toBeNull()
+    })
+})
+
+describe('the time machine', () => {
+    const prev = story().previous!
+    const at = (seconds: number, over: Partial<typeof prev> = {}) => payload({ seconds }, { previous: { ...prev, seconds: 1000, ...over } })
+
+    it('arrives in the year before, naming the first day only when it was the very first', () => {
+        expect(timeHead(at(2000), at(2000).story!, 0)).toBe('Back to 2025.')
+        const first = at(2000, { first_ever: true })
+        expect(timeHead(first, first.story!, 0)).toBe('Back to 2025. You arrived on Friday, January 3.')
+    })
+
+    it('says "times as much" from 1.2, "quieter" to 0.8, else neither', () => {
+        const head = (s: number) => timeHead(at(s), at(s).story!, 1)
+        expect(head(1200)).toBe('2026. 1.2 times as much music.')
+        expect(head(1199)).toBe('2026. About as much music as the year before.')
+        expect(head(801)).toBe('2026. About as much music as the year before.')
+        expect(head(800)).toBe('2026. A quieter year.')
+    })
+
+    it('sets the two years side by side, the year before first', () => {
+        const q = payload({ days: 1 }, { previous: { ...prev, seconds: 6000, days: 5, artist: { names: ['Old Band'], image: 'ob.webp' }, album: { title: 'Old', image: 'o.webp' } } })
+        const [before, now] = timePanes(q, q.story!)!
+        expect(before).toMatchObject({ year: 2025, minutes: '100', days: 'minutes on 5 days', artist: { name: 'Old Band', image: 'ob.webp' }, album: { title: 'Old', image: 'o.webp' } })
+        expect(now).toMatchObject({ year: 2026, minutes: '6,000', days: 'minutes on 1 day', artist: { name: 'Artist 0' }, album: { title: 'Album 0' } })
+        expect(timePanes(payload({}, { previous: null }), story({ previous: null }))).toBeNull()
+    })
+})
+
+describe('the side B numbers sheets', () => {
+    it('has a table behind every side B slide', () => {
+        const p = payload({}, { sources: [['playlist', 0.5], ['constructor', 0.1]] })
+        for (const id of ['cards', 'song', 'playlists', 'age', 'format', 'time'] as SlideId[]) {
+            const n = slideNumbers(id, p)
+            expect(n?.rows.length, id).toBeGreaterThan(0)
+        }
+        expect(slideNumbers('format', p)?.rows).toEqual([
+            ['Your playlists', '50%'],
+            ['constructor', '10%'],
+            ['Played to the end', '70%'],
+        ])
+        expect(slideNumbers('time', p)?.head).toEqual(['', '2025', '2026'])
+    })
+
+    it('rounds short times to minutes and long ones to hours', () => {
+        expect(roundTime(0)).toBe('0 min')
+        expect(roundTime(30)).toBe('1 min')
+        expect(roundTime(45 * 60)).toBe('45 min')
+        expect(roundTime(26 * 3600 + 1700)).toBe('26 h')
     })
 })

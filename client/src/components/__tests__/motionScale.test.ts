@@ -87,6 +87,9 @@ const EXCEPTIONS: Record<string, { values: string[]; why: string }> = {
     'src/components/RewindStory/parts/StoryConfetti.vue': { values: ['1.15s'], why: 'one-off celebration burst (a character piece, like Global/confetti.scss)' },
     // 365 cells on the scale's stagger would take 15 s to fill in.
     'src/components/RewindStory/slides/MinutesSlide.vue': { values: ['5ms'], why: 'per-day stagger of the year calendar' },
+    'src/components/RewindStory/slides/CardsSlide.vue': { values: ['2.6s'], why: 'the closed pack wiggles now and then until it is torn (a loop)' },
+    'src/components/RewindStory/slides/FormatSlide.vue': { values: ['2.2s', '2.3s'], why: 'the slot-machine reel rolls, and the name waits for it to stop' },
+    'src/components/RewindStory/slides/TimeSlide.vue': { values: ['1.5s'], why: 'warp lines run outward in a fast loop' },
 }
 
 const DECL = /(?<![-\w])(transition|animation)(-duration|-delay)?\s*:[^;{}]*;/g

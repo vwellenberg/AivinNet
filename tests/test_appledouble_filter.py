@@ -146,6 +146,7 @@ class _StubTrack:
         self.last_mod = last_mod
         self.added = last_mod
         self.albumhash = albumhash
+        self.extra = {}
 
 
 class TestFilterModdedPrunesHidden:
@@ -168,6 +169,8 @@ class TestFilterModdedPrunesHidden:
             raise AssertionError(f"getmtime called for filtered path: {path}")
 
         monkeypatch.setattr("os.path.getmtime", fake_getmtime)
+        # taglib may be a MagicMock here, and a mock answers "yes" to "read again?".
+        monkeypatch.setattr(tagger, "read_before_artist_rule", lambda extra: False)
         monkeypatch.setattr(tagger.TrackTable, "get_all", lambda: iter(tracks), raising=False)
         monkeypatch.setattr(
             tagger.TrackTable,

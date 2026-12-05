@@ -23,7 +23,7 @@ for mod_name in ["PIL", "tinytag"]:
 import pytest  # noqa: E402
 
 from aivinnet.lib.taglib import parse_date  # noqa: E402
-from aivinnet.utils.dates import tag_year  # noqa: E402
+from aivinnet.utils.dates import earliest_release, tag_year  # noqa: E402
 
 
 def _utc(*args):
@@ -80,3 +80,23 @@ def test_a_year_before_1970_is_read_too():
 @pytest.mark.parametrize("timestamp", [0, None, 10**30])
 def test_no_date_is_no_year(timestamp):
     assert tag_year(timestamp) is None
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "expected"),
+    [
+        (_utc(1999, 1, 1), _utc(2010, 1, 1), _utc(1999, 1, 1)),
+        (_utc(2010, 1, 1), _utc(1999, 1, 1), _utc(1999, 1, 1)),
+        # 0 is no date: it never wins, in either place (an album of tagged
+        # songs and one untagged bonus track keeps its year).
+        (0, _utc(2010, 1, 1), _utc(2010, 1, 1)),
+        (_utc(2010, 1, 1), 0, _utc(2010, 1, 1)),
+        (0, 0, 0),
+        # Before 1970 is negative: a date, and the earliest.
+        (_utc(1967, 1, 1), _utc(1999, 1, 1), _utc(1967, 1, 1)),
+        (0, _utc(1967, 1, 1), _utc(1967, 1, 1)),
+    ],
+)
+def test_the_earliest_release_skips_no_date(a, b, expected):
+    """The date of an album or artist: the earliest real release of its tracks (`tagger.create_albums`)."""
+    assert earliest_release(a, b) == expected

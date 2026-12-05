@@ -20,7 +20,7 @@ und wie sie aussehen.
 | `utils/rewindSlides.ts` | rein: welche Bilder, Kennungen (A1 …), Schritte und Dauern, Texte, **alle Schwellen** |
 | `composables/useStoryPlayback.ts` | rein: Bild, Schritt, Uhr, Pausen, Balken im Kopf — ohne DOM und Timer |
 | `components/RewindStory/RewindStory.vue` | der Rahmen: Dialog, Kopf, Zahlenblatt, Tippen/Wischen/Halten, Tasten, Fokus |
-| `components/RewindStory/slides/*.vue` | ein Bild je Datei; **zeichnet nur** und meldet `next`/`start`/`again`/`close` |
+| `components/RewindStory/slides/*.vue` | ein Bild je Datei; **zeichnet nur** und meldet `next`/`start`/`again`/`close`, oder `step` mit dem Schritt, den es selbst wählt (Jahres-Umschalter der Zeitmaschine) |
 | `components/RewindStory/parts/*.vue` | Bausteine: Formen, Kassette, Balken, Konfetti |
 | `views/Rewind/main.vue` | lädt wie immer, öffnet die Story bei `?story=1`, Schließen **ersetzt** die Adresse |
 
@@ -29,7 +29,11 @@ und wie sie aussehen.
   und das weiß nur die Liste.
 - **Neues Bild:** Bedingung in `hasSlide`, Schritte in `stepsOf`, Datei unter `slides/`, Eintrag in
   `SLIDES` (Rahmen) und in `BUILT`. Erst `BUILT` macht es sichtbar; die Mindestzahl von vier
-  Inhaltsbildern zählt schon alle zwölf, damit eine Story nicht davon abhängt, wie viele gebaut sind.
+  Inhaltsbildern zählt alle zwölf, damit eine Story nicht davon abhängt, wie viele gebaut sind.
+  `SLIDES` ist ein vollständiger `Record<SlideId, …>`: Eine neue Kennung ohne Datei fällt im
+  Typecheck auf, nicht erst als leeres Bild.
+- **Ein Ratespiel merkt sich die Antwort im Bild** (Alter: `verdict`), nicht im Rahmen. Wer an der
+  Frage vorbeitippt, bekommt die Zahl trotzdem, nur ohne Urteil (`AGE_VERDICT.none`).
 - **Gesehen** heißt: das Ende-Bild wurde erreicht (`seen` einmal je Öffnen). Der Wächter am Ende
   des Berichts ruht, solange die Story darüberliegt — sonst hakt der verdeckte Bericht auf einem
   hohen Bildschirm das Jahr ab.
@@ -64,6 +68,13 @@ und wie sie aussehen.
   hellsten aus.
 - **Formen** (`parts/StoryShapes.vue`) sind Deko: `aria-hidden`, und ohne Motiv im Look
   (`--shape-motif: none`) weg.
+- ⚠️ **Ebenen über dem ganzen Bild behalten ihre eigene Box.** Die Rahmen-Regel, die die Teile
+  eines Bildes über die Formen hebt, nimmt `.rs-shapes` und `.rs-confetti` aus und steht in
+  `:where()`. Bis PR 4 war sie ein nacktes `> *`: gleiche Spezifität wie der Baustein, später im
+  Bundle — der Formen-Container wurde `relative` und 0 px hoch, **jede Form saß am oberen Rand**
+  (y wirkungslos), das Konfetti war weggeschnitten. Das fiel drei PRs lang nicht auf, weil jsdom
+  keine Kaskade rechnet und die Bilder trotzdem „bunt“ aussahen. Wächter:
+  `__tests__/storyLayers.test.ts` (leitet die Ebenen aus `parts/` ab) und die Browser-Probe.
 - **Was dauernd läuft** (Schweben, Spulen), trägt `rs-loop` und steht bei Pause still.
 - **Ankommen** ist eine Animation (`rs-in`, Verzögerung `--d`), kein Übergang: Sie läuft, wenn
   das Bild entsteht, und nicht bei jedem Schritt.
@@ -74,3 +85,12 @@ und wie sie aussehen.
 - **Größe nach Anteil braucht eine Untergrenze** (Etagen im Welten-Turm: `min-height`, die
   großen geben Platz ab). Mit den eigenen Daten fällt das nie auf; erst ein Jahr, in dem ein Wert
   alles dominiert, macht die kleinen dünner als ihre Schrift. Im Browser mit solchen Zahlen prüfen.
+- **Was man antippt und was es trägt, sind zwei Elemente**, sobald es eine Liste oder ein
+  Diagramm trägt: Ein `<button>` darf nur Fließtext halten. Die Sammelkarten sind deshalb `div`s,
+  und nur die oberste bekommt einen klaren Knopf darübergelegt (`rs-card-turn`, `aria-pressed`).
+- **Ein Tab-Schalter sitzt immer in seinem Scroller** (`mem-seg-scroll` um `mem-seg-tabs`), auch
+  mit zwei Jahren, die nie überlaufen — der Zensus in `chartsNarrowViewport.test.ts` fragt nicht
+  nach der Breite.
+- **Lange Zeiten stehen als Zahl in der Deklaration**, mit Grund in `motionScale.test.ts`
+  (Kartenpack wackelt 2,6 s, Walze rollt 2,2 s, Warp 1,5 s). In einer Sass-Variable sieht der
+  Zensus sie nicht — das wäre ein Versteck, keine Ausnahme.

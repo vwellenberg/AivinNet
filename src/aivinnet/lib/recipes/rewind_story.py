@@ -7,6 +7,7 @@ import pathlib
 from collections.abc import Callable, Mapping, Sequence
 
 from aivinnet.config import UserConfig
+from aivinnet.lib.artwork import find_image
 from aivinnet.lib.home.discover import TrackFacts
 from aivinnet.lib.home.homerows import CUSTOM_PLAYLISTS
 from aivinnet.lib.home.recent_folders import root_prefixes
@@ -16,6 +17,7 @@ from aivinnet.lib.rewind_story import StoryTrack, build_previous, build_story
 from aivinnet.models.playlist import Playlist
 from aivinnet.models.track import Track
 from aivinnet.serializers.album import serialize_for_card as serialize_for_album_card
+from aivinnet.settings import Paths
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistStore
 from aivinnet.store.tracks import TrackStore
@@ -27,6 +29,28 @@ STORY_MOSAIC = 72
 def _track(trackhash: str) -> Track | None:
     entry = TrackStore.trackhashmap.get(trackhash)
     return entry.tracks[0] if entry and entry.tracks else None
+
+
+def _covers(trackhashes: Sequence[str]) -> list[str]:
+    """
+    The wall's pictures, most played first: one per album (its tracks from
+    two folders are two image URLs, one picture), and only real covers. An album without art comes back from the image server as the note
+    placeholder, and a wall of notes is no wall. `find_image` is the server's
+    own decision for the large thumbnail the wall asks for, so the wall cannot
+    promise a cover the server then answers with its placeholder.
+    """
+    folder = Paths().lg_thumb_path
+    asked: set[str] = set()
+    covers: list[str] = []
+    for track in map(_track, trackhashes):
+        if track is None or track.albumhash in asked:
+            continue
+        asked.add(track.albumhash)
+        if find_image(folder, f"{track.albumhash}.webp", track.pathhash) is not None:
+            covers.append(track.image)
+            if len(covers) == STORY_MOSAIC:
+                break
+    return covers
 
 
 def _about(trackhash: str) -> StoryTrack | None:
@@ -121,7 +145,7 @@ def story_payload(
         "albums": albums,
         "artists": artists,
         "songs": songs,
-        "mosaic": list(dict.fromkeys(t.image for t in map(_track, story["mosaic"]) if t))[:STORY_MOSAIC],
+        "mosaic": _covers(story["mosaic"]),
         "worlds": [{**row, "sample": samples.take(row["sample"])} for row in story["worlds"]],
         "playlists": [_playlist(row, playlists[row["id"]], samples) for row in story["playlists"]],
         "obsession": {**obsession, "trackhash": samples.take(obsession["trackhash"])} if obsession else None,

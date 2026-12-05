@@ -151,6 +151,23 @@ describe('the Rewind story frame', () => {
         expect(document.activeElement).toBe(root())
     })
 
+    it('a slide may pick its own step: the year switch of the time machine', async () => {
+        const p = payload()
+        p.story!.previous = { year: 2025, first_ever: false, seconds: 100, plays: 30, days: 5, tracks: 10, first_day: '2025-01-03', artist: null, album: null, sample: null }
+        const slides = storySlides(p, new Set(['start', 'first', 'minutes', 'time', 'end']))!
+        expect(slides.map(s => s.id)).toEqual(['start', 'first', 'minutes', 'time', 'end'])
+        wrapper = mount(RewindStory, { props: { payload: p, slides }, attachTo: document.body })
+        await flushPromises()
+        await toSlide(3)
+        expect(playback().step.value).toBe(0)
+        document.querySelectorAll<HTMLButtonElement>('.rs-time-seg button')[1].click()
+        await flushPromises()
+        expect(slideId()).toBe('time')
+        expect(playback().step.value).toBe(1)
+        // The choice is the listener's now: the clock does not move on from it.
+        expect(playback().isPaused('user')).toBe(true)
+    })
+
     it('back stops at the first slide: the start would leave nothing that moves on', async () => {
         await open()
         await toSlide(1)

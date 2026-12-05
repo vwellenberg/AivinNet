@@ -7,11 +7,22 @@
         }"
         class="album-card"
         :class="{ 'context-menu-open': contextMenuFlag }"
-        @click.capture="armCoverMorph(coverImg, $event)"
+        @click.capture="armCoverMorph(coverLoading ? null : coverImg, $event)"
     >
         <CardTypeLabel type="album" />
-        <div class="with-img card-art no-scroll" :class="{ 'has-stamp': stamp }">
-            <img ref="coverImg" class="shadow-lg" :src="imguri + album.image" alt="" />
+        <div
+            class="with-img card-art lands-cover no-scroll"
+            :class="{ 'has-stamp': stamp }"
+            :data-cover-loading="coverLoading ? '' : undefined"
+        >
+            <img
+                ref="coverImg"
+                class="shadow-lg"
+                :src="imguri + album.image"
+                alt=""
+                @load="coverLanded"
+                @error="coverLanded"
+            />
             <!-- What a Home row says about the album, per user: "Recently added"
                  stamps one not played yet (#533; "to you", because the line
                  under the cover says whether it is new to the library), "On this
@@ -36,8 +47,8 @@
                 {{ album.title }}
             </h4>
             <div class="artist ellip" @click.prevent.stop="() => {}">
-                <template v-if="show_date"> {{ releaseYear(album.date) }} </template>
-                <span v-if="show_date && artists.length > 0"> • </span>
+                <template v-if="year"> {{ year }} </template>
+                <span v-if="year && artists.length > 0"> • </span>
                 <RouterLink
                     v-if="artists.length > 0"
                     :to="{
@@ -79,6 +90,7 @@ import { showAlbumContextMenu } from '@/helpers/contextMenuHandler'
 import { CARD_MENU_EXTRAS } from '@/utils/cardMenu'
 import { isTypeEcho } from '@/utils/cardTypes'
 import { armCoverMorph } from '@/utils/coverMorph'
+import { useCoverLanding } from '@/composables/useCoverLanding'
 
 const route = useRoute()
 const contextMenuFlag = ref(false)
@@ -91,6 +103,8 @@ const props = defineProps<{
     artist_page?: boolean
     hide_artists?: boolean
 }>()
+
+const { loading: coverLoading, landed: coverLanded } = useCoverLanding(coverImg, () => imguri + props.album.image)
 
 function getVersions(ver1: string[], ver2: string[] = []) {
     const diff = ver1.filter(x => !ver2.includes(x))
@@ -108,6 +122,10 @@ const stamp = computed(() => {
     if (props.album.home?.missing) return { value: `${props.album.home.missing}`, caption: 'to go', tone: 'teal' as const }
     return null
 })
+
+// '' when no track of the album has a year tag (`date` 0): then no year, and
+// no "•" in front of the artist either.
+const year = computed(() => (props.show_date ? releaseYear(props.album.date) : ''))
 
 const artists = computed(() => {
     const albumartists = props.artist_page

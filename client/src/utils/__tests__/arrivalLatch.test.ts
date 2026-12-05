@@ -11,6 +11,8 @@ import {
     NOW_PLAYING_ARRIVED_ATTR,
     NOW_PLAYING_CLASS,
     SCROLLED_ATTR,
+    ARRIVES_ON_SCROLL_ATTR,
+    rearrive,
     SCROLLER,
     SCROLLER_VIEW,
     STARTED_ATTR,
@@ -475,9 +477,11 @@ describe('the two halves agree', () => {
         expect(at, `${head} not found in ${file}`).toBeGreaterThanOrEqual(0)
         const body = source.slice(at, at + source.slice(at).search(/^}/m) + 1)
 
+        // `mem-arrival` alone lets the card grids' tiles through (see below).
+        const optOut = head === '@mixin mem-arrival' ? `:not\\(\\[${ARRIVES_ON_SCROLL_ATTR}\\]\\)` : ''
         expect(body).toMatch(
             new RegExp(
-                `\\${SCROLLER}\\[${SCROLLED_ATTR}\\] \\${SCROLLER_VIEW} &:not\\(\\[${STARTED_ATTR}\\]\\)\\s*\\{\\s*animation: none;`
+                `\\${SCROLLER}\\[${SCROLLED_ATTR}\\] \\${SCROLLER_VIEW} &:not\\(\\[${STARTED_ATTR}\\]\\)${optOut}\\s*\\{\\s*animation: none;`
             )
         )
     })

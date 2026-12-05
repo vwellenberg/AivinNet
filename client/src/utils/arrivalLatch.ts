@@ -201,6 +201,33 @@ function onScroll(e: Event) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// ⚠️ The ONE exception: the album and artist grids arrive while scrolling.
+//
+// The rule above came from song lists (user, 2026-10-20). On /albums and
+// /artists it left the opposite impression (user, 2026-12-05: "they pop up one
+// by one when scrolling down"): a recycled card row took its new titles at
+// once and kept the PREVIOUS album's covers until the new ones had loaded —
+// measured at 1440x900 with images 600 ms away, 15 tiles at a time showed a
+// stranger's cover, then snapped to their own, tile by tile.
+//
+// So a card row's tiles carry `data-arrive-on-scroll`, the scrolled-scroller
+// rule in `mem-arrival` leaves them out, and a tile that is handed a different
+// item is released from the latch: with `data-arrived` gone, its `mem-step-in`
+// runs again, staggered by its column like at the page's build. A tile that
+// keeps its item (the last row of a page, filling up when the next page comes)
+// stays where it is. The move latch above still covers the re-sort ~300 ms
+// later.
+// ---------------------------------------------------------------------------
+
+export const ARRIVES_ON_SCROLL_ATTR = 'data-arrive-on-scroll'
+
+/** Lets `el` arrive once more: it has been handed a new item. */
+export function rearrive(el: Element) {
+    el.removeAttribute(ARRIVED_ATTR)
+    el.removeAttribute(STARTED_ATTR)
+}
+
 export function installArrivalLatch(root: Document = document): () => void {
     // Which of a row's two ornament animations have started since it became
     // current. Per animation, not per row: `::before` and `::after` start in

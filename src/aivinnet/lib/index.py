@@ -1,5 +1,6 @@
 import gc
 import logging
+import os
 from time import time
 
 from aivinnet.config import UserConfig
@@ -18,6 +19,7 @@ from aivinnet.lib.recipes.recents import RecentlyAdded
 from aivinnet.lib.reference_migration import migrate_track_references_many
 from aivinnet.lib.rescan_remap import hashes_by_path, remap_by_path
 from aivinnet.lib.tagger import IndexTracks
+from aivinnet.lib.taglib import read_before_artist_rule
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistStore
 from aivinnet.store.folder import FolderStore
@@ -105,5 +107,30 @@ def index_if_never_scanned() -> bool:
         return False
 
     log.info("Music folders set but the library is empty: scanning once.")
+    index_everything()
+    return True
+
+
+def index_if_read_before_artist_rule() -> bool:
+    """
+    Scan once at startup when rows may hold a file's ARTISTS tag instead of TPE1.
+
+    Read in file order, such a row flipped to TPE1 on the next write of its
+    file, whenever that came (62 files with the genre cleanup of 2026-12-04).
+    The scan reads them now, once: `filter_modded` takes them as changed, the
+    references follow a changed hash (`_carry_references`), and every row it
+    writes carries the mark of the new rule, so the next start finds none. A
+    file that is not there (an offline share) is not counted: the scan would
+    keep its row as it is, and every start would scan again.
+    """
+    stale = sum(
+        1
+        for track in TrackStore.get_flat_list()
+        if read_before_artist_rule(track.extra) and os.path.exists(track.filepath)
+    )
+    if not stale:
+        return False
+
+    log.info("%d tracks were read before TPE1 came before ARTISTS: scanning once to read them again.", stale)
     index_everything()
     return True
