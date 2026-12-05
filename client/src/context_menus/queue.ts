@@ -26,6 +26,8 @@ function getQueueName(from: From) {
       return `Favorites`;
     case FromOptions.smartPlaylist:
       return from.name;
+    case FromOptions.genre:
+      return from.name;
     default:
       return "";
   }

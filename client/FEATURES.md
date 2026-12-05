@@ -110,6 +110,10 @@ with upstream.
 - 🆕 **Keyboard shortcuts overview** — press `?` on any page for the list of keys; the same list is under Settings → General → Keyboard shortcuts.
 - 🔀 **Browse Library** on Home no longer duplicates destinations already in the
   sidebar.
+- 🆕 **Genre pages** — every genre in the library gets a page (top artists, albums,
+  related genres and all its songs, playable and shuffleable), reached from an
+  overview under Browse Library, from the genre chips on album and artist pages
+  and in Now Playing, and from the top search, which lists matching genres.
 
 ## Removed
 

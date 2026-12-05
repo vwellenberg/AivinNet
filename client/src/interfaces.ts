@@ -3,6 +3,32 @@ import { FromOptions, NotifType } from './enums'
 export interface Genre {
     name: string
     genrehash: string
+    /** `'decade'` marks the decade chip an artist page carries: a label, not a genre. */
+    kind?: 'decade'
+}
+
+/** One genre of the library, as the overview and the genre page's header count it. */
+export interface GenreSummary {
+    genrehash: string
+    name: string
+    trackcount: number
+    albumcount: number
+    artistcount: number
+}
+
+/** A genre next to the one on screen (the chips on the genre page, the hits in search). */
+export interface GenreRelated {
+    genrehash: string
+    name: string
+    trackcount: number
+}
+
+/** GET /genres/<genrehash>: the header counts, the artists and albums of the genre, and its neighbours. */
+export interface GenreDetail {
+    genre: GenreSummary
+    artists: Artist[]
+    albums: Album[]
+    related: GenreRelated[]
 }
 
 export interface AlbumDisc {
@@ -258,6 +284,14 @@ export interface fromSmartPlaylist {
     type: FromOptions.smartPlaylist
     name: string
     id: number
+}
+
+// A genre played as one unit (all its tracks, server order). `genrehash` is the
+// play source's identity (tracker.ts: `ge:<genrehash>`).
+export interface fromGenre {
+    type: FromOptions.genre
+    name: string
+    genrehash: string
 }
 
 // Smart playlists (#642): a set of rules the server evaluates on every read.

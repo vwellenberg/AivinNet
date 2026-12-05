@@ -86,7 +86,7 @@ describe("desktop page start", () => {
     expect(blocks[0]).toMatch(/&\.is-empty \{\s*padding-bottom: 0;/);
     // "Empty" is what the head PAINTS: the description slot never is; the
     // lead (the Playlists search field) is.
-    expect(head).toContain(":class=\"{ 'is-empty': !painted }\"");
+    expect(head).toMatch(/:class="\{ 'is-empty': !painted[ ,}]/);
     expect(head).toMatch(/painted = computed\(\(\) => Boolean\(slots\.name \|\| slots\.lead \|\| slots\.right \|\| slots\.after\)\)/);
   });
 

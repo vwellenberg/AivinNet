@@ -160,6 +160,8 @@ const mobileTitle = computed(() => {
         [Routes.smartPlaylist]: 'Playlist',
         [Routes.Lyrics]: 'Lyrics',
         [Routes.Rewind]: 'Rewind',
+        [Routes.genres]: 'Genres',
+        [Routes.genre]: 'Genre',
     }
     return map[route.name as string] || ''
 })

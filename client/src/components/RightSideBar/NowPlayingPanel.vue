@@ -39,11 +39,18 @@
                     <div class="np-artist-counts">{{ artistCounts }}</div>
                 </div>
             </RouterLink>
-            <!-- Labels, not links: there is no genre route in this app. -->
+            <!-- A genre opens its page; the decade is a label and stays one. -->
             <div v-if="summary.genres?.length" class="np-chips">
-                <span v-for="genre in summary.genres.slice(0, 3)" :key="genre.genrehash" class="np-chip">
-                    {{ genre.name }}
-                </span>
+                <template v-for="genre in summary.genres.slice(0, 3)" :key="genre.genrehash">
+                    <span v-if="genre.kind === 'decade'" class="np-chip">{{ genre.name }}</span>
+                    <RouterLink
+                        v-else
+                        class="np-chip-link"
+                        :to="{ name: Routes.genre, params: { hash: genre.genrehash } }"
+                    >
+                        {{ genre.name }}
+                    </RouterLink>
+                </template>
             </div>
             <div v-if="playedLine" class="np-plate">
                 <span class="np-k">Played</span>
@@ -359,14 +366,18 @@ function handleFav() {
         }
     }
 
+    // Centred, not stretched: the genre pills are 44px touch targets, and a
+    // stretched row pulled the decade label up to their height (a lopsided
+    // circle with its text at the top).
     .np-chips {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: $smaller;
     }
 
     // Small elements that are essentially their own label: full plate anatomy,
-    // but no hatch — a texture would leave a 4px rim of noise.
+    // but no hatch — a texture would leave a 4px rim of noise. (The decade.)
     .np-chip {
         @include candy-box($mem-panel, $candy-radius-pill);
         @include candy-shadow(3px, 3px);
@@ -374,6 +385,15 @@ function handleFav() {
         font-size: 0.7rem;
         font-weight: 700;
         color: $mem-content-text;
+        text-decoration: none;
+    }
+
+    // A genre is a control (it opens the genre's page), so it takes the pill
+    // role: the press, the hatch ring, the hover, and the 44px touch target.
+    .np-chip-link {
+        @include btn-pill($h: 2.75rem, $radius: $candy-radius-pill, $fill: $mem-lavender);
+        font-size: 0.8rem;
+        font-weight: 700;
         text-decoration: none;
     }
 

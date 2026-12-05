@@ -8,6 +8,7 @@ from rapidfuzz import fuzz, process, utils
 from unidecode import unidecode
 
 from aivinnet import models
+from aivinnet.lib import genres as genrelib
 from aivinnet.models.album import Album
 from aivinnet.models.artist import Artist
 from aivinnet.models.folder import Folder
@@ -47,9 +48,11 @@ def _choice(text: str) -> str:
     return choice
 
 
-# The score bands `_rank` gives: the whole title, and the query as a word of it.
+# The score bands `_rank` gives: the whole title, the query as a word of it,
+# and the query anywhere inside it. Below that, a title only resembles it.
 EXACT_MATCH = 100.0
 WORD_MATCH = 90.0
+CONTAINS_MATCH = 80.0
 
 
 def _rank(query: str, choices: list[str], cutoff: float, limit: int | None) -> list[tuple[int, float]]:
@@ -93,7 +96,7 @@ def _rank(query: str, choices: list[str], cutoff: float, limit: int | None) -> l
         elif (single in padded) if single else (needles and all(n in padded for n in needles)):
             score = WORD_MATCH + 8 * wratio / 100 + (1 if choice.startswith(query) else 0)
         elif query in choice:
-            score = 80 + 9 * wratio / 100
+            score = CONTAINS_MATCH + 9 * wratio / 100
         else:
             score = wratio * 0.79
         ranked.append((index, score))
@@ -131,7 +134,7 @@ def _rank_short(query: str, choices: list[str], limit: int | None) -> list[tuple
         elif needle in " " + choice:
             score = WORD_MATCH + 8 * share + (1 if choice.startswith(query) else 0)
         else:
-            score = 80 + 9 * share
+            score = CONTAINS_MATCH + 9 * share
         ranked.append((index, score))
 
     if limit is None:
@@ -149,6 +152,7 @@ class Cutoff:
     artists: int = 50
     playlists: int = 50
     folders: int = 50
+    genres: int = 50
 
 
 class Limit:
@@ -161,6 +165,8 @@ class Limit:
     artists: int = 150
     playlists: int = 150
     folders: int = 150
+    # The top search shows at most four genres.
+    genres: int = 4
 
 
 class SearchTracks:
@@ -256,6 +262,35 @@ class SearchPlaylists:
             playlists.append(playlist)
 
         return playlists
+
+
+class SearchGenres:
+    """
+    Genres whose name contains the query, ranked like every other hit (exact >
+    word start > contains). Their track counts come from the genre index, so a
+    genre hit carries no extra lookup.
+
+    Unlike the other searches, a name that only resembles the query is no hit:
+    the genre chips stand above the top result, and a library has a few dozen
+    genres, so with resemblance alone nearly every query showed one — a search
+    for the song "Rocket" put the Rock genre first. A typo still finds the
+    tracks, artists and albums below.
+    """
+
+    def __init__(self, query: str) -> None:
+        self.query = query
+        self.genres = genrelib.searchable_genres()
+
+    def __call__(self, limit: int = Limit.genres) -> list[dict[str, str | int]]:
+        choices = [_choice(name) for _, name, _ in self.genres]
+        results = _rank(utils.default_process(self.query), choices, Cutoff.genres, limit)
+
+        return [
+            {"genrehash": genrehash, "name": name, "trackcount": trackcount}
+            for genrehash, name, trackcount in (
+                self.genres[index] for index, score in results if score >= CONTAINS_MATCH
+            )
+        ]
 
 
 class SearchFolders:

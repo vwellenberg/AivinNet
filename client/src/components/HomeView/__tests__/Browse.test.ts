@@ -10,10 +10,13 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 // not shown. How many covers fit is decided by the card's measured width
 // (utils/crateFan.ts); jsdom measures 0, so every picture renders.
 
-const { getAllItems } = vi.hoisted(() => ({ getAllItems: vi.fn() }))
+const { getAllItems, getGenres } = vi.hoisted(() => ({ getAllItems: vi.fn(), getGenres: vi.fn() }))
 
 vi.mock('@/requests/getall', () => ({ getAllItems }))
-vi.mock('@/router', () => ({ Routes: { AlbumList: 'AlbumList', ArtistList: 'ArtistList' } }))
+vi.mock('@/requests/genres', () => ({ getGenres }))
+vi.mock('@/router', () => ({
+    Routes: { AlbumList: 'AlbumList', ArtistList: 'ArtistList', genres: 'GenreListView' },
+}))
 vi.mock('@/config', () => ({
     paths: { images: { thumb: { medium: '/img/thumbnail/medium/' }, artist: { medium: '/img/artist/medium/' } } },
 }))
@@ -55,11 +58,29 @@ describe('Browse Library', () => {
         __resetBrowseCrates()
         getAllItems.mockReset()
         getAllItems.mockImplementation((type: string) => Promise.resolve(type === 'albums' ? ALBUMS : ARTISTS))
+        getGenres.mockReset()
+        getGenres.mockResolvedValue([])
     })
 
-    it('links to the album and the artist list, and nothing else', () => {
+    it('links to the album, artist and genre lists, and nothing else', () => {
         const links = mountBrowse().findAll('a').map(a => a.attributes('data-to'))
-        expect(links).toEqual(['AlbumList', 'ArtistList'])
+        expect(links).toEqual(['AlbumList', 'ArtistList', 'GenreListView'])
+    })
+
+    // The genres crate has no pictures: its count is the whole of it.
+    it('counts the genres in the library, without covers or a board', async () => {
+        getGenres.mockResolvedValue([
+            { genrehash: 'g1', name: 'rock', trackcount: 9, albumcount: 2, artistcount: 2 },
+            { genrehash: 'g2', name: 'jazz', trackcount: 4, albumcount: 1, artistcount: 1 },
+            { genrehash: 'g3', name: 'ambient', trackcount: 1, albumcount: 1, artistcount: 1 },
+        ])
+        const browse = mountBrowse()
+        await flushPromises()
+        const card = browse.findAll('.browseitem').find(c => c.text().includes('Genres'))
+        expect(card, 'the Genres crate').toBeDefined()
+        expect(card!.text()).toContain('3 genres')
+        expect(card!.findAll('.covers').length).toBe(0)
+        expect(card!.findAll('.board').length).toBe(0)
     })
 
     it('asks for the fifty newest albums, the most-played albums and the most-played artists', async () => {

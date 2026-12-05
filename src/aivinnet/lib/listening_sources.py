@@ -19,6 +19,7 @@ SOURCES = (
     ("fo:", "folder"),
     ("pf:", "playlist"),
     ("rw:", "home"),
+    ("ge:", "genre"),
 )
 SOURCE_SEARCH = "q:"
 SOURCE_FAVORITE = "favorite"
@@ -32,6 +33,7 @@ KIND_WORDS = {
     "home": "Home",
     "artist": "artists",
     "folder": "folders",
+    "genre": "genres",
     "search": "search",
     "favorites": "favorites",
 }

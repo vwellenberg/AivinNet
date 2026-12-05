@@ -4,9 +4,20 @@
       <div class="genre-chip is-label">
         {{ genres.length ? "Genres" : "No genres" }}
       </div>
-      <div v-for="genre in genres" :key="genre.genrehash" class="genre-chip">
-        {{ genre.name }}
-      </div>
+      <template v-for="genre in genres" :key="genre.genrehash">
+        <!-- The decade chip an artist page carries is a label: no genre page
+             stands behind it. Every other chip is a way to that genre. -->
+        <div v-if="genre.kind === 'decade'" class="genre-chip">
+          {{ genre.name }}
+        </div>
+        <RouterLink
+          v-else
+          class="genre-chip-link"
+          :to="{ name: Routes.genre, params: { hash: genre.genrehash } }"
+        >
+          {{ genre.name }}
+        </RouterLink>
+      </template>
     </div>
   </div>
 </template>
@@ -14,6 +25,7 @@
 <script setup lang="ts">
 import useAlbumStore from "@/stores/pages/album";
 import useArtistStore from "@/stores/pages/artist";
+import { Routes } from "@/router";
 import { computed } from "vue";
 
 const album = useAlbumStore();
@@ -69,16 +81,23 @@ const genres = computed(() => {
     -webkit-overflow-scrolling: touch;
   }
 
-  // A genre is a LABEL, not a control: nothing here is clickable, so these are
-  // stickers (plate, ink frame, hard offset shadow, no hatch) and not the
-  // action role the sort chips next door take. They used to hand-roll a plate
-  // with a 1px border and no shadow at all — the only hairline in a row of 3px
-  // frames, sitting flat between the raised cards above and the raised stat
-  // tiles below.
-  //
-  // ⚠️ The fill is a STATIC accent, so the text on it is static ink in both
-  // themes — `mem-sticker` sets the theme-aware pair for a panel surface, and
-  // both halves have to move together (see the token note in _candy.scss).
+  // A genre chip is a CONTROL: it opens the genre's page. It takes the pill
+  // role (styling.md: chips are `btn-pill`), so it carries the press, the hatch
+  // ring around the label, the hover, and the 44px touch target — the same
+  // anatomy as the sort chips next door. Its fill is a static accent, so the
+  // label is static ink in both themes.
+  .genre-chip-link {
+    @include btn-pill($h: 2.75rem, $radius: $candy-radius-pill, $fill: $mem-lavender);
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  // The decade chip is a LABEL, not a control: a sticker (plate, ink frame,
+  // hard offset shadow, no hatch). Its fill is a STATIC accent, so the text on
+  // it is static ink in both themes — `mem-sticker` sets the theme-aware pair
+  // for a panel surface, and both halves have to move together (see the token
+  // note in _candy.scss).
   .genre-chip {
     @include mem-sticker($candy-radius-pill, 0.3rem 0.85rem, $fill: $mem-lavender);
     font-weight: 700;

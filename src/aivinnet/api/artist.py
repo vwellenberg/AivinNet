@@ -59,7 +59,8 @@ def genres_with_decade(artist) -> list[dict[str, str]]:
         return [*artist.genres]
 
     decade = str(math.floor(year / 10) * 10)[2:] + "s"
-    return [{"name": decade, "genrehash": decade}, *artist.genres]
+    # `kind` tells the decade chip from a real genre: a genre has no kind.
+    return [{"name": decade, "genrehash": decade, "kind": "decade"}, *artist.genres]
 
 
 @api.get("/<string:artisthash>")

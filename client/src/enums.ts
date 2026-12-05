@@ -9,6 +9,7 @@ export enum playSources {
   recentlyAdded,
   recentlyPlayed,
   smartPlaylist,
+  genre,
 }
 
 export enum NotifType {
@@ -29,6 +30,7 @@ export enum FromOptions {
   albumCard = "albumCard",
   favorite = "favorite",
   smartPlaylist = "smartPlaylist",
+  genre = "genre",
 }
 
 export enum ContextSrc {

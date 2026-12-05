@@ -33,6 +33,20 @@
         :icon="SearchSvg"
         :flag="noResults"
       />
+      <!-- Genres that match the query, above the top result: each opens its page. -->
+      <div v-if="search.top_results.genres?.length" class="search-genres">
+        <h3 class="section-title">Genres</h3>
+        <div class="genre-hits">
+          <RouterLink
+            v-for="genre in search.top_results.genres"
+            :key="genre.genrehash"
+            class="genre-hit"
+            :to="{ name: Routes.genre, params: { hash: genre.genrehash } }"
+          >
+            {{ genre.name }}
+          </RouterLink>
+        </div>
+      </div>
       <div v-if="search.top_results.top_result && search.top_results.top_result.type" class="header">
         <div class="top">
           <h3 class="section-title">Top Result</h3>
@@ -90,6 +104,7 @@ import { computed } from "vue";
 
 import useBrowseStore from "@/stores/searchBrowse";
 import useSearchStore from "@/stores/search";
+import { Routes } from "@/router";
 
 import SearchSvg from "@/assets/icons/search.svg";
 import TopItem from "@/components/RightSideBar/Search/Top/TopItem.vue";
@@ -108,7 +123,8 @@ const hasQuery = computed(() => (search.query || "").trim().length > 0);
 const noResults = computed(
   () =>
     (!search.top_results.top_result || !search.top_results.top_result.type) &&
-    !search.top_results.playlists.length
+    !search.top_results.playlists.length &&
+    !search.top_results.genres?.length
 );
 </script>
 
@@ -164,7 +180,29 @@ const noResults = computed(
     }
   }
 
-  // The two section captions of this page. They were the last ones in the app
+  // The genre hits are chips in the pill role (like the genre page's), in the
+  // same lavender as a genre on an artist or album page.
+  .search-genres {
+    display: flex;
+    flex-direction: column;
+    gap: $small;
+    margin-bottom: 1.5rem;
+  }
+
+  .genre-hits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $small;
+  }
+
+  .genre-hit {
+    @include btn-pill($h: 2.75rem, $radius: $candy-radius-pill, $fill: $mem-lavender);
+    font-weight: 700;
+    text-decoration: none;
+    text-transform: capitalize;
+  }
+
+  // The section captions of this page. They were the last ones in the app
   // still standing free on the doodle ground — every other one (the card-row
   // captions, "Top Tracks", "Browse Library", "Up Next"/"Queue", the chart
   // groups, the recent-searches head next door) had already opted into

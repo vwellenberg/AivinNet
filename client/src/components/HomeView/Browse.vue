@@ -52,7 +52,7 @@
 <script lang="ts">
 import { reactive } from "vue";
 
-type CrateEntity = "album" | "artist";
+type CrateEntity = "album" | "artist" | "genre";
 // How the shown pictures were chosen. Albums are the newest, or the
 // most-played while fewer than NEW_IN_MIN of the newest have a cover; artists
 // are the most-played, or the newest while no played artist has a picture yet.
@@ -64,7 +64,7 @@ interface CrateData {
   order: Order;
 }
 
-const FIRST_ORDER: Record<CrateEntity, Order> = { album: "newest", artist: "most-played" };
+const FIRST_ORDER: Record<CrateEntity, Order> = { album: "newest", artist: "most-played", genre: "most-played" };
 
 // How far back the newest albums are read for covers, in ONE request: the most
 // the list endpoint answers `artwork` for (`ARTWORK_LIMIT_MAX` in
@@ -84,6 +84,7 @@ export const NEW_IN_MIN = 3;
 const data = reactive<Record<CrateEntity, CrateData>>({
   album: { total: null, images: [], order: FIRST_ORDER.album },
   artist: { total: null, images: [], order: FIRST_ORDER.artist },
+  genre: { total: null, images: [], order: FIRST_ORDER.genre },
 });
 
 /** Tests only: forget what was loaded. */
@@ -102,11 +103,14 @@ import { computed, onMounted, ref, watch } from "vue";
 
 import { paths } from "@/config";
 import { getAllItems } from "@/requests/getall";
+import { getGenres } from "@/requests/genres";
 import { Routes } from "@/router";
 import { crateFan } from "@/utils/crateFan";
 
-// Home's way into the two library lists (Albums and Artists have no
-// navigation entry since 2026-11-14). Each card is a record crate: its name,
+// Home's way into the library lists (Albums and Artists have no navigation
+// entry since 2026-11-14; Genres never had one). The genres crate has no
+// pictures: it is the name and the count, and the sleeves and the board stay
+// out of it. Each card is a record crate: its name,
 // how many there are, a fan of sleeves standing in it across the whole card,
 // and a front board that says what the row is. Playlists and Favorites are
 // not here: they keep their navigation entries.
@@ -134,6 +138,15 @@ const crates = computed(() => [
     countLabel: countLabel(data.artist.total, "artist"),
     tag: tagFor(data.artist.order),
     fan: crateFan(data.artist.images.length, cardWidth.value, cardHeight.value, true),
+  },
+  {
+    entity: "genre" as const,
+    title: "Genres",
+    route: Routes.genres,
+    ...data.genre,
+    countLabel: countLabel(data.genre.total, "genre"),
+    tag: tagFor(data.genre.order),
+    fan: crateFan(data.genre.images.length, cardWidth.value, cardHeight.value),
   },
 ]);
 
@@ -179,6 +192,14 @@ const withArtwork = (it: Item) => !!it.image && it.has_artwork !== false;
 
 type Page = NonNullable<Awaited<ReturnType<typeof fetchShown>>>;
 type Shown = { page: Page | null; order: Order };
+
+// The genres crate has no artwork, so only the count comes from the list. An
+// empty answer (or a failed one, which reads the same) leaves the card name-only.
+async function fetchGenres(): Promise<Shown> {
+  const genres = await getGenres();
+  if (!genres?.length) return { page: null, order: "most-played" };
+  return { page: { total: genres.length, items: [] }, order: "most-played" };
+}
 
 // The albums crate reads two lists, and asks for both AT ONCE: the newest
 // NEWEST_ALBUMS albums, and the most-played ones, which stand in while fewer
@@ -232,7 +253,11 @@ async function fetchArtists(): Promise<Shown> {
 // card as name only: still a working link, nothing half-drawn.
 async function load(entity: CrateEntity) {
   try {
-    const { page, order } = await (entity === "album" ? fetchAlbums() : fetchArtists());
+    const { page, order } = await (entity === "album"
+      ? fetchAlbums()
+      : entity === "artist"
+        ? fetchArtists()
+        : fetchGenres());
     if (!page) return;
 
     // The count and the pictures come from the same answer.
@@ -253,6 +278,7 @@ onMounted(() => {
   measure();
   if (data.album.total === null) load("album");
   if (data.artist.total === null) load("artist");
+  if (data.genre.total === null) load("genre");
 });
 </script>
 
@@ -280,11 +306,11 @@ onMounted(() => {
     margin-bottom: 1rem;
   }
 
-  // Two equal columns, so the two crates are ONE size. A free-wrapping flex
-  // row sized each tile by itself.
+  // One equal column per crate, so the crates are ONE size. A free-wrapping
+  // flex row sized each tile by itself. Phones keep two columns (below).
   .browselist {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1.5rem;
     margin-top: $small;
   }
@@ -467,12 +493,21 @@ onMounted(() => {
     background-position: $mem-hatch-stir;
   }
 
-  // Phones: the two crates side by side, each smaller. The card stays 9rem
+  // Phones: albums and artists side by side, each smaller. The card stays 9rem
   // tall, and the board and its label shrink with it; the fan follows the
-  // card's size and the board's height through `--board-h`.
+  // card's size and the board's height through `--board-h`. Three columns
+  // would leave a 105px card at 360px, too narrow for "1,234 albums".
   @include mediumPhones {
     .browselist {
       gap: 0.75rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    // The genres crate takes the row below, whole width. It holds no sleeves
+    // and no board, only its name and count, so it is only as tall as those.
+    .browseitem.ent-genre {
+      grid-column: 1 / -1;
+      height: auto;
     }
 
     .browseitem {

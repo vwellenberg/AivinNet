@@ -16,7 +16,7 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
 ## Backend-Regeln (`.claude/rules/`)
 
 - **`.claude/rules/api-endpoints.md`** (`src/aivinnet/api/**`): Ein Request gleichzeitig
-  (bjoern), nichts Blockierendes im Handler. Server transkodiert nicht. Erst prüfen, dann
+  (bjoern), nichts Blockierendes im Handler; große JSON-Antworten selbst gegzippt streamen. Server transkodiert nicht. Erst prüfen, dann
   mutieren. `basis / name_vom_client` ist keine Eingrenzung (Pfad-Ausbruch). flask_openapi3 4.x
   und leere Formulare. 500 ohne Traceback: Handler direkt aufrufen. `serverId` verlässt den
   Server nie.

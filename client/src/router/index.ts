@@ -33,6 +33,8 @@ const FavoriteCardScroller = () => import('@/views/FavoriteCardScroller.vue')
 const StatsView = () => import('@/views/Stats/main.vue')
 const RewindView = () => import('@/views/Rewind/main.vue')
 const PairView = () => import('@/views/PairView.vue')
+const GenreListView = () => import('@/views/GenreListView.vue')
+const GenreView = () => import('@/views/GenreView.vue')
 
 const folder = {
     path: '/folder/:path',
@@ -224,6 +226,21 @@ const ArtistListView = {
     name: 'ArtistListView',
 }
 
+// Genres: the library's genre list, and one genre with its artists, albums and
+// tracks. Both pages load their own data (the tracks are paged inside the
+// view), so there is no beforeEnter to wait on.
+const genres = {
+    path: '/genres',
+    name: 'GenreListView',
+    component: GenreListView,
+}
+
+const genre = {
+    path: '/genres/:hash',
+    name: 'GenreView',
+    component: GenreView,
+}
+
 // QR deep-link pairing target. Reachable without login (there is no router
 // auth guard; auth is cookie-based) — the view redeems the code itself.
 const Pair = {
@@ -255,6 +272,8 @@ const routes = [
     Stats,
     Rewind,
     Pair,
+    genres,
+    genre,
 ]
 
 const Routes = {
@@ -280,6 +299,8 @@ const Routes = {
     Stats: Stats.name,
     Rewind: Rewind.name,
     Pair: Pair.name,
+    genres: genres.name,
+    genre: genre.name,
 }
 
 const router = createRouter({

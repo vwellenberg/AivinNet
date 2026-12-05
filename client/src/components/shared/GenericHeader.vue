@@ -2,7 +2,7 @@
     <!-- No `name` slot, no title: the pages the left navigation already names
          (Home, Playlists, Favorites, Stats) leave it out, so
          the head carries only what else it was given (#right, #after). -->
-    <div class="generichead" :class="{ 'is-empty': !painted }">
+    <div class="generichead" :class="{ 'is-empty': !painted, 'keeps-title': keepsTitle }">
         <div class="before">
             <div class="left" :class="{ 'has-lead': $slots.lead }">
                 <!-- A control at the head's leading edge, on the line of the
@@ -34,6 +34,10 @@ defineProps<{
     // restated as a nav colour, so the title follows when an entity's colour
     // changes — the same hue as that entity's tiles and type chips.
     entity?: string
+    // The title names this one thing (a genre's name), not the page: the
+    // phone's top bar only says what kind of page it is ("Genre"), so the
+    // title stays on phones instead of handing over to the bar.
+    keepsTitle?: boolean
 }>()
 
 // Whether the head paints anything. `#description` does not count: it is never
@@ -186,7 +190,7 @@ const painted = computed(() => Boolean(slots.name || slots.lead || slots.right |
         padding-top: $phone-page-start;
         padding-bottom: 0;
 
-        .title {
+        &:not(.keeps-title) .title {
             display: none;
         }
 

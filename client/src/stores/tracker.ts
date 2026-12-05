@@ -44,6 +44,8 @@ function getSource(source: From) {
       return `q:${source.query}`;
     case FromOptions.favorite:
       return `favorite`;
+    case FromOptions.genre:
+      return `ge:${source.genrehash}`;
     default:
       return "";
   }
