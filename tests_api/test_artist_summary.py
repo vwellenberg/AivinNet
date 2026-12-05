@@ -274,4 +274,4 @@ def test_the_decade_chip_is_the_same_west_of_utc(artist_api, monkeypatch):
             os.environ["TZ"] = original
         time.tzset()
 
-    assert artist["genres"][0] == {"name": "20s", "genrehash": "20s"}
+    assert artist["genres"][0] == {"name": "20s", "genrehash": "20s", "kind": "decade"}
