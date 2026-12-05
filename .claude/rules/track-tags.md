@@ -462,6 +462,15 @@ eines Artists bei „2020“ ein Jahrzehnt zu früh. Leser für Tag-Daten: Serve
 ist kein Erscheinungsjahr; `serialize_track` schickt es als `year`. Echte Zeitpunkte (hinzugefügt,
 gespielt) bleiben lokal (`formatDate`).
 
+**Alben und Artists lesen dieselbe Regel** — `Track.release_date()` gibt den Zeitstempel des Tags
+oder `0` ohne Jahres-Tag, und `create_albums`/`create_artists` nehmen daraus das früheste **echte**
+Datum (`utils/dates.earliest_release`, `0` verliert gegen jedes Datum, auch gegen ein negatives
+vor 1970). Ohne Jahr bei allen Tracks bleibt `date` 0: kein Jahr in der Karte, kein Dekaden-Chip,
+und `/getall` sortiert solche Alben nach Datum in **beiden** Richtungen ans Ende (nach Titel).
+Vorher nahmen sie `min(track.date)` mit den mtimes darin — nach einem Genre-Lauf über 11.974
+Dateien zeigten am 2026-12-04 317 von 455 ungetaggten Alben „2026“. Bekannte Lücke: Ein Tag
+„1970“ ist Zeitstempel 0 und liest sich überall als „kein Jahr“.
+
 `parse_date` nimmt nur noch eine Jahreszahl vorn (mit Monat/Tag, wenn sie folgen) oder eine
 alleinstehende vierstellige Jahreszahl. `pendulum.parse(strict=False)` machte aus „1“ den 1. des
 **laufenden** Monats und aus „May 2019“ den heutigen Tag im Mai — solche Alben wanderten mit jedem

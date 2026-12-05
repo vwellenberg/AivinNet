@@ -95,6 +95,19 @@ class GetAllItemsPath(BaseModel):
     )
 
 
+def _by_release_date(albums: list[Album], reverse: bool) -> list[Album]:
+    """
+    Albums by release date, the ones without a year (`date == 0`) last either way.
+
+    No year is not older than every year: sorted as 0, the albums without a
+    year tag led the list oldest-first. They follow by title, so where a page
+    ends does not depend on the store's order.
+    """
+    dated = sorted((a for a in albums if a.date), key=lambda a: a.date, reverse=reverse)
+    undated = sorted((a for a in albums if not a.date), key=lambda a: a.title.casefold())
+    return dated + undated
+
+
 def _has_artwork(item: Album | Artist) -> bool:
     """Whether `/img/thumbnail/medium/<image>` (album) or `/img/artist/medium/<image>` is real artwork."""
     paths = Paths()
@@ -171,10 +184,13 @@ def get_all_items(path: GetAllItemsPath, query: GetAllItemsQuery):
     if sort_is_artist:
         lambda_sort = lambda x: getattr(x, sort)[0]["name"].casefold()
 
-    try:
-        sorted_items = sorted(items, key=lambda_sort_casefold, reverse=reverse)
-    except AttributeError:
-        sorted_items = sorted(items, key=lambda_sort, reverse=reverse)
+    if sort_is_date:
+        sorted_items = _by_release_date(items, reverse)
+    else:
+        try:
+            sorted_items = sorted(items, key=lambda_sort_casefold, reverse=reverse)
+        except AttributeError:
+            sorted_items = sorted(items, key=lambda_sort, reverse=reverse)
 
     items = sorted_items[start : start + limit]
     album_list = []

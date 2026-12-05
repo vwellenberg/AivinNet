@@ -48,7 +48,8 @@
                 {{ res_type === 'artist' ? item.name : item.title }}
             </div>
             <div v-if="res_type === 'album'" class="meta with-artists">
-                <span>{{ releaseYear(item.date) }} •</span>
+                <!-- No year tag on any track (`date` 0): no year and no lone "•". -->
+                <span v-if="releaseYear(item.date)">{{ releaseYear(item.date) }} •</span>
                 <ArtistName :artists="item.albumartists" :albumartists="''" />
             </div>
             <div v-if="res_type === 'artist'" class="meta ellip">
