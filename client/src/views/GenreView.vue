@@ -138,6 +138,7 @@ async function load(genrehash: string) {
     detail.value = null
     tracks.value = []
     total.value = 0
+    everything = null
 
     const [info, first] = await Promise.all([getGenre(genrehash), getGenreTracks(genrehash, 0, PAGE)])
     // The route moved on while this was in flight: that genre's answer is stale.
@@ -174,39 +175,66 @@ async function loadMore() {
     }
 }
 
-/** The whole genre, in the server's order. */
-async function allTracks(): Promise<Track[]> {
-    const res = await getGenreTracks(hash.value, 0, -1)
-    return res?.tracks ?? []
+/**
+ * The whole genre, in the server's order. Fetched once per page visit: a big
+ * genre is thousands of songs, serialised on the single request thread, and a
+ * second play needs the same list.
+ */
+let everything: { genrehash: string; tracks: Track[] } | null = null
+
+async function allTracks(genrehash: string): Promise<Track[]> {
+    if (everything?.genrehash === genrehash) return everything.tracks
+    const res = await getGenreTracks(genrehash, 0, -1)
+    const list = res?.tracks ?? []
+    if (list.length) everything = { genrehash, tracks: list }
+    return list
+}
+
+/**
+ * The genre and its name as they stand when a play starts. Everything after
+ * the fetch uses these: the route can move on while the list is in flight, and
+ * `load()` then resets the page for the next genre.
+ */
+function playTarget() {
+    return { genrehash: hash.value, name: titled(detail.value?.genre.name ?? '') }
 }
 
 async function playAll(shuffle: boolean) {
-    const list = await allTracks()
-    if (!list.length) return
-    const name = titled(detail.value?.genre.name ?? '')
+    const { genrehash, name } = playTarget()
+    const list = await allTracks(genrehash)
+    if (!list.length || genrehash !== hash.value) return
 
     if (shuffle) {
-        tracklist.setFromGenre(name, hash.value, shuffledCopy(list))
+        tracklist.setFromGenre(name, genrehash, shuffledCopy(list))
         queue.play(0)
     } else {
-        tracklist.setFromGenre(name, hash.value, list)
+        tracklist.setFromGenre(name, genrehash, list)
         queue.playSource()
     }
 }
 
 /**
  * A row picked from the list: play the genre from there. The whole list is
- * fetched fresh, and its order is by play count, so a play since the page
- * loaded can move the songs: the clicked one is looked up by its file, not
- * taken at the row's index.
+ * ordered by play count, and a play since the page loaded can move the songs:
+ * the clicked one is looked up by its file, not taken at the row's index. A
+ * song the list no longer holds plays from the rows on screen instead, so the
+ * click never starts a different song.
  */
 async function handlePlay(index: number) {
+    const { genrehash, name } = playTarget()
     const clicked = tracks.value[index]
-    const list = await allTracks()
-    if (!list.length) return
+    const shown = tracks.value
+    const list = await allTracks(genrehash)
+    if (!list.length || genrehash !== hash.value) return
+
     const at = clicked ? list.findIndex(t => t.trackhash === clicked.trackhash && t.filepath === clicked.filepath) : -1
-    tracklist.setFromGenre(titled(detail.value?.genre.name ?? ''), hash.value, list)
-    queue.play(at >= 0 ? at : index)
+    if (at >= 0) {
+        tracklist.setFromGenre(name, genrehash, list)
+        queue.play(at)
+    } else if (clicked) {
+        tracklist.setFromGenre(name, genrehash, shown)
+        queue.play(index)
+    }
 }
 
 watch(hash, next => load(next), { immediate: true })

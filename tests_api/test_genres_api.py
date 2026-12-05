@@ -332,6 +332,18 @@ def test_top_search_finds_a_genre_by_a_word_start_or_inside_a_word(library, api_
     assert [genre["name"] for genre in res.json["genres"]] == [name]
 
 
+# ------------------------------------------------- stray genre separators
+
+
+def test_a_stray_separator_makes_no_blank_genre_on_the_track():
+    # "Rock;" used to give the track a genre with an empty name: a blank chip on
+    # its album page that opened "Genre not found".
+    track = _track(7, "Stray", "Dee", "D1", "Rock; ;Pop;")
+
+    assert [g["name"] for g in track.genres] == ["rock", "pop"]
+    assert track.genrehashes == [create_hash("rock"), create_hash("pop")]
+
+
 # ------------------------------------------------------ the decade chip
 
 

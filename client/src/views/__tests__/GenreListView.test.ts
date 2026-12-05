@@ -38,4 +38,13 @@ describe('GenreListView', () => {
         expect(view.findAll('.genre-tile')).toHaveLength(0)
         expect(view.text()).toContain('No genres found')
     })
+
+    // A failed request is not an empty library: it must not claim the tags have no genres.
+    it('says the request failed, not that there are no genres', async () => {
+        getGenres.mockResolvedValue(null)
+        const view = mount(GenreListView, { global: { stubs: { RouterLink } } })
+        await flushPromises()
+        expect(view.text()).toContain('Could not load the genres')
+        expect(view.text()).not.toContain('No genres found')
+    })
 })

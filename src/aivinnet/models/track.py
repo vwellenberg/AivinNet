@@ -295,8 +295,10 @@ class Track:
             for s in separators:
                 src_genres = src_genres.replace(s, ",")
 
-            genres_list: list[str] = src_genres.split(",")
-            self.genres = [{"name": g.strip(), "genrehash": create_hash(g.strip())} for g in genres_list]
+            # A stray separator ("rock;", "rock; ; pop") leaves an empty name: no
+            # genre, and no chip on the album page that leads to no genre page.
+            genres_list = [g.strip() for g in src_genres.split(",") if g.strip()]
+            self.genres = [{"name": g, "genrehash": create_hash(g)} for g in genres_list]
             self.genrehashes = [g["genrehash"] for g in self.genres]
 
     def remember_legacy_identity(self, title: str, album: str, names: list[str], album_names: list[str]):

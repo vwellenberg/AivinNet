@@ -392,9 +392,10 @@ describe("the search page's Top tab", () => {
   const SFC = readFileSync("src/views/SearchView/TopResults.vue", "utf-8");
   const STYLE = styleBlock(SFC);
 
-  it("marks both captions with the class the sticker rule is scoped to", () => {
+  it("marks every caption with the class the sticker rule is scoped to", () => {
+    // Genres, Top Result, and the playlists.
     const headings = SFC.match(/<h3[^>]*>/g) ?? [];
-    expect(headings).toHaveLength(2);
+    expect(headings).toHaveLength(3);
     for (const heading of headings) {
       expect(heading, "a caption without .section-title gets no sticker").toContain("section-title");
     }

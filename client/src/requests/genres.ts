@@ -2,8 +2,11 @@ import { paths } from '@/config'
 import { GenreDetail, GenreSummary, Track } from '@/interfaces'
 import useAxios from './useAxios'
 
-/** Every genre of the library, most tracks first (the server's order). */
-export const getGenres = async (): Promise<GenreSummary[]> => {
+/**
+ * Every genre of the library, most tracks first (the server's order). `null`
+ * when the request failed, so a page can tell that from a library with none.
+ */
+export const getGenres = async (): Promise<GenreSummary[] | null> => {
     const { data, error } = await useAxios({
         method: 'GET',
         url: paths.api.genres,
@@ -11,7 +14,7 @@ export const getGenres = async (): Promise<GenreSummary[]> => {
 
     if (error) {
         console.error(error)
-        return []
+        return null
     }
 
     return (data?.genres ?? []) as GenreSummary[]

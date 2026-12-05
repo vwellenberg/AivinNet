@@ -2,14 +2,18 @@ import { mount } from '@vue/test-utils'
 import { reactive } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { searchState } = vi.hoisted(() => ({ searchState: { value: null as any } }))
+// `vi.mock` factories are hoisted above every top-level line, so the stub they
+// return must be hoisted with them.
+const { searchState, EMPTY } = vi.hoisted(() => ({
+    searchState: { value: null as any },
+    // Every child that is not about genres is a bare stub: this file tests the hits.
+    EMPTY: { props: [], template: '<div />' },
+}))
 
 vi.mock('@/stores/search', () => ({ default: () => searchState.value }))
 vi.mock('@/stores/searchBrowse', () => ({ default: () => ({ artists: [], loading: false, failed: false }) }))
 vi.mock('@/router', () => ({ Routes: { genre: 'GenreView' } }))
 
-// Every child that is not about genres is a bare stub: this file tests the hits.
-const EMPTY = { props: [], template: '<div />' }
 vi.mock('@/components/RightSideBar/Search/Top/TopItem.vue', () => ({ default: EMPTY }))
 vi.mock('@/components/RightSideBar/Search/Top/TopTracks.vue', () => ({ default: EMPTY }))
 vi.mock('@/components/SearchView/BrowseArtists.vue', () => ({ default: EMPTY }))

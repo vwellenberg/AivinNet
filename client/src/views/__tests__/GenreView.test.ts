@@ -119,8 +119,61 @@ describe('GenreView', () => {
         await view.find('.stub-play').trigger('click')
         await flushPromises()
         expect(getGenreTracks).toHaveBeenLastCalledWith('g1', 0, -1)
-        expect(setFromGenre).toHaveBeenCalledWith('rock', 'g1', all)
+        // The queue's "playing from" label is plain text: capitalised like the page title.
+        expect(setFromGenre).toHaveBeenCalledWith('Rock', 'g1', all)
         expect(playSource).toHaveBeenCalled()
+    })
+
+    it('fetches the whole genre once, however often it is played', async () => {
+        const all = trackPage(0, 120)
+        const view = mountView()
+        await flushPromises()
+        getGenreTracks.mockResolvedValueOnce({ tracks: all, total: 120 })
+        await view.find('.stub-play').trigger('click')
+        await flushPromises()
+        await view.find('.stub-play').trigger('click')
+        await flushPromises()
+        expect(getGenreTracks.mock.calls.filter(call => call[2] === -1)).toHaveLength(1)
+        expect(setFromGenre).toHaveBeenCalledTimes(2)
+    })
+
+    it('plays nothing when the page moved to another genre while the list was in flight', async () => {
+        const view = mountView()
+        await flushPromises()
+        let answer: (value: unknown) => void = () => {}
+        getGenreTracks.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+        await view.find('.stub-play').trigger('click')
+
+        route.params.hash = 'g2'
+        await flushPromises()
+        answer({ tracks: trackPage(0, 120), total: 120 })
+        await flushPromises()
+
+        expect(setFromGenre).not.toHaveBeenCalled()
+        expect(playSource).not.toHaveBeenCalled()
+    })
+
+    it('plays a clicked row from its place in the whole genre, found by its file', async () => {
+        const view = mountView()
+        await flushPromises()
+        // The whole list comes back in another order: the clicked song moved.
+        const all = [...trackPage(0, 120)].reverse()
+        getGenreTracks.mockResolvedValueOnce({ tracks: all, total: 120 })
+        view.findComponent(GenericTrackPagination).vm.$emit('playThis', 3)
+        await flushPromises()
+        expect(setFromGenre).toHaveBeenCalledWith('Rock', 'g1', all)
+        expect(play).toHaveBeenCalledWith(116)
+    })
+
+    it('plays from the rows on screen when the whole genre no longer holds the clicked song', async () => {
+        const view = mountView()
+        await flushPromises()
+        getGenreTracks.mockResolvedValueOnce({ tracks: trackPage(500, 10), total: 10 })
+        view.findComponent(GenericTrackPagination).vm.$emit('playThis', 3)
+        await flushPromises()
+        const [, , list] = setFromGenre.mock.calls[0]
+        expect(list[3].trackhash).toBe('t3')
+        expect(play).toHaveBeenCalledWith(3)
     })
 
     it('an unknown genre says so and shows no track list', async () => {

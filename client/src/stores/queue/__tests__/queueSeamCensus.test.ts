@@ -279,6 +279,8 @@ describe('queue seam census', () => {
                 'setFromSearch',
                 // A smart playlist (#642): the same replace, then play() as the caller.
                 'setFromSmartPlaylist',
+                // A genre page: the same replace, then play() / playSource() as the caller.
+                'setFromGenre',
                 // Carries its own seam.
                 'clearQueue',
             ].sort()

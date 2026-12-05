@@ -26,10 +26,16 @@
         </div>
 
         <NoItems
-            :flag="loaded && !genres.length"
+            :flag="loaded && !failed && !genres.length"
             :icon="NoteSvg"
             :title="'No genres found'"
             :description="'Genres come from the tags of your music files.'"
+        />
+        <NoItems
+            :flag="failed"
+            :icon="NoteSvg"
+            :title="'Could not load the genres'"
+            :description="'The server did not answer. Try again in a moment.'"
         />
     </div>
 </template>
@@ -48,10 +54,14 @@ import NoteSvg from '@/assets/icons/note.svg'
 
 const genres = ref<GenreSummary[]>([])
 const loaded = ref(false)
+// The request failed: not the same as a library without genre tags.
+const failed = ref(false)
 
 onMounted(async () => {
     updatePageTitle('Genres')
-    genres.value = await getGenres()
+    const answer = await getGenres()
+    genres.value = answer ?? []
+    failed.value = answer === null
     loaded.value = true
 })
 </script>
@@ -66,13 +76,11 @@ onMounted(async () => {
         padding: 1rem $alt_layout_pad 3rem;
     }
 
-    // A tile is the card anatomy: the glyph square, then the name plate. The
-    // whole tile is the link; nothing inside it takes its own press or hatch.
+    // A tile is the card anatomy (`$card-types` in Global/cards.scss): the
+    // glyph square, then the name plate, with the shared hover and arrival.
+    // The whole tile is the link; nothing inside it takes its own press.
     .genre-tile {
-        display: block;
-        text-decoration: none;
         color: inherit;
-        min-width: 0;
     }
 
     .genre-name {

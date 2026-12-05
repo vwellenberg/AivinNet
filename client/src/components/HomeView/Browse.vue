@@ -108,8 +108,9 @@ import { Routes } from "@/router";
 import { crateFan } from "@/utils/crateFan";
 
 // Home's way into the library lists (Albums and Artists have no navigation
-// entry since 2026-11-14). The genres crate has no pictures: it is the name and
-// the count, and the sleeves and the board stay out of it. Each card is a record crate: its name,
+// entry since 2026-11-14; Genres never had one). The genres crate has no
+// pictures: it is the name and the count, and the sleeves and the board stay
+// out of it. Each card is a record crate: its name,
 // how many there are, a fan of sleeves standing in it across the whole card,
 // and a front board that says what the row is. Playlists and Favorites are
 // not here: they keep their navigation entries.
@@ -196,7 +197,7 @@ type Shown = { page: Page | null; order: Order };
 // empty answer (or a failed one, which reads the same) leaves the card name-only.
 async function fetchGenres(): Promise<Shown> {
   const genres = await getGenres();
-  if (!genres.length) return { page: null, order: "most-played" };
+  if (!genres?.length) return { page: null, order: "most-played" };
   return { page: { total: genres.length, items: [] }, order: "most-played" };
 }
 
@@ -305,11 +306,11 @@ onMounted(() => {
     margin-bottom: 1rem;
   }
 
-  // Two equal columns, so the two crates are ONE size. A free-wrapping flex
-  // row sized each tile by itself.
+  // One equal column per crate, so the crates are ONE size. A free-wrapping
+  // flex row sized each tile by itself. Phones keep two columns (below).
   .browselist {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1.5rem;
     margin-top: $small;
   }
@@ -492,12 +493,21 @@ onMounted(() => {
     background-position: $mem-hatch-stir;
   }
 
-  // Phones: the two crates side by side, each smaller. The card stays 9rem
+  // Phones: albums and artists side by side, each smaller. The card stays 9rem
   // tall, and the board and its label shrink with it; the fan follows the
-  // card's size and the board's height through `--board-h`.
+  // card's size and the board's height through `--board-h`. Three columns
+  // would leave a 105px card at 360px, too narrow for "1,234 albums".
   @include mediumPhones {
     .browselist {
       gap: 0.75rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    // The genres crate takes the row below, whole width. It holds no sleeves
+    // and no board, only its name and count, so it is only as tall as those.
+    .browseitem.ent-genre {
+      grid-column: 1 / -1;
+      height: auto;
     }
 
     .browseitem {
