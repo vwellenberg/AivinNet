@@ -6,6 +6,8 @@ several albums and by several artists, a track with two genres, two files that
 share one trackhash, and a genre that only some tracks carry.
 """
 
+import gzip
+import json
 from datetime import UTC, datetime
 
 import pytest
@@ -287,6 +289,51 @@ def test_tracks_limit_minus_one_is_everything(library, api_client):
 
     assert len(res["tracks"]) == 4
     assert res["total"] == 4
+
+
+# A big page is streamed so bjoern can serve other requests between pieces. The
+# threshold is lowered here: the stream must say exactly what the one-piece
+# answer says, compressed or not, split across pieces or not.
+
+
+@pytest.mark.parametrize("chunk", [1, 3, 200])
+def test_a_streamed_page_is_the_same_json_as_the_one_piece_answer(library, api_client, monkeypatch, chunk):
+    import aivinnet.api.genres as genres_api
+
+    api = api_client("aivinnet.api.genres")
+    whole = api.get(f"/genres/{ROCK}/tracks?start=0&limit=-1").json
+
+    monkeypatch.setattr(genres_api, "STREAM_FROM", 1)
+    monkeypatch.setattr(genres_api, "STREAM_CHUNK", chunk)
+    res = api.get(f"/genres/{ROCK}/tracks?start=0&limit=-1", headers={"Accept-Encoding": "identity"})
+
+    # A stream has no length up front; the one-piece answer always has one.
+    assert "Content-Length" not in res.headers
+    assert "Content-Encoding" not in res.headers
+    assert json.loads(res.get_data()) == whole
+
+
+def test_a_streamed_page_compresses_itself_for_a_client_that_takes_gzip(library, api_client, monkeypatch):
+    import aivinnet.api.genres as genres_api
+
+    api = api_client("aivinnet.api.genres")
+    whole = api.get(f"/genres/{ROCK}/tracks?start=0&limit=-1").json
+
+    monkeypatch.setattr(genres_api, "STREAM_FROM", 1)
+    monkeypatch.setattr(genres_api, "STREAM_CHUNK", 2)
+    res = api.get(f"/genres/{ROCK}/tracks?start=0&limit=-1", headers={"Accept-Encoding": "gzip, deflate"})
+
+    assert res.headers["Content-Encoding"] == "gzip"
+    assert "Accept-Encoding" in res.headers["Vary"]
+    assert json.loads(gzip.decompress(res.get_data())) == whole
+
+
+def test_a_page_below_the_threshold_is_one_piece(library, api_client):
+    api = api_client("aivinnet.api.genres")
+
+    res = api.get(f"/genres/{ROCK}/tracks?start=0&limit=-1")
+
+    assert "Content-Length" in res.headers
 
 
 # ------------------------------------------------- the top search's genres
