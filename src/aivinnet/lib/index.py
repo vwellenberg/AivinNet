@@ -18,6 +18,7 @@ from aivinnet.lib.populate import CordinateMedia
 from aivinnet.lib.recipes.recents import RecentlyAdded
 from aivinnet.lib.reference_migration import migrate_track_references_many
 from aivinnet.lib.rescan_remap import hashes_by_path, remap_by_path
+from aivinnet.lib.shared_album_artist import settle_shared_album_artists
 from aivinnet.lib.tagger import IndexTracks
 from aivinnet.lib.taglib import read_before_artist_rule
 from aivinnet.store.albums import AlbumStore
@@ -42,6 +43,8 @@ def _index_everything():
     before = hashes_by_path(TrackStore.trackhashmap)
 
     IndexTracks()
+    # New files join the album artist of their siblings before the stores load.
+    settle_shared_album_artists()
 
     key = str(time())
     TrackStore.load_all_tracks(key)
