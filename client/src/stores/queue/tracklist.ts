@@ -14,6 +14,7 @@ import {
     fromArtist,
     fromFav,
     fromFolder,
+    fromGenre,
     fromPlaylist,
     fromPlaylistFolder,
     fromSearch,
@@ -33,6 +34,7 @@ export type From =
     | fromArtist
     | fromFav
     | fromSmartPlaylist
+    | fromGenre
 
 /** One file the metadata dialog changed, keyed by the path it HAD. */
 export interface FileChange {
@@ -172,6 +174,16 @@ export default defineStore('tracklist', {
         setFromFav(tracks: Track[]) {
             this.from = <fromFav>{
                 type: FromOptions.favorite,
+            }
+
+            this.leaveRepeatOneForNewSource()
+            this.setNewList(tracks)
+        },
+        setFromGenre(name: string, genrehash: string, tracks: Track[]) {
+            this.from = <fromGenre>{
+                type: FromOptions.genre,
+                name,
+                genrehash,
             }
 
             this.leaveRepeatOneForNewSource()

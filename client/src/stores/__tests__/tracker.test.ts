@@ -120,6 +120,7 @@ describe('sendLogData — the wire format the backend parses', () => {
         [{ type: FromOptions.playlistFolder, id: 3 }, 'pf:3'],
         [{ type: FromOptions.search, query: 'blue' }, 'q:blue'],
         [{ type: FromOptions.favorite }, 'favorite'],
+        [{ type: FromOptions.genre, name: 'rock', genrehash: 'g1' }, 'ge:g1'],
     ])('%o is sent as source %s', (from, source) => {
         sendLogData('t1', 60_000, from as any, 1)
         expect(posted[0].source).toBe(source)

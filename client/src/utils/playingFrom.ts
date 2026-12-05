@@ -14,6 +14,7 @@ import PlaylistSvg from '@/assets/icons/playlist.svg'
 import SearchSvg from '@/assets/icons/search.svg'
 import RadioSvg from '@/assets/icons/radio.svg'
 import SparklesSvg from '@/assets/icons/sparkles.svg'
+import NoteSvg from '@/assets/icons/note.svg'
 
 interface PlayingFrom {
     /**
@@ -148,6 +149,22 @@ export default (source: From): PlayingFrom => {
                     name: Routes.smartPlaylist,
                     params: {
                         smartid: source.id,
+                    },
+                },
+                image: '',
+            }
+
+        // A genre has no picture of its own, so the plate carries its glyph
+        // like the playlist folder's and the smart playlist's.
+        case FromOptions.genre:
+            return {
+                type: 'Genre',
+                name: source.name,
+                icon: NoteSvg,
+                location: {
+                    name: Routes.genre,
+                    params: {
+                        hash: source.genrehash,
                     },
                 },
                 image: '',
