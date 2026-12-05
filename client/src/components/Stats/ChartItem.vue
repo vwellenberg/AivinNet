@@ -18,11 +18,9 @@
         </template>
         <img v-else :src="getItemImage(item)" class="chartimage" :class="name" />
         <div class="iteminfo">
-            <div class="title" :title="asArtist.name" v-if="isArtist || isPlaylist">
-                {{ asArtist.name }} <MasterFlag v-if="trend?.is_new" :text="trend?.is_new ? 'New' : ''" :bitrate="1900"/>
-            </div>
-            <div class="title" :title="asTrack.title" v-if="isAlbumOrTrack">
-                {{ asTrack.title }} <MasterFlag v-if="trend?.is_new" :text="trend?.is_new ? 'New' : ''" :bitrate="1900"/>
+            <div class="title" :title="itemName">
+                <span class="name">{{ itemName }}</span>
+                <span v-if="trend?.is_new" class="new-sticker">New</span>
             </div>
             <div class="artist" v-if="isAlbumOrTrack">
                 <ArtistName
@@ -53,7 +51,6 @@ import PlaylistSvg from '@/assets/icons/playlist-1.svg'
 import ArtistName from '../shared/ArtistName.vue'
 import PlaylistImages from '../shared/PlaylistImages.vue'
 import { Routes } from '@/router'
-import MasterFlag from '../shared/MasterFlag.vue'
 import { rankBadgeClass } from '@/utils/chartMeter'
 
 type ChartName = 'artist' | 'album' | 'track' | 'playlist'
@@ -78,6 +75,8 @@ const asArtist = computed(() => props.item as Artist)
 const asTrack = computed(() => props.item as Track)
 // Every chart payload may carry a trend; the Playlist interface just doesn't declare it.
 const trend = computed(() => (props.item as Track).trend)
+// Albums and tracks are named by their title, artists and playlists by their name.
+const itemName = computed(() => (isAlbumOrTrack.value ? asTrack.value.title : asArtist.value.name))
 
 // Playlists may have no own image (image === "None"): fall back to the track
 // covers (collage or single), like the sidebar does. See CLAUDE.md
@@ -164,7 +163,8 @@ function getRouterParams() {
         }
 
         .chartimage,
-        .meter {
+        .meter,
+        .new-sticker {
             border-color: var(--mem-hover-text);
         }
     }
@@ -197,6 +197,42 @@ function getRouterParams() {
     &.r1 .rank { background-color: var(--look-stat-badge-fill, #{$mem-yellow}); color: var(--look-stat-badge-text, #{$mem-ink}); }
     &.r2 .rank { background-color: var(--look-stat-badge-fill, #{$mem-lavender}); color: var(--look-stat-badge-text, #{$mem-ink}); }
     &.r3 .rank { background-color: var(--look-stat-badge-fill, #{$mem-pink}); color: var(--look-stat-badge-text, #{$mem-ink}); }
+
+    // "New in this chart": a small crooked sticker beside the name, cut from
+    // the same sheet as the rank badge: static accent fill, framed, hard
+    // shadow, tilted. Coral, like the "NEW · to you" stamp on Home's tiles.
+    //
+    // Until 2026-12 it borrowed the audio-quality chip (`MasterFlag` with a
+    // made-up `bitrate: 1900`): a lavender pill with a 1px hairline, the one
+    // thin line in a row of ink frames, reported as "doesn't match the app".
+    //
+    // A ring, not the plate border: it sits ON the row plate and is smaller
+    // than a plate, like the card stamp (styling.md, three stroke widths).
+    // A LABEL, so no hatch; and no arrival of its own, the row arrives with it.
+    .new-sticker {
+        display: inline-block;
+        flex-shrink: 0;
+        margin-left: $small;
+        // Negative block margins: the sticker must not grow the title's line
+        // box, or a NEW row would stand taller than its neighbours.
+        margin-block: -0.25rem;
+        padding: 0.12rem 0.35rem;
+        vertical-align: middle;
+        font-size: 0.65rem;
+        font-weight: 800;
+        line-height: 1.2;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        // Static fill, static ink for the word. A look without accent labels
+        // (Boring) keeps the word, in its grey.
+        background-color: var(--look-stat-label-fill, #{$mem-coral});
+        color: var(--look-stat-label-text, #{$mem-ink});
+        border: $mem-ring-w $mem-frame-style $mem-frame;
+        border-radius: $candy-radius-xs;
+        box-shadow: mem-shadow(3px, 3px);
+        transform: rotate(calc(-4deg * var(--shape-tilt, 1)));
+    }
 
     // Play-duration meter: the leaderboard made visible. Lavender by default
     // (teal means play, yellow means playing); the top 3 take their badge's
@@ -290,10 +326,6 @@ function getRouterParams() {
         color: $mem-content-text;
     }
 
-    .is_new {
-        color: $candy-text;
-    }
-
     .helptext {
         font-size: 0.75rem;
         color: $mem-content-muted;
@@ -357,9 +389,22 @@ function getRouterParams() {
                 white-space: nowrap;
             }
 
+            // The NAME takes the ellipsis, not the title: a long name gives way
+            // and the NEW sticker stays in view (inline, it was the first thing
+            // the ellipsis cut). And the title does not clip, or the sticker's
+            // shadow and tilted corners would be cut at its line box.
             .title {
                 grid-area: title;
                 overflow-wrap: normal;
+                display: flex;
+                align-items: center;
+                overflow: visible;
+            }
+
+            .name {
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
             }
 
             .artist {
