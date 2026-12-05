@@ -16,11 +16,18 @@ import ChartItem from '@/components/Stats/ChartItem.vue'
 const SOURCE = readFileSync('src/components/Stats/ChartItem.vue', 'utf8')
 const STYLE = SOURCE.slice(SOURCE.indexOf('<style'), SOURCE.lastIndexOf('</style>')).replace(/\/\/.*$/gm, '')
 
-/** The own declarations of the first rule whose selector is exactly `selector`. */
+/**
+ * The own declarations of the first rule whose selector is exactly `selector`
+ * (not a selector list that merely ends in it, like the hover's border flip).
+ */
 function rule(selector: string) {
-    const at = STYLE.search(new RegExp(`(^|[\\s,])${selector.replace('.', '\\.')}\\s*\\{`, 'm'))
-    expect(at, `no \`${selector}\` rule in ChartItem.vue`).toBeGreaterThan(-1)
-    const open = STYLE.indexOf('{', at)
+    const open = [...STYLE.matchAll(/\{/g)]
+        .map(m => m.index!)
+        .find(i => {
+            const start = Math.max(STYLE.lastIndexOf('{', i - 1), STYLE.lastIndexOf('}', i - 1), STYLE.lastIndexOf(';', i - 1))
+            return STYLE.slice(start + 1, i).trim() === selector
+        })
+    expect(open, `no \`${selector}\` rule in ChartItem.vue`).toBeDefined()
     let depth = 0
     let own = ''
     for (const char of STYLE.slice(open)) {
