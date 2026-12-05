@@ -211,6 +211,25 @@
       ]
     }
   },
+  "GET /genres": {},
+  "GET /genres/{genrehash}": {
+    "query": {
+      "allowed": [
+        "albumlimit",
+        "artistlimit"
+      ],
+      "required": []
+    }
+  },
+  "GET /genres/{genrehash}/tracks": {
+    "query": {
+      "allowed": [
+        "limit",
+        "start"
+      ],
+      "required": []
+    }
+  },
   "GET /getall/{itemtype}": {
     "query": {
       "allowed": [

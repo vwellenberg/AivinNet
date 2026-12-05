@@ -25,6 +25,8 @@ const HEADERS = [
   "/src/components/PlaylistView/Header/Info.vue",
   // A smart playlist (#642): play, shuffle, then the overflow menu.
   "/src/components/SmartPlaylistView/Header.vue",
+  // A genre page (the genre's own header): play, shuffle.
+  "/src/views/GenreView.vue",
 ];
 
 /**

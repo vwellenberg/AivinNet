@@ -68,6 +68,7 @@ export const paths = {
             return this.ratings + '/import-from-files'
         },
         artist: '/artist',
+        genres: '/genres',
         track: '/track',
         lyrics: '/lyrics',
         coverart: '/coverart',

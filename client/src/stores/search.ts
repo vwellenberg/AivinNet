@@ -14,7 +14,7 @@ import usePlaylists from './pages/playlists'
 import { fetchCardCount } from './content-width'
 import { recordRecentSearch } from '@/utils/recentSearches'
 
-import { Album, Artist, Folder, Playlist, Track } from '../interfaces'
+import { Album, Artist, Folder, GenreRelated, Playlist, Track } from '../interfaces'
 
 /** Lowercase + strip accents so "Tropico" matches "trópico" and vice-versa. */
 function normalize(text: string) {
@@ -39,6 +39,8 @@ export default defineStore('search', () => {
         albums: <Album[]>[],
         artists: <Artist[]>[],
         playlists: <Playlist[]>[],
+        // Genres matching the query (≤ 4). An older server sends none: [].
+        genres: <GenreRelated[]>[],
     })
 
     const tracks = reactive({
@@ -127,6 +129,7 @@ export default defineStore('search', () => {
             top_results.tracks = res.tracks
             top_results.albums = res.albums
             top_results.artists = res.artists
+            top_results.genres = res.genres ?? []
         })
     }
 
@@ -226,6 +229,7 @@ export default defineStore('search', () => {
                 top_results.albums = []
                 top_results.artists = []
                 top_results.playlists = []
+                top_results.genres = []
                 tracks.value = []
                 albums.value = []
                 artists.value = []
