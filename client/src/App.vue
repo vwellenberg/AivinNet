@@ -6,6 +6,8 @@
     <Notification />
     <!-- Snow and Halloween shapes over the page (components/SeasonParticles.vue). -->
     <SeasonParticles :season="season" :navigation="navigations" />
+    <!-- Christmas: snow on the top edge of plates and buttons (components/SeasonSnowCaps.vue). -->
+    <SeasonSnowCaps v-if="season === 'christmas'" />
     <!-- The season on the page: emoji on the cover tiles, and a figure peeking over one
          (the vampire at Halloween, the snowman at Christmas, the party-goer on New Year's Eve). -->
     <SeasonTileEmojis v-if="season" :season="season" />
@@ -78,6 +80,7 @@ import QuickPlay from "@/components/QuickPlay.vue";
 import ShortcutsHelp from "@/components/ShortcutsHelp.vue";
 import Notification from "@/components/Notification.vue";
 import SeasonParticles from "@/components/SeasonParticles.vue";
+import SeasonSnowCaps from "@/components/SeasonSnowCaps.vue";
 import SeasonTileEmojis from "@/components/SeasonTileEmojis.vue";
 import SeasonVampire from "@/components/SeasonVampire.vue";
 import SignalFind from "@/components/SignalFind.vue";

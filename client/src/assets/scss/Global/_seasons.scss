@@ -175,6 +175,64 @@ html.season-christmas .fairy-lights {
     }
 }
 
+// ----------------------------------------------------------------------------
+// Christmas, snow caps: a cap of the drift's humps lies on the TOP EDGE of selected plates and
+// buttons (components/SeasonSnowCaps.vue, placed from measured rects by utils/seasonSnowCaps.ts).
+// The caps live in fixed layers over the page, like the Halloween tile emoji above, because a
+// host's `overflow: hidden` would clip anything above its top edge.
+// Two layers: the content caps sit on the page's own plates (they fall off the screen when the
+// page scrolls, and grow again once it settles); the chrome caps sit on the fixed chrome (the
+// menu, the player-bar buttons, the search pill) and stay. The chrome layer sits above the player
+// bar. Under "reduce motion" nothing is drawn.
+// ----------------------------------------------------------------------------
+
+.season-cap-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 41;
+    pointer-events: none;
+}
+
+// Above the player bar (z-index 50), below the modal (60) and the menus.
+.season-cap-layer.is-chrome {
+    z-index: 51;
+}
+
+.season-cap {
+    position: fixed;
+    // same drawing as the drift (SeasonParticles.vue): two rows of humps, the snow-shade rim 2 px above
+    background:
+        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 0 2px / calc(var(--cap-h) * 4.27) var(--cap-h) repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) calc(var(--cap-h) * 1.73) 2px / calc(var(--cap-h) * 6.8) var(--cap-h) repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) 0 0 / calc(var(--cap-h) * 4.27) var(--cap-h) repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) calc(var(--cap-h) * 1.73) 0 / calc(var(--cap-h) * 6.8) var(--cap-h) repeat-x;
+    border-radius: var(--cap-h) var(--cap-h) 0 0 / var(--cap-h) var(--cap-h) 0 0;
+    transform-origin: 50% 100%;
+    animation: season-cap-grow var(--season-cap-dur) ease-out both;
+}
+
+.season-cap-layer.is-paused .season-cap {
+    animation-play-state: paused;
+}
+
+// A page scroll: the content caps slide down and fade (translate + opacity, the grow animation owns transform).
+.season-cap-layer.is-falling .season-cap {
+    translate: 0 1rem;
+    opacity: 0;
+    transition:
+        translate $motion-settle ease-in,
+        opacity $motion-move $motion-curve;
+}
+
+@keyframes season-cap-grow {
+    from {
+        transform: scaleY(0);
+    }
+    to {
+        transform: scaleY(1);
+    }
+}
+
 html.season-christmas {
     // Four small snowflakes in a 46px tile, white on the fills the sprinkle
     // lies over (teal, yellow, the progress fill).

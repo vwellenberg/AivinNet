@@ -21,7 +21,7 @@
             <span
                 :key="`${navigation}:${restart}`"
                 class="season-drift"
-                :style="{ '--season-drift-dur': `${DRIFT_FILL_S}s` }"
+                :style="{ '--season-drift-dur': `${DRIFT_SETTLE_S}s` }"
             />
         </span>
         <span
@@ -55,7 +55,7 @@ import { useDocumentVisibility, useEventListener, useMediaQuery, useResizeObserv
 import { computed, onMounted, ref, watch } from "vue";
 
 // @utils
-import { crossing, DRIFT_FILL_S, hangs, particlesFor, SEASON_FALL_S, type Particle, type Ribbon, type Spark } from "@/utils/seasonParticles";
+import { crossing, DRIFT_SETTLE_S, hangs, particlesFor, SEASON_FALL_S, type Particle, type Ribbon, type Spark } from "@/utils/seasonParticles";
 import type { Season } from "@/utils/seasons";
 import { SCROLL_SETTLE_MS, watchSeasonScroll, type SeasonScrollWatch } from "@/utils/seasonScrolled";
 
@@ -519,12 +519,11 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
     }
 }
 
-// The snow on the player bar's top edge (Christmas): a solid white field that rises from the
-// bar over an hour (--season-drift-dur, DRIFT_FILL_S) until it covers the whole screen above
-// the bar. It sits in the fixed layer below the bar (z-index 40, the bar is 50), so the bar
-// covers its foot and nothing reflows. Page changes re-key it, and a settled page scroll
-// restarts it (the wrapper falls off the screen meanwhile). Under "reduce motion" the layer
-// is not drawn.
+// The snow on the player bar's top edge (Christmas): a strip of humps on the bar's top edge,
+// settling in over a few minutes (--season-drift-dur, DRIFT_SETTLE_S). It sits in the fixed
+// layer below the bar (z-index 40, the bar is 50), so the bar covers its foot and nothing
+// reflows. Page changes re-key it, and a settled page scroll restarts it (the wrapper falls
+// off the screen meanwhile). Under "reduce motion" the layer is not drawn.
 //
 // The wrapper carries the box: the area above the bar, from the top of the window down to the
 // bar's real top edge (`--season-bar-h`, measured in the script, 2 px of its foot behind the bar;
@@ -559,39 +558,40 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
     transition: transform var(--season-fall-dur) ease-in;
 }
 
-// The drift itself fills its wrapper. Its top edge carries the humps (a row of soft
-// humps, two rows in different widths, offset, so it reads as snow and not as teeth);
-// below them the field is solid white. The humps' tiles sit at the top of the field,
-// 0.75rem tall, with their centre at the bottom of each tile, so they point upwards.
-// The faint dark rim is the same humps, 2 px higher, drawn UNDER the white ones: it keeps
-// the white edge visible on light paper. The white humps sit 2 px down and the rim at the
-// top of the box, because a background is clipped at the box: a rim above it is never drawn.
+// The drift is a strip on the bar's top edge: a row of soft humps, two rows in different
+// widths, offset, so it reads as snow and not as teeth. Its box is 0.75rem of humps plus
+// the 2 px that sit behind the bar: the humps' tiles sit at the top of the box, 0.75rem
+// tall, with their centre at the bottom of each tile, so they point upwards.
+// The faint rim is the same humps, 2 px higher, drawn UNDER the white ones, in the snow
+// shade (#9fc1e6): it keeps the white edge visible on light paper. The white humps sit 2 px
+// down and the rim at the top of the box, because a background is clipped at the box: a rim
+// above it is never drawn.
 // No filter: a filter on an animated layer is a blur pass on every frame (see the `.season-flake` note above).
 .season-drift {
     position: absolute;
-    top: 0;
+    top: auto;
+    bottom: 0;
     left: 0;
     right: 0;
-    bottom: 0;
+    height: calc(0.75rem + 2px);
     // Explicit radii, not the nearest-side keyword: with the centre ON the bottom
     // edge the nearest side is 0 px away, the ellipse has no height and nothing is painted
     // (the first cut of this drift drew nothing at all).
     background:
         radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 0 2px / 3.2rem 0.75rem repeat-x,
         radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 1.3rem 2px / 5.1rem 0.75rem repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, rgb(0 0 0 / 0.12) 92%, transparent) 0 0 / 3.2rem 0.75rem repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, rgb(0 0 0 / 0.12) 92%, transparent) 1.3rem 0 / 5.1rem 0.75rem repeat-x,
-        linear-gradient(#ffffff, #ffffff) 0 calc(0.75rem + 2px) / 100% calc(100% - 0.75rem - 2px) no-repeat;
+        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) 0 0 / 3.2rem 0.75rem repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) 1.3rem 0 / 5.1rem 0.75rem repeat-x;
     // Starts below the bar (its own height down), so at 0 s it is hidden behind the bar.
     transform: translate3d(0, 100%, 0);
-    animation: season-drift-fill var(--season-drift-dur) linear both;
+    animation: season-drift-settle var(--season-drift-dur) ease-out both;
 }
 
 .season-particles.is-paused .season-drift {
     animation-play-state: paused;
 }
 
-@keyframes season-drift-fill {
+@keyframes season-drift-settle {
     from {
         transform: translate3d(0, 100%, 0);
     }

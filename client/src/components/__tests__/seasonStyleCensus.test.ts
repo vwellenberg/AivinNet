@@ -233,13 +233,27 @@ describe('Christmas: the shooting star streaks with a gold trail, and the snow d
         expect(shoot).toMatch(/1\.2%\s*\{[^}]*var\(--season-to\)/)
     })
 
-    it('fills the field over the stored fill time, with motion tokens and no literal duration', () => {
+    it('settles in over the stored settle time, ease-out, with motion tokens and no literal duration', () => {
         const drift = blockAfter(seasonParticles, '.season-drift {')
-        expect(drift).toContain('animation: season-drift-fill var(--season-drift-dur)')
+        expect(drift).toContain('animation: season-drift-settle var(--season-drift-dur) ease-out both;')
         expect(drift).not.toMatch(/\d+(\.\d+)?m?s\b/)
-        const fill = blockAfter(seasonParticles, '@keyframes season-drift-fill')
-        expect(fill).toContain('translate3d(0, 100%, 0)')
-        expect(fill).toContain('translate3d(0, 0, 0)')
+        const settle = blockAfter(seasonParticles, '@keyframes season-drift-settle')
+        expect(settle).toContain('translate3d(0, 100%, 0)')
+        expect(settle).toContain('translate3d(0, 0, 0)')
+    })
+
+    it('is a strip on the bar\'s top edge: 0.75rem of humps plus 2 px, no body layer', () => {
+        const drift = blockAfter(seasonParticles, '.season-drift {')
+        expect(drift).toMatch(/top:\s*auto;/)
+        expect(drift).toMatch(/bottom:\s*0;/)
+        expect(drift).toContain('height: calc(0.75rem + 2px);')
+        expect(drift).not.toContain('linear-gradient(#ffffff, #ffffff)')
+    })
+
+    it('draws the snow-shade rim, not the old dark one', () => {
+        const drift = blockAfter(seasonParticles, '.season-drift {')
+        expect(drift).toContain('#9fc1e6')
+        expect(drift).not.toContain('rgb(0 0 0 / 0.12)')
     })
 
     it('sits on the player bar\'s top edge from the bar\'s own tokens, out of the flow, on every layout', () => {
@@ -257,18 +271,17 @@ describe('Christmas: the shooting star streaks with a gold trail, and the snow d
         expect(blockAfter(seasonParticles, '.season-drift {')).not.toMatch(/filter:/)
     })
 
-    it('animates only transform on the drift, and is no longer a 0.75rem strip', () => {
-        const fill = blockAfter(seasonParticles, '@keyframes season-drift-fill')
-        expect(fill).not.toMatch(/(top|bottom|height|left|right|width):/)
+    it('animates only transform on the drift', () => {
+        const settle = blockAfter(seasonParticles, '@keyframes season-drift-settle')
+        expect(settle).not.toMatch(/(top|bottom|height|left|right|width):/)
         const drift = blockAfter(seasonParticles, '.season-drift {')
-        expect(drift).not.toMatch(/\bheight:\s*0\.75rem;/)
         expect(drift).toMatch(/transform:\s*translate3d\(0,\s*100%,\s*0\)/)
     })
 
-    it('draws the dark rim inside the box: a background above it is clipped, so the white humps sit 2 px down', () => {
+    it('draws the snow-shade rim inside the box: a background above it is clipped, so the white humps sit 2 px down', () => {
         const drift = blockAfter(seasonParticles, '.season-drift {')
         // The rim humps at the top of the box, the white ones 2 px below them.
-        expect(drift).toMatch(/rgb\(0 0 0 \/ 0\.12\) 92%, transparent\) 0 0 \//)
+        expect(drift).toMatch(/#9fc1e6 92%, transparent\) 0 0 \//)
         expect(drift).toMatch(/#ffffff 92%, transparent\) 0 2px \//)
         // No layer starts above the box (a negative y is never painted).
         expect(drift).not.toMatch(/\) [\d.]+(rem|px)? -\d/)
@@ -290,6 +303,48 @@ describe('Christmas: the shooting star streaks with a gold trail, and the snow d
         const app = read('src/App.vue')
         expect(app).toContain(':navigation="navigations"')
         expect(app).toMatch(/router\.afterEach\(\(\) => \{\s*navigations\.value \+= 1;/)
+    })
+})
+
+// The snow caps (components/SeasonSnowCaps.vue) are drawn by CSS from the stylesheet's own section.
+describe('Christmas: the snow caps on plates and buttons', () => {
+    const seasons = read(SEASONS)
+    const driftRim = (blockAfter(read(PARTICLES), '.season-drift {').match(/#9fc1e6/) ?? [])[0]
+
+    it('reads the caps section (parser guard)', () => {
+        expect(seasons).toContain('@keyframes season-cap-grow')
+        expect(seasons).toContain('.season-cap-layer.is-falling .season-cap {')
+        expect(driftRim).toBe('#9fc1e6')
+    })
+
+    it('grows with transform only, from nothing', () => {
+        const grow = blockAfter(seasons, '@keyframes season-cap-grow')
+        expect(grow).toContain('scaleY(0)')
+        expect(grow).toContain('scaleY(1)')
+        expect(grow).not.toMatch(/(opacity|filter|top|left|width|height):/)
+    })
+
+    it('has no filter on the cap, which grows on every frame', () => {
+        expect(blockAfter(seasons, '.season-cap {')).not.toMatch(/filter:/)
+    })
+
+    it('falls with translate and opacity only, as the layer\'s fall', () => {
+        const fall = blockAfter(seasons, '.season-cap-layer.is-falling .season-cap {')
+        const props = [...fall.matchAll(/^\s*([a-z-]+):/gm)].map((m) => m[1]).sort()
+        expect(props).toEqual(['opacity', 'translate', 'transition'])
+        expect(fall).not.toMatch(/filter:/)
+    })
+
+    it('sits in a fixed layer over the page, with no pointer, and the chrome layer above the bar', () => {
+        const layer = blockAfter(seasons, '.season-cap-layer {')
+        expect(layer).toContain('position: fixed')
+        expect(layer).toMatch(/z-index:\s*41;/)
+        expect(layer).toContain('pointer-events: none')
+        expect(blockAfter(seasons, '.season-cap-layer.is-chrome {')).toMatch(/z-index:\s*51;/)
+    })
+
+    it('draws the rim in the same snow shade as the drift', () => {
+        expect(blockAfter(seasons, '.season-cap {')).toContain(driftRim)
     })
 })
 
@@ -382,7 +437,7 @@ describe('Christmas: the snow drift is drawn, on the bar\'s real edge', () => {
     const drift = blockAfter(source, '.season-drift {')
 
     it('reads the drift (parser guard)', () => {
-        expect(drift).toContain('season-drift-fill')
+        expect(drift).toContain('season-drift-settle')
     })
 
     it('draws its humps with explicit radii, never closest-side at the edge', () => {

@@ -29,6 +29,14 @@ describe('App.vue mounts the season drivers for every season', () => {
         expect(template).toMatch(/<SeasonVampire\s+v-if="season"\s+:season="season"\s*\/>/)
     })
 
+    it('mounts the Christmas snow caps before the tile emoji, so a present stands in front of the content snow', () => {
+        expect(template).toMatch(/<SeasonSnowCaps\s+v-if="season === 'christmas'"\s*\/>/)
+        const caps = template.indexOf('<SeasonSnowCaps')
+        const tiles = template.indexOf('<SeasonTileEmojis')
+        expect(caps).toBeGreaterThan(0)
+        expect(tiles).toBeGreaterThan(caps)
+    })
+
     it('no longer guards either mount to Halloween', () => {
         expect(template).not.toMatch(/SeasonTileEmojis[^>]*halloween/)
         expect(template).not.toMatch(/SeasonVampire[^>]*halloween/)
