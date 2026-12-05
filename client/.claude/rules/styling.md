@@ -2047,6 +2047,29 @@ Real passiert bei #240 — der ganze Staffel-Effekt aus #279 wäre still gestorb
   paar bewusst langsamere Blenden. ⚠️ Der Equalizer (`PlayingMeter.vue`) läuft **absichtlich** mit
   vier verschiedenen Dauern, damit die Balken nie im Takt sind — nie gleichziehen.
 
+## ⚠️ Saisondeko auf Bedienelementen: eigene Ebene, gemessen, und sie fällt mit ihrem Scroller
+
+Der Weihnachtsschnee liegt auf den Oberkanten von Platten und Knöpfen (`SeasonSnowCaps.vue`,
+`utils/seasonSnowCaps.ts`), wie die Kachel-Emojis zu Halloween auf den Covern: in **festen Ebenen**,
+aus den gemessenen Rechtecken platziert, denn ein Wirt mit `overflow: hidden` schneidet alles über
+seiner Kante ab. Vier Dinge, die beim Bauen schiefgingen (2026-12-05):
+
+- **Die Ebene sagt nur, wovor gemalt wird** (Chrome z 51 über der Player-Leiste, Inhalt z 41 darunter).
+  **Wann eine Kappe fällt, folgt aus dem Ort ihres Wirts:** wenn ein Scroller um ihn scrollt (Seite,
+  Kartenreihe, die Playlist-Liste links), und ein Seitenwechsel nimmt nur die Kappen des Seiteninhalts.
+  An die Ebene gebunden fielen beim Scrollen der Seitenleiste alle Kappen, und die Playlists links
+  wären bei jedem Seitenwechsel neu gewachsen.
+- **Eine Randbreite ist keine Kante.** Die Kind-Zeilen eines Sidebar-Ordners tragen einen reservierten,
+  **durchsichtigen** 3-px-Rahmen (damit der Hover sie nicht höher macht); eine Kappe schwebte mitten in
+  der Ordnerplatte. Geprüft wird Breite, Stil **und** Farbe (`hasVisibleTopEdge`).
+- **Die Top-Bar am Handy schwebt und gleitet weg** (`.topnav` `absolute`, `data-away`). Deko auf ihr
+  muss mit dem Seiten-Scroll fallen, sonst hängt sie in der Luft, wo die Bar war (`floatsWithPage`).
+- **Wachsen ist ein Transform, Fallen ein `translate`.** Die Kappe wächst per `scaleY` (Compositor,
+  null Paints gemessen); das Fallen nimmt die Einzel-Eigenschaft `translate` und `opacity`, weil die
+  Animation `transform` besitzt. Gemessen wird pro Sekunde einmal (spätes Layout), nie pro Frame, und
+  nicht, solange etwas scrollt oder eine neue Seite sich setzt. Zensus: `seasonStyleCensus.test.ts`,
+  `seasonSnowCaps.test.ts`.
+
 ## Klick-Feedback
 
 **Zeilen** (Nav, Playlists, gepinnte Alben, Ordner-Köpfe, Track-Zeilen) bekommen die

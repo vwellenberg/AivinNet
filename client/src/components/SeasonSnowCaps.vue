@@ -106,6 +106,8 @@ function sync(layer: CapLayer): void {
             root.appendChild(span);
             own.set(host, span);
         }
+        // Read once here, not on every scroll event: whether the host rides the phone's floating top bar.
+        span.toggleAttribute("data-floats", floatsWithPage(host, window));
         setPx(span, "left", box.left);
         setPx(span, "top", box.top);
         setPx(span, "width", box.width);
@@ -141,7 +143,7 @@ function onScroll(event: Event): void {
         for (const [host, span] of spans[layer]) {
             // The document scrolling moves the page content, never the fixed chrome.
             const inside = root ? isInPageContent(host) : target instanceof Node && target.contains(host);
-            if (!inside && !(page && floatsWithPage(host, window))) continue;
+            if (!inside && !(page && span.hasAttribute("data-floats"))) continue;
             span.classList.add("is-falling");
             moved = true;
         }
@@ -192,15 +194,19 @@ useEventListener(document, "scroll", onScroll, { capture: true, passive: true })
 useEventListener(window, "resize", () => scrollTimer === undefined && syncAll(), { passive: true });
 
 // "Reduce motion" switched while the page is open: the layers go (their spans with them), and
-// come back from zero when it is switched off again.
+// come back from zero when it is switched off again. Not after an unmount in the same tick.
+let alive = true;
 watch(lessMotion, (less) => {
     stop();
-    if (!less) void nextTick(start);
+    if (!less) void nextTick(() => alive && start());
 });
 
 onMounted(() => {
     if (!lessMotion.value) start();
 });
 
-onBeforeUnmount(stop);
+onBeforeUnmount(() => {
+    alive = false;
+    stop();
+});
 </script>

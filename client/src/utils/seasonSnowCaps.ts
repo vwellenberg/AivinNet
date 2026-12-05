@@ -96,12 +96,17 @@ export function capGeometry(host: Rect, radiusCss: string, height: number, clip:
  * than `visible`) clips it to its own box. The element's own overflow is not counted, and
  * neither is `document.body` or anything above it.
  */
-export function clipRectFor(el: Element, viewport: Rect): Rect {
+export function clipRectFor(el: Element, viewport: Rect, cache?: Map<Element, DOMRect | null>): Rect {
     let clip: Rect = { ...viewport }
     for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
-        const cs = getComputedStyle(a)
-        if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue
-        const r = a.getBoundingClientRect()
+        // Hosts share their ancestors (a grid of covers): one pass of collectCaps reads each once.
+        let r = cache?.get(a)
+        if (r === undefined) {
+            const cs = getComputedStyle(a)
+            r = cs.overflowX === 'visible' && cs.overflowY === 'visible' ? null : a.getBoundingClientRect()
+            cache?.set(a, r)
+        }
+        if (!r) continue
         clip = {
             left: Math.max(clip.left, r.left),
             top: Math.max(clip.top, r.top),
@@ -147,6 +152,7 @@ export function collectCaps(doc: Document, layer: CapLayer): Map<Element, CapBox
     const win = doc.defaultView
     if (!win) return out
     const viewport: Rect = { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight }
+    const ancestors = new Map<Element, DOMRect | null>()
     for (const host of CAP_HOSTS) {
         if (host.layer !== layer) continue
         // forEach, not for...of: a NodeList is not iterable under this project's TS lib (no DOM.Iterable).
@@ -158,7 +164,7 @@ export function collectCaps(doc: Document, layer: CapLayer): Map<Element, CapBox
             const cs = win.getComputedStyle(el)
             if (!hasVisibleTopEdge(cs)) return
             // Every layer: the sidebar's playlists scroll in their own list, like the page's plates in the page.
-            const clip = clipRectFor(el, viewport)
+            const clip = clipRectFor(el, viewport, ancestors)
             const box = capGeometry(
                 { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
                 cs.borderTopLeftRadius,
