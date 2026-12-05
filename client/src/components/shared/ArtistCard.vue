@@ -14,8 +14,14 @@
         <!-- `is-round`: the portrait is a disc, so the frame belongs to the
              image and the box stays open — the play disc sits in the square
              corner outside the circle and would otherwise be clipped. -->
-        <div class="image card-art is-round">
-            <img class="artist-image" :src="imguri + artist.image" />
+        <div class="image card-art is-round lands-cover" :data-cover-loading="coverLoading ? '' : undefined">
+            <img
+                ref="coverImg"
+                class="artist-image"
+                :src="imguri + artist.image"
+                @load="coverLanded"
+                @error="coverLanded"
+            />
             <PlayBtn :artisthash="artist.artisthash" :artistname="artist.name" :source="playSources.artist" />
         </div>
         <div class="card-plate">
@@ -45,6 +51,7 @@ import { inject, ref } from 'vue'
 import { showArtistContextMenu } from '@/helpers/contextMenuHandler'
 import { CARD_MENU_EXTRAS } from '@/utils/cardMenu'
 import { isTypeEcho } from '@/utils/cardTypes'
+import { useCoverLanding } from '@/composables/useCoverLanding'
 
 const imguri = paths.images.artist.medium
 const contextMenuFlag = ref(false)
@@ -52,6 +59,9 @@ const contextMenuFlag = ref(false)
 const props = defineProps<{
     artist: Artist
 }>()
+
+const coverImg = ref<HTMLImageElement | null>(null)
+const { loading: coverLoading, landed: coverLanded } = useCoverLanding(coverImg, () => imguri + props.artist.image)
 
 // A row's own entries ("Not interested" on Home, utils/cardMenu.ts).
 const menuExtras = inject(CARD_MENU_EXTRAS, null)

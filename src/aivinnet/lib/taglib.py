@@ -1,6 +1,8 @@
+import logging
 import os
 import pathlib
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from io import BytesIO
@@ -16,6 +18,81 @@ from aivinnet.settings import Defaults, Paths
 from aivinnet.utils.hashing import create_hash
 from aivinnet.utils.parsers import split_artists
 from aivinnet.utils.thumbs import crop_box, thumb_size
+
+log = logging.getLogger(__name__)
+
+# INFO: The artist tag proper (ID3 `TPE1`, Vorbis `ARTIST`, MP4 `©ART`, WMA
+# `Author`) comes before a file's ARTISTS tag, wherever the two sit in the file.
+#
+# tinytag maps both onto `artist`, and the one that comes FIRST in the file
+# wins; the other lands in `other`. Deezer downloads carry both with different
+# values (Kingdom Come: TPE1 "Warhorse Studio Orchestra", ARTISTS "Jan
+# Valta;Adam Sporka"), and every mutagen write re-sorts the frames: a genre
+# written into 62 files on 2026-12-04 changed their artist and trackhash. TPE1
+# is what every other player shows, and the only one this app writes
+# (`tag_writer`): with ARTISTS first, an artist edit on a FLAC never showed.
+#
+# So tinytag keeps ARTISTS apart, in `tags.other[ARTISTS_KEY]`, and `get_tags`
+# reads it only when the file has no artist tag at all.
+ARTISTS_KEY = "artists"
+_ARTISTS_FIELD = f"other.{ARTISTS_KEY}"  # tinytag's name for a field in `other`
+
+# Where tinytag maps the ARTISTS tag onto `artist`: parser class, mapping, key.
+_ARTISTS_TAG_MAPPINGS = (
+    ("_ID3", "_ID3_MAPPING_CUSTOM", "artists"),  # TXXX:ARTISTS, also inside WAV and AIFF
+    ("_Ogg", "_VORBIS_MAPPING", "artists"),  # Ogg, Opus and FLAC
+    ("_MP4", "_CUSTOM_FIELD_NAME_MAPPING", "artists"),
+    ("_ASF", "_ASF_MAPPING", "WM/ARTISTS"),
+)
+
+# Set on every row read with TPE1 before ARTISTS (`read_before_artist_rule`).
+ARTIST_RULE_KEY = "artist_rule"
+
+
+def _keep_artists_tag_apart() -> list[str]:
+    """
+    Point tinytag's ARTISTS mappings away from `artist` (see `ARTISTS_KEY`).
+
+    tinytag has no option for this, so it rewrites the mapping tables, once per
+    process, at import: the scan's worker processes import this module too.
+    Returns the mappings it could not find; a tinytag release that renamed one
+    leaves that format in file order, and the test of this turns red.
+    """
+    try:
+        from tinytag import tinytag as parsers
+    except ImportError:
+        return [f"{owner}.{table}" for owner, table, _key in _ARTISTS_TAG_MAPPINGS]
+
+    missing = []
+    for owner, table, key in _ARTISTS_TAG_MAPPINGS:
+        mapping = getattr(getattr(parsers, owner, None), table, None)
+        if not isinstance(mapping, dict) or mapping.get(key) not in ("artist", _ARTISTS_FIELD):
+            missing.append(f"{owner}.{table}")
+            continue
+        mapping[key] = _ARTISTS_FIELD
+
+    if missing:
+        log.warning("tinytag changed; these still read ARTISTS in file order: %s", ", ".join(missing))
+    return missing
+
+
+_keep_artists_tag_apart()
+
+
+def read_before_artist_rule(extra: Mapping[str, Any] | None) -> bool:
+    """
+    Whether a row was read before TPE1 came first and may hold its ARTISTS value.
+
+    Only where the choice could have mattered: the old read stored every artist
+    value in `extra["artist"]`, so a row with one value was right either way.
+    The scan reads such a row again (`IndexTracks.filter_modded`).
+    """
+    if not extra or ARTIST_RULE_KEY in extra:
+        return False
+    values = extra.get("artist")
+    if not isinstance(values, list):
+        return False
+    return len({str(value) for value in values if value}) > 1
 
 
 def parse_album_art(filepath: str):
@@ -336,10 +413,16 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
     if date is None:
         date = int(last_mod)
 
+    # The artist tag first, ARTISTS only without one (`ARTISTS_KEY`). Its
+    # first value, as tinytag gave it before: the hash of such a file stays.
+    # An ID3v1 artist counts as an artist tag: it is TPE1's field in the old
+    # format, and tinytag fills `artist` from it when ID3v2 left it empty.
+    artist = tags.artist or next(iter(other.get(ARTISTS_KEY, [])), None)
+
     metadata: dict[str, Any] = {
         "album": tags.album,
         "albumartists": tags.albumartist,
-        "artists": tags.artist,
+        "artists": artist,
         "title": tags.title,
         "last_mod": last_mod,
         "filepath": filepath.as_posix(),
@@ -356,11 +439,11 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
 
     # check the necessary tags and set them
     no_albumartist: bool = (tags.albumartist == "") or (tags.albumartist is None)
-    no_artist: bool = (tags.artist == "") or (tags.artist is None)
+    no_artist: bool = (artist == "") or (artist is None)
 
     if no_albumartist and not no_artist:
         # INFO: If no albumartist, use the artist
-        metadata["albumartists"] = tags.artist
+        metadata["albumartists"] = artist
 
     if no_artist and not no_albumartist:
         # INFO: If no artist, use the albumartist
@@ -462,6 +545,8 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
     # The ReplayGain tags are in `extra` already (tinytag reads them); the mark
     # says this file has been read for them, so the backfill skips it.
     extra[replaygain.CHECKED_KEY] = ["1"]
+    # Read with the artist tag before ARTISTS: the scan need not read it again.
+    extra[ARTIST_RULE_KEY] = ["tpe1"]
 
     metadata["extra"] = extra
     return metadata

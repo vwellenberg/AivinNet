@@ -6,11 +6,12 @@ from multiprocessing import Pool, cpu_count
 from aivinnet import settings
 from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
-from aivinnet.lib.taglib import extract_thumb, get_tags
+from aivinnet.lib.taglib import extract_thumb, get_tags, read_before_artist_rule
 from aivinnet.models.album import Album
 from aivinnet.models.artist import Artist
 from aivinnet.models.track import Track
 from aivinnet.store.tracks import TrackStore
+from aivinnet.utils.dates import earliest_release
 from aivinnet.utils.filesystem import ScanScope, is_hidden_path, run_fast_scandir
 from aivinnet.utils.parsers import get_base_album_title
 from aivinnet.utils.progressbar import tqdm
@@ -61,7 +62,10 @@ class IndexTracks:
         # A changed file is re-read into a new row, and that row must not be
         # "added" today: the change was a tag edit or a cover, not new music.
         self.tag_untagged(untagged, added={t["filepath"]: t["added"] for t in modified_tracks})
-        self.extract_thumb_with_overwrite(modified_tracks)
+        # Only a file that changed: a cover picked online lives in the
+        # thumbnails alone, and the embedded one must not replace it on a
+        # file that was merely read again.
+        self.extract_thumb_with_overwrite([t for t in modified_tracks if t["changed"]])
 
     @staticmethod
     def extract_thumb_with_overwrite(tracks: list[dict[str, str]]):
@@ -114,18 +118,24 @@ class IndexTracks:
                 continue
 
             try:
-                if track.last_mod == round(os.path.getmtime(track.filepath)):
-                    unmodified_paths.add(track.filepath)
-                    continue
+                changed = track.last_mod != round(os.path.getmtime(track.filepath))
             except (FileNotFoundError, OSError) as e:
                 log.warning(e)  # REVIEW More informations = good
                 to_remove.add(track.filepath)
+                changed = True
+
+            # An unchanged file is read again only when its row may hold the
+            # file's ARTISTS tag instead of TPE1 (lib/taglib.py, ARTISTS_KEY).
+            if not changed and not read_before_artist_rule(track.extra):
+                unmodified_paths.add(track.filepath)
+                continue
 
             modified_tracks.append(
                 {
                     "filepath": track.filepath,
                     "albumhash": track.albumhash,
                     "added": track.added,
+                    "changed": changed,
                 }
             )
 
@@ -211,7 +221,9 @@ def create_albums(_trackhashes: list[str] | None = None) -> list[tuple[Album, se
                 "base_title": None,
                 "color": None,
                 "created_date": track.added,
-                "date": track.date,
+                # The tag's date, never the mtime that stands in for a missing
+                # one: 0 is "no year", and the client then shows none.
+                "date": track.release_date(),
                 "duration": track.duration,
                 "genres": [*track.genres] if track.genres else [],
                 "og_title": track.og_album,
@@ -230,7 +242,7 @@ def create_albums(_trackhashes: list[str] | None = None) -> list[tuple[Album, se
             album["playduration"] += track.playduration
             album["lastplayed"] = max(album["lastplayed"], track.lastplayed)
             album["duration"] += track.duration
-            album["date"] = min(album["date"], track.date)
+            album["date"] = earliest_release(album["date"], track.release_date())
             album["created_date"] = min(album["created_date"], track.added)
 
             if track.genres:
@@ -301,7 +313,7 @@ def create_artists(artisthashes: list[str]) -> list[tuple[Artist, set[str], set[
                     "albums": {track.albumhash},
                     "artisthash": thisartist["artisthash"],
                     "created_date": track.added,
-                    "date": track.date,
+                    "date": track.release_date(),  # as create_albums
                     "duration": track.duration,
                     # A copy, like create_albums: extended below, the
                     # track's own list gave every artist of it every other
@@ -322,7 +334,7 @@ def create_artists(artisthashes: list[str]) -> list[tuple[Artist, set[str], set[
                 artist["playcount"] += track.playcount
                 artist["playduration"] += track.playduration
                 artist["albums"].add(track.albumhash)
-                artist["date"] = min(artist["date"], track.date)
+                artist["date"] = earliest_release(artist["date"], track.release_date())
                 artist["lastplayed"] = max(artist["lastplayed"], track.lastplayed)
                 artist["created_date"] = min(artist["created_date"], track.added)
                 artist["names"].add(thisartist["name"])

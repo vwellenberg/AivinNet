@@ -83,7 +83,22 @@ def test_release_year_rule(date, last_mod, expected):
     assert _track(1, date, last_mod).release_year() == expected
 
 
+@pytest.mark.parametrize(
+    ("date", "last_mod", "expected"),
+    [
+        (TAGGED, MTIME, TAGGED),
+        # No year tag: the mtime is no release date (albums and artists read this, #391).
+        (MTIME, MTIME, 0),
+        (0, MTIME, 0),
+        (int(datetime(1965, 7, 1, tzinfo=UTC).timestamp()), MTIME, int(datetime(1965, 7, 1, tzinfo=UTC).timestamp())),
+    ],
+)
+def test_release_date_rule(date, last_mod, expected):
+    assert _track(1, date, last_mod).release_date() == expected
+
+
 def test_a_non_numeric_date_is_no_year_not_a_failed_listing():
     track = _track(1, TAGGED, MTIME)
     track.date = "2019-05-03"  # a stray TEXT value in an old row
     assert track.release_year() is None
+    assert track.release_date() == 0

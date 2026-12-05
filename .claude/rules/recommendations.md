@@ -47,7 +47,8 @@ Undo nimmt die Entfernung zurück (`DELETE /nothome/continue/dismiss`). Im Backu
 damit nach einem ✕ der nächste nachrückt, statt dass die Zeile bis zum nächsten Lauf schrumpft (dieselbe
 Idee wie bei „Not interested“). Jeder Eintrag trägt `remaining` (Sekunden vom aktuellen Track bis
 zum Ende, der aktuelle ganz) und Alben dazu `year` (das Jahr der meisten Tracks über
-`Track.release_year()`, sonst `null`; `Album.date` wäre bei ungetaggten Dateien die mtime). Beides
+`Track.release_year()`, sonst `null`; `Album.date` ist das früheste getaggte Jahr, ein früher
+Bonustrack datierte das ganze Album). Beides
 nur diese Zeile, für den Untertitel der Karte am Desktop („Velvet Orchard · 2019 · 38 min left“,
 2026-11-20). Die Dismissals ziehen bei einem Retag **nicht** mit, bewusst: Die
 Continue-Einträge hängen an der `al:`-Quelle der Scrobbles, und die zieht ebenso nicht mit
@@ -376,9 +377,12 @@ Dial-Reihenfolge, nur belegte Plätze). Jeder Eintrag ist eine erzeugte Playlist
 - **Eingeklappt** (seit 2026-11-15, Home-Entschlackung): Der Dial startet als Streifen — nur Titel und Umschalter; Gehäuse, Anzeige und Knopf stehen erst nach dem Aufklappen im DOM (`v-if`; der Knopf als Regler kommt mit ihnen in die Tab-Reihenfolge). Der Zustand gehört dem Gerät (`settings.radio_open`, Default `false`, Setter `setRadioOpen`). Läuft ein Sender (ON AIR), zeigt der Streifen einen Chip „ON AIR · <Sender>“. Die Live-Statuszeile (`aria-live`) bleibt in beiden Zuständen gerendert.
 
 ⚠️ **Das Erscheinungsjahr ist nur dort eines, wo ein Tag steht.** `taglib.py` schreibt die mtime
-als `track.date`, wenn die Datei kein Jahr trägt. `track_facts` setzt `TrackFacts.release` deshalb
-auf 0, sobald `date == last_mod` ist — sonst bekäme jedes untaggte Album das Jahrzehnt seiner
-Dateidatum. Wer das Jahr anders liest, übernimmt diese Ausnahme. Umgesetzt ist sie in `Track.release_year()` (`models/track.py`); `serialize_track` (`year`) und `smart_playlist_tracks._year_of` rufen genau diese Methode auf, sonst gibt es zwei Regeln.
+als `track.date`, wenn die Datei kein Jahr trägt (`date == last_mod`) — sonst bekäme jedes untaggte
+Album das Jahrzehnt seines Dateidatums. Die Regel steht an **einer** Stelle, `Track.release_date()`
+(Zeitstempel oder 0) und `Track.release_year()` darauf (`models/track.py`); `track_facts`
+(`TrackFacts.release`), `serialize_track` (`year`), `smart_playlist_tracks._year_of` und
+`create_albums`/`create_artists` rufen genau diese Methoden auf. Wer das Jahr anders liest, baut
+eine zweite Regel — so zeigten Alben und Artists bis 2026-12-05 die mtime (`track-tags.md`).
 
 ## Saisonale Sender: Weihnachten und Silvester
 

@@ -1,22 +1,57 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createTopBarWriter, HIDE_AT, isPageScroller, SHOW_AT, topBarAway } from '@/utils/phoneTopBar'
+import {
+    createTopBarWriter,
+    freshTopBar,
+    HIDE_AT,
+    HIDE_RUN,
+    isPageScroller,
+    REVEAL_RUN,
+    SHOW_AT,
+    stepTopBar,
+    type TopBarState,
+} from '@/utils/phoneTopBar'
 
-describe('topBarAway', () => {
-    it('goes past the hide line and comes back only above the show line', () => {
-        expect(topBarAway(0, false, false)).toBe(false)
-        expect(topBarAway(HIDE_AT, false, false)).toBe(false)
-        expect(topBarAway(HIDE_AT + 1, false, false)).toBe(true)
-        // Between the lines it keeps what it was: no flicker at rest.
-        expect(topBarAway(SHOW_AT + 10, false, true)).toBe(true)
-        expect(topBarAway(SHOW_AT + 10, false, false)).toBe(false)
-        expect(topBarAway(SHOW_AT, false, true)).toBe(false)
-        expect(SHOW_AT).toBeLessThan(HIDE_AT)
+/** Scrolls through `ys` one event each and returns the bar's state after every one. */
+function scroll(ys: number[], pinned = false, from: TopBarState = freshTopBar(ys[0])): boolean[] {
+    let s = from
+    return ys.map((y) => (s = stepTopBar(s, y, pinned)).away)
+}
+const range = (a: number, b: number, step: number) => {
+    const out: number[] = []
+    for (let y = a; step > 0 ? y <= b : y >= b; y += step) out.push(y)
+    return out
+}
+
+describe('stepTopBar', () => {
+    it('stays while the page is near the top, goes once it is scrolled down past the line', () => {
+        expect(scroll(range(0, HIDE_AT, 4)).every((away) => !away)).toBe(true)
+        expect(scroll(range(0, 200, 4)).at(-1)).toBe(true)
     })
 
-    it('ignores the overscroll bounce and stays on the search page', () => {
-        expect(topBarAway(-40, false, true)).toBe(false)
-        expect(topBarAway(5000, true, false)).toBe(false)
+    it('comes back on a short swipe up anywhere on the page, not on a flick', () => {
+        const down = range(0, 2000, 20)
+        let s = freshTopBar(0)
+        for (const y of down) s = stepTopBar(s, y, false)
+        expect(s.away).toBe(true)
+        // A finger settling, or the bounce at the end of the page.
+        expect(scroll([2000 - (REVEAL_RUN - 4)], false, s)).toEqual([true])
+        // A swipe up: back, far from the top.
+        expect(scroll(range(2000, 2000 - REVEAL_RUN, -6), false, s).at(-1)).toBe(false)
+    })
+
+    it('goes again when the page is scrolled down after the swipe', () => {
+        const ys = [...range(0, 1000, 20), ...range(980, 940, -20), ...range(950, 950 + HIDE_RUN, 4)]
+        const states = scroll(ys)
+        expect(states[ys.lastIndexOf(940)]).toBe(false)
+        expect(states.at(-1)).toBe(true)
+    })
+
+    it('is always there at the top, on the overscroll bounce, and on the search page', () => {
+        const s = { away: true, lastY: 600, run: 50 }
+        expect(stepTopBar(s, SHOW_AT, false).away).toBe(false)
+        expect(stepTopBar(s, -40, false).away).toBe(false)
+        expect(scroll(range(0, 3000, 30), true).some((away) => away)).toBe(false)
     })
 })
 
@@ -57,7 +92,7 @@ describe('createTopBarWriter', () => {
     // Per pixel it restyled on every scroll event and never got smooth; the
     // transition runs on its own, so a scroll event must cost no more than a
     // comparison.
-    it('flips the attribute once per crossing, not once per scroll event', () => {
+    it('flips the attribute once per change, not once per scroll event', () => {
         const { bar, flips, writer } = setup()
         for (let y = 0; y <= 600; y += 3) writer.write(y, false, true)
         expect(bar.hasAttribute('data-away')).toBe(true)
@@ -70,14 +105,20 @@ describe('createTopBarWriter', () => {
     // Vue rewrites className whenever the bar's `:class` binding changes.
     it('uses an attribute, and leaves the classes alone', () => {
         const { bar, writer } = setup()
-        writer.write(500, false, true)
+        for (let y = 0; y <= 500; y += 10) writer.write(y, false, true)
         expect(bar.className).toBe('topnav use_links')
     })
 
-    it('brings the bar back off a phone, and does nothing without a bar', () => {
+    it('brings the bar back for a new page, and off a phone', () => {
         const { bar, writer } = setup()
+        for (let y = 0; y <= 500; y += 10) writer.write(y, false, true)
+        expect(bar.hasAttribute('data-away')).toBe(true)
+        // A new page restored at its old offset: no move, the bar is back.
+        writer.reset()
         writer.write(500, false, true)
-        writer.write(500, false, false)
+        expect(bar.hasAttribute('data-away')).toBe(false)
+        for (let y = 500; y <= 900; y += 10) writer.write(y, false, true)
+        writer.write(900, false, false)
         expect(bar.hasAttribute('data-away')).toBe(false)
         expect(() => createTopBarWriter(() => null).write(10, false, true)).not.toThrow()
     })

@@ -159,7 +159,7 @@ Vollbild über allem (Ebene 80), Regeln: [`.claude/rules/rewind-story.md`](../.c
   Ausnahme `shortViewport` (quer gehaltenes Telefon, Höhe ≤ 500 px).
 - Der Desktop hat **eine** Startlinie (`$page-start`), das Handy `$phone-page-start`.
 - **Handy:** Der Inhalt beginnt an der Bildschirmkante, ohne Rahmen. Die Top-Bar (weiße Pille in einem
-  schmalen Punkterand, 73 px) liegt darüber und scrollt mit der Seite weg (Suche: angeheftet). Unten hochkant: Player-Karte
+  schmalen Punkterand, 73 px) liegt darüber, gleitet beim Scrollen weg und beim kurzen Hochwischen zurück (Suche: angeheftet). Unten hochkant: Player-Karte
   mit Progress als Fußlinie (nur Anzeige), darunter die Navigationsplatte mit 44-px-Tasten, gepunktet
   wie der Streifen oben.
 - App-Höhe nie aus `vh`/`dvh`/`svh`/`lvh`.
