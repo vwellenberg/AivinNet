@@ -468,8 +468,10 @@ Datum (`utils/dates.earliest_release`, `0` verliert gegen jedes Datum, auch gege
 vor 1970). Ohne Jahr bei allen Tracks bleibt `date` 0: kein Jahr in der Karte, kein Dekaden-Chip,
 und `/getall` sortiert solche Alben nach Datum in **beiden** Richtungen ans Ende (nach Titel).
 Vorher nahmen sie `min(track.date)` mit den mtimes darin — nach einem Genre-Lauf über 11.974
-Dateien zeigten am 2026-12-04 317 von 455 ungetaggten Alben „2026“. Bekannte Lücke: Ein Tag
-„1970“ ist Zeitstempel 0 und liest sich überall als „kein Jahr“.
+Dateien zeigten am 2026-12-04 317 von 455 ungetaggten Alben „2026“. Ebenso die Ordneransicht:
+„Release Date“ (`sortlib.sort_tracks`, Schlüssel `date`, auch „Ordner als Playlist speichern“)
+sortiert nach `release_date()`, Dateien ohne Jahr stehen in beiden Richtungen hinten. Bekannte
+Lücke: Ein Tag „1970“ ist Zeitstempel 0 und liest sich überall als „kein Jahr“.
 
 `parse_date` nimmt nur noch eine Jahreszahl vorn (mit Monat/Tag, wenn sie folgen) oder eine
 alleinstehende vierstellige Jahreszahl. `pendulum.parse(strict=False)` machte aus „1“ den 1. des
