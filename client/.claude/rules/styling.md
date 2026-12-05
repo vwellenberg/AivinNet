@@ -932,8 +932,10 @@ Bis 2026-12-04 kosteten Pille, Punktestreifen und Leiste dauerhaft 265 von 844 p
 - **Oben die Leiste wie zuvor, aber sie gleitet weg.** `#acontent` beginnt an der Bildschirmkante,
   ohne Rahmen. `.topnav` ist absolut darüber: der deckende Punktestreifen mit Unterkante und der
   weißen Pille (73 px, `$phone-topbar-h`; der Punkterand ist nur 4 px oben/unten und 6 px seitlich, vom Nutzer gegen 12 und 8 px gewählt), und gleitet weg: `App.vue` folgt dem
-  Scrollstand nicht pixelweise, sondern über eine Schwelle: ab 40 px setzt es `data-away` an der Bar,
-  unter 12 px nimmt es das wieder weg (`utils/phoneTopBar.ts`), und eine CSS-Transition schiebt sie
+  Scrollstand nicht pixelweise, sondern über Schwellen: Abwärts ab 40 px (nach 8 px Lauf) setzt es
+  `data-away` an der Bar, ein kurzes Hochwischen (24 px Lauf) überall auf der Seite oder die
+  obersten 12 px nehmen es weg, ein neuer Scroller oder eine neue Seite auch (`utils/phoneTopBar.ts`,
+  Nutzer 2026-12-04). Eine CSS-Transition schiebt sie
   auf ihrer eigenen Ebene (`will-change`) ganz hinaus, samt Lichterkette. ⚠️ **Pixelweise wurde es
   nie flüssig** (Nutzer, 2026-12-04): Als Custom Property an `#app-grid` erbte jedes Element der App
   den Wert, jedes Scroll-Ereignis berechnete ~2700 Elemente neu (664 ms pro Frame bei 4× gedrosselter
