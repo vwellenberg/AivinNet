@@ -94,3 +94,7 @@ und wie sie aussehen.
 - **Lange Zeiten stehen als Zahl in der Deklaration**, mit Grund in `motionScale.test.ts`
   (Kartenpack wackelt 2,6 s, Walze rollt 2,2 s, Warp 1,5 s). In einer Sass-Variable sieht der
   Zensus sie nicht — das wäre ein Versteck, keine Ausnahme.
+- **Ein fester Schritt durch eine Liste braucht eine teilerfremde Länge.** Die Cover-Wand nahm
+  jede 29. Kachel: Bei 29 Covern stand auf allen 66 Kacheln dasselbe Bild, bei 58 zwei im
+  Wechsel. Jetzt `wallTiles` in `rewindSlides.ts` (Schritt teilerfremd zur Länge). Gefunden erst in
+  der Vorschau mit echten Zahlen — die Tests hatten 24 Cover, und 24 ist zu 29 teilerfremd.

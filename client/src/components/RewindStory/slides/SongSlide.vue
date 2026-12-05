@@ -98,7 +98,7 @@
 import { computed } from 'vue'
 
 import { paths } from '@/config'
-import { songPhases, songWords, topSongs } from '@/utils/rewindSlides'
+import { songPhases, songWords, topSongs, wallTiles as tilesOf } from '@/utils/rewindSlides'
 
 import StoryBars from '../parts/StoryBars.vue'
 import StoryShapes from '../parts/StoryShapes.vue'
@@ -111,8 +111,6 @@ const SHAPES: StoryShape[] = [
     ['squig', 6, 0.92, 0.9, 'yellow', -12],
 ]
 const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
-// The wall: 6 covers across, 11 down.
-const WALL_TILES = 66
 
 const phases = computed(() => songPhases(props.story))
 const phase = computed(() => phases.value[props.step])
@@ -120,10 +118,7 @@ const hasWall = computed(() => phases.value.includes('wall'))
 const words = computed(() => songWords(props.story))
 const rows = computed(() => topSongs(props.story))
 const song = computed(() => props.story.songs[0])
-const wallTiles = computed(() => {
-    const covers = props.story.mosaic
-    return Array.from({ length: WALL_TILES }, (_, i) => covers[(i * 29) % covers.length])
-})
+const wallTiles = computed(() => tilesOf(props.story.mosaic))
 const topMonth = computed(() => String(Math.max(...words.value.months)))
 </script>
 

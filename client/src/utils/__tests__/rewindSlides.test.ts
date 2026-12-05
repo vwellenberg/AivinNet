@@ -40,6 +40,8 @@ import {
     weekWords,
     worldsWords,
     type SlideId,
+    WALL_TILES,
+    wallTiles,
 } from '../rewindSlides'
 import { LISTENERS } from '../rewind'
 
@@ -413,6 +415,30 @@ describe('the pack of cards', () => {
     it('leaves the top track empty when its track is gone', () => {
         const q = payload({}, { artists: [{ ...st.artists[0], sample: 'gone' }] })
         expect(artistCard(q, q.story!, 0).track).toBe('')
+    })
+})
+
+describe('the cover wall', () => {
+    const covers = (n: number) => Array.from({ length: n }, (_, i) => `c${i}.webp?pathhash=p`)
+    const ACROSS = 6
+
+    // A fixed step of 29 met 29 covers with one picture on every tile, and 58 with two.
+    it.each([18, 29, 30, 58, 66, 72])('shows every one of %i covers before any repeats', n => {
+        const tiles = wallTiles(covers(n))
+        expect(tiles).toHaveLength(WALL_TILES)
+        expect(new Set(tiles.slice(0, Math.min(n, WALL_TILES))).size).toBe(Math.min(n, WALL_TILES))
+    })
+
+    it.each([18, 29, 58, 72])('never puts a cover beside or above itself (%i covers)', n => {
+        const tiles = wallTiles(covers(n))
+        tiles.forEach((tile, i) => {
+            if (i % ACROSS) expect(tile).not.toBe(tiles[i - 1])
+            if (i >= ACROSS) expect(tile).not.toBe(tiles[i - ACROSS])
+        })
+    })
+
+    it('has no tiles without covers', () => {
+        expect(wallTiles([])).toEqual([])
     })
 })
 
