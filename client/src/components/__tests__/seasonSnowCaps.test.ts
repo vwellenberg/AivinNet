@@ -144,15 +144,21 @@ describe('SeasonSnowCaps: a page scroll makes the content caps fall, then grow a
 
         scroller.dispatchEvent(new Event('scroll'))
         await nextTick()
-        expect(document.querySelector('.season-cap-layer.is-content')!.classList.contains('is-falling')).toBe(true)
+        // Only the cap whose host the scroll moves falls.
+        expect(contentBefore.classList.contains('is-falling')).toBe(true)
         expect(chromeCaps()[0]).toBe(chromeBefore)
+        expect(chromeBefore.classList.contains('is-falling')).toBe(false)
 
-        vi.advanceTimersByTime(CAP_SCROLL_SETTLE_MS)
+        // Nothing is placed while it scrolls, not even on the resync tick.
+        vi.advanceTimersByTime(CAP_SCROLL_SETTLE_MS - 1)
+        expect(contentCaps()[0]).toBe(contentBefore)
+
+        vi.advanceTimersByTime(1)
         await nextTick()
-        expect(document.querySelector('.season-cap-layer.is-content')!.classList.contains('is-falling')).toBe(false)
         // A new element: it grows again from zero.
         expect(contentCaps()).toHaveLength(1)
         expect(contentCaps()[0]).not.toBe(contentBefore)
+        expect(contentCaps()[0].classList.contains('is-falling')).toBe(false)
         expect(chromeCaps()[0]).toBe(chromeBefore)
     })
 })
@@ -215,5 +221,148 @@ describe('SeasonSnowCaps: reduce motion draws nothing', () => {
         expect(wrapper.find('.season-caps').exists()).toBe(false)
         expect(document.querySelectorAll('.season-cap-layer')).toHaveLength(0)
         expect(document.querySelectorAll('.season-cap')).toHaveLength(0)
+    })
+})
+
+describe('SeasonSnowCaps: a page change during the start does not cancel the chrome caps', () => {
+    // Regression: one shared timer let the initial navigation (a page change in the first
+    // moments) cancel the start; the chrome caps and the resync tick never came.
+    it('still draws the chrome cap and runs the resync tick after an early page change', () => {
+        const { nav } = fixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS / 3)
+        routes.onChange?.()
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        expect(chromeCaps()).toHaveLength(1)
+        expect(contentCaps()).toHaveLength(1)
+
+        const chrome = chromeCaps()[0] as HTMLElement
+        nav.getBoundingClientRect = () => rect(40, 300, 160, 344)
+        vi.advanceTimersByTime(CAP_RESYNC_MS)
+        expect(chrome.style.left).toBe('46px')
+    })
+})
+
+describe('SeasonSnowCaps: the resync tick waits for a new page', () => {
+    it('places no content cap while a page change settles, then places it', () => {
+        fixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        expect(contentCaps()).toHaveLength(1)
+
+        routes.onChange?.()
+        vi.advanceTimersByTime(CAP_RESYNC_MS)
+        expect(contentCaps()).toHaveLength(0)
+
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS - CAP_RESYNC_MS)
+        expect(contentCaps()).toHaveLength(1)
+    })
+})
+
+describe("SeasonSnowCaps: the phone's top bar floats, so its caps fall with the page", () => {
+    /** A top bar holding the theme toggle, and a page scroller with no plate in it. */
+    function topBarFixture(position: 'absolute' | 'relative') {
+        document.body.innerHTML = `
+            <div class="topnav"><button class="theme-toggle"></button></div>
+            <div id="acontent"><div class="scroller"></div></div>`
+        const bar = document.querySelector<HTMLElement>('.topnav')!
+        const toggle = document.querySelector<HTMLElement>('.theme-toggle')!
+        const scroller = document.querySelector<HTMLElement>('.scroller')!
+        bar.style.position = position
+        toggle.style.borderTopWidth = '3px'
+        toggle.style.borderTopStyle = 'solid'
+        toggle.style.borderTopLeftRadius = '10px'
+        toggle.getBoundingClientRect = () => rect(300, 20, 344, 64)
+        return { toggle, scroller }
+    }
+
+    it('falls the cap of a floating bar with a page scroll, and drops it once the bar is away', async () => {
+        const { toggle, scroller } = topBarFixture('absolute')
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        expect(chromeCaps()).toHaveLength(1)
+        const cap = chromeCaps()[0]
+
+        // The page scrolls although the bar is not inside it: the bar slides away, so its cap falls.
+        scroller.dispatchEvent(new Event('scroll'))
+        expect(cap.classList.contains('is-falling')).toBe(true)
+
+        // The bar slid out above the screen: no cap comes back.
+        toggle.getBoundingClientRect = () => rect(300, -60, 344, -16)
+        vi.advanceTimersByTime(CAP_SCROLL_SETTLE_MS)
+        expect(chromeCaps()).toHaveLength(0)
+    })
+
+    it('keeps the cap of a fixed (desktop) bar through a page scroll', () => {
+        const { scroller } = topBarFixture('relative')
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        const cap = chromeCaps()[0]
+        scroller.dispatchEvent(new Event('scroll'))
+        expect(cap.classList.contains('is-falling')).toBe(false)
+        vi.advanceTimersByTime(CAP_SCROLL_SETTLE_MS)
+        expect(chromeCaps()[0]).toBe(cap)
+    })
+})
+
+describe("SeasonSnowCaps: the sidebar's playlists carry snow, and their own list falls it", () => {
+    /** A sidebar whose playlist list scrolls, a page with a plate, and the page scroller. */
+    function sidebarFixture() {
+        document.body.innerHTML = `
+            <div class="l-sidebar"><div class="library-list"><a class="sidebar-playlist-item"></a></div></div>
+            <div id="acontent"><div class="scroller"><div class="continue-card"></div></div></div>`
+        const list = document.querySelector<HTMLElement>('.library-list')!
+        const row = document.querySelector<HTMLElement>('.sidebar-playlist-item')!
+        const scroller = document.querySelector<HTMLElement>('.scroller')!
+        const card = document.querySelector<HTMLElement>('.continue-card')!
+        list.style.overflowY = 'auto'
+        list.getBoundingClientRect = () => rect(10, 400, 240, 800)
+        for (const el of [row, card]) {
+            el.style.borderTopWidth = '3px'
+            el.style.borderTopStyle = 'solid'
+            el.style.borderTopLeftRadius = '10px'
+        }
+        row.getBoundingClientRect = () => rect(25, 430, 223, 474)
+        card.getBoundingClientRect = () => rect(300, 100, 900, 249)
+        return { list, row, scroller }
+    }
+
+    it('draws a cap on a playlist row, clipped by its list', () => {
+        const { row } = sidebarFixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        expect(chromeCaps()).toHaveLength(1)
+
+        // Scrolled up under the list's top edge: the cap would stick out of the list, so there is none.
+        row.getBoundingClientRect = () => rect(25, 402, 223, 446)
+        vi.advanceTimersByTime(CAP_RESYNC_MS)
+        expect(chromeCaps()).toHaveLength(0)
+    })
+
+    it("falls a row's cap when its list scrolls, and leaves the page's caps alone", () => {
+        const { list } = sidebarFixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        const rowCap = chromeCaps()[0]
+        const pageCap = contentCaps()[0]
+
+        list.dispatchEvent(new Event('scroll'))
+        expect(rowCap.classList.contains('is-falling')).toBe(true)
+        expect(pageCap.classList.contains('is-falling')).toBe(false)
+
+        vi.advanceTimersByTime(CAP_SCROLL_SETTLE_MS)
+        expect(chromeCaps()[0]).not.toBe(rowCap)
+        expect(contentCaps()[0]).toBe(pageCap)
+    })
+
+    it("keeps a row's cap through a page change, while the page's cap goes", () => {
+        sidebarFixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        const rowCap = chromeCaps()[0]
+
+        routes.onChange?.()
+        expect(contentCaps()).toHaveLength(0)
+        expect(chromeCaps()[0]).toBe(rowCap)
     })
 })

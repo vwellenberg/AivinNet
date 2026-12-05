@@ -6,9 +6,14 @@
  *
  * Like the Halloween tile emoji (utils/seasonTileEmojis.ts), the caps live in FIXED layers
  * over the page and are placed from measured rects, because a host with `overflow: hidden`
- * clips anything above its top edge. Two layers: `chrome` (the menu, the player-bar buttons,
- * the search pill: they do not move with the page scroll) and `content` (the page's own
- * plates: they are clipped by their scrollers, and fall off when the page scrolls).
+ * clips anything above its top edge. Two layers, and the layer says only what a cap is drawn
+ * over: `chrome` above the player bar (the menu, the sidebar's playlists, the player-bar
+ * buttons, the top bar), `content` under it (the page's own plates). How a cap leaves follows
+ * from where its host sits, not from its layer (components/SeasonSnowCaps.vue): it falls when a
+ * scroller around it scrolls (the page, a card row, the sidebar's playlist list), and a page
+ * change takes the caps of the page content. Every cap is clipped by the scrollers around its
+ * host (`clipRectFor`). On a phone the top bar floats over the page and slides away while it
+ * scrolls, so its caps fall with the page scroll too (`floatsWithPage`).
  */
 import { SCROLL_SETTLE_MS } from './seasonScrolled'
 
@@ -18,6 +23,7 @@ export interface CapHost {
     selector: string
     /** The cap's height in px: the humps' tiles, as the drift draws them. */
     height: number
+    /** Which fixed layer draws the cap: `chrome` above the player bar, `content` under it. */
     layer: CapLayer
 }
 
@@ -36,12 +42,13 @@ export interface CapBox {
 }
 
 export const CAP_HOSTS: readonly CapHost[] = [
-    // chrome: does not move with the page scroll
+    // chrome: drawn above the player bar
     { selector: '.nav-item', height: 8, layer: 'chrome' }, // sidebar nav plates (desktop), bottom nav row (phone)
+    { selector: '.sidebar-playlist-item, .sidebar-folder', height: 8, layer: 'chrome' }, // the sidebar's playlists (desktop)
     { selector: '.b-bar button', height: 7, layer: 'chrome' }, // player-bar buttons
     { selector: '.nav-home, .theme-toggle', height: 7, layer: 'chrome' }, // top-bar buttons
     { selector: '#ginner', height: 9, layer: 'chrome' }, // the search pill
-    // content: inside the page, falls off when it scrolls
+    // content: the page's own plates, drawn under the player bar
     { selector: '.continue-card, .browseitem', height: 12, layer: 'content' },
     { selector: '.btitle, .rinfo b', height: 8, layer: 'content' }, // sticker headings
     { selector: '.card-art', height: 11, layer: 'content' }, // card covers
@@ -105,6 +112,22 @@ export function clipRectFor(el: Element, viewport: Rect): Rect {
     return clip
 }
 
+/** The top bar: fixed on the desktop, but on a phone it floats over the page and slides away while it scrolls. */
+export const TOP_BAR_SELECTOR = '.topnav'
+
+/**
+ * Whether a host moves with the page scroll although no page scroller holds it: the phone's top
+ * bar is positioned over the page and slides out when the page scrolls down (App.vue,
+ * `data-away`). A cap on it must fall with the page scroll, or it would hang in the air where the
+ * bar was.
+ */
+export function floatsWithPage(el: Element, win: Window): boolean {
+    const bar = el.closest(TOP_BAR_SELECTOR)
+    if (!bar) return false
+    const position = win.getComputedStyle(bar).position
+    return position === 'absolute' || position === 'fixed'
+}
+
 /** The caps of one layer: each matching host that carries a visible top border and has room for its cap. */
 export function collectCaps(doc: Document, layer: CapLayer): Map<Element, CapBox & { capHeight: number }> {
     const out = new Map<Element, CapBox & { capHeight: number }>()
@@ -115,11 +138,15 @@ export function collectCaps(doc: Document, layer: CapLayer): Map<Element, CapBox
         if (host.layer !== layer) continue
         // forEach, not for...of: a NodeList is not iterable under this project's TS lib (no DOM.Iterable).
         doc.querySelectorAll(host.selector).forEach((el) => {
+            // Off screen first, before any style is read: a grid page holds many covers, and this runs every second.
+            const r = el.getBoundingClientRect()
+            if (r.bottom < viewport.top || r.top > viewport.bottom || r.right < viewport.left || r.left > viewport.right)
+                return
             const cs = win.getComputedStyle(el)
             // A NaN border (no value) counts as no border: the cap needs a real top edge to sit on.
             if (!(parseFloat(cs.borderTopWidth) >= CAP_MIN_BORDER_PX)) return
-            const r = el.getBoundingClientRect()
-            const clip = layer === 'content' ? clipRectFor(el, viewport) : viewport
+            // Every layer: the sidebar's playlists scroll in their own list, like the page's plates in the page.
+            const clip = clipRectFor(el, viewport)
             const box = capGeometry(
                 { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
                 cs.borderTopLeftRadius,

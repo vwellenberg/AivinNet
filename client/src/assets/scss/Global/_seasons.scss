@@ -180,10 +180,11 @@ html.season-christmas .fairy-lights {
 // buttons (components/SeasonSnowCaps.vue, placed from measured rects by utils/seasonSnowCaps.ts).
 // The caps live in fixed layers over the page, like the Halloween tile emoji above, because a
 // host's `overflow: hidden` would clip anything above its top edge.
-// Two layers: the content caps sit on the page's own plates (they fall off the screen when the
-// page scrolls, and grow again once it settles); the chrome caps sit on the fixed chrome (the
-// menu, the player-bar buttons, the search pill) and stay. The chrome layer sits above the player
-// bar. Under "reduce motion" nothing is drawn.
+// Two layers, and the layer says only what a cap is drawn over: the chrome layer (the menu, the
+// sidebar's playlists, the player-bar buttons, the top bar) sits above the player bar, the content
+// layer (the page's own plates) under it. A cap falls off when a scroller around its host scrolls,
+// and grows again once it has stopped; a page change takes the caps of the page content. Under
+// "reduce motion" nothing is drawn.
 // ----------------------------------------------------------------------------
 
 .season-cap-layer {
@@ -215,8 +216,9 @@ html.season-christmas .fairy-lights {
     animation-play-state: paused;
 }
 
-// A page scroll: the content caps slide down and fade (translate + opacity, the grow animation owns transform).
-.season-cap-layer.is-falling .season-cap {
+// A scroll: the caps it moves slide down and fade (translate + opacity, the grow animation owns
+// transform). The class is the cap's own: a scroll falls only the caps whose host it moves.
+.season-cap.is-falling {
     translate: 0 1rem;
     opacity: 0;
     transition:

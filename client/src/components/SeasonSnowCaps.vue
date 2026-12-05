@@ -7,11 +7,7 @@
         :style="{ '--season-cap-dur': `${DRIFT_SETTLE_S}s` }"
         aria-hidden="true"
     >
-        <div
-            ref="contentLayer"
-            class="season-cap-layer is-content"
-            :class="{ 'is-falling': falling, 'is-paused': hidden }"
-        />
+        <div ref="contentLayer" class="season-cap-layer is-content" :class="{ 'is-paused': hidden }" />
         <div ref="chromeLayer" class="season-cap-layer is-chrome" :class="{ 'is-paused': hidden }" />
     </div>
 </template>
@@ -19,24 +15,34 @@
 <script setup lang="ts">
 // The Christmas snow on the top edge of plates and buttons. A cap grows from nothing when it
 // appears (its CSS animation starts with the span), so creating a span is what starts the growth,
-// and moving an existing one must never recreate it. A page scroll makes the content caps fall off
-// the screen; once the page is still they are rebuilt and grow again. The chrome caps (the menu,
-// the player bar, the search pill) stay through scrolls and page changes.
+// and moving an existing one must never recreate it.
+//
+// How a cap leaves follows from where its host sits, not from its layer:
+//  - a scroll falls the caps whose host is inside the scrolled element (the page, a card row
+//    scrolled sideways, the sidebar's playlist list), and on a phone the page scroll also falls the
+//    caps on the floating top bar, which slides away with it; once the scrolling has stopped, the
+//    fallen caps are rebuilt and grow again from zero;
+//  - a page change takes the caps of the page content at once; the new page's grow after the
+//    settle delay. The menu, the sidebar, the top bar and the player bar keep theirs.
 
 // @libraries
 import { useDocumentVisibility, useEventListener, useMediaQuery } from "@vueuse/core";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
 // @utils
 import { DRIFT_SETTLE_S } from "@/utils/seasonParticles";
+import { isInPageContent } from "@/utils/seasonScrolled";
 import {
     CAP_RESYNC_MS,
     CAP_SCROLL_SETTLE_MS,
     CAP_SETTLE_DELAY_MS,
     collectCaps,
+    floatsWithPage,
     type CapLayer,
 } from "@/utils/seasonSnowCaps";
+
+const LAYERS: readonly CapLayer[] = ["chrome", "content"];
 
 const router = useRouter();
 // Reduce motion: nothing is drawn at all (the same rule as the snow drift).
@@ -46,25 +52,41 @@ const hidden = computed(() => visibility.value === "hidden");
 
 const contentLayer = ref<HTMLElement | null>(null);
 const chromeLayer = ref<HTMLElement | null>(null);
-// True while a page scroll runs: the content caps slide down and fade (the layer's class).
-const falling = ref(false);
 
 // One span per host element, per layer. Keyed by the host, so a host keeps its span across syncs.
 const spans: Record<CapLayer, Map<Element, HTMLSpanElement>> = { chrome: new Map(), content: new Map() };
 
-let settleTimer: ReturnType<typeof setTimeout> | undefined;
+// Two timers on purpose: the first one starts everything (both layers and the resync tick), the
+// second one only brings the content back after a page change. With one shared timer a page change
+// in the first moments (the initial navigation itself) cancelled the start, and the chrome caps and
+// the resync tick never came.
+let startTimer: ReturnType<typeof setTimeout> | undefined;
+let contentTimer: ReturnType<typeof setTimeout> | undefined;
 let resyncTimer: ReturnType<typeof setInterval> | undefined;
-let fallTimer: ReturnType<typeof setTimeout> | undefined;
+// Runs while something scrolls: nothing is placed or moved until it fires.
+let scrollTimer: ReturnType<typeof setTimeout> | undefined;
 let unhookRoute: (() => void) | undefined;
+// A page change cleared the content and waits for the new page to be laid out: the resync tick
+// must not place caps in the meantime (they would land on a page that is still loading).
+let contentPending = false;
 
 function layerEl(layer: CapLayer): HTMLElement | null {
     return layer === "content" ? contentLayer.value : chromeLayer.value;
 }
 
-/** Removes every span of one layer, at once (no fall). */
-function clearLayer(layer: CapLayer): void {
-    for (const span of spans[layer].values()) span.remove();
-    spans[layer].clear();
+/** Removes the spans of one layer whose host passes the test, at once (no fall). */
+function dropSpans(layer: CapLayer, test: (host: Element) => boolean = () => true): void {
+    for (const [host, span] of spans[layer]) {
+        if (!test(host)) continue;
+        span.remove();
+        spans[layer].delete(host);
+    }
+}
+
+/** Writes an inline px value only when it changed: the tick runs every second for as long as the page is open. */
+function setPx(span: HTMLSpanElement, prop: "left" | "top" | "width" | "height" | "--cap-h", px: number): void {
+    const value = `${px}px`;
+    if (span.style.getPropertyValue(prop) !== value) span.style.setProperty(prop, value);
 }
 
 /** Brings one layer in line with the page: moves the existing spans, adds new ones, removes the gone ones. */
@@ -72,13 +94,8 @@ function sync(layer: CapLayer): void {
     const root = layerEl(layer);
     if (!root) return;
     const boxes = collectCaps(document, layer);
+    dropSpans(layer, (host) => !boxes.has(host));
     const own = spans[layer];
-    for (const [host, span] of own) {
-        if (!boxes.has(host)) {
-            span.remove();
-            own.delete(host);
-        }
-    }
     for (const [host, box] of boxes) {
         let span = own.get(host);
         if (!span) {
@@ -88,76 +105,101 @@ function sync(layer: CapLayer): void {
             root.appendChild(span);
             own.set(host, span);
         }
-        span.style.left = `${box.left}px`;
-        span.style.top = `${box.top}px`;
-        span.style.width = `${box.width}px`;
-        span.style.height = `${box.height}px`;
-        span.style.setProperty("--cap-h", `${box.capHeight}px`);
+        setPx(span, "left", box.left);
+        setPx(span, "top", box.top);
+        setPx(span, "width", box.width);
+        setPx(span, "height", box.height);
+        setPx(span, "--cap-h", box.capHeight);
     }
 }
 
-/** A tick: the page is laid out and the caps follow late shifts. Skipped in a hidden tab, and while a scroll falls. */
-function resync(): void {
-    if (document.visibilityState === "hidden") return;
+/** Both layers, the content one only once a new page has settled. */
+function syncAll(): void {
     sync("chrome");
-    if (!falling.value) sync("content");
+    if (!contentPending) sync("content");
 }
 
-/** A page scroll touching a content cap: it falls, and the settle timer restarts with each scroll event. */
+/** A tick: the caps follow late layout shifts. Skipped in a hidden tab and while something scrolls. */
+function resync(): void {
+    if (document.visibilityState === "hidden" || scrollTimer !== undefined) return;
+    syncAll();
+}
+
+/**
+ * A scroll: the caps whose host it moves fall (their own `is-falling` class), and nothing is placed
+ * until the scrolling has stopped for CAP_SCROLL_SETTLE_MS. Then the fallen caps go and every layer
+ * is rebuilt, so the fallen ones grow again from zero. A scroll in the page content counts even
+ * when it holds no cap yet: plates that scroll into view get theirs only once it is still.
+ */
 function onScroll(event: Event): void {
     const target = event.target;
-    const touchesCap =
-        target === document ||
-        (target instanceof Element && [...spans.content.keys()].some((host) => target.contains(host)));
-    if (!touchesCap) return;
-    falling.value = true;
-    if (fallTimer !== undefined) clearTimeout(fallTimer);
-    fallTimer = setTimeout(() => {
-        fallTimer = undefined;
-        // The page is still: the content caps are gone, and the new ones grow from zero.
-        clearLayer("content");
-        falling.value = false;
-        sync("content");
+    const root = target === document || target === document.documentElement;
+    const page = root || (target instanceof Element && isInPageContent(target));
+    let moved = false;
+    for (const layer of LAYERS) {
+        for (const [host, span] of spans[layer]) {
+            // The document scrolling moves the page content, never the fixed chrome.
+            const inside = root ? isInPageContent(host) : target instanceof Node && target.contains(host);
+            if (!inside && !(page && floatsWithPage(host, window))) continue;
+            span.classList.add("is-falling");
+            moved = true;
+        }
+    }
+    if (!moved && !page) return;
+    if (scrollTimer !== undefined) clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => {
+        scrollTimer = undefined;
+        for (const layer of LAYERS) dropSpans(layer, (host) => !!spans[layer].get(host)?.classList.contains("is-falling"));
+        syncAll();
     }, CAP_SCROLL_SETTLE_MS);
 }
 
-/** A page change: the content caps go at once, the new page's grow after the settle delay. Chrome caps stay. */
+/** A page change: the caps of the page content go at once, the new page's grow after the settle delay. */
 function onPageChange(): void {
-    if (fallTimer !== undefined) clearTimeout(fallTimer);
-    fallTimer = undefined;
-    clearLayer("content");
-    falling.value = false;
-    if (settleTimer !== undefined) clearTimeout(settleTimer);
-    settleTimer = setTimeout(() => sync("content"), CAP_SETTLE_DELAY_MS);
+    for (const layer of LAYERS) dropSpans(layer, (host) => !host.isConnected || isInPageContent(host));
+    contentPending = true;
+    if (contentTimer !== undefined) clearTimeout(contentTimer);
+    contentTimer = setTimeout(() => {
+        contentTimer = undefined;
+        contentPending = false;
+        if (scrollTimer === undefined) sync("content");
+    }, CAP_SETTLE_DELAY_MS);
 }
 
-useEventListener(document, "scroll", onScroll, { capture: true, passive: true });
-useEventListener(window, "resize", () => {
-    sync("chrome");
-    sync("content");
-}, { passive: true });
-
-onMounted(() => {
-    if (lessMotion.value) return;
-    settleTimer = setTimeout(() => {
-        settleTimer = undefined;
-        sync("chrome");
-        sync("content");
+function start(): void {
+    startTimer = setTimeout(() => {
+        startTimer = undefined;
+        syncAll();
         // Then every tick, so a late layout shift is followed.
         resyncTimer = setInterval(resync, CAP_RESYNC_MS);
     }, CAP_SETTLE_DELAY_MS);
     unhookRoute = router.afterEach(onPageChange);
-});
+}
 
-onBeforeUnmount(() => {
-    if (settleTimer !== undefined) clearTimeout(settleTimer);
-    if (fallTimer !== undefined) clearTimeout(fallTimer);
+function stop(): void {
+    for (const t of [startTimer, contentTimer, scrollTimer]) if (t !== undefined) clearTimeout(t);
     if (resyncTimer !== undefined) clearInterval(resyncTimer);
-    settleTimer = fallTimer = undefined;
+    startTimer = contentTimer = scrollTimer = undefined;
     resyncTimer = undefined;
+    contentPending = false;
     unhookRoute?.();
     unhookRoute = undefined;
-    clearLayer("content");
-    clearLayer("chrome");
+    for (const layer of LAYERS) dropSpans(layer);
+}
+
+useEventListener(document, "scroll", onScroll, { capture: true, passive: true });
+useEventListener(window, "resize", () => scrollTimer === undefined && syncAll(), { passive: true });
+
+// "Reduce motion" switched while the page is open: the layers go (their spans with them), and
+// come back from zero when it is switched off again.
+watch(lessMotion, (less) => {
+    stop();
+    if (!less) void nextTick(start);
 });
+
+onMounted(() => {
+    if (!lessMotion.value) start();
+});
+
+onBeforeUnmount(stop);
 </script>

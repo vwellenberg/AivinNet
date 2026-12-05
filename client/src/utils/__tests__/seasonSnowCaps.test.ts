@@ -10,6 +10,7 @@ import {
     CAP_SCROLL_SETTLE_MS,
     capGeometry,
     clipRectFor,
+    floatsWithPage,
     type Rect,
 } from '@/utils/seasonSnowCaps'
 import { SCROLL_SETTLE_MS } from '@/utils/seasonScrolled'
@@ -76,6 +77,10 @@ describe('CAP_HOSTS: which elements carry a cap, and on which layer', () => {
         expect(chrome).toContain('.nav-home, .theme-toggle')
     })
 
+    it("puts the sidebar's playlists and folders on the chrome layer (above the bar, like the menu)", () => {
+        expect(chrome).toContain('.sidebar-playlist-item, .sidebar-folder')
+    })
+
     it('puts the page plates, the sticker headings and the covers on the content layer', () => {
         expect(content).toContain('.continue-card, .browseitem')
         expect(content).toContain('.btitle, .rinfo b')
@@ -131,5 +136,27 @@ describe('clipRectFor: a scrolling ancestor clips the cap', () => {
         const viewport: Rect = { left: 0, top: 0, right: 500, bottom: 500 }
         expect(clipRectFor(plain, viewport)).toEqual(viewport)
         plain.remove()
+    })
+})
+
+describe("floatsWithPage: the phone's top bar moves with the page scroll", () => {
+    afterEach(() => {
+        document.body.innerHTML = ''
+    })
+
+    function barWith(position: string): Element {
+        document.body.innerHTML = '<div class="topnav"><button class="theme-toggle"></button></div><div class="nav-item"></div>'
+        document.querySelector<HTMLElement>('.topnav')!.style.position = position
+        return document.querySelector('.theme-toggle')!
+    }
+
+    it('is true for a host in a top bar positioned over the page (absolute or fixed)', () => {
+        expect(floatsWithPage(barWith('absolute'), window)).toBe(true)
+        expect(floatsWithPage(barWith('fixed'), window)).toBe(true)
+    })
+
+    it('is false for a host in a top bar in the flow (the desktop), and for a host outside any top bar', () => {
+        expect(floatsWithPage(barWith('relative'), window)).toBe(false)
+        expect(floatsWithPage(document.querySelector('.nav-item')!, window)).toBe(false)
     })
 })

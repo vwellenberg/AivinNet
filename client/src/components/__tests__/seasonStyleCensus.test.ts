@@ -313,7 +313,7 @@ describe('Christmas: the snow caps on plates and buttons', () => {
 
     it('reads the caps section (parser guard)', () => {
         expect(seasons).toContain('@keyframes season-cap-grow')
-        expect(seasons).toContain('.season-cap-layer.is-falling .season-cap {')
+        expect(seasons).toContain('.season-cap.is-falling {')
         expect(driftRim).toBe('#9fc1e6')
     })
 
@@ -329,7 +329,7 @@ describe('Christmas: the snow caps on plates and buttons', () => {
     })
 
     it('falls with translate and opacity only, as the layer\'s fall', () => {
-        const fall = blockAfter(seasons, '.season-cap-layer.is-falling .season-cap {')
+        const fall = blockAfter(seasons, '.season-cap.is-falling {')
         const props = [...fall.matchAll(/^\s*([a-z-]+):/gm)].map((m) => m[1]).sort()
         expect(props).toEqual(['opacity', 'translate', 'transition'])
         expect(fall).not.toMatch(/filter:/)
