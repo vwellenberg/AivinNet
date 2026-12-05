@@ -312,6 +312,26 @@ def test_top_search_without_a_genre_match_gives_an_empty_list(library, api_clien
     assert res.json["genres"] == []
 
 
+def test_top_search_shows_no_genre_that_only_resembles_the_query(library, api_client):
+    # "rocket" scores 90 against "rock" by resemblance alone: before, a search
+    # for the song put the Rock genre above the top result.
+    api = api_client("aivinnet.api.search")
+
+    res = api.get("/search/top?q=rocket")
+
+    assert res.status_code == 200
+    assert res.json["genres"] == []
+
+
+@pytest.mark.parametrize(("query", "name"), [("roc", "rock"), ("azz", "jazz")])
+def test_top_search_finds_a_genre_by_a_word_start_or_inside_a_word(library, api_client, query, name):
+    api = api_client("aivinnet.api.search")
+
+    res = api.get(f"/search/top?q={query}")
+
+    assert [genre["name"] for genre in res.json["genres"]] == [name]
+
+
 # ------------------------------------------------------ the decade chip
 
 
