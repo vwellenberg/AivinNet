@@ -33,8 +33,8 @@ def _track(trackhash: str) -> Track | None:
 
 def _covers(trackhashes: Sequence[str]) -> list[str]:
     """
-    The wall's pictures, most played first: one per image, and only real
-    covers. An album without art comes back from the image server as the note
+    The wall's pictures, most played first: one per album (its tracks from
+    two folders are two image URLs, one picture), and only real covers. An album without art comes back from the image server as the note
     placeholder, and a wall of notes is no wall. `find_image` is the server's
     own decision for the large thumbnail the wall asks for, so the wall cannot
     promise a cover the server then answers with its placeholder.
@@ -43,9 +43,9 @@ def _covers(trackhashes: Sequence[str]) -> list[str]:
     asked: set[str] = set()
     covers: list[str] = []
     for track in map(_track, trackhashes):
-        if track is None or track.image in asked:
+        if track is None or track.albumhash in asked:
             continue
-        asked.add(track.image)
+        asked.add(track.albumhash)
         if find_image(folder, f"{track.albumhash}.webp", track.pathhash) is not None:
             covers.append(track.image)
             if len(covers) == STORY_MOSAIC:

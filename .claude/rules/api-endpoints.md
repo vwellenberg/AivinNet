@@ -341,8 +341,8 @@ und Cover setzt `lib/recipes/rewind_story.py`. Ältere Clients stört das Feld n
   nennen nur den Hash.
 - Die Cover-Wand (`mosaic`, höchstens 72) trägt **nur echte Cover**: `lib/artwork.find_image` für
   das große Vorschaubild, dieselbe Entscheidung, mit der der Bildserver antwortet. Bis
-  Dezember 2026 kam jedes Bild mit; auf der Live-Bibliothek fehlte 19 von 50 Bildern das große
-  Vorschaubild — die Wand zeigte Noten-Platzhalter. Hat ein Jahr zu wenige echte Cover, lässt der
+  Dezember 2026 kam jedes Bild mit, und auf einer echten Bibliothek fehlte gut einem Drittel das
+  große Vorschaubild — die Wand zeigte Noten-Platzhalter. Ein Album, eine Kachel (`albumhash`). Hat ein Jahr zu wenige echte Cover, lässt der
   Client die Wand weg (`MOSAIC_MIN`), statt sie mit Noten zu füllen.
 
 ⚠️ **Plays liest `ScrobbleTable.plays_in_period`, nicht das ORM**: vier Spalten als `PlayRow`
