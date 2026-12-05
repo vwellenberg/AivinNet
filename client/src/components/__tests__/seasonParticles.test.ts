@@ -333,11 +333,11 @@ describe('SeasonParticles: a shooting star, and the snow drift on the bar', () =
         expect(stars[0].find('.season-glyph').text()).toBe('⭐')
     })
 
-    it('draws the drift on the Christmas layer only, with its settle time from the particle model', () => {
+    it('draws the drift on the Christmas layer only, settling over DRIFT_SETTLE_S (210 s)', () => {
         const christmas = mount(SeasonParticles, { props: { season: 'christmas' } })
         const drift = christmas.find('.season-drift')
         expect(drift.exists()).toBe(true)
-        expect((drift.element as HTMLElement).style.getPropertyValue('--season-drift-dur')).toBe('3600s')
+        expect((drift.element as HTMLElement).style.getPropertyValue('--season-drift-dur')).toBe('210s')
 
         const halloween = mount(SeasonParticles, { props: { season: 'halloween' } })
         expect(halloween.find('.season-drift').exists()).toBe(false)

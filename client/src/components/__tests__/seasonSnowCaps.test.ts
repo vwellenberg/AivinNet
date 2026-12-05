@@ -1,0 +1,368 @@
+import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import SeasonSnowCaps from '@/components/SeasonSnowCaps.vue'
+import { CAP_RESYNC_MS, CAP_SCROLL_SETTLE_MS, CAP_SETTLE_DELAY_MS } from '@/utils/seasonSnowCaps'
+
+// The router is replaced by a recorder: the test calls the `afterEach` callback the
+// component handed over (a page change), and checks that the hook is removed on unmount.
+const routes = vi.hoisted(() => ({
+    onChange: undefined as (() => void) | undefined,
+    unhooked: 0,
+}))
+
+vi.mock('vue-router', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('vue-router')>()
+    return {
+        ...actual,
+        useRouter: () => ({
+            afterEach: (cb: () => void) => {
+                routes.onChange = cb
+                return () => {
+                    routes.unhooked++
+                }
+            },
+        }),
+    }
+})
+
+enableAutoUnmount(afterEach)
+
+/** `reduce` answers the OS "reduce motion" query; everything else is "no". */
+function stubMatchMedia(reduce: boolean) {
+    window.matchMedia = vi.fn((query: string) => ({
+        matches: reduce && query.includes('prefers-reduced-motion: reduce'),
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+    })) as any
+}
+
+function setVisibility(state: 'visible' | 'hidden') {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+}
+
+const rect = (left: number, top: number, right: number, bottom: number) =>
+    ({ left, top, right, bottom, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+
+/**
+ * A page with one scroller inside `#acontent` holding a content plate (`.continue-card`), and
+ * one chrome plate (`.nav-item`) outside it. The rects are stubbed: jsdom lays nothing out.
+ */
+function fixture() {
+    document.body.innerHTML = `
+        <div id="acontent"><div class="scroller"><div class="continue-card"></div></div></div>
+        <div class="nav-item"></div>`
+    const acontent = document.querySelector<HTMLElement>('#acontent')!
+    const scroller = document.querySelector<HTMLElement>('.scroller')!
+    const card = document.querySelector<HTMLElement>('.continue-card')!
+    const nav = document.querySelector<HTMLElement>('.nav-item')!
+
+    // #acontent is no clip here: a visible overflow, so only the scroller clips the card.
+    acontent.style.overflowX = 'visible'
+    acontent.style.overflowY = 'visible'
+    acontent.getBoundingClientRect = () => rect(0, 0, 1024, 768)
+
+    scroller.style.overflowY = 'auto'
+    scroller.getBoundingClientRect = () => rect(0, 0, 800, 600)
+
+    card.style.borderTopWidth = '3px'
+    card.style.borderTopStyle = 'solid'
+    card.style.borderTopLeftRadius = '10px'
+    card.getBoundingClientRect = () => rect(10, 100, 110, 144)
+
+    nav.style.borderTopWidth = '3px'
+    nav.style.borderTopStyle = 'solid'
+    nav.style.borderTopLeftRadius = '10px'
+    nav.getBoundingClientRect = () => rect(20, 300, 140, 344)
+
+    return { scroller, card, nav }
+}
+
+const contentCaps = () => document.querySelectorAll('.season-cap-layer.is-content .season-cap')
+const chromeCaps = () => document.querySelectorAll('.season-cap-layer.is-chrome .season-cap')
+
+beforeEach(() => {
+    vi.useFakeTimers()
+    stubMatchMedia(false)
+    setVisibility('visible')
+    routes.onChange = undefined
+    routes.unhooked = 0
+})
+
+afterEach(() => {
+    vi.useRealTimers()
+    document.body.innerHTML = ''
+})
+
+describe('SeasonSnowCaps: the caps appear after the page has settled', () => {
+    it('draws nothing before the settle delay, then one cap in each layer, at the measured place', () => {
+        fixture()
+        const wrapper = mount(SeasonSnowCaps, { attachTo: document.body })
+        expect(contentCaps()).toHaveLength(0)
+        expect(chromeCaps()).toHaveLength(0)
+
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS - 1)
+        expect(contentCaps()).toHaveLength(0)
+
+        vi.advanceTimersByTime(1)
+        expect(contentCaps()).toHaveLength(1)
+        expect(chromeCaps()).toHaveLength(1)
+
+        // The content plate: inset 6 px from its 10 px corners, 2 px into its frame (100 + 2 - 12 - 2).
+        const content = contentCaps()[0] as HTMLElement
+        expect(content.style.left).toBe('16px')
+        expect(content.style.top).toBe('88px')
+        expect(content.style.width).toBe('88px')
+        expect(content.style.height).toBe('14px')
+        expect(content.style.getPropertyValue('--cap-h')).toBe('12px')
+
+        // The chrome plate: outside the scroller, so no clip: 300 + 2 - 8 - 2 = 292.
+        const chrome = chromeCaps()[0] as HTMLElement
+        expect(chrome.style.left).toBe('26px')
+        expect(chrome.style.top).toBe('292px')
+        expect(chrome.style.width).toBe('108px')
+        expect(chrome.style.getPropertyValue('--cap-h')).toBe('8px')
+
+        expect((wrapper.element as HTMLElement).style.getPropertyValue('--season-cap-dur')).toBe('210s')
+    })
+})
+
+describe('SeasonSnowCaps: a page scroll makes the content caps fall, then grow again', () => {
+    it('falls the content caps, keeps the chrome cap, and rebuilds the content cap once the page is still', async () => {
+        const { scroller } = fixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+
+        const contentBefore = contentCaps()[0]
+        const chromeBefore = chromeCaps()[0]
+
+        scroller.dispatchEvent(new Event('scroll'))
+        await nextTick()
+        // Only the cap whose host the scroll moves falls.
+        expect(contentBefore.classList.contains('is-falling')).toBe(true)
+        expect(chromeCaps()[0]).toBe(chromeBefore)
+        expect(chromeBefore.classList.contains('is-falling')).toBe(false)
+
+        // Nothing is placed while it scrolls, not even on the resync tick.
+        vi.advanceTimersByTime(CAP_SCROLL_SETTLE_MS - 1)
+        expect(contentCaps()[0]).toBe(contentBefore)
+
+        vi.advanceTimersByTime(1)
+        await nextTick()
+        // A new element: it grows again from zero.
+        expect(contentCaps()).toHaveLength(1)
+        expect(contentCaps()[0]).not.toBe(contentBefore)
+        expect(contentCaps()[0].classList.contains('is-falling')).toBe(false)
+        expect(chromeCaps()[0]).toBe(chromeBefore)
+    })
+})
+
+describe('SeasonSnowCaps: a page change clears the content caps at once', () => {
+    it('removes the content caps on a page change, grows them again after the settle delay, and keeps the chrome cap', () => {
+        fixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        const chromeBefore = chromeCaps()[0]
+        expect(contentCaps()).toHaveLength(1)
+
+        routes.onChange?.()
+        expect(contentCaps()).toHaveLength(0)
+        expect(chromeCaps()[0]).toBe(chromeBefore)
+
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        expect(contentCaps()).toHaveLength(1)
+        expect(chromeCaps()[0]).toBe(chromeBefore)
+    })
+})
+
+describe('SeasonSnowCaps: a late layout shift moves the cap, it does not recreate it', () => {
+    it('moves the existing span on the resync tick', () => {
+        const { nav } = fixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        const chrome = chromeCaps()[0] as HTMLElement
+        expect(chrome.style.left).toBe('26px')
+
+        // The plate moved 20 px right after the first layout.
+        nav.getBoundingClientRect = () => rect(40, 300, 160, 344)
+        vi.advanceTimersByTime(CAP_RESYNC_MS)
+
+        expect(chromeCaps()[0]).toBe(chrome)
+        expect(chrome.style.left).toBe('46px')
+    })
+})
+
+describe('SeasonSnowCaps: unmounting removes every cap and the page-change hook', () => {
+    it('removes all caps and unhooks the router', () => {
+        fixture()
+        const wrapper = mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        expect(contentCaps().length + chromeCaps().length).toBeGreaterThan(0)
+
+        const before = routes.unhooked
+        wrapper.unmount()
+        expect(document.querySelectorAll('.season-cap')).toHaveLength(0)
+        expect(routes.unhooked).toBe(before + 1)
+    })
+})
+
+describe('SeasonSnowCaps: reduce motion draws nothing', () => {
+    it('renders no layers and no caps under "reduce motion"', () => {
+        stubMatchMedia(true)
+        fixture()
+        const wrapper = mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS * 2)
+        expect(wrapper.find('.season-caps').exists()).toBe(false)
+        expect(document.querySelectorAll('.season-cap-layer')).toHaveLength(0)
+        expect(document.querySelectorAll('.season-cap')).toHaveLength(0)
+    })
+})
+
+describe('SeasonSnowCaps: a page change during the start does not cancel the chrome caps', () => {
+    // Regression: one shared timer let the initial navigation (a page change in the first
+    // moments) cancel the start; the chrome caps and the resync tick never came.
+    it('still draws the chrome cap and runs the resync tick after an early page change', () => {
+        const { nav } = fixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS / 3)
+        routes.onChange?.()
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        expect(chromeCaps()).toHaveLength(1)
+        expect(contentCaps()).toHaveLength(1)
+
+        const chrome = chromeCaps()[0] as HTMLElement
+        nav.getBoundingClientRect = () => rect(40, 300, 160, 344)
+        vi.advanceTimersByTime(CAP_RESYNC_MS)
+        expect(chrome.style.left).toBe('46px')
+    })
+})
+
+describe('SeasonSnowCaps: the resync tick waits for a new page', () => {
+    it('places no content cap while a page change settles, then places it', () => {
+        fixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        expect(contentCaps()).toHaveLength(1)
+
+        routes.onChange?.()
+        vi.advanceTimersByTime(CAP_RESYNC_MS)
+        expect(contentCaps()).toHaveLength(0)
+
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS - CAP_RESYNC_MS)
+        expect(contentCaps()).toHaveLength(1)
+    })
+})
+
+describe("SeasonSnowCaps: the phone's top bar floats, so its caps fall with the page", () => {
+    /** A top bar holding the theme toggle, and a page scroller with no plate in it. */
+    function topBarFixture(position: 'absolute' | 'relative') {
+        document.body.innerHTML = `
+            <div class="topnav"><button class="theme-toggle"></button></div>
+            <div id="acontent"><div class="scroller"></div></div>`
+        const bar = document.querySelector<HTMLElement>('.topnav')!
+        const toggle = document.querySelector<HTMLElement>('.theme-toggle')!
+        const scroller = document.querySelector<HTMLElement>('.scroller')!
+        bar.style.position = position
+        toggle.style.borderTopWidth = '3px'
+        toggle.style.borderTopStyle = 'solid'
+        toggle.style.borderTopLeftRadius = '10px'
+        toggle.getBoundingClientRect = () => rect(300, 20, 344, 64)
+        return { toggle, scroller }
+    }
+
+    it('falls the cap of a floating bar with a page scroll, and drops it once the bar is away', async () => {
+        const { toggle, scroller } = topBarFixture('absolute')
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        expect(chromeCaps()).toHaveLength(1)
+        const cap = chromeCaps()[0]
+
+        // The page scrolls although the bar is not inside it: the bar slides away, so its cap falls.
+        scroller.dispatchEvent(new Event('scroll'))
+        expect(cap.classList.contains('is-falling')).toBe(true)
+
+        // The bar slid out above the screen: no cap comes back.
+        toggle.getBoundingClientRect = () => rect(300, -60, 344, -16)
+        vi.advanceTimersByTime(CAP_SCROLL_SETTLE_MS)
+        expect(chromeCaps()).toHaveLength(0)
+    })
+
+    it('keeps the cap of a fixed (desktop) bar through a page scroll', () => {
+        const { scroller } = topBarFixture('relative')
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        const cap = chromeCaps()[0]
+        scroller.dispatchEvent(new Event('scroll'))
+        expect(cap.classList.contains('is-falling')).toBe(false)
+        vi.advanceTimersByTime(CAP_SCROLL_SETTLE_MS)
+        expect(chromeCaps()[0]).toBe(cap)
+    })
+})
+
+describe("SeasonSnowCaps: the sidebar's playlists carry snow, and their own list falls it", () => {
+    /** A sidebar whose playlist list scrolls, a page with a plate, and the page scroller. */
+    function sidebarFixture() {
+        document.body.innerHTML = `
+            <div class="l-sidebar"><div class="library-list"><a class="sidebar-playlist-item"></a></div></div>
+            <div id="acontent"><div class="scroller"><div class="continue-card"></div></div></div>`
+        const list = document.querySelector<HTMLElement>('.library-list')!
+        const row = document.querySelector<HTMLElement>('.sidebar-playlist-item')!
+        const scroller = document.querySelector<HTMLElement>('.scroller')!
+        const card = document.querySelector<HTMLElement>('.continue-card')!
+        list.style.overflowY = 'auto'
+        list.getBoundingClientRect = () => rect(10, 400, 240, 800)
+        for (const el of [row, card]) {
+            el.style.borderTopWidth = '3px'
+            el.style.borderTopStyle = 'solid'
+            el.style.borderTopLeftRadius = '10px'
+        }
+        row.getBoundingClientRect = () => rect(25, 430, 223, 474)
+        card.getBoundingClientRect = () => rect(300, 100, 900, 249)
+        return { list, row, scroller }
+    }
+
+    it('draws a cap on a playlist row, clipped by its list', () => {
+        const { row } = sidebarFixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        expect(chromeCaps()).toHaveLength(1)
+
+        // Scrolled up under the list's top edge: the cap would stick out of the list, so there is none.
+        row.getBoundingClientRect = () => rect(25, 402, 223, 446)
+        vi.advanceTimersByTime(CAP_RESYNC_MS)
+        expect(chromeCaps()).toHaveLength(0)
+    })
+
+    it("falls a row's cap when its list scrolls, and leaves the page's caps alone", () => {
+        const { list } = sidebarFixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        const rowCap = chromeCaps()[0]
+        const pageCap = contentCaps()[0]
+
+        list.dispatchEvent(new Event('scroll'))
+        expect(rowCap.classList.contains('is-falling')).toBe(true)
+        expect(pageCap.classList.contains('is-falling')).toBe(false)
+
+        vi.advanceTimersByTime(CAP_SCROLL_SETTLE_MS)
+        expect(chromeCaps()[0]).not.toBe(rowCap)
+        expect(contentCaps()[0]).toBe(pageCap)
+    })
+
+    it("keeps a row's cap through a page change, while the page's cap goes", () => {
+        sidebarFixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        const rowCap = chromeCaps()[0]
+
+        routes.onChange?.()
+        expect(contentCaps()).toHaveLength(0)
+        expect(chromeCaps()[0]).toBe(rowCap)
+    })
+})

@@ -7,7 +7,7 @@ import {
     CHASE_ZOMBIES_MIN,
     CHASE_ZOMBIES_TYPICAL_MAX,
     CROSSER_QUIET_START_S,
-    DRIFT_FILL_S,
+    DRIFT_SETTLE_S,
     GLITTER_COUNT,
     MAX_PARTICLES,
     PENGUIN_GLYPH,
@@ -814,9 +814,9 @@ describe('particlesFor: Christmas shooting star, across the upper sky', () => {
     })
 })
 
-describe('the snow drift on the player bar: fills the screen over an hour', () => {
-    it('fills the screen in an hour (3600 s)', () => {
-        expect(DRIFT_FILL_S).toBe(3600)
+describe('the snow drift on the player bar: settles over a few minutes', () => {
+    it('settles in 210 s, the same time the snow caps grow in', () => {
+        expect(DRIFT_SETTLE_S).toBe(210)
     })
 })
 
