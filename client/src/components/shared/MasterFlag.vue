@@ -17,20 +17,18 @@ defineProps<{
 </script>
 
 <style lang="scss">
+// The "M" beside a title (master audio) and an album's version tags
+// ("REMASTERED", "DELUXE"): word tags, see `mem-tag` in _candy.scss.
 .master-flag {
-  font-size: 10px;
-  font-weight: 600;
+  @include mem-tag($mem-lavender);
   margin-left: $smaller;
-  padding: 2px 5px;
-  border-radius: $candy-radius-pill;
-  text-transform: uppercase;
-  background-color: $candy-lavender;
-  border: $mem-hairline;
-  color: $candy-black;
+  vertical-align: middle;
+  // In a flex row beside a title that ellipsizes, the title gives way.
+  flex-shrink: 0;
 
   // Highlighted variant (e.g. the primary version chip on album headers).
   &.fill {
-    background-color: $candy-pink-deep;
+    background-color: $mem-yellow;
   }
 }
 </style>

@@ -198,39 +198,20 @@ function getRouterParams() {
     &.r2 .rank { background-color: var(--look-stat-badge-fill, #{$mem-lavender}); color: var(--look-stat-badge-text, #{$mem-ink}); }
     &.r3 .rank { background-color: var(--look-stat-badge-fill, #{$mem-pink}); color: var(--look-stat-badge-text, #{$mem-ink}); }
 
-    // "New in this chart": a small crooked sticker beside the name, cut from
-    // the same sheet as the rank badge: static accent fill, framed, hard
-    // shadow, tilted. Coral, like the "NEW · to you" stamp on Home's tiles.
-    //
-    // Until 2026-12 it borrowed the audio-quality chip (`MasterFlag` with a
-    // made-up `bitrate: 1900`): a lavender pill with a 1px hairline, the one
-    // thin line in a row of ink frames, reported as "doesn't match the app".
-    //
-    // A ring, not the plate border: it sits ON the row plate and is smaller
-    // than a plate, like the card stamp (styling.md, three stroke widths).
-    // A LABEL, so no hatch; and no arrival of its own, the row arrives with it.
+    // "New in this chart": a word tag (`mem-tag`), tilted like the rank badge
+    // beside it. Coral, like the "NEW · to you" stamp on Home's tiles. It used
+    // to borrow the audio-quality chip with a made-up `bitrate: 1900`.
+    // No arrival of its own: the row arrives with it.
     .new-sticker {
-        display: inline-block;
+        // A look without accent labels (Boring) keeps the word, in its grey.
+        @include mem-tag(var(--look-stat-label-fill, #{$mem-coral}));
+        color: var(--look-stat-label-text, #{$mem-ink});
         flex-shrink: 0;
         margin-left: $small;
-        // Negative block margins: the sticker must not grow the title's line
-        // box, or a NEW row would stand taller than its neighbours.
+        // Negative block margins: the tag must not grow the title's line box,
+        // or a NEW row would stand taller than its neighbours.
         margin-block: -0.25rem;
-        padding: 0.12rem 0.35rem;
         vertical-align: middle;
-        font-size: 0.65rem;
-        font-weight: 800;
-        line-height: 1.2;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        white-space: nowrap;
-        // Static fill, static ink for the word. A look without accent labels
-        // (Boring) keeps the word, in its grey.
-        background-color: var(--look-stat-label-fill, #{$mem-coral});
-        color: var(--look-stat-label-text, #{$mem-ink});
-        border: $mem-ring-w $mem-frame-style $mem-frame;
-        border-radius: $candy-radius-xs;
-        box-shadow: mem-shadow(3px, 3px);
         transform: rotate(calc(-4deg * var(--shape-tilt, 1)));
     }
 
