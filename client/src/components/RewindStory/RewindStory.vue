@@ -34,6 +34,7 @@
                             :step="playback.step.value"
                             :reduced="reduced"
                             @next="playback.next()"
+                            @step="pickStep"
                             @start="start"
                             @again="playback.go(0)"
                             @close="emit('close')"
@@ -119,12 +120,18 @@ import { rewindStoryOpen } from '@/stores/rewindStory'
 import type { RewindPayload, RewindStory } from '@/utils/rewind'
 import { slideNumbers, type Slide, type SlideId } from '@/utils/rewindSlides'
 
+import AgeSlide from './slides/AgeSlide.vue'
 import AlbumsSlide from './slides/AlbumsSlide.vue'
+import CardsSlide from './slides/CardsSlide.vue'
 import EndSlide from './slides/EndSlide.vue'
 import FirstSlide from './slides/FirstSlide.vue'
 import FlipSlide from './slides/FlipSlide.vue'
+import FormatSlide from './slides/FormatSlide.vue'
 import MinutesSlide from './slides/MinutesSlide.vue'
+import PlaylistsSlide from './slides/PlaylistsSlide.vue'
+import SongSlide from './slides/SongSlide.vue'
 import StartSlide from './slides/StartSlide.vue'
+import TimeSlide from './slides/TimeSlide.vue'
 import WeekSlide from './slides/WeekSlide.vue'
 import WorldsSlide from './slides/WorldsSlide.vue'
 
@@ -138,7 +145,8 @@ import WorldsSlide from './slides/WorldsSlide.vue'
 const props = defineProps<{ payload: RewindPayload; slides: Slide[] }>()
 const emit = defineEmits<{ close: []; seen: [] }>()
 
-const SLIDES: Partial<Record<SlideId, Component>> = {
+// Every slide id has its file: a new id without one fails the typecheck.
+const SLIDES: Record<SlideId, Component> = {
     start: StartSlide,
     first: FirstSlide,
     minutes: MinutesSlide,
@@ -146,6 +154,12 @@ const SLIDES: Partial<Record<SlideId, Component>> = {
     worlds: WorldsSlide,
     albums: AlbumsSlide,
     flip: FlipSlide,
+    cards: CardsSlide,
+    song: SongSlide,
+    playlists: PlaylistsSlide,
+    age: AgeSlide,
+    format: FormatSlide,
+    time: TimeSlide,
     end: EndSlide,
 }
 
@@ -184,6 +198,14 @@ function start() {
 const atFirst = computed(() => playback.index.value <= 1 && playback.step.value === 0)
 function back() {
     if (!atFirst.value) playback.prev()
+}
+
+// A slide that picks its own step (the time machine's years) hands the story
+// to the listener: it pauses, or the clock would move on from their choice.
+// Moving to another slide lifts the pause, as with any pause of theirs.
+function pickStep(n: number) {
+    playback.setStep(n)
+    playback.pause('user')
 }
 
 function togglePause() {
@@ -467,7 +489,13 @@ defineExpose({ playback })
         background-color: color-mix(in srgb, var(--rs-accent) var(--rs-tint, 100%), $mem-ground);
         color: var(--rs-text, #{$mem-ink});
 
-        > * {
+        // The slide's own pieces stack above its layers. The layers that fill
+        // the whole slide (shapes, confetti) keep their own box: a bare `> *`
+        // has their specificity and comes later in the bundle, so it made them
+        // relative and 0 px high — every shape sat on the top edge, level with
+        // the words, and the confetti was clipped away. `:where` keeps this
+        // rule below any slide's own selector, whatever the bundle order.
+        > :where(:not(.rs-shapes, .rs-confetti)) {
             position: relative;
             z-index: 2;
         }

@@ -72,7 +72,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
 - **`client/.claude/rules/rewind-story.md`** (`components/RewindStory/**`, `utils/rewindSlides.ts`,
   `useStoryPlayback.ts`, `views/Rewind/**`): Schwellen nur in `rewindSlides.ts` (Kennungen rücken
   auf). Bilder zeichnen nur. Pausen je Quelle. Ebene 80, 1em aus der Bühne, nie `vh`. „Gesehen“ am
-  Ende-Bild, der Bericht-Wächter ruht.
+  Ende-Bild, der Bericht-Wächter ruht. Etikett auf einem Bild ≠ Überschrift. Knopf und Inhalt
+  getrennt, sobald der Inhalt eine Liste trägt. Ebenen (Formen, Konfetti) nimmt die Rahmen-Regel aus.
 - **`client/.claude/rules/testing.md`** (`src/**/__tests__/**`): `?raw` liefert bei
   `.scss` leer, also `readFileSync`. Ein Zensus über Bezeichner ist wertlos, jede Regel einmal
   rot stellen. `flushPromises` statt `nextTick`. Realistische Fixtures. Neue Request-Funktion ⇒

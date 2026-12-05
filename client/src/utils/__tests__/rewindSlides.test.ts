@@ -484,7 +484,7 @@ describe('the age guess', () => {
         const w = ageWords(payload(), story())
         expect(w.age).toBe(27)
         expect(w.line).toBe('Half of your listening came out in 1999 or later.')
-        expect(w.choices.map(c => c.label)).toContain('27 years')
+        expect(w.choices.map(c => c.text)).toContain('27 years')
         const q = payload({}, { release: { median: 2026, covered: 1, years: [] } })
         const fresh = ageWords(q, q.story!)
         expect(fresh.age).toBe(1)
@@ -494,12 +494,12 @@ describe('the age guess', () => {
 
     it('buckets release years in fives, everything before 1975 in the first bar', () => {
         const b = ageBuckets(story({ release: { median: 1999, covered: 1, years: [[1968, 3600], [1974, 3600], [1999, 7200], [2026, 60]] } }), 2026)
-        expect(b[0]).toEqual({ label: '<75', tip: 'Before 1975: 2 h', seconds: 7200 })
+        expect(b[0]).toEqual({ axis: '<75', tip: 'Before 1975: 2 h', seconds: 7200 })
         expect(b[1].tip).toBe('1975 to 1979: 0 min')
         expect(b.at(-1)).toMatchObject({ tip: '2025 to 2029: 1 min', seconds: 60 })
         expect(b.reduce((a, x) => a + x.seconds, 0)).toBe(14460)
         // Every other bar is labelled.
-        expect(b.slice(0, 4).map(x => x.label)).toEqual(['<75', '', '’80', ''])
+        expect(b.slice(0, 4).map(x => x.axis)).toEqual(['<75', '', '’80', ''])
     })
 
     it('starts at the first year with music when nothing is older than 1975', () => {

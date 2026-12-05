@@ -602,26 +602,26 @@ export function ageWords(p: RewindPayload, story: RewindStory) {
     return {
         age,
         question: 'Half of your listening was released in the last … years. Take a guess.',
-        choices: ageChoices(age).map(n => ({ n, label: years(n) })),
+        choices: ageChoices(age).map(n => ({ n, text: years(n) })),
         unit: age === 1 ? 'year old.' : 'years old.',
         line: `Half of your listening came out in ${p.year - age} or later.`,
     }
 }
 
 /** Listening by release year, in bars of five years; the first bar holds everything before `AGE_FROM`. */
-export function ageBuckets(story: RewindStory, year: number): { label: string; tip: string; seconds: number }[] {
+export function ageBuckets(story: RewindStory, year: number): { axis: string; tip: string; seconds: number }[] {
     const years = story.release.years.filter(([y]) => y >= AGE_FLOOR && y <= year)
     if (!years.length) return []
     const early = years.some(([y]) => y < AGE_FROM)
     const start = early ? AGE_FROM : Math.floor(Math.min(...years.map(([y]) => y)) / 5) * 5
-    const out: { label: string; tip: string; seconds: number }[] = []
+    const out: { axis: string; tip: string; seconds: number }[] = []
     if (early) {
         const sec = years.filter(([y]) => y < AGE_FROM).reduce((a, [, s]) => a + s, 0)
-        out.push({ label: `<${String(AGE_FROM).slice(2)}`, tip: `Before ${AGE_FROM}: ${roundTime(sec)}`, seconds: sec })
+        out.push({ axis: `<${String(AGE_FROM).slice(2)}`, tip: `Before ${AGE_FROM}: ${roundTime(sec)}`, seconds: sec })
     }
     for (let y = start; y <= year; y += 5) {
         const sec = years.filter(([r]) => r >= y && r < y + 5).reduce((a, [, s]) => a + s, 0)
-        out.push({ label: out.length % 2 ? '' : `’${String(y).slice(2)}`, tip: `${y} to ${y + 4}: ${roundTime(sec)}`, seconds: sec })
+        out.push({ axis: out.length % 2 ? '' : `’${String(y).slice(2)}`, tip: `${y} to ${y + 4}: ${roundTime(sec)}`, seconds: sec })
     }
     return out
 }
