@@ -146,7 +146,10 @@ Vollbild über allem (Ebene 80), Regeln: [`.claude/rules/rewind-story.md`](../.c
   Schlagzeile und kurzer Satz, alles Längere auf einer Platte.
 - Eigene Formen, weil es keine Rolle dafür gibt: die **Kassette** (Seite A gelb, Seite B
   türkis), die **J-Card** am Ende (Papier, Kopf lavendel, vier Farbstreifen) und die
-  **Memphis-Formen** um die Worte (Deko, fallen ohne Motiv weg).
+  **Memphis-Formen** um die Worte (Deko, fallen ohne Motiv weg). Auf Seite B dazu: die
+  **Sammelkarten** (Pack mit gerissener Kante, je Karte eine Rollenfarbe, Nr. 1 gestreift), die
+  **Kassettenrücken** der Playlists (Tinten-Balken = Länge gegen die längste) und die
+  **Spielautomaten-Walze** im Papierfenster.
 - Maß: `1em` = ein 24stel der Bühnenbreite, von der Höhe gedeckelt; breite Fenster zeigen die
   Bühne als Hochkant-Karte zwischen zwei Pfeilen.
 
