@@ -219,7 +219,9 @@ router.afterEach(() => {
     navigations.value += 1;
     (document.getElementById("acontent") as HTMLElement).scrollTo(0, 0);
     // The new page is in the DOM after the tick. A component Vue Router reuses
-    // keeps its scroller and its offset, any other starts at the top.
+    // keeps its scroller and its offset, any other starts at the top. Either
+    // way the bar comes back.
+    topBar.reset();
     nextTick(() => updateTopBar(pageScroller?.isConnected ? pageScroller.scrollTop : 0));
 });
 
@@ -358,6 +360,8 @@ function handleGlobalScroll(event: Event) {
     // them would snap the veil back to the top of a page that is scrolled.
     const target = event.target as HTMLElement | null;
     if (target instanceof HTMLElement && isPageScroller(target)) {
+        // Another scroller (a tab, a nested view): its offset is not a move.
+        if (target !== pageScroller) topBar.reset();
         pageScroller = target;
         updateTopBar(target.scrollTop);
     }
