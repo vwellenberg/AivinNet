@@ -94,7 +94,7 @@ def drop_featured(artist: str) -> str:
     """
     The artist without its guest credit: "Seal feat. Jakatta" is "Seal".
 
-    A single-album group of 32 files, 31 by "Seal" and 3 by "Seal feat. …",
+    A single album of 34 files, 31 by "Seal" and 3 by "Seal feat. …",
     split into four albums (Seal's *Hits*), because the artist string of each
     file was its album artist. The guests are on the track, not on the album,
     so the album artist must be the artist without them.
