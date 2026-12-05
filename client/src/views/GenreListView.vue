@@ -68,12 +68,19 @@ onMounted(async () => {
 
 <style lang="scss">
 .genre-list-page {
-    // The grid takes the page's own side padding, like the other card pages.
+    // The grid takes the page's own side padding and the card grid's tokens,
+    // like the other card pages: on a phone the narrower card and gap, so two
+    // tiles share a row instead of one tile filling the screen.
     .genre-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-        gap: 2rem;
+        grid-template-columns: repeat(auto-fill, minmax($cardwidth, 1fr));
+        gap: $card-row-gap $card-col-gap;
         padding: 1rem $alt_layout_pad 3rem;
+
+        @include mediumPhones {
+            grid-template-columns: repeat(auto-fill, minmax($cardwidth-phone, 1fr));
+            column-gap: $card-col-gap-phone;
+        }
     }
 
     // A tile is the card anatomy (`$card-types` in Global/cards.scss): the
