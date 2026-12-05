@@ -36,8 +36,8 @@
                 {{ album.title }}
             </h4>
             <div class="artist ellip" @click.prevent.stop="() => {}">
-                <template v-if="show_date"> {{ releaseYear(album.date) }} </template>
-                <span v-if="show_date && artists.length > 0"> • </span>
+                <template v-if="year"> {{ year }} </template>
+                <span v-if="year && artists.length > 0"> • </span>
                 <RouterLink
                     v-if="artists.length > 0"
                     :to="{
@@ -108,6 +108,10 @@ const stamp = computed(() => {
     if (props.album.home?.missing) return { value: `${props.album.home.missing}`, caption: 'to go', tone: 'teal' as const }
     return null
 })
+
+// '' when no track of the album has a year tag (`date` 0): then no year, and
+// no "•" in front of the artist either.
+const year = computed(() => (props.show_date ? releaseYear(props.album.date) : ''))
 
 const artists = computed(() => {
     const albumartists = props.artist_page
