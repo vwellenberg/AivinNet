@@ -68,6 +68,11 @@ def sort_tracks(tracks: list[Track], key: str, reverse: bool = False):
     attribute = "added" if key == "last_mod" else key
 
     def value_of(track: Track) -> Any:
+        if key == "date":
+            # "Release Date": the tag's date. A file without a year tag has its
+            # mtime in `date`, and sorted as the newest release (#989); no
+            # year is a missing value instead, last either way.
+            return track.release_date() or None
         value = getattr(track, attribute, None)
         if key in ("artists", "albumartists"):
             # An artist tag of only separators splits to no artist at all.
