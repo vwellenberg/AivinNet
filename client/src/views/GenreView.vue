@@ -18,7 +18,7 @@
             @playThis="handlePlay"
         >
             <template #header>
-                <GenericHeader v-if="detail">
+                <GenericHeader v-if="detail" keeps-title>
                     <template #name><span class="genre-name">{{ detail.genre.name }}</span></template>
                     <template #right>
                         <div class="header-actions">

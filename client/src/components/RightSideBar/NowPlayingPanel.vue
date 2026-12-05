@@ -366,9 +366,13 @@ function handleFav() {
         }
     }
 
+    // Centred, not stretched: the genre pills are 44px touch targets, and a
+    // stretched row pulled the decade label up to their height (a lopsided
+    // circle with its text at the top).
     .np-chips {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: $smaller;
     }
 
