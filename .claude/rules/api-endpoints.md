@@ -23,6 +23,16 @@ bjoern ist evented und single-threaded. Im Handler deshalb **nichts Blockierende
 - Häufig gepollte Endpoints RAM-only halten (Vorbild `/devicesync/poll`, 1 s pro Gerät).
 - Keine langlebigen Verbindungen (WebSocket, SSE).
 - Langlaufendes in `utils/threading.py::background` oder einen Prozess-Pool.
+- **Große JSON-Antworten streamen, und zwar selbst gegzippt.** Ein Rumpf in einem Stück hält
+  den Thread, bis er fertig serialisiert ist: „Game Soundtrack" ganz abgespielt (7.588 Tracks,
+  8,4 MB) hielt die App fünf Sekunden an. Ein Generator **ohne** Request-Kontext gibt bjoern
+  ein Stück pro Loop-Durchlauf, dazwischen bedient er die anderen (gemessen: 0,3–1,0 s statt
+  bis zu 5 s). Alles, was der Generator braucht, vorher im Request holen (User-ID,
+  `current_app.json.dumps`). ⚠️ flask-compress lässt Streams aus (`COMPRESS_STREAMS = False`,
+  aus gutem Grund, siehe `app_builder.py`), ein naiver Stream ginge also **unkomprimiert**
+  raus: 8,4 statt 0,9 MB. Deshalb packt der Generator selbst (`zlib`, gzip-Wrapper,
+  `Content-Encoding` nur bei `Accept-Encoding: gzip`). Vorbild `api/genres.py::_streamed`;
+  Tests vergleichen den Stream mit der Antwort in einem Stück.
 
 ## ⚠️ Welche Formate wo abspielen — der Server transkodiert nicht
 

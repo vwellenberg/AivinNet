@@ -262,7 +262,11 @@ watch(hash, next => load(next), { immediate: true })
         }
     }
 
+    // Text on the doodle ground stands on a plate (styling.md): the sticker
+    // the page's captions wear.
     .genre-counts {
+        @include mem-sticker;
+        display: inline-block;
         margin: 0;
         font-size: 0.95rem;
         font-weight: 600;
@@ -276,7 +280,9 @@ watch(hash, next => load(next), { immediate: true })
         display: flex;
         flex-direction: column;
         gap: $small;
-        padding: 1.5rem $alt_layout_pad 1rem;
+        // No side padding of its own: the page already insets its content, and
+        // the caption lines up with "Artists" and "Albums" above it.
+        padding: 1.5rem 0 1rem;
     }
 
     .genre-caption {
