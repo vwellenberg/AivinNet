@@ -77,6 +77,13 @@ describe('the song slide', () => {
         expect(rows.map(r => r.classes('is-hot'))).toEqual([true, false, false, false, false])
     })
 
+    it('puts every cover on the wall, also 29 of them', () => {
+        const mosaic = Array.from({ length: 29 }, (_, i) => `c${i}.webp?pathhash=p`)
+        const w = mount(SongSlide, { props: props(payload({ mosaic })) })
+        const shown = new Set(w.findAll('.rs-song-tile').map(t => t.attributes('src')))
+        expect(shown.size).toBe(29)
+    })
+
     it('starts on the song when the wall has too few covers', () => {
         const w = mount(SongSlide, { props: props(payload({ mosaic: ['a.webp'] })) })
         expect(w.find('.rs-song-wall').exists()).toBe(false)
