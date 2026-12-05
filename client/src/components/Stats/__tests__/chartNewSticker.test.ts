@@ -72,14 +72,12 @@ describe('the NEW sticker on a chart row', () => {
         expect(SOURCE).not.toMatch(/<MasterFlag|import MasterFlag/)
 
         const own = rule('.new-sticker')
-        // A ring: it sits on the row plate and is smaller than a plate.
-        expect(own).toMatch(/border:\s*\$mem-ring-w\s+\$mem-frame-style\s+\$mem-frame/)
-        expect(own).not.toMatch(/\$mem-hairline/)
-        expect(own).toMatch(/box-shadow:\s*mem-shadow\(3px,\s*3px\)/)
-        // A label in a text line, not a pill.
-        expect(own).toMatch(/border-radius:\s*\$candy-radius-xs/)
+        // The shared word-tag anatomy (its frame, shadow and corners are
+        // tested in shared/__tests__/wordTag.test.ts), not a copy of it.
+        expect(own).toMatch(/@include mem-tag\(/)
+        expect(own).not.toMatch(/border(-radius)?:|box-shadow:/)
         // Boring reaches it through the Stats label tokens, and stands it straight.
-        expect(own).toMatch(/background-color:\s*var\(--look-stat-label-fill,/)
+        expect(own).toMatch(/@include mem-tag\(var\(--look-stat-label-fill,/)
         expect(own).toMatch(/color:\s*var\(--look-stat-label-text,/)
         expect(own).toMatch(/--shape-tilt/)
         // It must not make a NEW row taller than its neighbours.
