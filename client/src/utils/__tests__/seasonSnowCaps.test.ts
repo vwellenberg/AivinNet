@@ -11,6 +11,7 @@ import {
     capGeometry,
     clipRectFor,
     floatsWithPage,
+    hasVisibleTopEdge,
     type Rect,
 } from '@/utils/seasonSnowCaps'
 import { SCROLL_SETTLE_MS } from '@/utils/seasonScrolled'
@@ -158,5 +159,29 @@ describe("floatsWithPage: the phone's top bar moves with the page scroll", () =>
     it('is false for a host in a top bar in the flow (the desktop), and for a host outside any top bar', () => {
         expect(floatsWithPage(barWith('relative'), window)).toBe(false)
         expect(floatsWithPage(document.querySelector('.nav-item')!, window)).toBe(false)
+    })
+})
+
+describe('hasVisibleTopEdge: a cap sits only on a drawn top edge', () => {
+    const edge = (border: string) => {
+        const el = document.createElement('div')
+        el.style.borderTop = border
+        return hasVisibleTopEdge(el.style)
+    }
+
+    it('accepts a drawn frame of at least the minimum width', () => {
+        expect(edge('3px solid #17171a')).toBe(true)
+        expect(edge('2px solid rgb(23, 23, 26)')).toBe(true)
+    })
+
+    it('rejects a reserved transparent frame (a row inside a sidebar folder), in either notation', () => {
+        expect(edge('3px solid transparent')).toBe(false)
+        expect(edge('3px solid rgba(0, 0, 0, 0)')).toBe(false)
+    })
+
+    it('rejects a hairline, an undrawn border and no border at all', () => {
+        expect(edge('1px solid #17171a')).toBe(false)
+        expect(edge('3px none #17171a')).toBe(false)
+        expect(edge('')).toBe(false)
     })
 })

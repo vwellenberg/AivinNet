@@ -112,6 +112,19 @@ export function clipRectFor(el: Element, viewport: Rect): Rect {
     return clip
 }
 
+/**
+ * Whether a host has a top edge a cap can sit on: a border at least CAP_MIN_BORDER_PX wide, drawn
+ * (not `none`) and not transparent. A NaN width (no value) counts as no border. The transparent
+ * case is common: a row inside a sidebar folder keeps a reserved transparent frame, so its height
+ * does not change when hover turns it into a plate; a cap there floated inside the folder.
+ */
+export function hasVisibleTopEdge(cs: CSSStyleDeclaration): boolean {
+    if (!(parseFloat(cs.borderTopWidth) >= CAP_MIN_BORDER_PX)) return false
+    if (cs.borderTopStyle === 'none' || cs.borderTopStyle === 'hidden') return false
+    const colour = cs.borderTopColor.replace(/\s+/g, '')
+    return colour !== 'transparent' && !/^rgba\([^)]*,0(\.0*)?\)$/.test(colour)
+}
+
 /** The top bar: fixed on the desktop, but on a phone it floats over the page and slides away while it scrolls. */
 export const TOP_BAR_SELECTOR = '.topnav'
 
@@ -143,8 +156,7 @@ export function collectCaps(doc: Document, layer: CapLayer): Map<Element, CapBox
             if (r.bottom < viewport.top || r.top > viewport.bottom || r.right < viewport.left || r.left > viewport.right)
                 return
             const cs = win.getComputedStyle(el)
-            // A NaN border (no value) counts as no border: the cap needs a real top edge to sit on.
-            if (!(parseFloat(cs.borderTopWidth) >= CAP_MIN_BORDER_PX)) return
+            if (!hasVisibleTopEdge(cs)) return
             // Every layer: the sidebar's playlists scroll in their own list, like the page's plates in the page.
             const clip = clipRectFor(el, viewport)
             const box = capGeometry(
