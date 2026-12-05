@@ -29,6 +29,7 @@ from aivinnet.lib.reference_migration import (
     migrate_track_references,
     migrate_track_references_many,
 )
+from aivinnet.lib.shared_album_artist import adopt_shared_album_artist
 from aivinnet.lib.tagger import create_albums, create_artists
 from aivinnet.lib.taglib import extract_thumb, get_tags
 from aivinnet.models import Track
@@ -185,6 +186,7 @@ def _read_tags(filepath: str) -> dict:
     tags = get_tags(filepath, UserConfig())
     if tags is None or tags["bitrate"] == 0 or tags["duration"] == 0:
         raise TrackEditError("Reindexed file has no readable audio stream")
+    adopt_shared_album_artist(tags)
     return tags
 
 

@@ -8,6 +8,7 @@ from sqlalchemy import create_engine
 from aivinnet.db import create_all_tables
 from aivinnet.db.engine import DbEngine
 from aivinnet.db.userdata import UserTable
+from aivinnet.lib.shared_album_artist import settle_shared_album_artists
 from aivinnet.migrations import apply_migrations
 from aivinnet.migrations.album_title_from_folder import rename_albums_after_their_folder
 from aivinnet.migrations.albumhash_collapse import repair_collapsed_albumhashes
@@ -46,6 +47,9 @@ def run_migrations():
     # album hash, which is exactly what the repair above writes.
     repair_collapsed_albumhashes()
     rename_albums_after_their_folder()
+    # Idempotent, runs on every start. After the two repairs above, because it
+    # recognises rows without an album tag by the folder hash they write.
+    settle_shared_album_artists()
 
     # Same reasoning: idempotent, so it rides along on every start instead of
     # being versioned. Clears out what the removed mixes feature left in the

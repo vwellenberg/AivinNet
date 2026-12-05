@@ -32,7 +32,7 @@ from aivinnet.lib.albumhash import album_hash, broken_album_hash
 logger = logging.getLogger(__name__)
 
 
-def _relink_favorite_extras(conn) -> int:
+def relink_favorite_album_links(conn) -> int:
     """
     A favourited TRACK caches its album's hash in its `extra` blob, so the
     client can link straight to the album without another lookup. Re-grouping
@@ -165,7 +165,7 @@ def repair_collapsed_albumhashes() -> dict[str, int]:
         # albums that exist AFTER the re-grouping above, and it must also reach
         # a library that an earlier version of this module already migrated —
         # there the tracks are fixed and the links are still broken.
-        report["relinked_favorites"] = _relink_favorite_extras(conn)
+        report["relinked_favorites"] = relink_favorite_album_links(conn)
 
     logger.info(
         "Repaired collapsed album hashes: %d tracks re-grouped into %d albums, "

@@ -414,6 +414,8 @@ Der Hash **ignoriert Satzzeichen und Groß-/Kleinschreibung** (`create_hash` wir
 Nicht-Alphanumerische weg). Ein fehlender Apostroph ist also harmlos, ein Buchstabendreher
 (`Josjua` vs `Joshua`) nicht.
 
+**Fehlt der Album-Artist-Tag, entscheidet das Album, nicht die Datei** (`lib/shared_album_artist.py`). Der Scanner füllt ihn pro Datei aus dem Interpreten, und so standen bei Seal *Hits* drei Songs mit „Seal feat. …" als eigene Alben da, *EVE Online OST* zerfiel in 9, *WoW Burning Crusade* in 12. Nach jedem Scan und bei jedem Start bekommen deshalb alle Dateien mit demselben Album-Tag im selben Ordner, deren Album-Artist fehlt oder nur den Interpreten wiederholt, einen gemeinsamen: den Namen, der auf mehr als der Hälfte steht („feat."-Gäste abgezogen), sonst „Various Artists". Die Zeile trägt danach `extra["albumartist_shared"]`, damit sie beim nächsten Mal wieder mitzählt, obwohl Album-Artist und Interpret jetzt verschieden sind. Nicht angefasst werden: ein Album-Artist-Tag, der etwas anderes sagt als der Interpret (der gilt), Dateien ohne Album-Tag (lose Dateien sind kein Album; erkennbar an `albumhash == album_hash(None, folder, albumartists)`) und gleichnamige Alben in verschiedenen Ordnern. Ein Tag-Edit übernimmt die Entscheidung der Geschwister; ändert er sie (kleine Gruppe, neuer Interpret), ziehen die Geschwister erst beim nächsten Scan oder Start nach.
+
 ## ⚠️ `Track.extra` hält rohe Tag-Werte — und ihre Form hängt vom Leser ab
 
 `extra` ist alles, was `taglib.py` aus `tags.as_dict()` nicht selbst einsortiert. tinytag 2

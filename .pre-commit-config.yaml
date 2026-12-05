@@ -39,6 +39,7 @@ repos:
           src/aivinnet/lib/smart_playlists.py,
           src/aivinnet/lib/orphaned_plays.py,
           src/aivinnet/lib/rescan_remap.py,
+          src/aivinnet/lib/shared_album_artist.py,
           src/aivinnet/lib/play_floor.py,
           src/aivinnet/lib/home/recent_folders.py,
           src/aivinnet/lib/skip_rate.py,
