@@ -61,6 +61,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
     zentriert seine Spur (`grid-template-columns: minmax(0, 1fr)`).
   - `:hover` latcht auf Touch. App-Höhe nie aus `vh`. Scroller reservieren die Player-Bar, auch für den Fokus (`scroll-padding`, aus demselben Token).
     Daueranimationen müssen aufhören können und laufen nur über `transform`/`opacity`.
+    Angekommen wird beim Seitenaufbau, nur Kachelraster (`CardRow`) kommen auch beim Scrollen an; ein
+    Cover zeigt bis zum Laden nichts statt des alten Bilds (`useCoverLanding`).
 - **`client/.claude/rules/stores-and-state.md`** (`src/stores/**`, Queue-/Playlist-Utils,
   `src/requests/**`): Nie die geladene Tracklist als ganze Liste senden. Optimistisch
   heißt Rollback. Kein Zufall im Getter. Shuffle merkt sich Indizes, jede Queue-Mutation zieht sie

@@ -1944,6 +1944,23 @@ Real passiert bei #240 — der ganze Staffel-Effekt aus #279 wäre still gestorb
   Aufbau will, keyt den Scroller wie `PlaylistView`. Und auch **programmatisches** Scrollen setzt
   es (Positionswiederherstellung nach dem Bearbeiten-Modus der Playlist) — was dabei entsteht,
   ist einfach da.
+  ⚠️ **Ausnahme: die Kachelraster (`CardRow`: Albums, Artists, Such-Kartenseiten) kommen beim
+  Scrollen an** (Nutzer, 2026-12-05: „ploppen nach und nach auf"). Gemessen war es nicht das
+  Fehlen der Geste, sondern das **Cover**: Ein `<img>` behält bei neuem `src` das alte Bild,
+  bis das neue geladen ist. Eine recycelte Reihe trug also sofort die neuen Titel unter den
+  Covern der Alben davor und sprang dann Kachel für Kachel um (1440×900, Bilder 600 ms
+  verzögert, 30 Rad-Schritte: 101 Stichproben mit fremdem Cover auf /albums, 63 auf /artists).
+  Zwei Teile: (1) `CardRow` gibt jeder Kachel `data-arrive-on-scroll` (das `mem-arrival`
+  von der `data-scrolled`-Zeile ausnimmt) und löst eine Kachel, die ein **anderes** Item
+  bekommt, per `rearrive()` aus der Sperre: Ihr `mem-step-in` läuft erneut, nach Spalte
+  gestaffelt. Eine Kachel, die ihr Item behält (die letzte Reihe füllt sich beim Nachladen),
+  bleibt stehen. (2) `useCoverLanding` blendet das Bild bis `load`/`error` **sofort** aus
+  (`[data-cover-loading]`, `transition: none`) und danach in `$motion-settle` ein — eine
+  Farbblende, keine zweite Geste. Darunter wartet eine ruhige Fläche (`.lands-cover`:
+  Entitäts-Pastell im Rahmen, beim Porträt die gerahmte Scheibe auf `::before`), und zwar
+  **dauerhaft**: an das Lade-Flag gebunden kippte sie auf Panel, genau wenn das Cover zu
+  blenden beginnt. Nachher: 0 fremde Cover, 0 Doppelstarts. Zensus:
+  `cardRowRearrive.test.ts`, `cardCoverLanding.test.ts`, `arrivalLatch.test.ts`.
 - ⚠️ **Unter „weniger Bewegung" transitioniert JEDES Element JEDE Eigenschaft.** Die Policy
   (`motion-policy.scss`) setzt `transition-duration: 0.01ms !important` auf `*` — und ein Element
   ohne eigene Transition hat als Standard `transition-property: all`. Ein vererbtes `visibility`
