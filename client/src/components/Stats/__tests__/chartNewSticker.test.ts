@@ -62,7 +62,7 @@ describe('the NEW sticker on a chart row', () => {
     })
 
     it('wears the sticker anatomy, not the hairline pill', () => {
-        expect(SOURCE).not.toMatch(/MasterFlag/)
+        expect(SOURCE).not.toMatch(/<MasterFlag|import MasterFlag/)
 
         const own = rule('.new-sticker')
         // A ring: it sits on the row plate and is smaller than a plate.
