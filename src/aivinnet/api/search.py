@@ -85,7 +85,12 @@ class Search:
         limit: int,
     ):
         finder = searchlib.TopResults()
-        return finder.search(self.query, limit=limit)
+        results = finder.search(self.query, limit=limit)
+        # Genre hits sit beside the rest, never inside them: the top result and
+        # the lists keep their meaning, and a client that does not know the key
+        # ignores it.
+        results["genres"] = searchlib.SearchGenres(self.query)()
+        return results
 
 
 @api.get("/top")

@@ -168,6 +168,7 @@ def load_endpoints(web: OpenAPI):
         web.register_api(aivinnet_api.stream.api)
         web.register_api(aivinnet_api.search.api)
         web.register_api(aivinnet_api.folder.api)
+        web.register_api(aivinnet_api.genres.api)
         web.register_api(aivinnet_api.playlist.api)
         web.register_api(aivinnet_api.playlistfolders.api)
         web.register_api(aivinnet_api.smartplaylists.api)

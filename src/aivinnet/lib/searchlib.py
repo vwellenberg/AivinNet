@@ -8,6 +8,7 @@ from rapidfuzz import fuzz, process, utils
 from unidecode import unidecode
 
 from aivinnet import models
+from aivinnet.lib import genres as genrelib
 from aivinnet.models.album import Album
 from aivinnet.models.artist import Artist
 from aivinnet.models.folder import Folder
@@ -149,6 +150,7 @@ class Cutoff:
     artists: int = 50
     playlists: int = 50
     folders: int = 50
+    genres: int = 50
 
 
 class Limit:
@@ -161,6 +163,8 @@ class Limit:
     artists: int = 150
     playlists: int = 150
     folders: int = 150
+    # The top search shows at most four genres.
+    genres: int = 4
 
 
 class SearchTracks:
@@ -256,6 +260,27 @@ class SearchPlaylists:
             playlists.append(playlist)
 
         return playlists
+
+
+class SearchGenres:
+    """
+    Genres whose name fuzzily matches the query, ranked like every other hit
+    (exact > word start > contains > similar). Their track counts come from the
+    genre index, so a genre hit carries no extra lookup.
+    """
+
+    def __init__(self, query: str) -> None:
+        self.query = query
+        self.genres = genrelib.searchable_genres()
+
+    def __call__(self, limit: int = Limit.genres) -> list[dict[str, str | int]]:
+        choices = [_choice(name) for _, name, _ in self.genres]
+        results = _rank(utils.default_process(self.query), choices, Cutoff.genres, limit)
+
+        return [
+            {"genrehash": genrehash, "name": name, "trackcount": trackcount}
+            for genrehash, name, trackcount in (self.genres[index] for index, _score in results)
+        ]
 
 
 class SearchFolders:

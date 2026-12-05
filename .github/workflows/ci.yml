@@ -62,6 +62,7 @@ jobs:
           src/aivinnet/lib/home/layout.py
           src/aivinnet/lib/discoveries.py
           src/aivinnet/lib/listening_sources.py
+          src/aivinnet/lib/genres.py
           src/aivinnet/lib/home/almost_complete.py
           src/aivinnet/lib/records.py
           src/aivinnet/lib/artwork.py

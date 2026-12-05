@@ -212,7 +212,7 @@ def test_genres_carry_the_same_decade_chip_as_the_artist_page(artist_api, monkey
 
     artist = api.get("/artist/9d24d526ac9192b1/summary").get_json()["artist"]
 
-    assert artist["genres"][0] == {"name": "80s", "genrehash": "80s"}
+    assert artist["genres"][0] == {"name": "80s", "genrehash": "80s", "kind": "decade"}
     assert artist["genres"][1]["name"] == "Art Rock"
     assert artist_api_module.genres_with_decade(entry.artist) == artist["genres"]
 

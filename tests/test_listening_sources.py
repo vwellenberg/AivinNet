@@ -68,3 +68,18 @@ def test_every_kind_has_a_word():
     kinds = {kind for _, kind in SOURCES} | {source_kind("q:x"), source_kind("favorite"), source_kind("pl:m", {"m"})}
     assert OTHER not in kinds
     assert kinds <= set(KIND_WORDS)
+
+
+def test_a_genre_play_counts_as_genres_and_no_other_source_changes():
+    # `ge:<genrehash>` is a play started from a genre page. It is its own kind,
+    # not "other", and it does not take a play away from any other kind.
+    kinds = count_kinds([("ge:rock", 3), ("al:a1", 1), ("ge:", 1)])
+
+    assert kinds == Counter({"genre": 4, "album": 1})
+    assert KIND_WORDS["genre"] == "genres"
+    assert shares_text(source_shares(kinds)) == "80% genres · 20% albums"
+
+
+def test_a_genre_source_the_kind_table_does_not_know_still_counts_as_other():
+    # An old server or a source written by a newer client must not raise.
+    assert source_kind("xx:future") == OTHER

@@ -1,0 +1,278 @@
+"""
+Genre pages: which tracks, albums and artists carry a genre, and which genres
+meet in the same tracks. Read by `api/genres.py` and by the genre hits of the
+top search.
+
+A genre is identified by its `genrehash`, `create_hash(name)`, exactly as
+`Track.process_genres` builds it.
+
+The logic is split in two. Everything up to the wrappers works on plain tuples
+and never imports a store, so the fast test lane runs it as it is
+(`tests/test_genres.py`). The wrappers read `TrackStore`, `ArtistStore` and
+`AlbumStore`; they import them inside the function, not at module level, so
+importing this module pulls in no store either.
+
+The index is built in one pass over the library and cached on
+`TrackStore.generation`: a request must not walk 12,000 tracks. Playcounts are
+not part of it. They move with every play, so the tracks endpoint sorts them at
+request time.
+"""
+
+import threading
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from itertools import combinations
+from typing import TYPE_CHECKING, NamedTuple, TypeVar
+
+if TYPE_CHECKING:
+    from aivinnet.models.album import Album
+    from aivinnet.models.artist import Artist
+    from aivinnet.models.track import Track
+
+T = TypeVar("T")
+
+RELATED_LIMIT = 12
+"""How many genres the detail page offers as "related"."""
+
+
+class GenreFile(NamedTuple):
+    """One audio file, as the genre index sees it."""
+
+    trackhash: str
+    albumhash: str
+    artisthashes: tuple[str, ...]
+    # (genrehash, name) for every genre tag of the file.
+    genres: tuple[tuple[str, str], ...]
+    bitrate: int
+
+
+class TrackRow(NamedTuple):
+    """What the track order needs of a track."""
+
+    trackhash: str
+    playcount: int
+    title: str
+
+
+@dataclass(frozen=True)
+class Genre:
+    """A genre and what the library holds under it. All counts are distinct hashes."""
+
+    genrehash: str
+    name: str
+    trackhashes: frozenset[str]
+    # hash -> number of this genre's tracks on the album / by the artist.
+    albums: Mapping[str, int]
+    artists: Mapping[str, int]
+    # other genrehash -> number of tracks that carry both genres.
+    related: Mapping[str, int]
+
+    @property
+    def trackcount(self) -> int:
+        return len(self.trackhashes)
+
+    def summary(self) -> dict[str, str | int]:
+        return {
+            "genrehash": self.genrehash,
+            "name": self.name,
+            "trackcount": self.trackcount,
+            "albumcount": len(self.albums),
+            "artistcount": len(self.artists),
+        }
+
+
+@dataclass(frozen=True)
+class GenreIndex:
+    genres: Mapping[str, Genre]
+
+
+def build_index(files: Iterable[GenreFile]) -> GenreIndex:
+    """
+    The genre index of a library, from its files.
+
+    Two files with one trackhash are one track: the file with the highest
+    bitrate stands for it (as `TrackGroup.get_best`), and its genres are the
+    union over all the files sharing the hash, because a tag edit on one copy
+    must not hide a genre the other copy still carries. A genre with a blank
+    name is no genre (a stray separator in a tag).
+    """
+    best: dict[str, GenreFile] = {}
+    genre_names: dict[str, str] = {}
+    genres_of: dict[str, set[str]] = {}
+
+    for file in files:
+        current = best.get(file.trackhash)
+        if current is None or file.bitrate > current.bitrate:
+            best[file.trackhash] = file
+
+        hashes = genres_of.setdefault(file.trackhash, set())
+        for genrehash, name in file.genres:
+            if not name.strip():
+                continue
+            hashes.add(genrehash)
+            # The same genre can carry two spellings ("hip-hop", "hiphop" hash
+            # alike); the smallest name keeps the answer independent of order.
+            genre_names[genrehash] = min(genre_names.get(genrehash, name), name)
+
+    trackhashes: dict[str, set[str]] = {}
+    albums: dict[str, Counter[str]] = {}
+    artists: dict[str, Counter[str]] = {}
+    related: dict[str, Counter[str]] = {}
+
+    for trackhash, file in best.items():
+        ghashes = sorted(genres_of[trackhash])
+        for genrehash in ghashes:
+            trackhashes.setdefault(genrehash, set()).add(trackhash)
+            albums.setdefault(genrehash, Counter())[file.albumhash] += 1
+            artists.setdefault(genrehash, Counter()).update(set(file.artisthashes))
+        for first, second in combinations(ghashes, 2):
+            related.setdefault(first, Counter())[second] += 1
+            related.setdefault(second, Counter())[first] += 1
+
+    genres = {
+        genrehash: Genre(
+            genrehash=genrehash,
+            name=genre_names[genrehash],
+            trackhashes=frozenset(hashes),
+            albums=albums[genrehash],
+            artists=artists[genrehash],
+            related=related.get(genrehash, Counter()),
+        )
+        for genrehash, hashes in trackhashes.items()
+    }
+    return GenreIndex(genres=genres)
+
+
+def sorted_genres(genres: Iterable[Genre]) -> list[Genre]:
+    """Most tracks first, then by name."""
+    return sorted(genres, key=lambda g: (-g.trackcount, g.name.lower(), g.genrehash))
+
+
+def related_genres(index: GenreIndex, genre: Genre, limit: int = RELATED_LIMIT) -> list[Genre]:
+    """
+    The genres that meet `genre` most often (tracks carrying both), then by name.
+    A genre is never related to itself.
+    """
+    pairs = [
+        (count, index.genres[other])
+        for other, count in genre.related.items()
+        if other != genre.genrehash and other in index.genres
+    ]
+    pairs.sort(key=lambda pair: (-pair[0], pair[1].name.lower(), pair[1].genrehash))
+    return [other for _, other in pairs[:limit]]
+
+
+def ranked_albums(genre: Genre, dates: Mapping[str, int]) -> list[str]:
+    """albumhashes: the most tracks of this genre first, then the newest album."""
+    return sorted(genre.albums, key=lambda h: (-genre.albums[h], -dates.get(h, 0), h))
+
+
+def ranked_artists(genre: Genre, names: Mapping[str, str]) -> list[str]:
+    """artisthashes: the most tracks of this genre first, then by name."""
+    return sorted(genre.artists, key=lambda h: (-genre.artists[h], names.get(h, "").lower(), h))
+
+
+def ordered_trackhashes(rows: Iterable[TrackRow]) -> list[str]:
+    """Most played first, then by title."""
+    ordered = sorted(rows, key=lambda row: (-row.playcount, row.title.lower(), row.trackhash))
+    return [row.trackhash for row in ordered]
+
+
+def window(items: Sequence[T], start: int, limit: int) -> list[T]:
+    """One page. `limit` -1 is everything; a `start` past the end is an empty page."""
+    if limit == -1:
+        return list(items[start:])
+    return list(items[start : start + limit])
+
+
+# ---------------------------------------------------------------------------
+# Wrappers: the library. The stores are imported where they are read.
+# ---------------------------------------------------------------------------
+
+_lock = threading.Lock()
+_cache: tuple[int, object, GenreIndex] | None = None
+
+
+def _file_of(track: "Track") -> GenreFile:
+    genres = track.genres if isinstance(track.genres, list) else []
+    pairs = tuple((g["genrehash"], g["name"]) for g in genres)
+    return GenreFile(
+        trackhash=track.trackhash,
+        albumhash=track.albumhash,
+        artisthashes=tuple(track.artisthashes),
+        genres=pairs,
+        bitrate=track.bitrate,
+    )
+
+
+def library_index() -> GenreIndex:
+    """
+    The index of the library as it stands, rebuilt only when the library changed.
+
+    The generation is read before the groups, as `TrackStore` documents: a change
+    in between can only make the next call rebuild again. The groups dict itself
+    is part of the key, because a test (or a swap) can replace it without a bump.
+    """
+    global _cache
+    from aivinnet.store.tracks import TrackStore
+
+    generation = TrackStore.generation
+    groups = TrackStore.trackhashmap
+    with _lock:
+        cached = _cache
+        if cached is not None and cached[0] == generation and cached[1] is groups:
+            return cached[2]
+
+    files = [_file_of(track) for group in list(groups.values()) for track in list(group.tracks)]
+    index = build_index(files)
+    with _lock:
+        _cache = (generation, groups, index)
+    return index
+
+
+def library_genres() -> list[Genre]:
+    return sorted_genres(library_index().genres.values())
+
+
+def find_genre(genrehash: str) -> Genre | None:
+    return library_index().genres.get(genrehash)
+
+
+def genre_related(genre: Genre) -> list[Genre]:
+    return related_genres(library_index(), genre)
+
+
+def genre_artists(genre: Genre, limit: int) -> "list[Artist]":
+    from aivinnet.store.artists import ArtistStore
+
+    entries = ArtistStore.artistmap
+    known = {h: entries[h].artist for h in list(genre.artists) if h in entries}
+    names = {h: artist.name for h, artist in known.items()}
+    ranked = [known[h] for h in ranked_artists(genre, names) if h in known]
+    return ranked[:limit]
+
+
+def genre_albums(genre: Genre, limit: int) -> "list[Album]":
+    from aivinnet.store.albums import AlbumStore
+
+    entries = AlbumStore.albummap
+    known = {h: entries[h].album for h in list(genre.albums) if h in entries}
+    dates = {h: album.date for h, album in known.items()}
+    ranked = [known[h] for h in ranked_albums(genre, dates) if h in known]
+    return ranked[:limit]
+
+
+def genre_tracks(genre: Genre) -> "list[Track]":
+    """One track per trackhash (its best file), most played first."""
+    from aivinnet.store.tracks import TrackStore
+
+    tracks = TrackStore.get_tracks_by_trackhashes(genre.trackhashes)
+    order = ordered_trackhashes(TrackRow(t.trackhash, t.playcount, t.title) for t in tracks)
+    by_hash = {t.trackhash: t for t in tracks}
+    return [by_hash[h] for h in order]
+
+
+def searchable_genres() -> list[tuple[str, str, int]]:
+    """(genrehash, name, trackcount) of every genre, for the top search."""
+    return [(g.genrehash, g.name, g.trackcount) for g in library_genres()]
