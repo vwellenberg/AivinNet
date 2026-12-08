@@ -2124,16 +2124,16 @@ wheels = [
 
 [[package]]
 name = "show-in-file-manager"
-version = "1.1.6"
+version = "1.1.8"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "packaging" },
     { name = "pywin32", marker = "sys_platform == 'win32'" },
     { name = "pyxdg", marker = "sys_platform == 'linux'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/86/5e/1092f0054bd939d7ea471b06e2ab7895ebb5d6f7a7c2e736d0d1ce079582/show_in_file_manager-1.1.6.tar.gz", hash = "sha256:559b596e3e563800cf69d734cd236824279a9d820d1d841640c5f13e0058f9b6", size = 37156, upload-time = "2026-02-17T06:58:05.042Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d1/28/42a0344dad7699960a3a40b0c9819d4d94ca5ac23d063b7d0ad1b0fc18a2/show_in_file_manager-1.1.8.tar.gz", hash = "sha256:b5d694646b2e593372de2955650dfff56659218cbf0b0adf5c021ef52587dfa7", size = 99555, upload-time = "2026-11-27T20:35:12.698Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ee/20/e509861b30f1bf30929c964d595efe08a2c63287cdfe0afe73884293cc39/show_in_file_manager-1.1.6-py3-none-any.whl", hash = "sha256:3c0e5287b61e69bbd488e65cdf50999d237ad4305c2e6e9c2e4d333c02b4fd10", size = 32952, upload-time = "2026-06-15T23:44:41.625Z" },
+    { url = "https://files.pythonhosted.org/packages/08/22/f53da6a25edecf041ca599d768cff4f3562f4658e69f15603a7d16ce0763/show_in_file_manager-1.1.8-py3-none-any.whl", hash = "sha256:ce7f9268fd709a44fa13ea0197d883baa70affbfb6d87a58370fbe770fac9d7f", size = 45154, upload-time = "2026-11-27T20:35:11.511Z" },
 ]
 
 [[package]]
