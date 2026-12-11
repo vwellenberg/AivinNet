@@ -12,7 +12,15 @@
         </div>
         <div class="rs-start-actions rs-in" style="--d: 0.2s" :class="{ 'is-gone': step > 0 }">
             <h2 class="rs-sr">Rewind {{ payload.year }}</h2>
-            <button type="button" class="btn-primary" @click="emit('start')">
+            <div v-if="sound" class="rs-start-buttons">
+                <button type="button" class="btn-primary" @click="emit('start', true)">
+                    <span class="text">Press rewind</span>
+                </button>
+                <button type="button" class="btn-pill" @click="emit('start', false)">
+                    <span class="text">Without sound</span>
+                </button>
+            </div>
+            <button v-else type="button" class="btn-primary" @click="emit('start', false)">
                 <span class="text">Press rewind</span>
             </button>
         </div>
@@ -27,7 +35,7 @@ import StoryTape from '../parts/StoryTape.vue'
 import type { SlideProps, StoryShape } from '../story'
 
 const props = defineProps<SlideProps>()
-const emit = defineEmits<{ start: [] }>()
+const emit = defineEmits<{ start: [withSound: boolean] }>()
 
 const SHAPES: StoryShape[] = [
     ['circle', 93, 0.1, 1.5, 'coral'],
@@ -109,6 +117,15 @@ onUnmounted(() => cancelAnimationFrame(raf))
         &.is-gone {
             visibility: hidden;
         }
+    }
+
+    // The two starts are the same size: one column, both rows as tall as the taller.
+    .rs-start-buttons {
+        display: grid;
+        justify-items: stretch;
+        grid-template-columns: minmax(0, 1fr);
+        grid-auto-rows: 1fr;
+        gap: 0.6em;
     }
 }
 </style>

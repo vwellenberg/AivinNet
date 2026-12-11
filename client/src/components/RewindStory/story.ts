@@ -8,6 +8,8 @@ export interface SlideProps {
     step: number
     /** "Reduce motion": draw complete at once, no counting up. */
     reduced: boolean
+    /** The story can play sound: the start offers it. Only the start reads it. */
+    sound?: boolean
 }
 
 export type ShapeKind = 'circle' | 'ball' | 'tri' | 'half' | 'quarter' | 'plus' | 'zig' | 'squig' | 'slab' | 'ring'

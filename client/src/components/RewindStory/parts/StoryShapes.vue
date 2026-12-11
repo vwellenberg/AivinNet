@@ -74,6 +74,8 @@ const SCRIBBLE = 'M-11-2q1.5-2 3 0t3 0M-1 2q1.5-2 3 0t3 0M6-2q1.5-2 3 0t3 0M-9 3
         position: absolute;
         overflow: visible;
         transform: translate(-50%, -50%) rotate(var(--rs-turn));
+        // The beat: the individual `scale` property, so `transform` stays as it is.
+        scale: calc(1 + var(--rs-beat, 0) * 0.14);
     }
 
     .rs-float {

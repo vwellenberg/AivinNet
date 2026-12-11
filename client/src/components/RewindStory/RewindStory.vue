@@ -33,6 +33,7 @@
                             :story="story"
                             :step="playback.step.value"
                             :reduced="reduced"
+                            :sound="sound.available.value && hasSamples"
                             @next="playback.next()"
                             @step="pickStep"
                             @start="start"
@@ -51,6 +52,17 @@
                     <div class="rs-chrome-row">
                         <span v-if="current.tag" class="rs-chip">{{ current.tag }}</span>
                         <span class="rs-spacer"></span>
+                        <button
+                            v-if="!bare && sound.available.value && hasSamples"
+                            type="button"
+                            class="rs-icon"
+                            aria-label="Sound"
+                            :aria-pressed="sound.on.value"
+                            @click="toggleSound"
+                        >
+                            <VolumeHighSvg v-if="sound.on.value" />
+                            <VolumeMuteSvg v-else />
+                        </button>
                         <button
                             v-if="!bare && current.steps.some(Boolean) && auto"
                             type="button"
@@ -115,10 +127,13 @@ import ChartSvg from '@/assets/icons/chart.svg'
 import CloseSvg from '@/assets/icons/close.svg'
 import PauseSvg from '@/assets/icons/pause.svg'
 import PlaySvg from '@/assets/icons/play.svg'
+import VolumeHighSvg from '@/assets/icons/volume-high.svg'
+import VolumeMuteSvg from '@/assets/icons/volume-mute.svg'
+import useStorySound from '@/composables/useStorySound'
 import useStoryPlayback from '@/composables/useStoryPlayback'
 import { rewindStoryOpen } from '@/stores/rewindStory'
-import type { RewindPayload, RewindStory } from '@/utils/rewind'
-import { slideNumbers, type Slide, type SlideId } from '@/utils/rewindSlides'
+import type { RewindPayload, RewindStory, StorySample } from '@/utils/rewind'
+import { sampleAt, slideNumbers, type Slide, type SlideId } from '@/utils/rewindSlides'
 
 import AgeSlide from './slides/AgeSlide.vue'
 import AlbumsSlide from './slides/AlbumsSlide.vue'
@@ -187,11 +202,48 @@ const sheetOpen = ref(false)
 const numbers = computed(() => slideNumbers(current.value.id, props.payload))
 const live = ref('')
 
-function start() {
+// ---- Sound (client/.claude/rules/rewind-story.md, section Ton) ---------------
+const sound = useStorySound()
+const hasSamples = Object.keys(story.value.samples ?? {}).length > 0
+const trackOf = (hash: string | null): StorySample | null => (hash ? (story.value.samples[hash] ?? null) : null)
+const trackNow = () => trackOf(sampleAt(props.slides, playback.index.value, playback.step.value, story.value))
+
+// "Press rewind" with sound: the first track starts inside the click, then the story moves on.
+function start(withSound: boolean) {
+    if (withSound) sound.start(trackOf(sampleAt(props.slides, 1, 0, story.value)))
     // Without motion the counter has nothing to show: straight to the first slide.
     if (reduced) playback.next()
     playback.next()
 }
+
+function toggleSound() {
+    if (sound.on.value) sound.off()
+    else sound.start(trackNow())
+}
+
+watch([playback.index, playback.step], ([i, s]) =>
+    sound.follow(trackOf(sampleAt(props.slides, i, s, story.value)), trackOf(sampleAt(props.slides, i + 1, 0, story.value)))
+)
+
+// The beat: the shapes swell with the low end while the story sounds (not on WebKit, see beatSupported).
+let beatRaf = 0
+function beatFrame() {
+    rootEl.value?.style.setProperty('--rs-beat', sound.level().toFixed(3))
+    beatRaf = requestAnimationFrame(beatFrame)
+}
+function stopBeat() {
+    cancelAnimationFrame(beatRaf)
+    beatRaf = 0
+    rootEl.value?.style.setProperty('--rs-beat', '0')
+}
+watch(
+    () => sound.on.value && sound.beat && !reduced,
+    run => {
+        if (!run) return stopBeat()
+        if (!beatRaf) beatRaf = requestAnimationFrame(beatFrame)
+    },
+    { immediate: true }
+)
 
 // Back stops at the first slide: the start waits for its button, and a listener
 // sent back there would find no tap, swipe or arrow that moves on.
@@ -389,6 +441,8 @@ onMounted(() => {
 onUnmounted(() => {
     rewindStoryOpen.value = false
     cancelAnimationFrame(raf)
+    stopBeat()
+    sound.close()
     clearTimeout(holdTimer)
     document.removeEventListener('visibilitychange', onVisibility)
     window.removeEventListener('pointerup', onUp)
