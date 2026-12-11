@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MarqueeText from '../MarqueeText.vue'
 
+
 // The marquee measures two widths: the box (`.marquee`) and the natural width of
 // the text (`.marquee-text`). jsdom has no layout, so both are answered from
 // variables the tests set. The getters look at the element's class, so one
@@ -11,7 +12,8 @@ import MarqueeText from '../MarqueeText.vue'
 let boxWidth = 0
 let textWidth = 0
 let reduced = false
-const listeners: Array<() => void> = []
+// Like a MediaQueryList: each 'change' listener is called with an event that carries `matches`.
+const listeners: Array<(event: { matches: boolean }) => void> = []
 
 beforeEach(() => {
     boxWidth = 120
@@ -45,7 +47,7 @@ beforeEach(() => {
             return query.includes('reduce') && reduced
         },
         media: query,
-        addEventListener: (_: string, fn: () => void) => listeners.push(fn),
+        addEventListener: (_: string, fn: (event: { matches: boolean }) => void) => listeners.push(fn),
         removeEventListener: () => {},
     }))
 })
@@ -133,7 +135,7 @@ describe('MarqueeText', () => {
         const fast = Number((wrapper.attributes('style') ?? '').match(/--marquee-duration: ([\d.]+)s/)?.[1])
 
         reduced = true
-        listeners.forEach(fn => fn())
+        listeners.forEach(fn => fn({ matches: reduced }))
         await flushPromises()
 
         expect(wrapper.classes()).toContain('is-running')

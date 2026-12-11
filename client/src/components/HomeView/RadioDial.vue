@@ -841,14 +841,16 @@ $radio-now-full: calc(
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .radio-spectrum.is-live i {
-      animation: none;
-      transform: scaleY(0.3);
-    }
+      :root:not(.motion-full) & {
+        .radio-spectrum.is-live i {
+          animation: none;
+          transform: scaleY(0.3);
+        }
 
-    .radio-spectrum.is-live i:nth-child(odd) {
-      transform: scaleY(0.5);
-    }
+        .radio-spectrum.is-live i:nth-child(odd) {
+          transform: scaleY(0.5);
+        }
+      }
   }
 
   // The cover: a square with the glass ring, the album art or nothing.
@@ -1189,14 +1191,16 @@ $radio-now-full: calc(
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .radio-level.is-on i {
-      animation: none;
-      transform: scaleY(0.6);
-    }
+      :root:not(.motion-full) & {
+        .radio-level.is-on i {
+          animation: none;
+          transform: scaleY(0.6);
+        }
 
-    .radio-level.is-on i:nth-child(odd) {
-      transform: scaleY(0.35);
-    }
+        .radio-level.is-on i:nth-child(odd) {
+          transform: scaleY(0.35);
+        }
+      }
   }
 
   // The knob: the one slider. The grip takes the focus; its ring follows the

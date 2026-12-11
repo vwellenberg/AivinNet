@@ -34,7 +34,8 @@
 // grown, the more falls.
 
 // @libraries
-import { useDocumentVisibility, useEventListener, useMediaQuery } from "@vueuse/core";
+import { useDocumentVisibility, useEventListener } from "@vueuse/core";
+import { useLessMotion } from "@/composables/useLessMotion";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
@@ -59,7 +60,7 @@ const LAYERS: readonly CapLayer[] = ["chrome", "content"];
 
 const router = useRouter();
 // Reduce motion: nothing is drawn at all (the same rule as the snow drift).
-const lessMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+const lessMotion = useLessMotion();
 const visibility = useDocumentVisibility();
 const hidden = computed(() => visibility.value === "hidden");
 

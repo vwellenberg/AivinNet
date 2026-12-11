@@ -7,6 +7,7 @@ import SeasonVampire from '@/components/SeasonVampire.vue'
 import * as glyphInk from '@/utils/glyphInk'
 import { PEEK_DELAY_MIN_MS, PEEK_DURATION_MS, SNOWMAN_PEEK_DURATION_MS } from '@/utils/vampirePeek'
 
+
 // The clock and the overlay. The choice of card and the timing are unit-tested in
 // utils/__tests__/vampirePeek.test.ts; here: it peeks, it ends, it books the next
 // one, it stays quiet when there is nothing to peek over, and it leaves no timer

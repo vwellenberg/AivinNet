@@ -31,7 +31,8 @@
 // utils/vampirePeek.ts; this component only runs the clock and draws the overlay.
 
 // @libraries
-import { useDocumentVisibility, useMediaQuery } from "@vueuse/core";
+import { useDocumentVisibility } from "@vueuse/core";
+import { useLessMotion } from "@/composables/useLessMotion";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
@@ -64,7 +65,7 @@ interface Peek {
     sink: number;
 }
 
-const lessMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+const lessMotion = useLessMotion();
 const visibility = useDocumentVisibility();
 const route = useRoute();
 

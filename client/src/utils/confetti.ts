@@ -11,16 +11,14 @@
 // centre of the screen would read as a stain, not as a celebration.
 // ---------------------------------------------------------------------------
 
+import { prefersLessMotion } from './motion'
+
 /** Longer than the burst (0.9s in confetti.scss), so the layer outlives the last piece. */
 const LIFETIME_MS = 1000
 const PIECES = 26
 const SHAPES = ['square', 'circle', 'triangle'] as const
 /** The Memphis accents, read from the live palette so a colour scheme recolours the burst. */
 const ACCENTS = ['--mem-teal', '--mem-coral', '--mem-yellow', '--mem-lavender', '--mem-blush']
-
-function prefersLessMotion(): boolean {
-    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
 
 /**
  * One burst. `from` is the point it flies out of, in viewport pixels (the

@@ -127,6 +127,7 @@ import VolumeSvg from '@/assets/icons/volume-high.svg'
 import { paths } from '@/config'
 import { Routes } from '@/router'
 import { playAlbumAt } from '@/helpers/usePlayFrom'
+import { prefersLessMotion } from '@/utils/motion'
 
 const props = defineProps<{
     value: string
@@ -202,10 +203,6 @@ const figures = ref<number[]>(tokens.value.map(() => 0))
 // Counting down (a shorter period's smaller value) starts wider than it ends.
 const widest = ref<number[]>(tokens.value.map(token => token.value))
 let frame = 0
-
-function prefersLessMotion() {
-    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
 
 function countTo(targets: number[]) {
     cancelAnimationFrame(frame)

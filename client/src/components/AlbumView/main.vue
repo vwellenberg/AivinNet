@@ -126,8 +126,10 @@ useVisibility(albumheaderthing, handleVisibilityState)
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .dh-art img {
-            animation: none;
+        :root:not(.motion-full) & {
+            .dh-art img {
+                animation: none;
+            }
         }
     }
 }

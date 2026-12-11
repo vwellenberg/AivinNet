@@ -5,6 +5,7 @@ import useSettingsStore from '@/stores/settings'
 import { availableTimeZones, deviceTimeZone, DEVICE_TIME_ZONE, formatHour } from '@/utils/autoTheme'
 import { lookHasModes, lookHasPalettes, type Look, type Palette } from '@/utils/theme'
 import { seasonPreview, setSeasonPreview, type Season } from '@/utils/seasons'
+import type { MotionSetting } from '@/utils/motion'
 
 const settings = useSettingsStore
 
@@ -78,6 +79,23 @@ const seasonPreviewRow: Setting = {
     state: () => seasonPreview.value ?? 'off',
     action: (value: 'off' | Season) => setSeasonPreview(value === 'off' ? null : value),
     inactive: () => !lookHasPalettes(settings().look),
+}
+
+/**
+ * The MOTION: whether the device's "reduce motion" request is honoured. Per
+ * device, local only (utils/motion.ts). Android users turn "Remove animations"
+ * on for speed; this lets them keep the app's animations anyway.
+ */
+const motion: Setting = {
+    title: 'Animations',
+    desc: 'Your device can ask apps for less motion (Android: Remove animations, iPhone: Reduce motion). Always on plays the app\'s animations anyway.',
+    type: SettingType.select,
+    options: [
+        { title: 'Follow the system', value: 'system' },
+        { title: 'Always on', value: 'full' },
+    ],
+    state: () => settings().motion,
+    action: (value: MotionSetting) => settings().setMotion(value),
 }
 
 /**
@@ -192,4 +210,5 @@ export default [
     palette,
     seasonal,
     seasonPreviewRow,
+    motion,
 ]

@@ -6,6 +6,7 @@ import SeasonSnowCaps from '@/components/SeasonSnowCaps.vue'
 import { DRIFT_SETTLE_S } from '@/utils/seasonParticles'
 import { CAP_RESYNC_MS, CAP_SCROLL_SETTLE_MS, CAP_SETTLE_DELAY_MS, CLUMP_LIFE_MS } from '@/utils/seasonSnowCaps'
 
+
 // The router is replaced by a recorder: the test calls the `afterEach` callback the
 // component handed over (a page change), and checks that the hook is removed on unmount.
 const routes = vi.hoisted(() => ({

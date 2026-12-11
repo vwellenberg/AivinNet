@@ -8,6 +8,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useLessMotion } from "@/composables/useLessMotion";
 
 // A single line of text that scrolls sideways when it does not fit, instead of
 // ending in "…" where the title is most likely to be cut off (the player plate
@@ -57,13 +58,9 @@ const runStyle = computed(() =>
     : undefined,
 );
 
-// Read live, not cached: a user can switch the OS setting while the page is open,
-// and the answer has to follow it without a reload.
-const reducedQuery =
-  typeof window !== "undefined" && typeof window.matchMedia === "function"
-    ? window.matchMedia("(prefers-reduced-motion: reduce)")
-    : null;
-const reduced = () => reducedQuery?.matches ?? false;
+// Live: a user can switch the OS setting, or "Animations" in the app, while the
+// page is open, and the answer has to follow it without a reload.
+const lessMotion = useLessMotion();
 
 function measure() {
   const boxEl = box.value;
@@ -94,7 +91,7 @@ function measure() {
     return;
   }
 
-  const calm = reduced();
+  const calm = lessMotion.value;
   shift.value = Math.ceil(natural + EDGE * 2 - available);
   duration.value = Math.max(
     calm ? REDUCED_MIN_DURATION : MIN_DURATION,
@@ -131,13 +128,13 @@ onMounted(() => {
 
   // The web fonts change every width; measure once more when they are in.
   document.fonts?.ready?.then(() => measure());
-
-  reducedQuery?.addEventListener?.("change", onMotionChange);
 });
+
+// The setting flipping restarts the loop at the new speed, from rest.
+watch(lessMotion, () => onMotionChange());
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect();
-  reducedQuery?.removeEventListener?.("change", onMotionChange);
 });
 
 watch(

@@ -156,9 +156,11 @@ const clipId = (i: number) => `pm-clip-${uid}-${i}`
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .playing-meter .bar {
-    animation: none;
-  }
+    :root:not(.motion-full) {
+      .playing-meter .bar {
+        animation: none;
+      }
+    }
 }
 
 @keyframes meter-a {

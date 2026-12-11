@@ -150,6 +150,7 @@ import StartSlide from './slides/StartSlide.vue'
 import TimeSlide from './slides/TimeSlide.vue'
 import WeekSlide from './slides/WeekSlide.vue'
 import WorldsSlide from './slides/WorldsSlide.vue'
+import { prefersLessMotion } from '@/utils/motion'
 
 /**
  * The Rewind story (client/.claude/rules/rewind-story.md): the year as tappable full-screen
@@ -184,12 +185,13 @@ const BACK_ZONE = 0.3
 const SWIPE_PX = 45
 const HOLD_MS = 280
 
-// "Reduce motion" asks for less movement: the slides draw complete at once,
-// nothing counts up, the shapes keep still. The story still moves on by itself,
-// with its pause button: a slide changing on time is not the movement the
-// setting is against, and the sound lives from that timing (user, 2026-12-11 —
-// until then every slide waited for a tap, and many turn the setting on for speed).
-const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+// "Reduce motion" asks for less movement (unless the app's "Animations" is on,
+// utils/motion.ts): the slides draw complete at once, nothing counts up, the
+// shapes keep still. The story still moves on by itself, with its pause button:
+// a slide changing on time is not the movement the setting is against, and the
+// sound lives from that timing (user, 2026-12-11 — until then every slide waited
+// for a tap, and many turn the setting on for speed).
+const reduced = prefersLessMotion()
 
 const story = computed(() => props.payload.story as RewindStory)
 const playback = useStoryPlayback(toRef(props, 'slides'), ref(true))
