@@ -73,7 +73,7 @@ describe('videoCards: words match the slides', () => {
     const cards = videoCards(p, s)
 
     it('intro and outro', () => {
-        expect(card(cards, 'intro')).toMatchObject({ kicker: '', headline: 'Rewind 2026', sub: '100 h of music', lines: [] })
+        expect(card(cards, 'intro')).toMatchObject({ kicker: '', headline: 'Rewind 2026', sub: '100 h', lines: [] })
         expect(card(cards, 'outro')).toMatchObject({ headline: 'aivinnet', sub: 'Rewind 2026', lines: ['Made on my own server'] })
     })
 

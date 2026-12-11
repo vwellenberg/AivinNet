@@ -120,6 +120,14 @@ async function loadCovers(cards: readonly VideoCard[]): Promise<ReadonlyMap<Vide
     return new Map(entries.filter((e): e is [VideoCardId, ImageBitmap] => e !== null))
 }
 
+/**
+ * A cover that did not load (or was the server's placeholder) leaves no empty frame: its card
+ * is laid out as one without a cover.
+ */
+export function withoutMissingCovers(cards: readonly VideoCard[], covers: ReadonlyMap<VideoCardId, unknown>): VideoCard[] {
+    return cards.map(card => (card.cover && !covers.has(card.id) ? { ...card, cover: null } : card))
+}
+
 /** The soundtrack: each track's snippet, fetched and decoded, then mixed offline. */
 async function soundtrack(
     cards: readonly VideoCard[],
@@ -167,9 +175,10 @@ export async function makeVideo(p: RewindPayload, story: RewindStory, options: M
     const progress = (share: number) => onProgress?.(share)
     checkAbort(signal)
 
-    const cards = videoCards(p, story)
-    const total = videoDuration(cards)
-    const covers = await loadCovers(cards)
+    const planned = videoCards(p, story)
+    const total = videoDuration(planned)
+    const covers = await loadCovers(planned)
+    const cards = withoutMissingCovers(planned, covers)
     checkAbort(signal)
     await document.fonts?.ready
 

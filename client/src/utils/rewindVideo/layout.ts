@@ -76,6 +76,8 @@ export const FONT_STEPS = [1, 0.9, 0.8]
 // Arrival: headline, cover and plate slide up and fade in, one after the other.
 const ARRIVE_S = 0.4
 const ARRIVE_PX = 24
+/** A moment after every arrival has ended: where the content rests. */
+const REST_T = 2
 const HEAD_DELAY = 0
 const COVER_DELAY = 0.1
 const PLATE_DELAY = 0.2
@@ -203,17 +205,75 @@ export function wrapLines(text: string, font: string, maxWidth: number, maxLines
     return kept.map(line => fitText(line, maxWidth, font, measure)).filter(Boolean)
 }
 
-/** The shapes of a card at `t`: fixed places, a slow float with a per-shape phase. */
-function shapesOf(card: VideoCard, t: number): VideoItem[] {
-    return SHAPES[card.id].map(([shape, pct, share, scale, role, turn], i) => ({
-        kind: 'shape',
-        shape,
-        x: (pct / 100) * VIDEO_WIDTH,
-        y: share * VIDEO_HEIGHT + FLOAT_PX * Math.sin((2 * Math.PI * t) / (5 + (i % 3)) + i * 1.7),
-        size: SHAPE_SHARE * VIDEO_WIDTH * scale,
-        turn: turn ?? 0,
-        role,
-    }))
+/** A band of the frame the shapes keep out of: the words, the cover, the tape, the footer. */
+export interface Band {
+    top: number
+    bottom: number
+}
+
+/** How far a shape reaches from its centre, as a share of its size (the paths fill about ±16 of the 44-unit box). */
+const SHAPE_REACH = 0.36
+/** Room kept between a shape and the content it steps aside for, px (with the arrival's offset). */
+const SHAPE_CLEAR = 16 + ARRIVE_PX
+/** The sticker's height (paint.ts draws it 46 px high). */
+const STICKER_BOX = 46
+
+/**
+ * The band the content covers, at rest: from the top of its first word to the bottom of its
+ * last part. A text item's y is its baseline; its glyphs reach about 0.8 em above and 0.25 em below.
+ */
+export function bandOf(items: readonly VideoItem[]): Band | null {
+    let top = Infinity
+    let bottom = -Infinity
+    for (const i of items) {
+        let span: [number, number] | null = null
+        if (i.kind === 'text') {
+            const size = Number(/(\d+)px/.exec(i.font)?.[1] ?? 0)
+            span = [i.y - 0.8 * size, i.y + 0.25 * size]
+        } else if (i.kind === 'sticker') span = [i.y, i.y + STICKER_BOX]
+        else if (i.kind === 'plate') span = [i.y, i.y + i.h]
+        else if (i.kind === 'cover') span = [i.y, i.y + i.size]
+        else if (i.kind === 'tape') span = [i.y, i.y + i.w * TAPE_ASPECT]
+        if (span) {
+            top = Math.min(top, span[0])
+            bottom = Math.max(bottom, span[1])
+        }
+    }
+    return top < bottom ? { top, bottom } : null
+}
+
+/**
+ * Where a shape sits clear of the bands: unchanged when it touches none, else moved up or
+ * down (whichever is nearer) just past the band it touches. Text never lies on a shape —
+ * the story's rule, and on a moving picture a shape behind a word reads as a smudge.
+ */
+function clearOf(y: number, reach: number, bands: readonly Band[]): number {
+    let at = y
+    for (let pass = 0; pass < bands.length + 1; pass++) {
+        const hit = bands.find(b => at + reach > b.top - SHAPE_CLEAR && at - reach < b.bottom + SHAPE_CLEAR)
+        if (!hit) return at
+        const up = hit.top - SHAPE_CLEAR - reach
+        const down = hit.bottom + SHAPE_CLEAR + reach
+        at = Math.abs(up - at) <= Math.abs(down - at) ? up : down
+    }
+    return at
+}
+
+/** The shapes of a card at `t`: fixed places clear of the content, a slow float with a per-shape phase. */
+function shapesOf(card: VideoCard, t: number, bands: readonly Band[]): VideoItem[] {
+    return SHAPES[card.id].map(([shape, pct, share, scale, role, turn], i) => {
+        const size = SHAPE_SHARE * VIDEO_WIDTH * scale
+        const home = clearOf(share * VIDEO_HEIGHT, size * SHAPE_REACH + FLOAT_PX, bands)
+        return {
+            kind: 'shape',
+            shape,
+            x: (pct / 100) * VIDEO_WIDTH,
+            y: home + FLOAT_PX * Math.sin((2 * Math.PI * t) / (5 + (i % 3)) + i * 1.7),
+            size,
+            turn: turn ?? 0,
+            role,
+        }
+    })
 }
 
 interface Block {
@@ -303,7 +363,6 @@ function shifted(item: VideoItem, by: number): VideoItem {
  * vertically in the space. The last step is used even when it does not fit.
  */
 function placeBlock(
-    items: VideoItem[],
     card: VideoCard,
     t: number,
     family: string,
@@ -320,7 +379,7 @@ function placeBlock(
         b = block(card, t, family, measure, scale, centred, withSub)
     }
     const dy = Math.max(0, (avail - b.height) / 2)
-    for (const item of b.items) items.push(shifted(item, top + dy))
+    return b.items.map(item => shifted(item, top + dy))
 }
 
 /**
@@ -330,24 +389,36 @@ function placeBlock(
 export function layoutCard(card: VideoCard, t: number, family: string, measure: Measure): { alpha: number; items: VideoItem[] } {
     const alpha = cardAlpha(card, t)
     const clock = Math.min(card.duration, Math.max(0, t))
+    // The content first, so the shapes know where not to be; painted after them.
+    const content: VideoItem[] = []
+    const bands: Band[] = []
+    if (card.id === 'intro') {
+        // The tape carries the year and the hours as its label; the headline sits below it.
+        const tapeTop = TOP
+        const tapeH = TAPE_W * TAPE_ASPECT
+        const tape: VideoItem = { kind: 'tape', x: (VIDEO_WIDTH - TAPE_W) / 2, y: tapeTop, w: TAPE_W, year: card.year, sub: card.sub }
+        const below = (at: number) => placeBlock(card, at, family, measure, tapeTop + tapeH + TAPE_GAP, BOTTOM, true, false)
+        content.push(tape, ...below(clock))
+        // The bands at rest (after the arrival): the shapes do not wander while the words come in.
+        bands.push(bandOf([tape])!, bandOf(below(REST_T))!)
+    } else {
+        const placed = (at: number) => placeBlock(card, at, family, measure, TOP, BOTTOM, card.id === 'outro', true)
+        content.push(...placed(clock))
+        bands.push(bandOf(placed(REST_T))!)
+        if (card.id !== 'outro') {
+            // On a sticker: the footer sits on the ground where the shapes peek in from the edges.
+            const f = `700 ${FOOT_PX}px ${family}`
+            const footer: VideoItem = { kind: 'sticker', x: MARGIN, y: FOOTER_Y - FOOT_PX, text: fitText(`aivinnet · Rewind ${card.year}`, CONTENT_W, f, measure), font: f }
+            content.push(footer)
+            bands.push(bandOf([footer])!)
+        }
+    }
+
     const items: VideoItem[] = [
         { kind: 'ground', role: card.accent },
         { kind: 'grid', spacing: GRID, role: 'ink', alpha: GRID_ALPHA },
-        ...shapesOf(card, clock),
+        ...shapesOf(card, clock, bands),
+        ...content,
     ]
-
-    if (card.id === 'intro') {
-        // The tape carries the year and the sub line as its label; the headline sits below it.
-        const tapeTop = TOP
-        const tapeH = TAPE_W * TAPE_ASPECT
-        items.push({ kind: 'tape', x: (VIDEO_WIDTH - TAPE_W) / 2, y: tapeTop, w: TAPE_W, year: card.year, sub: card.sub })
-        placeBlock(items, card, clock, family, measure, tapeTop + tapeH + TAPE_GAP, BOTTOM, true, false)
-    } else if (card.id === 'outro') {
-        placeBlock(items, card, clock, family, measure, TOP, BOTTOM, true, true)
-    } else {
-        placeBlock(items, card, clock, family, measure, TOP, BOTTOM, false, true)
-        const f = `600 ${FOOT_PX}px ${family}`
-        items.push({ kind: 'text', x: MARGIN, y: FOOTER_Y, text: fitText(`aivinnet · Rewind ${card.year}`, CONTENT_W, f, measure), font: f, role: 'ink', align: 'left' })
-    }
     return { alpha, items }
 }

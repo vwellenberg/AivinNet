@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { paths } from '@/config'
-import { canMakeVideo, makeVideo, videoFilename } from '../encode'
+import { canMakeVideo, makeVideo, videoFilename, withoutMissingCovers } from '../encode'
 import { VIDEO_FPS, videoCards, videoDuration } from '../plan'
 import { FakePath2D, makeCanvasContext } from './fakeCanvas'
 import { payload } from './fixtures'
@@ -172,6 +172,19 @@ describe('makeVideo', () => {
         vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, headers: new Headers() }) as unknown as Response))
         await makeVideo(p(), p().story!, { replayGain: 'off' })
         expect(createImageBitmap).not.toHaveBeenCalled()
+    })
+})
+
+describe('withoutMissingCovers', () => {
+    // An album without art left an empty square where its cover would sit.
+    it('lays a card out without a cover when its cover did not load', () => {
+        const cards = videoCards(p(), p().story!)
+        const withCover = cards.filter(c => c.cover)
+        expect(withCover.length).toBeGreaterThan(1)
+        const loaded = new Map([[withCover[0].id, {}]])
+        const out = withoutMissingCovers(cards, loaded)
+        expect(out.find(c => c.id === withCover[0].id)!.cover).toEqual(withCover[0].cover)
+        for (const c of withCover.slice(1)) expect(out.find(o => o.id === c.id)!.cover).toBeNull()
     })
 })
 

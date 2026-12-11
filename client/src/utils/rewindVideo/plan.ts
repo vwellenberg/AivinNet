@@ -91,7 +91,8 @@ export function videoCards(p: RewindPayload, story: RewindStory): VideoCard[] {
         accent: ACCENT.start,
         kicker: '',
         headline: `Rewind ${p.year}`,
-        sub: `${hours} h of music`,
+        // The tape's label, as on the story's start; the intro shows no sub line of its own.
+        sub: `${hours} h`,
         lines: [],
         cover: null,
         track: first,

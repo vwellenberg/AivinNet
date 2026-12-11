@@ -168,6 +168,37 @@ describe('layoutCard: shapes', () => {
     })
 })
 
+describe('layoutCard: shapes keep clear of the words', () => {
+    /** The vertical span a content item covers, px. */
+    const span = (i: VideoItem): [number, number] | null => {
+        if (i.kind === 'text' || i.kind === 'sticker') {
+            const size = Number(/(\d+)px/.exec(i.font)?.[1] ?? 0)
+            // Glyphs reach about 0.8 em above the baseline; a sticker is 46 px high.
+            return i.kind === 'text' ? [i.y - size * 0.8, i.y + size * 0.25] : [i.y, i.y + 46]
+        }
+        if (i.kind === 'plate') return [i.y, i.y + i.h]
+        if (i.kind === 'cover') return [i.y, i.y + i.size]
+        return null
+    }
+
+    // At every moment of every card (with a long name and lines too): no shape reaches under a word,
+    // a plate or the cover. Before, a plus sat behind "29,650" and a ball behind the format's name.
+    it.each(['intro', 'minutes', 'artist', 'album', 'song', 'worlds', 'age', 'format', 'outro'] as const)('%s', id => {
+        for (const card of [byId(id), ...(id === 'artist' ? [long()] : [])]) {
+            for (const t of [0, 0.5, 1.7, 3.2]) {
+                const items = layoutCard(card, t, FAMILY, measure).items
+                const spans = items.map(span).filter((x): x is [number, number] => x !== null)
+                for (const shape of items.filter((i): i is Extract<VideoItem, { kind: 'shape' }> => i.kind === 'shape')) {
+                    const reach = shape.size * 0.36
+                    for (const [top, bottom] of spans) {
+                        expect(shape.y + reach <= top || shape.y - reach >= bottom, `${card.id} t=${t} shape ${shape.shape} at ${Math.round(shape.y)} under [${Math.round(top)}, ${Math.round(bottom)}]`).toBe(true)
+                    }
+                }
+            }
+        }
+    })
+})
+
 describe('layoutCard: the block', () => {
     it('is centred between the top margin and the footer', () => {
         const items = layoutCard(byId('artist'), 1, FAMILY, measure).items
@@ -217,7 +248,7 @@ describe('layoutCard: cover, plate and footer', () => {
 
     it('a footer on the middle cards only', () => {
         const footer = (id: VideoCard['id']) =>
-            texts(layoutCard(byId(id), 1, FAMILY, measure).items).some(t => t.text.startsWith('aivinnet · Rewind'))
+            layoutCard(byId(id), 1, FAMILY, measure).items.some(i => i.kind === 'sticker' && i.text.startsWith('aivinnet · Rewind'))
         expect(footer('minutes')).toBe(true)
         expect(footer('intro')).toBe(false)
         expect(footer('outro')).toBe(false)
@@ -266,7 +297,7 @@ describe('layoutCard: every card fits its band', () => {
             const items = layoutCard(c, 1, FAMILY, measure).items
             const parts = items.filter(i => i.kind === 'text' || i.kind === 'plate' || i.kind === 'sticker' || i.kind === 'cover') as Array<{ kind: string; y: number; h?: number; size?: number; text?: string }>
             // The footer (the middle cards) is below the band on purpose.
-            const block = parts.filter(p => !(p.kind === 'text' && p.y >= 1100))
+            const block = parts.filter(p => !((p.kind === 'text' || p.kind === 'sticker') && p.y >= 1100))
             const top = Math.min(...block.map(p => p.y))
             const bottom = Math.max(...block.map(p => p.y + (p.h ?? p.size ?? 40)))
             expect(top, `${c.id} top`).toBeGreaterThanOrEqual(150 - 1)

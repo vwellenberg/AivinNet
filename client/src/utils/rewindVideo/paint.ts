@@ -202,7 +202,9 @@ function paintTape(ctx: CanvasRenderingContext2D, item: Extract<VideoItem, { kin
     const subFont = `700 ${Math.round(14 * u)}px ${family}`
     ctx.font = subFont
     ctx.textAlign = 'right'
-    ctx.fillText(fitText(item.sub, (290 - 70) * u, subFont, measure), ...at(290, 45))
+    // The hours share the label's line with the title: only the room right of it.
+    const room = (290 - 70) * u - measure(`Rewind ${item.year}`, yearFont) - 12 * u
+    ctx.fillText(fitText(item.sub, Math.max(0, room), subFont, measure), ...at(290, 45))
     ctx.textAlign = 'left'
 
     // The window with the tape, then the two reels.
