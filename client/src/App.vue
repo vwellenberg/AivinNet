@@ -218,6 +218,14 @@ watch(
     { immediate: true }
 );
 
+// "Animations: Always on" (utils/motion.ts): the class tells the CSS and the JS
+// checks to ignore the device's reduce-motion request.
+watch(
+    () => settings.motion === "full",
+    full => document.documentElement.classList.toggle("motion-full", full),
+    { immediate: true }
+);
+
 router.afterEach(() => {
     navigations.value += 1;
     (document.getElementById("acontent") as HTMLElement).scrollTo(0, 0);

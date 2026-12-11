@@ -24,6 +24,8 @@
 
 import { nextTick } from 'vue'
 
+import { prefersLessMotion } from './motion'
+
 export const COVER_MORPH_NAME = 'album-cover'
 /** The header cover on the album page. The scroller id is the only anchor. */
 const HEADER_COVER = '#album-scroller .dh-art img'
@@ -54,7 +56,7 @@ export function armCoverMorph(source: HTMLElement | null, event: MouseEvent) {
 export function canMorph(): boolean {
     if (typeof document === 'undefined') return false
     if (typeof (document as ViewTransitionDocument).startViewTransition !== 'function') return false
-    return !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    return !prefersLessMotion()
 }
 
 /**

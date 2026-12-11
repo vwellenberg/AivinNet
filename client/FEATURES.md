@@ -87,6 +87,8 @@ with upstream.
 - 🆕 **Themes** — Settings → Appearance: **Theme** (Memphis or Stream, a flat dark look) and
   **Mode** (light, dark, or Auto by time of day). Stream is dark only and keeps the stored mode
   for the switch back.
+- 🆕 **Animations** — Settings → Appearance → Animations: follow the device's reduce-motion
+  request (default), or always play the app's animations (Always on). Per device.
 - 🆕 **Font selection** — switch the UI typeface between Default and
   Figtree; persisted and applied app-wide.
 - 🆕 **Version label** under Settings → About — client version (from `package.json`)

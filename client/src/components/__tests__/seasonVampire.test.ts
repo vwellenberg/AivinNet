@@ -1,3 +1,4 @@
+import { createPinia, setActivePinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import { nextTick, reactive } from 'vue'
 import { routeLocationKey } from 'vue-router'
@@ -6,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SeasonVampire from '@/components/SeasonVampire.vue'
 import * as glyphInk from '@/utils/glyphInk'
 import { PEEK_DELAY_MIN_MS, PEEK_DURATION_MS, SNOWMAN_PEEK_DURATION_MS } from '@/utils/vampirePeek'
+
+// The settings store is read through useLessMotion(): a Pinia must be active.
+beforeEach(() => setActivePinia(createPinia()))
 
 // The clock and the overlay. The choice of card and the timing are unit-tested in
 // utils/__tests__/vampirePeek.test.ts; here: it peeks, it ends, it books the next

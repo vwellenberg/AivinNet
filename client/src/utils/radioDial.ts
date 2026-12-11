@@ -9,6 +9,8 @@
  * those are on the dial.
  */
 
+import { lessMotionIn } from './motion'
+
 /** `season`: the Christmas station or the New Year's Eve countdown, which the server puts first while its season runs. */
 export type StationKind = 'mix' | 'genre' | 'decade' | 'season'
 
@@ -117,9 +119,9 @@ export function stationFraction(index: number, count: number): number {
     return count <= 1 ? 0.5 : index / (count - 1)
 }
 
-/** Whether the user asked for less motion. No `matchMedia` (jsdom, old browsers) counts as no. */
+/** Whether the user asked for less motion in `win` (utils/motion.ts; the app's "Always on" setting counts). No `matchMedia` (jsdom, old browsers) counts as no. */
 export function prefersReducedMotion(win: Window | undefined = typeof window === 'undefined' ? undefined : window): boolean {
-    return !!win && typeof win.matchMedia === 'function' && win.matchMedia('(prefers-reduced-motion: reduce)').matches
+    return lessMotionIn(win)
 }
 
 // SECTION: THE FM DIAL (the frequencies, the readout)

@@ -176,7 +176,7 @@ Vollbild über allem (Ebene 80), Regeln: [`.claude/rules/rewind-story.md`](../.c
 
 - Der Grund steht still, nur der Inhalt wandert beim Seitenwechsel.
 - Daueranimationen müssen aufhören können (das Lauflicht pausiert ohne Wiedergabe).
-- `prefers-reduced-motion` beachten.
+- `prefers-reduced-motion` beachten, außer der Nutzer hat „Animations: Always on“ gewählt (`:root:not(.motion-full)`, siehe styling.md).
 
 ## Abnahme
 

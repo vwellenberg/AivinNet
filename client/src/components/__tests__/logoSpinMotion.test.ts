@@ -12,7 +12,7 @@ const LOGO = readFileSync('src/components/Logo.vue', 'utf8')
 describe('logo tap spin under reduced motion', () => {
     it('is an exception in motion-policy.scss with its real duration', () => {
         const exceptions = POLICY.slice(POLICY.indexOf('Begründete Ausnahmen'))
-        const block = exceptions.match(/\.logo-spin-once,\s*\.logo-spin-a,\s*\.logo-spin-b\s*\{([^}]*)\}/)
+        const block = exceptions.match(/:root:not\(\.motion-full\) \.logo-spin-once,\s*:root:not\(\.motion-full\) \.logo-spin-a,\s*:root:not\(\.motion-full\) \.logo-spin-b\s*\{([^}]*)\}/)
         expect(block, 'tap-spin exception missing').not.toBeNull()
         expect(block![1]).toMatch(/animation-duration: 0\.7s !important/)
         expect(block![1]).toMatch(/animation-delay: 0s !important/)

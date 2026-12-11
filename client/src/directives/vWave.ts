@@ -14,6 +14,8 @@
  */
 import type { Directive } from 'vue'
 
+import { prefersLessMotion } from '@/utils/motion'
+
 // Mirrored as $motion-ripple in assets/scss/_motion.scss.
 export const WAVE_COLOR = 'var(--mem-line)'
 export const DURATION_MS = 350
@@ -32,8 +34,7 @@ const claims = new WeakMap<HTMLElement, Claim>()
 const listeners = new WeakMap<HTMLElement, (event: Event) => void>()
 
 function reducedMotion(): boolean {
-    return typeof window.matchMedia === 'function'
-        && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    return prefersLessMotion()
 }
 
 /** The distance from the pointer to the farthest corner: the ripple must cover the whole host. */

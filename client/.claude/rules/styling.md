@@ -1837,6 +1837,14 @@ Real passiert bei #240 — der ganze Staffel-Effekt aus #279 wäre still gestorb
 
 ## Bewegung
 
+- **⚠️ „Weniger Bewegung“ gilt nur, solange „Animations: Always on“ aus ist.** Die Einstellung
+  (Settings → Appearance → Animations, pro Gerät, `utils/motion.ts`) gibt es, weil Android-Nutzer
+  „Remove animations“ für Tempo einschalten und nicht gegen Schwindel — und dann sehen sie keine
+  Animation der App. Darum: Jede Regel, die nur existiert, weil das Gerät weniger Bewegung verlangt,
+  steht unter `:root:not(.motion-full)`, nie blank. Ein `@media (prefers-reduced-motion: reduce)`-Block
+  beginnt mit diesem Guard, und verschachtelt heißt das `:root:not(.motion-full) & { … }`. JS fragt nur
+  über `prefersLessMotion()` (`utils/motion.ts`) bzw. `useLessMotion()` (reaktiv, Komponenten), nie selbst
+  `matchMedia` mit dem Query. Der Wächter ist `src/components/__tests__/motionSetting.test.ts`.
 - **Der Grund steht still.** Er driftete beim Seitenwechsel gegen den hereinwandernden Inhalt
   (Parallaxe, #143; #473 beschränkte es auf echte Seitenwechsel) und wurde als „Hintergrund
   wackelt bei jedem Screenwechsel" gemeldet. Es wandert nur noch der Inhalt

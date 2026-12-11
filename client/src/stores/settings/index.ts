@@ -19,6 +19,7 @@ import {
     themeForNow,
 } from '@/utils/autoTheme'
 import { normalizeLook, normalizePalette, type Look, type Palette } from '@/utils/theme'
+import { normalizeMotion, type MotionSetting } from '@/utils/motion'
 import { normalizePageWidth, PAGE_WIDTH_DEFAULT } from '@/utils/pageWidth'
 import { normalizeTileSize, TILE_DEFAULT } from '@/utils/tileSize'
 import { normalizeUiFont, type UiFont } from '@/utils/uiFont'
@@ -72,6 +73,8 @@ export default defineStore('settings', {
         show_advent: false,
         // Minimum width of a cover tile in px (utils/tileSize.ts), per device.
         tile_size: TILE_DEFAULT,
+        // Whether the device's "reduce motion" request is honoured (utils/motion.ts), per device.
+        motion: <MotionSetting>'system',
         // Share of the free room beside the page in use, percent (utils/pageWidth.ts), per device.
         page_width: PAGE_WIDTH_DEFAULT,
 
@@ -276,6 +279,9 @@ export default defineStore('settings', {
         },
         setPageWidth(value: number) {
             this.page_width = normalizePageWidth(value)
+        },
+        setMotion(value: MotionSetting) {
+            this.motion = normalizeMotion(value)
         },
         setFont(value: UiFont) {
             this.font = value
@@ -552,6 +558,7 @@ export default defineStore('settings', {
             store.font = normalizeUiFont(store.font)
             store.tile_size = normalizeTileSize(store.tile_size)
             store.page_width = normalizePageWidth(store.page_width)
+            store.motion = normalizeMotion(store.motion)
 
             // A look this build does not know (stored by a newer one, or one
             // that was removed) would leave the body with no look class at all.

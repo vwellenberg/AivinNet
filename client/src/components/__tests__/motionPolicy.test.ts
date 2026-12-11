@@ -58,8 +58,11 @@ describe('reduced motion', () => {
 
         expect(policy, 'Global/motion-policy.scss is gone').toBeTruthy()
         expect(policy).toMatch(/@media \(prefers-reduced-motion: reduce\)/)
-        // The blanket rule: every element, both pseudo-elements.
-        expect(policy).toMatch(/\*,\s*\n\s*\*::before,\s*\n\s*\*::after/)
+        // The blanket rule: every element, both pseudo-elements, all under the
+        // "Animations: Always on" guard (utils/motion.ts).
+        expect(policy).toMatch(
+            /:root:not\(\.motion-full\) \*,\s*\n\s*:root:not\(\.motion-full\) \*::before,\s*\n\s*:root:not\(\.motion-full\) \*::after/
+        )
         expect(policy).toMatch(/animation-duration: 0\.01ms !important/)
         expect(policy).toMatch(/transition-duration: 0\.01ms !important/)
     })

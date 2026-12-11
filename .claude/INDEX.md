@@ -57,6 +57,7 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
     bleibt, unter Text `mem-hatch-clear`.
   - Text auf dem Memphis-Grund braucht eine Platte (`--mem-veil`). `$red` ist Tinte, als
     Textfarbe im Dark-Theme unsichtbar. Dunkelmodus: Tönungen gehen mit runter.
+  - „Weniger Bewegung“ nur über `:root:not(.motion-full)` bzw. `utils/motion.ts` (Schalter „Animations: Always on“).
   - Icons über `color`, nie `fill`. Touch-Ziele 44 px. Ein `<button>` als Grid-Container
     zentriert seine Spur (`grid-template-columns: minmax(0, 1fr)`).
   - `:hover` latcht auf Touch. App-Höhe nie aus `vh`. Scroller reservieren die Player-Bar, auch für den Fokus (`scroll-padding`, aus demselben Token).

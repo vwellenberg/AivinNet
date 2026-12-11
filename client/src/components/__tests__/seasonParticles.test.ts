@@ -1,8 +1,12 @@
+import { createPinia, setActivePinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import SeasonParticles from '@/components/SeasonParticles.vue'
 import { CHASE_ZOMBIES_MAX, CHASE_ZOMBIES_MIN, MAX_PARTICLES, SEASON_FALL_S, ZOMBIE_GLYPHS, SPARK_MAX, SPARK_MIN } from '@/utils/seasonParticles'
+
+// The settings store is read through useLessMotion(): a Pinia must be active.
+beforeEach(() => setActivePinia(createPinia()))
 
 // The scroll watcher is replaced by a recorder: the test settles a scroll by calling
 // the `onSettle` the component handed over, and checks that the watcher is stopped.

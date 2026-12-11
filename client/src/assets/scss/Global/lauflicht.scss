@@ -171,11 +171,13 @@ body.lauflicht-party.lauflicht-subtle .lauflicht-rim .lauflicht-comet::before {
 // on phones that enable reduced-motion via battery saver / "remove animations",
 // which reads as the effect being broken (mobile Lauflicht fix).
 @media (prefers-reduced-motion: reduce) {
-    .lauflicht-rim .lauflicht-comet::before {
-        animation-duration: 18s;
-    }
+    :root:not(.motion-full) {
+        .lauflicht-rim .lauflicht-comet::before {
+            animation-duration: 18s;
+        }
 
-    .lauflicht-rim::after {
-        animation-duration: 12s;
+        .lauflicht-rim::after {
+            animation-duration: 12s;
+        }
     }
 }

@@ -17,6 +17,11 @@
 // Ausnahmen darunter müssen nach der pauschalen Regel kommen. Wer sie
 // verschiebt, schaltet lautlos entweder die Regel oder ihre Ausnahmen ab.
 
+// "Animations: Always on" (Settings → Light or dark → Animations, utils/motion.ts):
+// the device's reduce-motion request is ignored while <html> carries
+// `motion-full`. Every rule in this block therefore starts with
+// `:root:not(.motion-full)`, and that keeps the specificity relation below
+// intact: the blanket rule and its exceptions both gain the same (0,2,0).
 @media (prefers-reduced-motion: reduce) {
     // Nicht `animation: none`: das würde einen Endzustand, der in den Keyframes
     // steht (etwa ein `forwards` gefülltes Erscheinen), nie erreichen — das
@@ -34,9 +39,10 @@
     // die die Einstellung abstellen soll. Mit `-1ms` liegt das Ende der
     // Animation schon vor ihrem ersten Frame; sie beginnt im Endzustand
     // (Grundstil bzw. `forwards`-Frame), und die Events feuern trotzdem.
-    *,
-    *::before,
-    *::after {
+    :root:not(.motion-full),
+    :root:not(.motion-full) *,
+    :root:not(.motion-full) *::before,
+    :root:not(.motion-full) *::after {
         animation-duration: 0.01ms !important;
         animation-delay: -1ms !important;
         animation-iteration-count: 1 !important;
@@ -45,7 +51,7 @@
     }
 
     // Sanftes Scrollen ist ebenfalls Bewegung, die niemand angefordert hat.
-    html {
+    :root:not(.motion-full) {
         scroll-behavior: auto !important;
     }
 
@@ -60,12 +66,12 @@
     // ein. Fror der Komet dort ein, las sich das nicht als Rücksichtnahme,
     // sondern als kaputter Effekt — der Ring ist die Anzeige "hier läuft
     // gerade etwas", und eine stehende Laufanzeige ist eine falsche Aussage.
-    .lauflicht-rim .lauflicht-comet::before {
+    :root:not(.motion-full) .lauflicht-rim .lauflicht-comet::before {
         animation-duration: 18s !important;
         animation-iteration-count: infinite !important;
     }
 
-    .lauflicht-rim::after {
+    :root:not(.motion-full) .lauflicht-rim::after {
         animation-duration: 12s !important;
         animation-iteration-count: infinite !important;
     }
@@ -80,7 +86,7 @@
     // lesbar. Ruhig bleibt er trotzdem: halbe Geschwindigkeit, längere Mindest-
     // dauer (die Werte rechnet die Komponente), und die Haltepunkte an beiden
     // Enden bleiben. Er läuft nur, solange der Text nicht passt (`is-running`).
-    .marquee.is-running .marquee-text {
+    :root:not(.motion-full) .marquee.is-running .marquee-text {
         animation-duration: var(--marquee-duration) !important;
         animation-delay: 0s !important;
         animation-iteration-count: infinite !important;
@@ -94,9 +100,9 @@
     // Cover-Suche, Metadaten-Abruf, Bibliotheks-Prüfung). Er fehlte hier, weil
     // er anders heißt — und stand unter „weniger Bewegung" still, genau das
     // Bild „abgestürzt", gegen das diese Ausnahme existiert.
-    .loader,
-    .spinner,
-    .player-spinner {
+    :root:not(.motion-full) .loader,
+    :root:not(.motion-full) .spinner,
+    :root:not(.motion-full) .player-spinner {
         animation-duration: 1.4s !important;
         animation-iteration-count: infinite !important;
     }
@@ -107,9 +113,9 @@
     // einmal, 0,7 s, nur auf Verlangen. Mit der Pauschalregel lief sie in
     // 0,01 ms — am Handy (Energiesparmodus) kam das als „Tippen mit Drehen
     // funktioniert nicht" zurück. Das Drehen beim Hover bleibt aus.
-    .logo-spin-once,
-    .logo-spin-a,
-    .logo-spin-b {
+    :root:not(.motion-full) .logo-spin-once,
+    :root:not(.motion-full) .logo-spin-a,
+    :root:not(.motion-full) .logo-spin-b {
         animation-duration: 0.7s !important;
         animation-delay: 0s !important;
     }

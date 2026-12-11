@@ -15,7 +15,7 @@
 // page) unmounts it and clears what it drew.
 
 // @libraries
-import { useMediaQuery } from "@vueuse/core";
+import { useLessMotion } from "@/composables/useLessMotion";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
@@ -29,7 +29,7 @@ const props = defineProps<{ season: Season }>();
 const router = useRouter();
 const weights = computed(() => tileEmojiWeightsFor(props.season));
 // Reduce motion: the tiles would only pop, and nothing here is needed for the season.
-const lessMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+const lessMotion = useLessMotion();
 const layer = ref<HTMLElement | null>(null);
 
 let timer: ReturnType<typeof setTimeout> | undefined;

@@ -134,6 +134,7 @@ import StartSlide from './slides/StartSlide.vue'
 import TimeSlide from './slides/TimeSlide.vue'
 import WeekSlide from './slides/WeekSlide.vue'
 import WorldsSlide from './slides/WorldsSlide.vue'
+import { prefersLessMotion } from '@/utils/motion'
 
 /**
  * The Rewind story (client/.claude/rules/rewind-story.md): the year as tappable full-screen
@@ -170,7 +171,7 @@ const HOLD_MS = 280
 
 // "Reduce motion" asks for less movement: the slides draw complete at once and
 // nothing moves on by itself — the listener taps from slide to slide.
-const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const reduced = prefersLessMotion()
 const auto = !reduced
 
 const story = computed(() => props.payload.story as RewindStory)

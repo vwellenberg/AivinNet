@@ -51,7 +51,8 @@
 
 <script setup lang="ts">
 // @libraries
-import { useDocumentVisibility, useEventListener, useMediaQuery, useResizeObserver } from "@vueuse/core";
+import { useDocumentVisibility, useEventListener, useResizeObserver } from "@vueuse/core";
+import { useLessMotion } from "@/composables/useLessMotion";
 import { computed, onMounted, ref, watch } from "vue";
 
 // @utils
@@ -77,7 +78,7 @@ const RIBBON: Record<Ribbon, string> = { line: "var(--mem-line)", gold: "var(--m
 // read. The app has no motion setting of its own, so this is the whole rule.
 // Under it nothing is drawn at all; a few drifting dots would only be motion
 // nobody asked for.
-const lessMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+const lessMotion = useLessMotion();
 // A hidden tab stops its particles (the class below), not just its frames.
 const visibility = useDocumentVisibility();
 
