@@ -150,7 +150,7 @@ const SHAPES: Record<VideoCardId, Placed[]> = {
 }
 
 /** Shape colours, skipping the card's own ground. */
-const ROLES = ['coral', 'yellow', 'teal', 'pink', 'lime', 'blush', 'blue', 'lavender', 'paper']
+export const SHAPE_ROLES = ['coral', 'yellow', 'teal', 'pink', 'lime', 'blush', 'blue', 'lavender', 'paper']
 
 /**
  * The card's opacity for the cross-fade: 0 → 1 over the first FADE_S, 1 → 0 over the last,
@@ -199,7 +199,7 @@ function headline(text: string, family: string, measure: Measure) {
 
 /** The shapes of a card at `t`: fixed places, a slow float with a per-shape phase. */
 function shapesOf(card: VideoCard, t: number): VideoItem[] {
-    const roles = ROLES.filter(r => r !== card.accent)
+    const roles = SHAPE_ROLES.filter(r => r !== card.accent)
     return SHAPES[card.id].map(([shape, x, y, size, turn], i) => ({
         kind: 'shape',
         shape,
