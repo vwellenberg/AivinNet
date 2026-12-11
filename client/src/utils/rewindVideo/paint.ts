@@ -8,21 +8,19 @@ import { PATH, DOTS, SCRIBBLE, SOLO } from '@/components/RewindStory/shapePaths'
 import type { ShapeKind } from '@/components/RewindStory/story'
 import { type Measure, fitText } from '@/utils/rewindStory'
 
-import { SHAPE_ROLES, type VideoItem, layoutCard } from './layout'
+import { TAPE_ASPECT, type VideoItem, layoutCard, shapeRoles } from './layout'
 import { VIDEO_HEIGHT, VIDEO_WIDTH, type VideoCard, type VideoCardId } from './plan'
 
 /** Role name → colour, as CSS reads it (`--mem-<role>`). */
 export type Palette = Readonly<Record<string, string>>
 
-/** The cover image of a card, by card id; a card without one has no entry. */
-export type Covers = ReadonlyMap<VideoCardId, HTMLImageElement>
+/** The cover image of a card, by card id (a loaded image or bitmap); a card without one has no entry. */
+export type Covers = ReadonlyMap<VideoCardId, CanvasImageSource>
 
 /** The hard shadow under plates, cover-less tape and shapes, px. */
 const SHADOW_PX = 6
 /** The ink frame around plates and covers, px. */
 const FRAME_PX = 3
-/** Corner radius of plates, px. */
-const RADIUS_PX = 24
 /** The sticker's pill: side padding and height, px. */
 const STICKER_PAD = 14
 const STICKER_H = 46
@@ -31,7 +29,7 @@ const SHAPE_BOX = 44
 
 /** Every role a frame of these cards paints: the grounds, the shapes, the ink and the shadow. */
 export function videoRoles(cards: readonly VideoCard[]): string[] {
-    return [...new Set(['ink', 'paper', 'shadow', 'yellow', ...SHAPE_ROLES, ...cards.map(c => c.accent)])]
+    return [...new Set(['ink', 'paper', 'shadow', 'yellow', 'teal', 'lavender', ...shapeRoles(), ...cards.map(c => c.accent)])]
 }
 
 function measurer(ctx: CanvasRenderingContext2D): Measure {
@@ -91,8 +89,8 @@ function paintShape(ctx: CanvasRenderingContext2D, item: Extract<VideoItem, { ki
         ctx.fillStyle = palette[item.role]
         ctx.fill(path)
         ctx.lineJoin = 'round'
-        // The story's outline, in the shape's own units.
-        ctx.lineWidth = 2.2
+        // The story's outline, 1.1 units: the same ink line at any size (the shape's units scale with it).
+        ctx.lineWidth = 1.1
         ctx.strokeStyle = palette.ink
         ctx.stroke(path)
         if (shape === 'circle') {
@@ -134,53 +132,97 @@ function paintSticker(ctx: CanvasRenderingContext2D, item: Extract<VideoItem, { 
     ctx.fillText(item.text, item.x + STICKER_PAD, item.y + STICKER_H / 2)
 }
 
-function paintCover(ctx: CanvasRenderingContext2D, item: Extract<VideoItem, { kind: 'cover' }>, palette: Palette, cover: HTMLImageElement | null) {
-    if (!cover || cover.naturalWidth <= 0) return
-    // Square, centred crop: the thumbnail's own proportions are no card's concern.
-    const side = Math.min(cover.naturalWidth, cover.naturalHeight)
-    const sx = (cover.naturalWidth - side) / 2
-    const sy = (cover.naturalHeight - side) / 2
+/** The pixel size of a loaded source: an image element knows its natural size, a bitmap its own. */
+function sizeOf(source: CanvasImageSource): { w: number; h: number } {
+    const s = source as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number }
+    if (s.naturalWidth !== undefined) return { w: s.naturalWidth, h: s.naturalHeight ?? 0 }
+    return { w: s.width ?? 0, h: s.height ?? 0 }
+}
+
+function paintCover(ctx: CanvasRenderingContext2D, item: Extract<VideoItem, { kind: 'cover' }>, palette: Palette, cover: CanvasImageSource | null) {
+    if (!cover) return
+    const { w, h } = sizeOf(cover)
+    if (w <= 0 || h <= 0) return
+    // Square, centred crop: the cover's own proportions are no card's concern.
+    const side = Math.min(w, h)
+    const sx = (w - side) / 2
+    const sy = (h - side) / 2
     ctx.drawImage(cover, sx, sy, side, side, item.x, item.y, item.size, item.size)
     ctx.lineWidth = FRAME_PX
     ctx.strokeStyle = palette.ink
     ctx.strokeRect(item.x, item.y, item.size, item.size)
 }
 
-/** The intro's cassette: a rounded body, a label with the year and its sub line, two reels. */
+/**
+ * The intro's cassette, drawn as the story's tape (parts/StoryTape.vue, its 320 × 204 box
+ * scaled to the item's width): a yellow shell with the hard shadow, a paper label with
+ * "Rewind <year>" and the sub line on the right, two bands, a window and two reels.
+ */
 function paintTape(ctx: CanvasRenderingContext2D, item: Extract<VideoItem, { kind: 'tape' }>, palette: Palette, family: string, measure: Measure) {
     const { x, y, w } = item
-    const h = w * 0.6
-    block(ctx, palette, x, y, w, h, RADIUS_PX, palette.paper)
+    const u = w / 320
+    const h = w * TAPE_ASPECT
+    const at = (px: number, py: number): [number, number] => [x + px * u, y + py * u]
+    const rect = (px: number, py: number, pw: number, ph: number, r: number) => rounded(ctx, ...at(px, py), pw * u, ph * u, r * u)
 
-    const label = { x: x + w * 0.12, y: y + h * 0.12, w: w * 0.76, h: h * 0.44 }
-    block(ctx, palette, label.x, label.y, label.w, label.h, 12, palette.yellow)
+    block(ctx, palette, x, y, w, h, 16 * u, palette.yellow)
 
-    const inner = label.w - 40
-    const yearFont = `900 ${Math.round(label.h * 0.42)}px ${family}`
-    const subFont = `700 ${Math.round(label.h * 0.16)}px ${family}`
+    ctx.fillStyle = palette.paper
+    rect(20, 16, 280, 132, 10)
+    ctx.fill()
+    ctx.lineWidth = 2
+    ctx.strokeStyle = palette.ink
+    rect(20, 16, 280, 132, 10)
+    ctx.stroke()
+
+    ctx.beginPath()
+    ctx.moveTo(...at(20, 58))
+    ctx.lineTo(...at(298, 58))
+    ctx.stroke()
+
+    ctx.fillStyle = palette.lavender
+    rect(22, 60, 276, 12, 0)
+    ctx.fill()
+    ctx.fillStyle = palette.teal
+    rect(22, 72, 276, 12, 0)
+    ctx.fill()
+    ctx.fillStyle = palette.lavender
+    rect(22, 134, 276, 12, 0)
+    ctx.fill()
+
     ctx.fillStyle = palette.ink
     ctx.textAlign = 'left'
-    ctx.textBaseline = 'top'
+    ctx.textBaseline = 'alphabetic'
+    const yearFont = `800 ${Math.round(23 * u)}px ${family}`
     ctx.font = yearFont
-    ctx.fillText(String(item.year), label.x + 20, label.y + 16)
+    ctx.fillText(`Rewind ${item.year}`, ...at(70, 46))
+    const subFont = `700 ${Math.round(14 * u)}px ${family}`
     ctx.font = subFont
-    ctx.fillText(fitText(item.sub, inner, subFont, measure), label.x + 20, label.y + label.h * 0.62)
+    ctx.textAlign = 'right'
+    ctx.fillText(fitText(item.sub, (290 - 70) * u, subFont, measure), ...at(290, 45))
+    ctx.textAlign = 'left'
 
-    const reelY = y + h * 0.76
-    const reelR = h * 0.11
-    for (const cx of [x + w * 0.27, x + w * 0.73]) {
+    // The window with the tape, then the two reels.
+    ctx.fillStyle = palette.ink
+    rect(72, 70, 176, 60, 30)
+    ctx.fill()
+    for (const cx of [108, 212]) {
+        const [ccx, ccy] = at(cx, 100)
         ctx.beginPath()
-        ctx.arc(cx, reelY, reelR, 0, Math.PI * 2)
-        ctx.fillStyle = palette.ink
-        ctx.fill()
-        ctx.beginPath()
-        ctx.arc(cx, reelY, reelR * 0.45, 0, Math.PI * 2)
+        ctx.arc(ccx, ccy, 21 * u, 0, Math.PI * 2)
         ctx.fillStyle = palette.paper
+        ctx.fill()
+        ctx.lineWidth = 2
+        ctx.strokeStyle = palette.ink
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.arc(ccx, ccy, 6 * u, 0, Math.PI * 2)
+        ctx.fillStyle = palette.ink
         ctx.fill()
     }
 }
 
-function paintItem(ctx: CanvasRenderingContext2D, item: VideoItem, palette: Palette, cover: HTMLImageElement | null, family: string, measure: Measure) {
+function paintItem(ctx: CanvasRenderingContext2D, item: VideoItem, palette: Palette, cover: CanvasImageSource | null, family: string, measure: Measure) {
     switch (item.kind) {
         case 'ground':
             ctx.fillStyle = palette[item.role]

@@ -7,9 +7,13 @@
  * drawn with its top at `y`); a `shape` is centred on (x, y). `alpha` on text, plate and
  * cover is the element's own arrival opacity (1 when absent); the card's cross-fade is
  * `alpha` on the result and multiplies it.
+ *
+ * The content block (kicker, headline, sub, cover, plate) is centred between the top
+ * margin and the footer. Text wraps by words; a line that still does not fit is cut with
+ * "…" on its last allowed line. Font sizes step down (FONT_STEPS) before anything is cut.
  */
 
-import type { ShapeKind } from '@/components/RewindStory/story'
+import type { ShapeKind, StoryShape } from '@/components/RewindStory/story'
 import { type Measure, fitText } from '@/utils/rewindStory'
 
 import { FADE_S, VIDEO_HEIGHT, VIDEO_WIDTH, type VideoCard, type VideoCardId } from './plan'
@@ -30,30 +34,44 @@ export const MARGIN = 56
 export const CONTENT_W = VIDEO_WIDTH - 2 * MARGIN
 const CENTER = VIDEO_WIDTH / 2
 const FOOTER_Y = VIDEO_HEIGHT - 100
+/** The content block is centred between these two lines; the footer sits below BOTTOM. */
+const TOP = 150
+const BOTTOM = FOOTER_Y - 40
 
-const KICKER_Y = 150
 const KICKER_PX = 30
-const HEAD_Y = 220
-const INTRO_HEAD_Y = 640
-const OUTRO_HEAD_Y = 400
+const KICKER_H = 46
+const KICKER_GAP = 18
+const HEAD_LEADING = 1.05
+const HEAD_LINES = 2
 const NUMBER_PX = 120
 const NAME_PX = 72
-const HEAD_LEADING = 1.05
 const SUB_PX = 34
-const SUB_GAP = 8
-const SUB_LINE = 44
+const SUB_LINE = 42
+const SUB_LINES = 2
+const SUB_GAP = 12
 const COVER = 360
 const COVER_GAP = 28
 const PLATE_GAP = 40
 const PLATE_PAD = 32
 const PLATE_RADIUS = 24
 const LINE_PX = 30
-const LINE_STEP = 44
+const LINE_STEP = 42
+/** A plate line may wrap to this many rows; the plate holds at most MAX_LINES lines. */
+const ROWS_PER_LINE = 3
 const MAX_LINES = 4
 const FOOT_PX = 26
-const TAPE_Y = 200
+
+/** The intro's cassette: 80 % of the width, centred; its height follows the story's tape. */
+const TAPE_W = Math.round(VIDEO_WIDTH * 0.8)
+/** Height over width of the story's cassette (its 320 × 204 box). */
+export const TAPE_ASPECT = 204 / 320
+const TAPE_GAP = 40
+
 const GRID = 48
 const GRID_ALPHA = 0.12
+
+/** Font steps tried in turn before a block is cut to fit: full size, then 90 %, then 80 %. */
+export const FONT_STEPS = [1, 0.9, 0.8]
 
 // Arrival: headline, cover and plate slide up and fade in, one after the other.
 const ARRIVE_S = 0.4
@@ -65,92 +83,86 @@ const PLATE_DELAY = 0.2
 // Shapes float on a slow sine, a few px around their place.
 const FLOAT_PX = 6
 
-/** A shape's place: kind, centre x, centre y, size, turn in degrees. */
-type Placed = [ShapeKind, number, number, number, number]
+/**
+ * A shape's box is this share of the frame's width, times its scale: the story sizes a
+ * shape at 44 % of the stage width times its scale (StoryShapes.vue, `44 * scale cqw`).
+ */
+const SHAPE_SHARE = 0.44
 
-// Left and right margins hold shapes of at most 36 px, clear of the plate (x 56 … 664)
-// even when they turn and float. Top shapes stay above y 110, bottom ones below 1200.
-const LEFT = 22
-const RIGHT = 698
-
-/** Four to six shapes per card, at fixed places (never over the plate). */
-const SHAPES: Record<VideoCardId, Placed[]> = {
+/**
+ * The shapes of each card: the matching slide's own SHAPES list (kind, x in % of the width,
+ * y as a share of the height, scale, colour role, turn). Keep in step with the slides.
+ */
+const SHAPES: Record<VideoCardId, StoryShape[]> = {
+    // StartSlide
     intro: [
-        ['circle', 600, 70, 64, 0],
-        ['zig', 110, 80, 60, 14],
-        ['squig', LEFT, 520, 34, -8],
-        ['tri', RIGHT, 900, 36, -10],
-        ['half', LEFT, 1010, 36, 12],
-        ['plus', RIGHT, 1160, 32, 0],
+        ['circle', 93, 0.1, 1.5, 'coral'],
+        ['squig', 12, 0.14, 1, 'yellow', -12],
+        ['tri', 8, 0.83, 1.3, 'teal', -14],
+        ['zig', 88, 0.8, 1, 'pink', 10],
+        ['plus', 92, 0.3, 0.7, 'yellow', 12],
+        ['slab', 10, 0.96, 1.2, 'pink', 18],
+        ['half', 84, 0.97, 1.6, 'lime', 8],
     ],
+    // MinutesSlide
     minutes: [
-        ['ball', 330, 64, 40, 0],
-        ['ring', 640, 90, 56, 0],
-        ['slab', LEFT, 300, 34, -12],
-        ['circle', RIGHT, 640, 36, 0],
-        ['zig', LEFT, 980, 34, 10],
-        ['plus', RIGHT, 1190, 30, 0],
+        ['half', 97, 0.425, 1.2, 'coral', -14],
+        ['plus', 8, 0.5, 0.8, 'lavender', 10],
+        ['ball', 90, 0.5, 0.7, 'teal'],
+        ['slab', 8, 0.95, 1.2, 'pink', -12],
+        ['circle', 92, 0.93, 1.2, 'teal'],
     ],
+    // CardsSlide
     artist: [
-        ['quarter', 110, 64, 40, 0],
-        ['plus', 620, 72, 40, 14],
-        ['half', LEFT, 760, 36, 12],
-        ['zig', RIGHT, 560, 36, -14],
-        ['circle', LEFT, 1080, 36, 0],
-        ['squig', RIGHT, 1220, 34, 8],
+        ['ring', 95, 0.16, 1.1, 'coral'],
+        ['plus', 6, 0.45, 0.8, 'yellow', 14],
+        ['zig', 94, 0.8, 0.9, 'teal', -12],
+        ['ball', 5, 0.86, 0.9, 'pink'],
     ],
+    // AlbumsSlide
     album: [
-        ['tri', 360, 62, 36, -10],
-        ['ring', LEFT, 420, 34, 0],
-        ['zig', RIGHT, 330, 36, 20],
-        ['plus', LEFT, 860, 32, 0],
-        ['half', RIGHT, 1040, 36, -12],
-        ['ball', LEFT, 1200, 30, 0],
+        ['half', 95, 0.17, 1.3, 'yellow', 14],
+        ['squig', 5, 0.43, 0.9, 'teal', -20],
+        ['zig', 94, 0.46, 0.9, 'coral', 14],
     ],
+    // SongSlide
     song: [
-        ['squig', RIGHT, 60, 40, -10],
-        ['circle', 120, 70, 36, 0],
-        ['tri', LEFT, 260, 34, 12],
-        ['zig', RIGHT, 780, 36, 14],
-        ['ring', LEFT, 1010, 36, 0],
-        ['slab', RIGHT, 1200, 34, -6],
+        ['ball', 93, 0.08, 1, 'coral'],
+        ['squig', 6, 0.92, 0.9, 'yellow', -12],
     ],
+    // WorldsSlide
     worlds: [
-        ['half', RIGHT, 80, 40, 12],
-        ['zig', 80, 64, 34, -14],
-        ['circle', LEFT, 460, 34, 0],
-        ['quarter', RIGHT, 700, 36, 0],
-        ['tri', LEFT, 990, 36, -8],
-        ['plus', 360, 1245, 30, 0],
+        ['circle', 97, 0.15, 1.1, 'lavender'],
+        ['plus', 94, 0.37, 0.8, 'teal', 10],
     ],
+    // AgeSlide
     age: [
-        ['ring', 640, 60, 50, 0],
-        ['circle', LEFT, 140, 30, 0],
-        ['zig', RIGHT, 380, 36, 14],
-        ['squig', LEFT, 700, 34, -16],
-        ['tri', RIGHT, 1000, 34, -10],
-        ['half', LEFT, 1200, 36, 12],
+        ['half', 97, 0.135, 1.1, 'coral', 12],
+        ['zig', 4, 0.735, 0.8, 'lavender', 14],
+        ['circle', 97, 0.5, 1, 'yellow'],
+        ['squig', 12, 0.96, 1, 'pink', -8],
     ],
+    // FormatSlide
     format: [
-        ['plus', 90, 70, 40, 14],
-        ['circle', 630, 60, 40, 0],
-        ['squig', LEFT, 380, 34, 6],
-        ['slab', RIGHT, 520, 36, -8],
-        ['zig', LEFT, 930, 36, -12],
-        ['ball', RIGHT, 1100, 34, 0],
+        ['plus', 94, 0.17, 1, 'yellow', 14],
+        ['circle', 5, 0.42, 1.1, 'teal'],
+        ['squig', 95, 0.5, 1, 'lavender', 70],
+        ['tri', 8, 0.93, 1.2, 'pink', -14],
     ],
+    // EndSlide
     outro: [
-        ['circle', 600, 70, 60, 0],
-        ['tri', 120, 80, 40, -10],
-        ['squig', LEFT, 520, 34, -8],
-        ['zig', RIGHT, 900, 36, 14],
-        ['ring', LEFT, 1100, 40, 0],
-        ['half', RIGHT, 1220, 36, 12],
+        ['circle', 94, 0.1, 1.2, 'coral'],
+        ['squig', 10, 0.12, 1, 'teal', -14],
+        ['tri', 6, 0.88, 1.2, 'yellow', -10],
+        ['zig', 92, 0.9, 1, 'pink', 10],
+        ['slab', 88, 0.98, 1.2, 'lavender', -10],
     ],
 }
 
-/** Shape colours, skipping the card's own ground. */
-export const SHAPE_ROLES = ['coral', 'yellow', 'teal', 'pink', 'lime', 'blush', 'blue', 'lavender', 'paper']
+/** Every colour role a shape uses, for the palette read. */
+export function shapeRoles(): string[] {
+    return [...new Set(Object.values(SHAPES).flatMap(list => list.map(s => s[4])))]
+}
 
 /**
  * The card's opacity for the cross-fade: 0 → 1 over the first FADE_S, 1 → 0 over the last,
@@ -171,83 +183,81 @@ function arrive(t: number, delay: number): { dy: number; alpha: number } {
 }
 
 /**
- * The text that wraps a name onto two lines before it is cut: the longest first
- * line that fits, the rest fitted to the width.
+ * Word-wraps `text` into at most `maxLines` lines of `maxWidth`. When it does not fit,
+ * the last allowed line carries the rest, cut with "…". A single word too wide is cut too.
  */
-function wrapName(text: string, font: string, maxWidth: number, measure: Measure): string[] {
-    if (measure(text, font) <= maxWidth) return [text]
+export function wrapLines(text: string, font: string, maxWidth: number, maxLines: number, measure: Measure): string[] {
     const words = text.split(/\s+/).filter(Boolean)
-    for (let k = words.length - 1; k >= 1; k--) {
-        const first = words.slice(0, k).join(' ')
-        if (measure(first, font) <= maxWidth) {
-            const rest = fitText(words.slice(k).join(' '), maxWidth, font, measure)
-            return [first, rest]
+    const lines: string[] = []
+    let cur = ''
+    for (const word of words) {
+        const cand = cur ? `${cur} ${word}` : word
+        if (!cur || measure(cand, font) <= maxWidth) cur = cand
+        else {
+            lines.push(cur)
+            cur = word
         }
     }
-    return [fitText(text, maxWidth, font, measure)]
-}
-
-/** A number ("29,648", "12") is one large line; a name may wrap to two. */
-function headline(text: string, family: string, measure: Measure) {
-    const number = /^\d[\d.,]*$/.test(text)
-    const px = number ? NUMBER_PX : NAME_PX
-    const font = `${number ? 900 : 800} ${px}px ${family}`
-    const lineH = Math.round(px * HEAD_LEADING)
-    const lines = number ? [fitText(text, CONTENT_W, font, measure)] : wrapName(text, font, CONTENT_W, measure)
-    return { lines: lines.filter(Boolean), font, lineH }
+    if (cur) lines.push(cur)
+    const kept = lines.length > maxLines ? [...lines.slice(0, maxLines - 1), lines.slice(maxLines - 1).join(' ')] : lines
+    return kept.map(line => fitText(line, maxWidth, font, measure)).filter(Boolean)
 }
 
 /** The shapes of a card at `t`: fixed places, a slow float with a per-shape phase. */
 function shapesOf(card: VideoCard, t: number): VideoItem[] {
-    const roles = SHAPE_ROLES.filter(r => r !== card.accent)
-    return SHAPES[card.id].map(([shape, x, y, size, turn], i) => ({
+    return SHAPES[card.id].map(([shape, pct, share, scale, role, turn], i) => ({
         kind: 'shape',
         shape,
-        x,
-        y: y + FLOAT_PX * Math.sin((2 * Math.PI * t) / (5 + (i % 3)) + i * 1.7),
-        size,
-        turn,
-        role: roles[i % roles.length],
+        x: (pct / 100) * VIDEO_WIDTH,
+        y: share * VIDEO_HEIGHT + FLOAT_PX * Math.sin((2 * Math.PI * t) / (5 + (i % 3)) + i * 1.7),
+        size: SHAPE_SHARE * VIDEO_WIDTH * scale,
+        turn: turn ?? 0,
+        role,
     }))
 }
 
+interface Block {
+    items: VideoItem[]
+    /** Height of the block, from its top to the bottom of its last part. */
+    height: number
+}
+
 /**
- * The text block from `top` down: headline, sub, cover, plate with its lines. Centred
- * for the title cards, left-aligned for the middle ones. Arrival applies to the
- * headline, the cover and the plate.
+ * The content block at one font scale, its top at 0: kicker, headline, sub, cover, plate
+ * with its lines. Centred for the title cards, left-aligned for the middle ones. Arrival
+ * applies to the headline, the cover and the plate.
  */
-function stack(
-    card: VideoCard,
-    t: number,
-    family: string,
-    measure: Measure,
-    items: VideoItem[],
-    top: number,
-    centred: boolean,
-    withSub: boolean,
-) {
-    const font = (weight: number, px: number) => `${weight} ${px}px ${family}`
+function block(card: VideoCard, t: number, family: string, measure: Measure, scale: number, centred: boolean, withSub: boolean): Block {
+    const px = (n: number) => Math.round(n * scale)
+    const font = (weight: number, size: number) => `${weight} ${px(size)}px ${family}`
     const x = centred ? CENTER : MARGIN
     const align = centred ? 'center' : 'left'
-    const fit = (text: string, f: string, width: number) => fitText(text, width, f, measure)
+    const items: VideoItem[] = []
+    let y = 0
 
     if (card.kicker) {
         const f = font(800, KICKER_PX)
-        items.push({ kind: 'sticker', x: MARGIN, y: KICKER_Y, text: fit(card.kicker, f, CONTENT_W), font: f })
+        items.push({ kind: 'sticker', x: MARGIN, y, text: fitText(card.kicker, CONTENT_W, f, measure), font: f })
+        y += KICKER_H + KICKER_GAP
     }
 
-    const head = headline(card.headline, family, measure)
-    const h = arrive(t, HEAD_DELAY)
-    head.lines.forEach((line, i) =>
-        items.push({ kind: 'text', x, y: top + i * head.lineH + h.dy, text: line, font: head.font, role: 'ink', align, alpha: h.alpha }),
+    const number = /^\d[\d.,]*$/.test(card.headline)
+    const headFont = `${number ? 900 : 800} ${px(number ? NUMBER_PX : NAME_PX)}px ${family}`
+    const headLineH = Math.round(px(number ? NUMBER_PX : NAME_PX) * HEAD_LEADING)
+    const head = arrive(t, HEAD_DELAY)
+    const headLines = wrapLines(card.headline, headFont, CONTENT_W, HEAD_LINES, measure)
+    headLines.forEach((line, i) =>
+        items.push({ kind: 'text', x, y: y + i * headLineH + head.dy, text: line, font: headFont, role: 'ink', align, alpha: head.alpha }),
     )
-    let y = top + head.lines.length * head.lineH
+    y += headLines.length * headLineH
 
     if (withSub && card.sub) {
-        const f = font(700, SUB_PX)
+        const subFont = font(700, SUB_PX)
+        const subLineH = px(SUB_LINE)
+        const subLines = wrapLines(card.sub, subFont, CONTENT_W, SUB_LINES, measure)
         y += SUB_GAP
-        items.push({ kind: 'text', x, y, text: fit(card.sub, f, CONTENT_W), font: f, role: 'ink', align })
-        y += SUB_LINE
+        subLines.forEach((line, i) => items.push({ kind: 'text', x, y: y + i * subLineH, text: line, font: subFont, role: 'ink', align }))
+        y += subLines.length * subLineH
     }
 
     if (card.cover) {
@@ -257,34 +267,65 @@ function stack(
         y += COVER
     }
 
-    const lines = card.lines.slice(0, MAX_LINES)
-    if (lines.length) {
+    const lineFont = font(700, LINE_PX)
+    const rowH = px(LINE_STEP)
+    const inner = CONTENT_W - 2 * PLATE_PAD
+    const rows: string[] = []
+    for (const line of card.lines.slice(0, MAX_LINES)) rows.push(...wrapLines(line, lineFont, inner, ROWS_PER_LINE, measure))
+    if (rows.length) {
         const p = arrive(t, PLATE_DELAY)
-        const plateY = y + PLATE_GAP + p.dy
-        const h2 = 2 * PLATE_PAD + lines.length * LINE_STEP
-        items.push({ kind: 'plate', x: MARGIN, y: plateY, w: CONTENT_W, h: h2, radius: PLATE_RADIUS, alpha: p.alpha })
-        const f = font(700, LINE_PX)
-        const inner = CONTENT_W - 2 * PLATE_PAD
-        lines.forEach((line, i) => {
-            const text = fit(line, f, inner)
-            if (!text) return
+        const plateTop = y + PLATE_GAP
+        const plateH = 2 * PLATE_PAD + rows.length * rowH
+        items.push({ kind: 'plate', x: MARGIN, y: plateTop + p.dy, w: CONTENT_W, h: plateH, radius: PLATE_RADIUS, alpha: p.alpha })
+        rows.forEach((text, i) =>
             items.push({
                 kind: 'text',
                 x: centred ? CENTER : MARGIN + PLATE_PAD,
-                y: plateY + PLATE_PAD + i * LINE_STEP,
+                y: plateTop + p.dy + PLATE_PAD + i * rowH,
                 text,
-                font: f,
+                font: lineFont,
                 role: 'ink',
                 align,
                 alpha: p.alpha,
-            })
-        })
+            }),
+        )
+        y = plateTop + plateH
     }
+    return { items, height: y }
+}
+
+function shifted(item: VideoItem, by: number): VideoItem {
+    return 'y' in item ? { ...item, y: item.y + by } : item
+}
+
+/**
+ * Places the block in [top, bottom]: the largest font step that fits, then centred
+ * vertically in the space. The last step is used even when it does not fit.
+ */
+function placeBlock(
+    items: VideoItem[],
+    card: VideoCard,
+    t: number,
+    family: string,
+    measure: Measure,
+    top: number,
+    bottom: number,
+    centred: boolean,
+    withSub: boolean,
+) {
+    const avail = bottom - top
+    let b = block(card, t, family, measure, FONT_STEPS[0], centred, withSub)
+    for (const scale of FONT_STEPS.slice(1)) {
+        if (b.height <= avail) break
+        b = block(card, t, family, measure, scale, centred, withSub)
+    }
+    const dy = Math.max(0, (avail - b.height) / 2)
+    for (const item of b.items) items.push(shifted(item, top + dy))
 }
 
 /**
  * What one card shows at `t` seconds into it. `alpha` is the card's cross-fade opacity;
- * `items` are in paint order, from the ground up.
+ * `items` are in paint order, from the ground up: ground, grid, shapes, then the content.
  */
 export function layoutCard(card: VideoCard, t: number, family: string, measure: Measure): { alpha: number; items: VideoItem[] } {
     const alpha = cardAlpha(card, t)
@@ -296,13 +337,15 @@ export function layoutCard(card: VideoCard, t: number, family: string, measure: 
     ]
 
     if (card.id === 'intro') {
-        // The tape carries the year and the sub line as its label; the words sit under it.
-        items.push({ kind: 'tape', x: MARGIN, y: TAPE_Y, w: CONTENT_W, year: card.year, sub: card.sub })
-        stack(card, clock, family, measure, items, INTRO_HEAD_Y, true, false)
+        // The tape carries the year and the sub line as its label; the headline sits below it.
+        const tapeTop = TOP
+        const tapeH = TAPE_W * TAPE_ASPECT
+        items.push({ kind: 'tape', x: (VIDEO_WIDTH - TAPE_W) / 2, y: tapeTop, w: TAPE_W, year: card.year, sub: card.sub })
+        placeBlock(items, card, clock, family, measure, tapeTop + tapeH + TAPE_GAP, BOTTOM, true, false)
     } else if (card.id === 'outro') {
-        stack(card, clock, family, measure, items, OUTRO_HEAD_Y, true, true)
+        placeBlock(items, card, clock, family, measure, TOP, BOTTOM, true, true)
     } else {
-        stack(card, clock, family, measure, items, HEAD_Y, false, true)
+        placeBlock(items, card, clock, family, measure, TOP, BOTTOM, false, true)
         const f = `600 ${FOOT_PX}px ${family}`
         items.push({ kind: 'text', x: MARGIN, y: FOOTER_Y, text: fitText(`aivinnet · Rewind ${card.year}`, CONTENT_W, f, measure), font: f, role: 'ink', align: 'left' })
     }

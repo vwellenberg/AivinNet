@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { paths } from '@/config'
-import { loadCover } from '@/utils/rewindStoryImage'
 import { canMakeVideo, makeVideo, videoFilename } from '../encode'
 import { VIDEO_FPS, videoCards, videoDuration } from '../plan'
 import { FakePath2D, makeCanvasContext } from './fakeCanvas'
@@ -73,10 +72,13 @@ vi.mock('@/utils/rewindVideo/audio', async importOriginal => {
     }
 })
 
-vi.mock('@/utils/rewindStoryImage', async importOriginal => {
-    const real = await importOriginal<typeof import('@/utils/rewindStoryImage')>()
-    return { ...real, loadCover: vi.fn(async () => null) }
-})
+/** The image server: every cover answers with an image, unless the test marks it a placeholder. */
+const covers = vi.hoisted(() => ({ placeholder: false }))
+
+function fakeFetch(url: string) {
+    const headers = new Headers(covers.placeholder ? { 'X-Aivinnet-Placeholder': 'album' } : {})
+    return Promise.resolve({ ok: true, status: 200, headers, url, blob: async () => new Blob(['img']) } as unknown as Response)
+}
 
 const p = () => payload()
 const cards = () => {
@@ -93,7 +95,9 @@ beforeEach(() => {
     made.cancelled = 0
     made.encodable = { aac: true, opus: true }
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => makeCanvasContext().ctx as never)
-    vi.mocked(loadCover).mockClear()
+    covers.placeholder = false
+    vi.stubGlobal('fetch', vi.fn(fakeFetch))
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 300, height: 300, close: vi.fn() })))
 })
 
 afterEach(() => {
@@ -148,12 +152,26 @@ describe('makeVideo', () => {
         expect(made.cancelled).toBe(1)
     })
 
-    it('asks for a cover per card that has one, by its kind', async () => {
+    it('fetches a cover per card that has one, by its kind, and decodes it to a bitmap', async () => {
         await makeVideo(p(), p().story!, { replayGain: 'off' })
         const withCover = cards().filter(c => c.cover)
-        expect(loadCover).toHaveBeenCalledTimes(withCover.length)
+        expect(fetch).toHaveBeenCalledTimes(withCover.length)
         const artist = withCover.find(c => c.cover?.kind === 'artist')!
-        expect(loadCover).toHaveBeenCalledWith(paths.images.artist.large + artist.cover!.image)
+        expect(fetch).toHaveBeenCalledWith(paths.images.artist.large + artist.cover!.image, expect.anything())
+        expect(createImageBitmap).toHaveBeenCalledTimes(withCover.length)
+    })
+
+    it('leaves a placeholder out: no bitmap is made from the server’s glyph', async () => {
+        covers.placeholder = true
+        await makeVideo(p(), p().story!, { replayGain: 'off' })
+        expect(fetch).toHaveBeenCalled()
+        expect(createImageBitmap).not.toHaveBeenCalled()
+    })
+
+    it('leaves a cover out when the request fails', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, headers: new Headers() }) as unknown as Response))
+        await makeVideo(p(), p().story!, { replayGain: 'off' })
+        expect(createImageBitmap).not.toHaveBeenCalled()
     })
 })
 

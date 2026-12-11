@@ -164,6 +164,14 @@ Zahlen und Texte, aus `rewindSlides.ts`), nur als Standbilder mit Überblendung.
 - **Teilen braucht einen eigenen Tipp.** Das Erzeugen dauert lange und verbraucht die Tipp-Berechtigung
   (User Activation) des Klicks, der es startete. `navigator.share` läuft deshalb aus einem zweiten
   Knopf „Teilen“ nach „fertig“. Ein abgebrochenes Teilen (`AbortError`) ist kein Fehler.
+- **Formen** haben die Maße der Story: Breite = 44 % der Bildbreite × Skalierung, dazu die Liste des
+  passenden Bildes (`SHAPES` in `layout.ts`, von Hand gleich zu halten wie die der Folien). Sie liegen
+  unter dem Inhalt und dürfen über den Rand ragen.
+- **Text** umbricht nach Wörtern: Schlagzeile bis 2 Zeilen, Untertitel bis 2, jede Zeile der Platte bis 3.
+  Gekürzt wird nur die letzte erlaubte Zeile (`…`). Passt der Block nicht, schrumpft zuerst die Schrift
+  (90 %, 80 %). Der Block sitzt mittig zwischen Oberrand und Fuß (Wächter in `layout.test.ts`).
+- **Cover** lädt `encode.ts` per `fetch` (4 s Frist) und macht daraus ein `ImageBitmap`. Ein Platzhalter
+  (Header `X-Aivinnet-Placeholder`) und ein Fehler lassen das Cover weg; die Karte wird ohne es gelegt.
 - **Abbruch** gibt alles frei und fertigt nichts ab: `makeVideo` lehnt mit `AbortError` ab, der
   Encoder wird abgebrochen (`cancel`), nicht abgeschlossen.
 - Die Pfad-Liste in `client/CLAUDE.md` und in `.claude/INDEX.md` nennt `src/utils/rewindVideo/**`;

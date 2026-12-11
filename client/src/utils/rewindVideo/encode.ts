@@ -10,11 +10,11 @@
 import { paths } from '@/config'
 import type { RewindPayload, RewindStory } from '@/utils/rewind'
 import { type ReplayGainMode, replayGainFactor } from '@/utils/replayGain'
-import { loadCover, readFamily, readRoles } from '@/utils/rewindStoryImage'
+import { readFamily, readRoles } from '@/utils/rewindStoryImage'
 import { getUrl } from '@/utils/streamUrl'
 
 import { browserSource, loadSnippet, mixSoundtrack, snippetLengths } from './audio'
-import { paintFrame, type Covers, videoRoles } from './paint'
+import { paintFrame, videoRoles } from './paint'
 import { VIDEO_FPS, VIDEO_HEIGHT, VIDEO_WIDTH, type VideoCard, type VideoCardId, videoCards, videoDuration } from './plan'
 
 export interface MakeVideoOptions {
@@ -84,17 +84,40 @@ export function videoFilename(year: number): string {
     return `aivinnet-rewind-${year}.mp4`
 }
 
-/** Each card with a cover: its image, loaded; a cover that does not load is left out. */
-async function loadCovers(cards: readonly VideoCard[]): Promise<Covers> {
+/** The image server marks its placeholder art with this response header (imgserver.py). */
+const PLACEHOLDER_HEADER = 'X-Aivinnet-Placeholder'
+/** A cover that takes longer than this is left out; the card waits for no image. */
+const COVER_TIMEOUT_MS = 4000
+
+/**
+ * One cover as a bitmap, or null: a failed or slow request, a placeholder (the server's
+ * glyph is no album's art, so the card is drawn without it), or bytes that do not decode.
+ */
+async function fetchCover(url: string): Promise<ImageBitmap | null> {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), COVER_TIMEOUT_MS)
+    try {
+        const res = await fetch(url, { signal: controller.signal })
+        if (!res.ok || res.headers.has(PLACEHOLDER_HEADER)) return null
+        return await createImageBitmap(await res.blob())
+    } catch {
+        return null
+    } finally {
+        clearTimeout(timer)
+    }
+}
+
+/** Each card with a cover: its bitmap; a card whose cover is missing is laid out without one. */
+async function loadCovers(cards: readonly VideoCard[]): Promise<ReadonlyMap<VideoCardId, ImageBitmap>> {
     const entries = await Promise.all(
-        cards.map(async (card): Promise<[VideoCardId, HTMLImageElement] | null> => {
+        cards.map(async (card): Promise<[VideoCardId, ImageBitmap] | null> => {
             if (!card.cover) return null
             const root = card.cover.kind === 'artist' ? paths.images.artist.large : paths.images.thumb.large
-            const img = await loadCover(root + card.cover.image)
-            return img ? [card.id, img] : null
+            const bitmap = await fetchCover(root + card.cover.image)
+            return bitmap ? [card.id, bitmap] : null
         }),
     )
-    return new Map(entries.filter((e): e is [VideoCardId, HTMLImageElement] => e !== null))
+    return new Map(entries.filter((e): e is [VideoCardId, ImageBitmap] => e !== null))
 }
 
 /** The soundtrack: each track's snippet, fetched and decoded, then mixed offline. */
@@ -198,6 +221,7 @@ export async function makeVideo(p: RewindPayload, story: RewindStory, options: M
         throw e
     } finally {
         canvas.remove()
+        for (const bitmap of covers.values()) bitmap.close()
     }
     if (!target.buffer) throw new Error('the video has no data')
     return new Blob([target.buffer], { type: 'video/mp4' })
