@@ -250,6 +250,22 @@ describe('the Rewind story frame', () => {
             )
         }
 
+        it('a tap on the flip turns the tape instead of skipping it, then moves on', async () => {
+            const p = payload()
+            const slides = storySlides(p, new Set(['start', 'first', 'minutes', 'flip', 'cards', 'song', 'format', 'end']))!
+            const at = slides.findIndex(s => s.id === 'flip')
+            expect(at, 'the flip needs two slides on each side').toBeGreaterThan(0)
+            wrapper = mount(RewindStory, { props: { payload: p, slides }, attachTo: document.body })
+            await flushPromises()
+            await toSlide(at)
+            await tap(80)
+            await flushPromises()
+            expect(slideId()).toBe('flip')
+            await new Promise(resolve => setTimeout(resolve, 1600))
+            await flushPromises()
+            expect(slideId()).toBe(slides[at + 1].id)
+        })
+
         it('goes back on the left 30 %, forward on the rest', async () => {
             await open()
             await toSlide(2)

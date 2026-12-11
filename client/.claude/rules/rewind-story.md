@@ -93,6 +93,9 @@ und wie sie aussehen.
 - **Was man antippt und was es trägt, sind zwei Elemente**, sobald es eine Liste oder ein
   Diagramm trägt: Ein `<button>` darf nur Fließtext halten. Die Sammelkarten sind deshalb `div`s,
   und nur die oberste bekommt einen klaren Knopf darübergelegt (`rs-card-turn`, `aria-pressed`).
+- **Weiter fragt erst das Bild** (`claimNext`, per `defineExpose`): Tippen, Wischen, Pfeiltaste und
+  der Seitenknopf gehen über `forward()` im Rahmen. Das Umdrehen nutzt das, damit die Kassette sich
+  auch ohne ihren Knopf dreht, statt übersprungen zu werden.
 - **Ein Tab-Schalter sitzt immer in seinem Scroller** (`mem-seg-scroll` um `mem-seg-tabs`), auch
   mit zwei Jahren, die nie überlaufen — der Zensus in `chartsNarrowViewport.test.ts` fragt nicht
   nach der Breite.
@@ -121,6 +124,8 @@ und wie sie aussehen.
   keinen Tracker-Eintrag.
 - **Fehler bleiben stumm:** ein nicht ladbarer Titel gibt nur eine Debug-Meldung aus.
 - **Der Beat nur außerhalb von WebKit und nur gleicher Herkunft.** Web Audio folgt dort dem
-  Stummschalter und stirbt beim Sperren des Bildschirms. Der Beat setzt `--rs-beat` am Rahmen; die
-  Formen skalieren daran, sonst bewegt sich nichts.
+  Stummschalter und stirbt beim Sperren des Bildschirms. Der Rahmen schreibt den Beat geglättet und in Stufen
+  direkt als `scale` auf die Formen, nur bei Änderung. ⚠️ Nicht als Custom Property am Rahmen: Die
+  Formen schweben in SVG auf dem Main-Thread, und eine Variable, die jedes Bild die ganze Story neu
+  berechnen lässt, ließ das Schweben ruckeln (gemerkt auf Android, 2026-12-11).
 - **Stores nur in `composables/useStorySound.ts`.** Der Player-Store ist unter Test nicht importierbar.

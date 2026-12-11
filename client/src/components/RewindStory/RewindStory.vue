@@ -25,6 +25,7 @@
                     <Transition :name="playback.direction.value > 0 ? 'rs-next' : 'rs-back'">
                         <component
                             :is="SLIDES[current.id]"
+                            ref="slideRef"
                             :key="playback.index.value"
                             class="rs-slide"
                             :data-slide="current.id"
@@ -111,7 +112,7 @@
                 class="rs-side is-next"
                 :class="{ 'is-off': bare || playback.atEnd.value }"
                 aria-label="Next"
-                @click="playback.next()"
+                @click="forward()"
             >
                 <ArrowSvg />
             </button>
@@ -227,16 +228,36 @@ watch([playback.index, playback.step], ([i, s]) =>
     sound.follow(trackOf(sampleAt(props.slides, i, s, story.value)), trackOf(sampleAt(props.slides, i + 1, 0, story.value)))
 )
 
-// The beat: the shapes swell with the low end while the story sounds (not on WebKit, see beatSupported).
+// The beat: the shapes swell with the low end while the story sounds (not on
+// WebKit, see beatSupported). Smoothed (quick up, slow down), in steps, and
+// written onto the shapes themselves only when it changed: the shapes float in
+// SVG on the main thread, and a custom property on the frame, set every frame,
+// recalculated the whole story — the floating stuttered (user, 2026-12-11).
+const BEAT_SWELL = 0.08
+const BEAT_UP = 0.3
+const BEAT_DOWN = 0.05
 let beatRaf = 0
+let beatLevel = 0
+let beatShown = -1
+function paintBeat(scale: string) {
+    stageEl.value?.querySelectorAll<SVGElement>('.rs-shape').forEach(el => (el.style.scale = scale))
+}
 function beatFrame() {
-    rootEl.value?.style.setProperty('--rs-beat', sound.level().toFixed(3))
+    const raw = sound.level()
+    beatLevel += (raw - beatLevel) * (raw > beatLevel ? BEAT_UP : BEAT_DOWN)
+    const shown = Math.round(beatLevel * 50) / 50
+    if (shown !== beatShown) {
+        beatShown = shown
+        paintBeat(String(1 + shown * BEAT_SWELL))
+    }
     beatRaf = requestAnimationFrame(beatFrame)
 }
 function stopBeat() {
     cancelAnimationFrame(beatRaf)
     beatRaf = 0
-    rootEl.value?.style.setProperty('--rs-beat', '0')
+    beatLevel = 0
+    beatShown = -1
+    paintBeat('')
 }
 watch(
     () => sound.on.value && sound.beat && !reduced,
@@ -246,6 +267,15 @@ watch(
     },
     { immediate: true }
 )
+
+// The listener moves on (tap, swipe, arrow key, the side button). A slide may
+// claim that first: the flip turns the tape over and moves on by itself, instead
+// of being skipped (user, 2026-12-11: only its button played the turn).
+const slideRef = ref<{ claimNext?: () => boolean } | null>(null)
+function forward() {
+    if (slideRef.value?.claimNext?.()) return
+    playback.next()
+}
 
 // Back stops at the first slide: the start waits for its button, and a listener
 // sent back there would find no tap, swipe or arrow that moves on.
@@ -338,12 +368,12 @@ function onUp(e: PointerEvent) {
     if (d.hold) return playback.resume('hold')
     if (bare.value) return
     const dx = e.clientX - d.x
-    if (Math.abs(dx) > SWIPE_PX) return dx < 0 ? playback.next() : back()
+    if (Math.abs(dx) > SWIPE_PX) return dx < 0 ? forward() : back()
     if (Math.abs(e.clientY - d.y) > SWIPE_PX) return
     const box = stageEl.value?.getBoundingClientRect()
     if (!box?.width) return
     if ((e.clientX - box.left) / box.width < BACK_ZONE) back()
-    else playback.next()
+    else forward()
 }
 
 function onCancel() {
@@ -388,7 +418,7 @@ function onKeydown(e: KeyboardEvent) {
     const onButton = (e.target as Element).closest?.('button')
     if (e.key === 'ArrowRight') {
         e.preventDefault()
-        playback.next()
+        forward()
     } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
         back()
@@ -411,6 +441,8 @@ function onStrayKey(e: KeyboardEvent) {
 // ---- Slide changes ----------------------------------------------------------
 watch(playback.index, async () => {
     sheetOpen.value = false
+    // A new slide's shapes take the beat on the next frame.
+    beatShown = -1
     await nextTick()
     // Read out by screen readers: the slide's headline (its label where the
     // headline is a number still counting up).

@@ -135,6 +135,18 @@ describe('flipping the tape', () => {
         expect(w.emitted('next')).toHaveLength(1)
     })
 
+    it('a tap or swipe on the slide turns the tape like the button, then lets the next one through', async () => {
+        vi.useFakeTimers()
+        const w = mount(FlipSlide, { props: props(payload(), 0, false) })
+        const slide = w.vm as unknown as { claimNext: () => boolean }
+        expect(slide.claimNext()).toBe(true)
+        await vi.advanceTimersByTimeAsync(400)
+        expect(w.find('.rs-tape').attributes('aria-label')).toBe('Cassette, side B')
+        // Turning already: the frame moves on itself.
+        expect(slide.claimNext()).toBe(false)
+        expect(w.emitted('next')).toBeUndefined()
+    })
+
     it('leaves no timer behind when the story moves on mid-flip', async () => {
         vi.useFakeTimers()
         const w = mount(FlipSlide, { props: props(payload(), 0, false) })
