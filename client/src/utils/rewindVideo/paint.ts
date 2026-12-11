@@ -15,7 +15,10 @@ import { VIDEO_HEIGHT, VIDEO_WIDTH, type VideoCard, type VideoCardId } from './p
 export type Palette = Readonly<Record<string, string>>
 
 /** The cover image of a card, by card id (a loaded image or bitmap); a card without one has no entry. */
-export type Covers = ReadonlyMap<VideoCardId, CanvasImageSource>
+/** A cover as the painter draws it: a decoded image or a bitmap. */
+export type CoverSource = HTMLImageElement | ImageBitmap
+
+export type Covers = ReadonlyMap<VideoCardId, CoverSource>
 
 /** The hard shadow under plates, cover-less tape and shapes, px. */
 const SHADOW_PX = 6
@@ -133,13 +136,13 @@ function paintSticker(ctx: CanvasRenderingContext2D, item: Extract<VideoItem, { 
 }
 
 /** The pixel size of a loaded source: an image element knows its natural size, a bitmap its own. */
-function sizeOf(source: CanvasImageSource): { w: number; h: number } {
+function sizeOf(source: CoverSource): { w: number; h: number } {
     const s = source as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number }
     if (s.naturalWidth !== undefined) return { w: s.naturalWidth, h: s.naturalHeight ?? 0 }
     return { w: s.width ?? 0, h: s.height ?? 0 }
 }
 
-function paintCover(ctx: CanvasRenderingContext2D, item: Extract<VideoItem, { kind: 'cover' }>, palette: Palette, cover: CanvasImageSource | null) {
+function paintCover(ctx: CanvasRenderingContext2D, item: Extract<VideoItem, { kind: 'cover' }>, palette: Palette, cover: CoverSource | null) {
     if (!cover) return
     const { w, h } = sizeOf(cover)
     if (w <= 0 || h <= 0) return
@@ -222,7 +225,7 @@ function paintTape(ctx: CanvasRenderingContext2D, item: Extract<VideoItem, { kin
     }
 }
 
-function paintItem(ctx: CanvasRenderingContext2D, item: VideoItem, palette: Palette, cover: CanvasImageSource | null, family: string, measure: Measure) {
+function paintItem(ctx: CanvasRenderingContext2D, item: VideoItem, palette: Palette, cover: CoverSource | null, family: string, measure: Measure) {
     switch (item.kind) {
         case 'ground':
             ctx.fillStyle = palette[item.role]
