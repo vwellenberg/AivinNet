@@ -114,6 +114,11 @@ und wie sie aussehen.
   bleiben unberührt; `storyAudio.ts` importiert bewusst keinen Store.
 - **Welcher Titel zu welchem Bild:** `slideSample` und `sampleAt` in `rewindSlides.ts`. Zurückblättern
   spielt, was dort gespielt hat.
+- **Kein Lied zweimal:** `soundPlan` entscheidet für die ganze Story, was jeder Schritt spielt. Zuerst
+  belegt das Lied des Jahres, das erste Stück und der Rekordtag ihre Folien (die sind genau dieses Stück).
+  Danach nimmt jede Zeile ihr erstes Stück, das noch niemand hat, sonst ihre `alternatives` (der Server
+  schickt bis zu zwei je Zeile); ist alles belegt, das erste. Ältere Server ohne `alternatives` spielen wie
+  früher. `sampleAt` liest den Plan, nicht `slideSample`.
 - **Nur per Tipp:** Ton startet nur aus einem Tipp, und `unlock()` läuft in diesem Tipp. iOS
   entsperrt ein Element nur innerhalb einer Berührung.
 - **Player:** Er pausiert beim Start und spielt beim Schließen weiter, wenn er vorher lief. Startet

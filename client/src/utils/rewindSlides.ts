@@ -969,19 +969,82 @@ export function slideSample(id: SlideId, step: number, story: RewindStory): stri
     }
 }
 
+/** The slides about one exact track: their track is never swapped for another. */
+const OWN_TRACK: ReadonlySet<SlideId> = new Set<SlideId>(['first', 'minutes', 'song', 'end', 'time'])
+
+/** The row a step plays from, for the slides that play a row (the crate, the pack, the worlds, the lists). */
+function rowOf(id: SlideId, step: number, story: RewindStory): { alternatives?: string[] } | null {
+    switch (id) {
+        case 'worlds':
+            return story.worlds[0] ?? null
+        case 'albums': {
+            const albums = crateAlbums(story)
+            const k = albums.length
+            return step <= 0 || !k ? null : albums[k - Math.min(step, k)]
+        }
+        case 'cards': {
+            const artists = packArtists(story)
+            const k = artists.length
+            return step <= 0 || !k ? null : artists[k - Math.min(step, k)]
+        }
+        case 'playlists':
+            return story.playlists[0] ?? null
+        default:
+            return null
+    }
+}
+
+/**
+ * The tracks a slide may play on a step, in order: its first choice, then the row's
+ * alternatives, only those the story has a file for, no duplicates. A slide that owns
+ * its track has just that track.
+ */
+export function slideCandidates(id: SlideId, step: number, story: RewindStory): string[] {
+    const first = slideSample(id, step, story)
+    if (OWN_TRACK.has(id)) return first ? [first] : []
+    const hashes = [first, ...(rowOf(id, step, story)?.alternatives ?? [])]
+    return [...new Set(hashes)].filter((hash): hash is string => playable(story, hash) !== null)
+}
+
+/**
+ * What each slide plays on each step (null: the current track goes on), decided for the
+ * whole story so no song comes twice. The song of the year, the first track and the
+ * record day are taken first: their slides are about exactly those. Then slide by slide,
+ * step by step: a slide that owns its track plays it; any other takes its first candidate
+ * no earlier pick took, and when all are taken, its first choice.
+ */
+export function soundPlan(slides: Slide[], story: RewindStory): (string | null)[][] {
+    const taken = new Set<string>()
+    for (const hash of [story.songs[0]?.trackhash, story.first, story.obsession?.trackhash]) {
+        const own = playable(story, hash)
+        if (own) taken.add(own)
+    }
+    return slides.map(slide =>
+        slide.steps.map((_, step) => {
+            const first = slideSample(slide.id, step, story)
+            const pick = OWN_TRACK.has(slide.id)
+                ? first
+                : (slideCandidates(slide.id, step, story).find(hash => !taken.has(hash)) ?? first)
+            if (pick) taken.add(pick)
+            return pick
+        }),
+    )
+}
+
 /**
  * The trackhash that should be playing at slide `index`, step `step`: the slide's own,
  * else the last one before it (earlier steps of the same slide, then earlier slides,
- * their last step first). Null when nothing before has a track. Going back therefore
- * plays what played there going forward.
+ * their last step first), as `soundPlan` has it. Null when nothing before has a track.
+ * Going back therefore plays what played there going forward.
  */
 export function sampleAt(slides: Slide[], index: number, step: number, story: RewindStory): string | null {
     if (!slides.length || index >= slides.length) return null
+    const plan = soundPlan(slides, story)
     let i = Math.max(0, index)
     let s = Math.min(Math.max(0, step), slides[i].steps.length - 1)
     for (;;) {
         for (let st = s; st >= 0; st--) {
-            const hash = slideSample(slides[i].id, st, story)
+            const hash = plan[i][st]
             if (hash) return hash
         }
         i--

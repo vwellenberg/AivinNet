@@ -32,8 +32,10 @@ import {
     firstLine,
     hasSlide,
     sampleAt,
+    slideCandidates,
     slideSample,
     sleeplessLine,
+    soundPlan,
     slideNumbers,
     stepsOf,
     storySlides,
@@ -753,5 +755,128 @@ describe('sampleAt: the track at a slide and step', () => {
     it('clamps a negative index to the first slide', () => {
         expect(sampleAt(slides, -1, 0, s)).toBeNull()
         expect(sampleAt([slide('first', [9000])], -2, 0, s)).toBe('first')
+    })
+})
+
+describe('no song twice: slideCandidates and soundPlan', () => {
+    const planSlide = (id: SlideId, steps: Slide['steps']): Slide => ({ id, tag: '', accent: 'coral', steps })
+    const libraryOf = (...hashes: string[]) => Object.fromEntries(hashes.map(h => [h, sample(h)]))
+    const songOf = (trackhash: string) => ({ ...sample(trackhash), seconds: 100, plays: 5, first: 1, month_plays: Array(12).fill(0), best_day: { date: '2026-01-01', plays: 2 } })
+    const artistOf = (i: number, sampleHash: string, alternatives?: string[]) => ({ artisthashes: [`ar${i}`], names: [`Artist ${i}`], image: null, new: false, share: 0.1, ...totals(i), sample: sampleHash, alternatives })
+    const albumOf = (i: number, sampleHash: string, alternatives?: string[]) => ({ albumhash: `al${i}`, title: `Album ${i}`, ...totals(i), sample: sampleHash, alternatives })
+
+    describe('slideCandidates', () => {
+        it('lists the first choice, then the alternatives the story has a file for, once each', () => {
+            const s = story({
+                worlds: [{ name: 'rock', seconds: 50, share: 0.5, sample: 'w0', alternatives: ['w0', 'gone', 'w1'] }],
+                samples: libraryOf('w0', 'w1'),
+            })
+
+            expect(slideCandidates('worlds', 0, s)).toEqual(['w0', 'w1'])
+        })
+
+        it('a row whose first track is gone still offers its alternatives', () => {
+            const s = story({
+                worlds: [{ name: 'rock', seconds: 50, share: 0.5, sample: null, alternatives: ['w1'] }],
+                samples: libraryOf('w1'),
+            })
+
+            expect(slideCandidates('worlds', 0, s)).toEqual(['w1'])
+        })
+
+        it('a slide that owns its track has only that track', () => {
+            const s = story({ first: 'first', samples: libraryOf('first', 'x') })
+
+            expect(slideCandidates('first', 0, s)).toEqual(['first'])
+            expect(slideCandidates('end', 0, story({ songs: [songOf('x')], samples: libraryOf('x', 'y') }))).toEqual(['x'])
+        })
+
+        it('a row without alternatives (an older server) has only its first choice', () => {
+            expect(slideCandidates('albums', 1, story())).toEqual(['s1'])
+        })
+    })
+
+    describe('soundPlan', () => {
+        it('the top artist whose first track is the song of the year plays its first alternative', () => {
+            const s = story({
+                first: 'first',
+                obsession: null,
+                songs: [songOf('s0')],
+                artists: [artistOf(0, 's0', ['x1', 'x2']), artistOf(1, 'y1'), artistOf(2, 'y2'), artistOf(3, 'y3'), artistOf(4, 'y4')],
+                samples: libraryOf('first', 's0', 'x1', 'x2', 'y1', 'y2', 'y3', 'y4'),
+            })
+            const slides = [planSlide('first', stepsOf('first', s)), planSlide('cards', stepsOf('cards', s))]
+
+            const plan = soundPlan(slides, s)
+
+            expect(plan[0]).toEqual(['first'])
+            // The pack deals number one on its last step; step 1 deals the fifth artist.
+            expect(plan[1][5]).toBe('x1')
+            expect(plan[1][1]).toBe('y4')
+        })
+
+        it('an album whose first and alternatives are all taken plays its first', () => {
+            const s = story({
+                worlds: [{ name: 'rock', seconds: 50, share: 0.5, sample: 'a0', alternatives: [] }],
+                albums: [albumOf(0, 'a0', ['a1']), albumOf(1, 'a1'), albumOf(2, 'b2'), albumOf(3, 'b3'), albumOf(4, 'b4')],
+                samples: libraryOf('a0', 'a1', 'b2', 'b3', 'b4'),
+            })
+            const slides = [planSlide('worlds', stepsOf('worlds', s)), planSlide('albums', stepsOf('albums', s))]
+
+            const plan = soundPlan(slides, s)
+
+            expect(plan[0]).toEqual(['a0'])
+            // The crate counts down: step 4 pulls place 2, step 5 number one.
+            expect(plan[1][4]).toBe('a1')
+            expect(plan[1][5]).toBe('a0')
+        })
+
+        it('the first track and the record day keep their slides, even when a row listed them first', () => {
+            const s = story({
+                first: 'f0',
+                obsession: { trackhash: 'ob', date: '2026-03-01', plays: 9 },
+                worlds: [{ name: 'rock', seconds: 50, share: 0.5, sample: 'f0', alternatives: ['w1'] }],
+                playlists: [{ id: 1, name: 'Mine', image: null, covers: [], seconds: 100, plays: 10, sample: 'ob', alternatives: ['p1'] }],
+                samples: libraryOf('f0', 'w1', 'ob', 'p1'),
+            })
+            const slides = [
+                planSlide('worlds', stepsOf('worlds', s)),
+                planSlide('playlists', stepsOf('playlists', s)),
+                planSlide('first', stepsOf('first', s)),
+                planSlide('minutes', stepsOf('minutes', s)),
+            ]
+
+            expect(soundPlan(slides, s)).toEqual([['w1'], ['p1'], ['f0'], ['ob']])
+        })
+
+        it('without alternatives (an older server) the plan is the old choice, a track may come back', () => {
+            const s = story()
+            const slides = [
+                planSlide('first', [9000]),
+                planSlide('worlds', [10500]),
+                planSlide('albums', stepsOf('albums', s)),
+                planSlide('cards', stepsOf('cards', s)),
+                planSlide('playlists', [10500]),
+                planSlide('time', [4500, 8000]),
+                planSlide('end', [null]),
+            ]
+
+            expect(soundPlan(slides, s)).toEqual(slides.map(slide => slide.steps.map((_, step) => slideSample(slide.id, step, s))))
+            expect(soundPlan(slides, s)[1]).toEqual(['s1'])
+        })
+
+        it('sampleAt walks back over the plan, not over the first choices', () => {
+            const s = story({
+                first: 'first',
+                worlds: [{ name: 'rock', seconds: 50, share: 0.5, sample: 'first', alternatives: ['w1'] }],
+                samples: libraryOf('first', 'w1'),
+            })
+            const slides = [planSlide('first', [9000]), planSlide('worlds', [10500]), planSlide('flip', [null])]
+
+            expect(slideSample('worlds', 0, s)).toBe('first')
+            expect(sampleAt(slides, 1, 0, s)).toBe('w1')
+            expect(sampleAt(slides, 2, 0, s)).toBe('w1')
+            expect(sampleAt(slides, 0, 0, s)).toBe('first')
+        })
     })
 })
