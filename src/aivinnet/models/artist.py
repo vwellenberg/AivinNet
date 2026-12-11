@@ -41,7 +41,7 @@ class Artist:
     albumcount: int
     artisthash: str
     created_date: int
-    date: int
+    date: int | None  # as Album.date
     duration: int
     genres: list[dict[str, str]]
     genrehashes: list[str]

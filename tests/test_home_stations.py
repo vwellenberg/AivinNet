@@ -49,7 +49,7 @@ def album_tracks(
     *,
     artist: str = "artist",
     genres: tuple[str, ...] = ("rock",),
-    release: int = 0,
+    release: int | None = None,
 ) -> list[tuple[str, TrackFacts]]:
     """`count` tracks of one album, as the library's (trackhash, facts) pairs."""
     return [
@@ -245,7 +245,9 @@ def test_a_decade_is_read_from_the_release_year_tag():
     assert decade_of(ts(1999, 12, 31, 23)) == 1990
     assert decade_of(ts(1985, 6, 1)) == 1980
     # No release date (the scanner stored the file's mtime, or nothing): no decade.
-    assert decade_of(0) is None
+    assert decade_of(None) is None
+    # A "1970" tag is timestamp 0: the 70s, not "no decade".
+    assert decade_of(0) == 1970
 
 
 def test_a_decade_station_names_the_decade():

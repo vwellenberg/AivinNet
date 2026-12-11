@@ -19,7 +19,7 @@ class Album:
     base_title: str
     color: str
     created_date: int
-    date: int
+    date: int | None  # the earliest tagged release; None without any year tag (0 is 1970)
     duration: int
     genres: list[dict[str, str]]
     genrehashes: list[str]

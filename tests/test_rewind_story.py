@@ -51,7 +51,7 @@ def facts(trackhash: str) -> TrackFacts | None:
         return TrackFacts(albumhash="comp", artists=("va",), track_artists=(parts[3],))
     people = tuple(parts[0].split("+"))
     return TrackFacts(
-        albumhash=parts[1], artists=people[:1], track_artists=people, release=release(int(year)) if year else 0
+        albumhash=parts[1], artists=people[:1], track_artists=people, release=release(int(year)) if year else None
     )
 
 

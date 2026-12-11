@@ -9,7 +9,7 @@ showed the year their files were copied. An artist's decade chip came from the
 same value ("The Doors · 20s").
 
 Now an album or artist takes its date from the tracks with a real year only, and
-`0` (no date, as `tag_year` and the client's `releaseYear` read it) when none has
+`None` (no date, as `tag_year` and the client's `releaseYear` read it) when none has
 one. Sorting by date puts those at the end, in either direction.
 
 Real `Track` objects as the indexer stores them, the real `create_albums` and
@@ -96,7 +96,7 @@ def _artists():
 def test_an_album_without_a_year_tag_has_no_date(library):
     library(_track("Battle Realms OST", "Jeremy Soule"), _track("Battle Realms OST", "Jeremy Soule"))
 
-    assert _albums()["Battle Realms OST"].date == 0
+    assert _albums()["Battle Realms OST"].date is None
 
 
 def test_an_album_takes_its_date_from_the_tracks_with_a_year_only(library):
@@ -127,7 +127,7 @@ def test_an_artist_without_any_year_tag_has_no_date_and_no_decade_chip(library):
 
     artist = _artists()["Jeremy Soule"]
 
-    assert artist.date == 0
+    assert artist.date is None
     assert genres_with_decade(artist) == []
 
 
@@ -176,8 +176,8 @@ def test_sorting_by_date_newest_first_puts_albums_without_a_year_last(getall):
     assert _by_date(getall, reverse="1") == [
         ("Vespertine", _year(2001), 2001),
         ("Gish", _year(1991), 1991),
-        ("Battle Realms OST", 0, ""),
-        ("Morrowind OST", 0, ""),
+        ("Battle Realms OST", None, ""),
+        ("Morrowind OST", None, ""),
     ]
 
 
@@ -186,6 +186,6 @@ def test_sorting_by_date_oldest_first_puts_albums_without_a_year_last_too(getall
     assert _by_date(getall, reverse="0") == [
         ("Gish", _year(1991), 1991),
         ("Vespertine", _year(2001), 2001),
-        ("Battle Realms OST", 0, ""),
-        ("Morrowind OST", 0, ""),
+        ("Battle Realms OST", None, ""),
+        ("Morrowind OST", None, ""),
     ]

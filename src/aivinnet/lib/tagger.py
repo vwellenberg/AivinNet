@@ -222,7 +222,7 @@ def create_albums(_trackhashes: list[str] | None = None) -> list[tuple[Album, se
                 "color": None,
                 "created_date": track.added,
                 # The tag's date, never the mtime that stands in for a missing
-                # one: 0 is "no year", and the client then shows none.
+                # one: None is "no year", and the client then shows none (0 is 1970).
                 "date": track.release_date(),
                 "duration": track.duration,
                 "genres": [*track.genres] if track.genres else [],

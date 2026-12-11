@@ -2,8 +2,9 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-// An album none of whose files has a year tag comes with `date: 0` now, "no
-// year" (`tag_year` on the server, `releaseYear` here). It used to carry the
+// An album none of whose files has a year tag comes with `date: null`, "no
+// year" (`tag_year` on the server, `releaseYear` here). A "1970" tag is
+// `date: 0`, and reads 1970: until the 0/null split, it read as no year. It used to carry the
 // files' mtime instead: after a tag write in 2026, 317 game soundtracks read
 // "2026". No view had a case for a missing year, so each one would keep the
 // "•" that separates the year from the next part.
@@ -33,7 +34,8 @@ const ALBUM = {
     genres: [],
     is_favorite: false,
 }
-const NO_YEAR = { ...ALBUM, title: 'Battle Realms OST', date: 0 }
+const NO_YEAR = { ...ALBUM, title: 'Battle Realms OST', date: null }
+const TAGGED_1970 = { ...ALBUM, title: 'Trespass', date: 0 }
 
 const global = {
     directives: { 'context-menu': vContextMenu },
@@ -59,6 +61,10 @@ describe('an album card with the date shown', () => {
     it('names only the artist without one, with no "•" in front', () => {
         expect(line(NO_YEAR)).toBe('Primus')
     })
+
+    it('reads "1970 • Primus" for a 1970 tag (timestamp 0)', () => {
+        expect(line(TAGGED_1970)).toBe('1970 • Primus')
+    })
 })
 
 describe('the album head', () => {
@@ -71,6 +77,10 @@ describe('the album head', () => {
 
     it('leaves the year out without one, and its "•" with it', () => {
         expect(meta(NO_YEAR)).toBe('• 13 Tracks • 55 minutes')
+    })
+
+    it('shows 1970 for a 1970 tag', () => {
+        expect(meta(TAGGED_1970)).toBe('• 1970 • 13 Tracks • 55 minutes')
     })
 
     it('leaves the track count out on a single, without a double space', () => {
@@ -91,5 +101,9 @@ describe('the top search result for an album', () => {
 
     it('names only the artist without one', () => {
         expect(meta(NO_YEAR)).toBe('Primus')
+    })
+
+    it('reads "1970 •" for a 1970 tag', () => {
+        expect(meta(TAGGED_1970)).toBe('1970•Primus')
     })
 })

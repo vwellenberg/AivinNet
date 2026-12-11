@@ -23,7 +23,7 @@ def _artist(**overrides):
         "albumcount": 12,
         "artisthash": "9d24d526ac9192b1",
         "created_date": 0,
-        "date": 0,
+        "date": None,
         "duration": 42_000,
         "genres": [{"name": "Art Rock", "genrehash": "artrock"}],
         "genrehashes": ["artrock"],
@@ -220,9 +220,10 @@ def test_genres_carry_the_same_decade_chip_as_the_artist_page(artist_api, monkey
 def test_an_unknown_date_adds_no_decade_chip(artist_api):
     """Regression for a pre-existing bug this route surfaced.
 
-    `date == 0` means UNKNOWN, but `datetime.fromtimestamp(0).year` is 1970, and
-    the old guard was `if year:` — truthy. So every artist without a date was
-    labelled "70s" on the artist page. Nothing in this library trips it today
+    An unknown date (`None` today, `0` back then) read as 1970 through
+    `datetime.fromtimestamp(0).year`, and the old guard was `if year:` —
+    truthy. So every artist without a date was labelled "70s" on the artist
+    page. Since a "1970" tag is a real 0, unknown is `None` (#989 follow-up). Nothing in this library trips it today
     (0 of a 40-artist sample carried the chip), which is exactly why it survived.
     """
     api, _ = artist_api

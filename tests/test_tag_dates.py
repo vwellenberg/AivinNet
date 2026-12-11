@@ -77,9 +77,14 @@ def test_a_year_before_1970_is_read_too():
     assert tag_year(_utc(1965, 1, 1)) == 1965
 
 
-@pytest.mark.parametrize("timestamp", [0, None, 10**30])
+@pytest.mark.parametrize("timestamp", [None, 10**30])
 def test_no_date_is_no_year(timestamp):
     assert tag_year(timestamp) is None
+
+
+def test_a_1970_tag_is_the_year_1970():
+    """`parse_date("1970")` is timestamp 0: a year, not "no date" (that is `None`)."""
+    assert tag_year(0) == 1970
 
 
 @pytest.mark.parametrize(
@@ -87,13 +92,17 @@ def test_no_date_is_no_year(timestamp):
     [
         (_utc(1999, 1, 1), _utc(2010, 1, 1), _utc(1999, 1, 1)),
         (_utc(2010, 1, 1), _utc(1999, 1, 1), _utc(1999, 1, 1)),
-        # 0 is no date: it never wins, in either place (an album of tagged
+        # None is no date: it never wins, in either place (an album of tagged
         # songs and one untagged bonus track keeps its year).
-        (0, _utc(2010, 1, 1), _utc(2010, 1, 1)),
-        (_utc(2010, 1, 1), 0, _utc(2010, 1, 1)),
-        (0, 0, 0),
+        (None, _utc(2010, 1, 1), _utc(2010, 1, 1)),
+        (_utc(2010, 1, 1), None, _utc(2010, 1, 1)),
+        (None, None, None),
         # Before 1970 is negative: a date, and the earliest.
         (_utc(1967, 1, 1), _utc(1999, 1, 1), _utc(1967, 1, 1)),
+        (None, _utc(1967, 1, 1), _utc(1967, 1, 1)),
+        # 0 is a "1970" tag: a date, earlier than 1999, later than 1967.
+        (0, _utc(1999, 1, 1), 0),
+        (_utc(1999, 1, 1), 0, 0),
         (0, _utc(1967, 1, 1), _utc(1967, 1, 1)),
     ],
 )

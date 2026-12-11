@@ -141,8 +141,9 @@ class TrackFacts:
     # "Various Artists" compilation is not an artist to recommend, its tracks are.
     track_artists: tuple[str, ...] = ()
     # The release date tag as a timestamp (`utils.dates.tag_year` reads its
-    # year), 0 when there is none. Decade stations read it (`stations.py`).
-    release: int = 0
+    # year), None when there is none (0 is a "1970" tag). Decade stations read
+    # it (`stations.py`).
+    release: int | None = None
 
 
 @dataclass(frozen=True)

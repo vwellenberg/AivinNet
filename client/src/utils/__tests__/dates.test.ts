@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { formatDateAdded, releaseYear } from "../dates";
+import { formatDateAdded, newestReleaseFirst, releaseYear } from "../dates";
 
 // Fixed "now": 2026-07-12T12:00:00Z
 const NOW = Date.UTC(2026, 6, 12, 12, 0, 0);
@@ -74,7 +74,31 @@ describe("releaseYear", () => {
     expect(releaseYear(Date.UTC(1987, 6, 15) / 1000)).toBe(1987);
   });
 
-  it("shows nothing for an unknown date instead of 1970", () => {
-    expect(releaseYear(0)).toBe("");
+  it("shows nothing for an unknown date", () => {
+    expect(releaseYear(null)).toBe("");
+    expect(releaseYear(undefined)).toBe("");
+  });
+
+  it("reads a 1970 tag (timestamp 0) as 1970, not as unknown", () => {
+    expect(releaseYear(0)).toBe(1970);
+  });
+
+  it("reads a year before 1970", () => {
+    expect(releaseYear(Date.UTC(1967, 0, 1) / 1000)).toBe(1967);
+  });
+});
+
+describe("newestReleaseFirst", () => {
+  const year = (y: number) => Date.UTC(y, 0, 1) / 1000;
+
+  it("puts 1970 between later and earlier years, and no year last", () => {
+    const albums = [
+      { title: "Demo", date: null },
+      { title: "Trespass", date: year(1970) },
+      { title: "Genesis", date: year(1983) },
+      { title: "Pet Sounds", date: year(1966) },
+    ];
+
+    expect(albums.sort(newestReleaseFirst).map((a) => a.title)).toEqual(["Genesis", "Trespass", "Pet Sounds", "Demo"]);
   });
 });

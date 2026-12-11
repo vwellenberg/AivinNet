@@ -237,7 +237,7 @@ def track_facts(trackhash: str) -> TrackFacts | None:
         genres=tuple(track.genrehashes),
         other_albums=tuple({t.albumhash for t in entry.tracks[1:]} - {track.albumhash}),
         track_artists=tuple(a["artisthash"] for a in track.artists),
-        # 0 for a file without a year tag, whose `date` is its mtime.
+        # None for a file without a year tag, whose `date` is its mtime.
         release=track.release_date(),
     )
 

@@ -163,9 +163,14 @@ def related_genres(index: GenreIndex, genre: Genre, limit: int = RELATED_LIMIT) 
     return [other for _, other in pairs[:limit]]
 
 
-def ranked_albums(genre: Genre, dates: Mapping[str, int]) -> list[str]:
-    """albumhashes: the most tracks of this genre first, then the newest album."""
-    return sorted(genre.albums, key=lambda h: (-genre.albums[h], -dates.get(h, 0), h))
+def ranked_albums(genre: Genre, dates: Mapping[str, int | None]) -> list[str]:
+    """albumhashes: the most tracks of this genre first, then the newest album, then those without a year."""
+
+    def newest(h: str) -> tuple[bool, int]:
+        date = dates.get(h)
+        return (date is None, -(date or 0))
+
+    return sorted(genre.albums, key=lambda h: (-genre.albums[h], *newest(h), h))
 
 
 def ranked_artists(genre: Genre, names: Mapping[str, str]) -> list[str]:
