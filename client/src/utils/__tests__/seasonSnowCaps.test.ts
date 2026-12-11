@@ -232,6 +232,8 @@ describe('the crumble: the clumps of one cap', () => {
     it('makes as many clumps as asked', () => {
         expect(flakes).toHaveLength(9)
         expect(crumbleFlakes(W, H, 0, seeded(1))).toHaveLength(0)
+        // A cap without a width (nothing written yet) crumbles into nothing, not into NaN drifts.
+        expect(crumbleFlakes(0, H, 5, seeded(1))).toHaveLength(0)
     })
 
     it('starts them spread along the cap, in order, and inside it', () => {

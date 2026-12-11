@@ -100,14 +100,27 @@ function readPx(span: HTMLSpanElement, prop: "left" | "top" | "width" | "height"
 }
 
 /**
- * Crumbles caps of one layer into falling clumps: one batch, placed fixed at each cap's last
- * place, removed once the longest clump has landed. Not in a hidden tab (nobody would see it, and
- * the batch would wait there for the tab to come back).
+ * Crumbles the caps of one fall into falling clumps: one batch per layer, placed fixed at each
+ * cap's last place, removed once the longest clump has landed. The caps of BOTH layers share one
+ * budget (a phone's page scroll falls the page's caps and the floating top bar's together). Not in
+ * a hidden tab (nobody would see it, and the batch would wait there for the tab to come back).
  */
-function crumble(layer: CapLayer, caps: HTMLSpanElement[]): void {
+function crumble(caps: Record<CapLayer, HTMLSpanElement[]>): void {
+    if (document.visibilityState === "hidden") return;
+    const all = LAYERS.flatMap((layer) => caps[layer]);
+    if (all.length === 0) return;
+    const counts = flakeBudget(all.map((span) => readPx(span, "width")));
+    let at = 0;
+    for (const layer of LAYERS) {
+        const own = counts.slice(at, at + caps[layer].length);
+        at += caps[layer].length;
+        crumbleLayer(layer, caps[layer], own);
+    }
+}
+
+function crumbleLayer(layer: CapLayer, caps: HTMLSpanElement[], counts: number[]): void {
     const root = layerEl(layer);
-    if (!root || caps.length === 0 || document.visibilityState === "hidden") return;
-    const counts = flakeBudget(caps.map((span) => readPx(span, "width")));
+    if (!root || caps.length === 0) return;
     const batch = document.createElement("div");
     batch.className = "season-crumble";
     caps.forEach((span, i) => {
@@ -198,8 +211,8 @@ function onScroll(event: Event): void {
     const root = target === document || target === document.documentElement;
     const page = root || (target instanceof Element && isInPageContent(target));
     let moved = false;
+    const falling: Record<CapLayer, HTMLSpanElement[]> = { chrome: [], content: [] };
     for (const layer of LAYERS) {
-        const falling: HTMLSpanElement[] = [];
         for (const [host, span] of spans[layer]) {
             // The document scrolling moves the page content, never the fixed chrome.
             const inside = root ? isInPageContent(host) : target instanceof Node && target.contains(host);
@@ -208,10 +221,10 @@ function onScroll(event: Event): void {
             // A cap crumbles once: the next scroll events of the same gesture find it falling.
             if (span.classList.contains("is-falling")) continue;
             span.classList.add("is-falling");
-            falling.push(span);
+            falling[layer].push(span);
         }
-        crumble(layer, falling);
     }
+    crumble(falling);
     if (!moved && !page) return;
     if (scrollTimer !== undefined) clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => {
@@ -223,15 +236,12 @@ function onScroll(event: Event): void {
 
 /** A page change: the caps of the page content go at once, the new page's grow after the settle delay. */
 function onPageChange(): void {
-    for (const layer of LAYERS) {
-        const leaving = (host: Element) => !host.isConnected || isInPageContent(host);
-        // Their snow falls over the new page; a cap that already crumbled on a scroll does not again.
-        crumble(
-            layer,
-            [...spans[layer]].filter(([host, span]) => leaving(host) && !span.classList.contains("is-falling")).map(([, span]) => span),
-        );
-        dropSpans(layer, leaving);
-    }
+    const leaving = (host: Element) => !host.isConnected || isInPageContent(host);
+    // Their snow falls over the new page; a cap that already crumbled on a scroll does not again.
+    const pick = (layer: CapLayer) =>
+        [...spans[layer]].filter(([host, span]) => leaving(host) && !span.classList.contains("is-falling")).map(([, span]) => span);
+    crumble({ chrome: pick("chrome"), content: pick("content") });
+    for (const layer of LAYERS) dropSpans(layer, leaving);
     contentPending = true;
     if (contentTimer !== undefined) clearTimeout(contentTimer);
     contentTimer = setTimeout(() => {

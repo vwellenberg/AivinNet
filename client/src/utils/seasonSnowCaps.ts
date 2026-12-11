@@ -225,6 +225,8 @@ export function flakeCount(width: number): number {
  */
 export function crumbleFlakes(width: number, height: number, count: number, rand: () => number = Math.random): Flake[] {
     const out: Flake[] = []
+    // No width, no place to start from (and `side` below would divide by zero).
+    if (!(width > 0)) return out
     const slot = width / Math.max(count, 1)
     for (let i = 0; i < count; i++) {
         // 7 to ~13 px: with its 2-px ring a smaller clump is all ring.
