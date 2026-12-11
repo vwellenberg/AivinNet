@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // Shaped like vue-router's route: `query` is always there, empty or not.
 const route = reactive<{ name: string; params: Record<string, string>; query: Record<string, string> }>({ name: 'RewindView', params: {}, query: {} })
 const replace = vi.fn()
+const push = vi.fn()
+const back = vi.fn()
 
-vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ replace }) }))
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ replace, push, back }) }))
 vi.mock('@/router', () => ({ Routes: { artist: 'ArtistView', album: 'AlbumView', Rewind: 'RewindView' } }))
 vi.mock('@/requests/stats', () => ({ getRewind: vi.fn(), markRewindSeen: vi.fn() }))
 vi.mock('@/utils/updatePageTitle', () => ({ default: vi.fn() }))
@@ -101,6 +103,8 @@ describe('Rewind', () => {
         route.params = {}
         route.query = {}
         replace.mockReset()
+        push.mockReset()
+        back.mockReset()
         vi.mocked(getRewind).mockReset()
     })
 
@@ -346,6 +350,34 @@ describe('Rewind', () => {
             w.findComponent(StoryStandIn).vm.$emit('close')
 
             expect(replace).toHaveBeenCalledWith({ name: 'RewindView', params: {} })
+        })
+
+        it('the report has a door: "Play the story" opens it, and closing steps back to the report', async () => {
+            route.params = { year: '2026' }
+            vi.mocked(getRewind).mockResolvedValue({ status: 200, data: withStory } as any)
+
+            const w = page()
+            await settle()
+            const door = w.findAll('.rewind-actions button').find(b => b.text() === 'Play the story')!
+            expect(door.classes()).toContain('btn-primary')
+            await door.trigger('click')
+            expect(push).toHaveBeenCalledWith({ name: 'RewindView', params: { year: '2026' }, query: { story: '1' } })
+
+            route.query = { story: '1' }
+            await settle()
+            w.findComponent(StoryStandIn).vm.$emit('close')
+            expect(back).toHaveBeenCalledTimes(1)
+            expect(replace).not.toHaveBeenCalled()
+        })
+
+        it('a year without a story has no door, and saving stays the main button', async () => {
+            vi.mocked(getRewind).mockResolvedValue({ status: 200, data: year2026 } as any)
+
+            const w = page()
+            await settle()
+            const texts = w.findAll('.rewind-actions button').map(b => b.text())
+            expect(texts).not.toContain('Play the story')
+            expect(w.find('.rewind-actions .btn-primary').text()).toBe('Save as image')
         })
 
         it('is not there without ?story=1', async () => {
