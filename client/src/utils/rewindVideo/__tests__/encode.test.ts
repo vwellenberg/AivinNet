@@ -196,6 +196,15 @@ describe('canMakeVideo', () => {
         expect(await fresh.canMakeVideo()).toBe(false)
     })
 
+    it('takes a device that encodes only Baseline H.264', async () => {
+        vi.resetModules()
+        vi.stubGlobal('VideoEncoder', { isConfigSupported: async (c: { codec: string }) => ({ supported: c.codec === 'avc1.42E01F' }) })
+        vi.stubGlobal('AudioEncoder', { isConfigSupported: async () => ({ supported: true }) })
+        vi.stubGlobal('OfflineAudioContext', class {})
+        const fresh = await import('../encode')
+        expect(await fresh.canMakeVideo()).toBe(true)
+    })
+
     it('is true when H.264 and AAC are supported', async () => {
         vi.resetModules()
         vi.stubGlobal('VideoEncoder', { isConfigSupported: async () => ({ supported: true }) })

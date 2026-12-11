@@ -32,7 +32,8 @@ const RATE = 48000
 /** Frames between two yields to the browser, so the progress text paints. */
 const YIELD_EVERY = 10
 /** Browser codec strings for the probe: High profile at level 4.0 (fits 720×1280 at 30 fps), AAC-LC, Opus. */
-const AVC_PROBE = 'avc1.640028'
+// H.264 High, Main or Baseline: any is enough, many phones encode only Baseline.
+const AVC_PROBES = ['avc1.640028', 'avc1.4D401F', 'avc1.42E01F']
 const AAC_PROBE = 'mp4a.40.2'
 const OPUS_PROBE = 'opus'
 
@@ -64,13 +65,15 @@ async function probe(): Promise<boolean> {
     const g = globalThis as unknown as { VideoEncoder?: Encoder; AudioEncoder?: Encoder; OfflineAudioContext?: unknown }
     if (!g.VideoEncoder || !g.AudioEncoder || !g.OfflineAudioContext) return false
     try {
-        const video = await g.VideoEncoder.isConfigSupported({
-            codec: AVC_PROBE,
-            width: VIDEO_WIDTH,
-            height: VIDEO_HEIGHT,
-            framerate: VIDEO_FPS,
-        })
-        if (!video.supported) return false
+        let video = false
+        for (const codec of AVC_PROBES) {
+            const answer = await g.VideoEncoder.isConfigSupported({ codec, width: VIDEO_WIDTH, height: VIDEO_HEIGHT, framerate: VIDEO_FPS })
+            if (answer.supported) {
+                video = true
+                break
+            }
+        }
+        if (!video) return false
         const aac = await g.AudioEncoder.isConfigSupported({ codec: AAC_PROBE, sampleRate: RATE, numberOfChannels: 2 })
         if (aac.supported) return true
         const opus = await g.AudioEncoder.isConfigSupported({ codec: OPUS_PROBE, sampleRate: RATE, numberOfChannels: 2 })
