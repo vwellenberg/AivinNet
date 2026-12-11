@@ -333,6 +333,8 @@ function closeStory() {
 // is closed.
 watch(storyOpen, async open => {
     if (open) return stopWatching()
+    // Closed by any way (the ✕, the browser's back button): the next close starts fresh.
+    openedHere = false
     await nextTick()
     watchEnd()
 })

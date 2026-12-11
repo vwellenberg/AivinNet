@@ -370,6 +370,26 @@ describe('Rewind', () => {
             expect(replace).not.toHaveBeenCalled()
         })
 
+        it('a story left by the back button forgets the door: the next close replaces the address', async () => {
+            route.params = { year: '2026' }
+            vi.mocked(getRewind).mockResolvedValue({ status: 200, data: withStory } as any)
+
+            const w = page()
+            await settle()
+            await w.findAll('.rewind-actions button').find(b => b.text() === 'Play the story')!.trigger('click')
+            route.query = { story: '1' }
+            await settle()
+            // The browser's back button: the story goes, no close event.
+            route.query = {}
+            await settle()
+            // Opened again by its link.
+            route.query = { story: '1' }
+            await settle()
+            w.findComponent(StoryStandIn).vm.$emit('close')
+            expect(back).not.toHaveBeenCalled()
+            expect(replace).toHaveBeenCalledWith({ name: 'RewindView', params: { year: '2026' } })
+        })
+
         it('a year without a story has no door, and saving stays the main button', async () => {
             vi.mocked(getRewind).mockResolvedValue({ status: 200, data: year2026 } as any)
 
