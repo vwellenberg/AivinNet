@@ -43,7 +43,10 @@
                         <div class="rewind-label">minutes of music</div>
                         <div class="rewind-sub">{{ data.plays.toLocaleString('en') }} plays on {{ data.days }} days</div>
                         <div class="rewind-actions">
-                            <button type="button" class="btn-primary" :disabled="rendering" @click="saveImage(false)">
+                            <button v-if="slides" type="button" class="btn-primary" @click="openStory">
+                                <span class="text">Play the story</span>
+                            </button>
+                            <button type="button" :class="slides ? 'btn-pill' : 'btn-primary'" :disabled="rendering" @click="saveImage(false)">
                                 <span class="text">Save as image</span>
                             </button>
                             <button v-if="canShare" type="button" class="btn-pill" :disabled="rendering" @click="saveImage(true)">
@@ -298,14 +301,30 @@ async function load() {
 // ---- The story (client/.claude/rules/rewind-story.md) ----------------------
 // It lies over the report as `?story=1`: one request for both, the browser's
 // back button leaves it, and a reload stays in it. Closing replaces the address
-// with the report's, so back does not reopen it.
+// with the report's, so back does not reopen it (or steps back, when the door
+// on the report opened it).
 const RewindStory = defineAsyncComponent(() => import('@/components/RewindStory/RewindStory.vue'))
 const slides = computed(() => (data.value ? storySlides(data.value) : null))
 const storyOpen = computed(() => route.query.story === '1' && Boolean(slides.value))
 
+// The door on the report (user, 2026-12-11: after the ✕ there was no way back
+// in). Opened from here, the story is one step forward in the history, and
+// closing steps back to the report instead of leaving it there twice.
+let openedHere = false
+function openStory() {
+    const year = route.params.year
+    openedHere = true
+    router.push({ name: Routes.Rewind, params: year ? { year } : {}, query: { story: '1' } })
+}
+
 // The same address without the story: `/rewind` stays `/rewind`, so the year
 // is not loaded a second time.
 function closeStory() {
+    if (openedHere) {
+        openedHere = false
+        router.back()
+        return
+    }
     const year = route.params.year
     router.replace({ name: Routes.Rewind, params: year ? { year } : {} })
 }
@@ -314,6 +333,8 @@ function closeStory() {
 // is closed.
 watch(storyOpen, async open => {
     if (open) return stopWatching()
+    // Closed by any way (the ✕, the browser's back button): the next close starts fresh.
+    openedHere = false
     await nextTick()
     watchEnd()
 })
