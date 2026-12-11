@@ -349,6 +349,11 @@ und Cover setzt `lib/recipes/rewind_story.py`. Ältere Clients stört das Feld n
   nicht, Platzhalter-Artists auch nicht.
 - Was ein Bild abspielt, reist einmal in `samples` (Trackhash → Datei, Titel, Dauer); die Bilder
   nennen nur den Hash.
+- Jede Zeile mit `sample` (Alben, Artists, Welten, Playlists) trägt außerdem `alternatives`: bis zu
+  **2** weitere Stücke, ihre nächsten nach Hörzeit (gleiche Reihenfolge wie `best`). Sie reisen
+  ebenfalls in `samples`. Grund: Der Client lässt eine Zeile ihr nächstes Stück spielen, wenn das
+  erste in der Story schon an anderer Stelle läuft (`soundPlan`), damit kein Lied zweimal kommt.
+  Fehlen sie (älterer Server), bleibt das alte Verhalten.
 - Die Cover-Wand (`mosaic`, höchstens 72) trägt **nur echte Cover**: `lib/artwork.find_image` für
   das große Vorschaubild, dieselbe Entscheidung, mit der der Bildserver antwortet. Bis
   Dezember 2026 kam jedes Bild mit, und auf einer echten Bibliothek fehlte gut einem Drittel das

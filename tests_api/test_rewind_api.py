@@ -485,6 +485,23 @@ def test_every_slide_names_a_track_it_can_play(rewind_api):
         assert story["samples"][trackhash]["duration"] == 200
 
 
+def test_a_row_names_two_alternatives_that_are_in_samples(rewind_api):
+    a_years_worth()
+
+    story = rewind(rewind_api, LAST)["story"]
+
+    # RHCP has four tracks, so its artist row has two more to play; PRIMUS has one.
+    rhcp = next(a for a in story["artists"] if a["names"] == ["Red Hot Chili Peppers"])
+    assert len(rhcp["alternatives"]) == 2
+    assert rhcp["sample"] not in rhcp["alternatives"]
+    for trackhash in rhcp["alternatives"]:
+        assert story["samples"][trackhash]["filepath"].endswith(".flac")
+    album = next(a for a in story["albums"] if a["albumhash"] == RHCP)
+    assert len(album["alternatives"]) == 2
+    primus = next(a for a in story["albums"] if a["albumhash"] == PRIMUS)
+    assert primus["alternatives"] == []
+
+
 def test_the_worlds_are_names_not_paths(rewind_api):
     a_years_worth()
 

@@ -35,6 +35,8 @@ GROUP_CANDIDATES = 40
 MOSAIC_TRACKS = 400
 # A track played this often on one day is worth saying.
 OBSESSION_FROM = 3
+# The next tracks a row may play when its first is heard elsewhere in the story.
+SAMPLE_ALTERNATIVES = 2
 
 
 @dataclass(frozen=True)
@@ -234,8 +236,17 @@ def build_story(
     def best(tracks: Iterable[str]) -> str:
         return min(tracks, key=lambda t: (-seconds_of[t], t))
 
+    def alternatives(tracks: Iterable[str]) -> list[str]:
+        """The next tracks after `best` (the sample), in the same order."""
+        return sorted(tracks, key=lambda t: (-seconds_of[t], t))[1 : 1 + SAMPLE_ALTERNATIVES]
+
     def merged(tracks: Collection[str]) -> dict[str, Any]:
-        return {**_merged(heard[t] for t in tracks), "tracks": len(tracks), "sample": best(tracks)}
+        return {
+            **_merged(heard[t] for t in tracks),
+            "tracks": len(tracks),
+            "sample": best(tracks),
+            "alternatives": alternatives(tracks),
+        }
 
     albums = [
         {"albumhash": album, **merged(tracks)}
@@ -311,6 +322,7 @@ def build_story(
                 "seconds": world_seconds[name],
                 "share": world_seconds[name] / seconds if seconds else 0.0,
                 "sample": best(worlds[name]),
+                "alternatives": alternatives(worlds[name]),
             }
             for name in _ranked(world_seconds)[:WORLDS]
         ],
@@ -325,6 +337,7 @@ def build_story(
                 "plays": playlist_plays[playlist],
                 "tops": _ranked(in_playlist[playlist])[:4],
                 "sample": _ranked(in_playlist[playlist])[0],
+                "alternatives": _ranked(in_playlist[playlist])[1 : 1 + SAMPLE_ALTERNATIVES],
             }
             for playlist in _ranked(played)[:REWIND_TOP]
         ],
