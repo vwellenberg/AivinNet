@@ -25,6 +25,11 @@
 //    fallen caps are rebuilt and grow again from zero;
 //  - a page change takes the caps of the page content at once; the new page's grow after the
 //    settle delay. The menu, the sidebar, the top bar and the player bar keep theirs.
+//
+// Either way a leaving cap CRUMBLES: it squashes away while a handful of snow clumps hop up from
+// it and tumble down (`crumble`, the numbers from utils/seasonSnowCaps.ts::crumbleFlakes). The
+// clumps are a batch of their own beside the cap, so the cap's span can go at once on a page
+// change while its snow is still falling over the new page.
 
 // @libraries
 import { useDocumentVisibility, useEventListener, useMediaQuery } from "@vueuse/core";
@@ -39,6 +44,9 @@ import {
     CAP_SCROLL_SETTLE_MS,
     CAP_SETTLE_DELAY_MS,
     collectCaps,
+    crumbleFlakes,
+    FLAKE_LIFE_MS,
+    flakeBudget,
     floatsWithPage,
     type CapLayer,
 } from "@/utils/seasonSnowCaps";
@@ -70,6 +78,8 @@ let unhookRoute: (() => void) | undefined;
 // A page change cleared the content and waits for the new page to be laid out: the resync tick
 // must not place caps in the meantime (they would land on a page that is still loading).
 let contentPending = false;
+// The batches of clumps still falling, each removed by its own timer (or by `stop`).
+const crumbles = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
 
 function layerEl(layer: CapLayer): HTMLElement | null {
     return layer === "content" ? contentLayer.value : chromeLayer.value;
@@ -82,6 +92,68 @@ function dropSpans(layer: CapLayer, test: (host: Element) => boolean = () => tru
         span.remove();
         spans[layer].delete(host);
     }
+}
+
+/** Reads back an inline px value `sync` wrote. */
+function readPx(span: HTMLSpanElement, prop: "left" | "top" | "width" | "height" | "--cap-h"): number {
+    return parseFloat(span.style.getPropertyValue(prop)) || 0;
+}
+
+/**
+ * Crumbles the caps of one fall into falling clumps: one batch per layer, placed fixed at each
+ * cap's last place, removed once the longest clump has landed. The caps of BOTH layers share one
+ * budget (a phone's page scroll falls the page's caps and the floating top bar's together). Not in
+ * a hidden tab (nobody would see it, and the batch would wait there for the tab to come back).
+ */
+function crumble(caps: Record<CapLayer, HTMLSpanElement[]>): void {
+    if (document.visibilityState === "hidden") return;
+    const all = LAYERS.flatMap((layer) => caps[layer]);
+    if (all.length === 0) return;
+    const counts = flakeBudget(all.map((span) => readPx(span, "width")));
+    let at = 0;
+    for (const layer of LAYERS) {
+        const own = counts.slice(at, at + caps[layer].length);
+        at += caps[layer].length;
+        crumbleLayer(layer, caps[layer], own);
+    }
+}
+
+function crumbleLayer(layer: CapLayer, caps: HTMLSpanElement[], counts: number[]): void {
+    const root = layerEl(layer);
+    if (!root || caps.length === 0) return;
+    const batch = document.createElement("div");
+    batch.className = "season-crumble";
+    caps.forEach((span, i) => {
+        const left = readPx(span, "left");
+        const top = readPx(span, "top");
+        for (const f of crumbleFlakes(readPx(span, "width"), readPx(span, "height"), counts[i])) {
+            const flake = document.createElement("i");
+            flake.className = "season-flake";
+            const vars: Record<string, string> = {
+                left: `${left + f.x}px`,
+                top: `${top + f.y}px`,
+                "--flake-size": `${f.size}px`,
+                "--flake-dx": `${f.dx}px`,
+                "--flake-dy": `${f.dy}px`,
+                "--flake-hop": `${f.hop}px`,
+                "--flake-sway": `${f.sway}px`,
+                "--flake-rot": `${f.rot}deg`,
+                "--flake-delay": `${f.delay}ms`,
+                "--flake-dur": `${f.dur}ms`,
+            };
+            for (const [prop, value] of Object.entries(vars)) flake.style.setProperty(prop, value);
+            batch.appendChild(flake);
+        }
+    });
+    if (!batch.firstChild) return;
+    root.appendChild(batch);
+    crumbles.set(
+        batch,
+        setTimeout(() => {
+            crumbles.delete(batch);
+            batch.remove();
+        }, FLAKE_LIFE_MS),
+    );
 }
 
 /** Writes an inline px value only when it changed: the tick runs every second for as long as the page is open. */
@@ -139,15 +211,20 @@ function onScroll(event: Event): void {
     const root = target === document || target === document.documentElement;
     const page = root || (target instanceof Element && isInPageContent(target));
     let moved = false;
+    const falling: Record<CapLayer, HTMLSpanElement[]> = { chrome: [], content: [] };
     for (const layer of LAYERS) {
         for (const [host, span] of spans[layer]) {
             // The document scrolling moves the page content, never the fixed chrome.
             const inside = root ? isInPageContent(host) : target instanceof Node && target.contains(host);
             if (!inside && !(page && span.hasAttribute("data-floats"))) continue;
-            span.classList.add("is-falling");
             moved = true;
+            // A cap crumbles once: the next scroll events of the same gesture find it falling.
+            if (span.classList.contains("is-falling")) continue;
+            span.classList.add("is-falling");
+            falling[layer].push(span);
         }
     }
+    crumble(falling);
     if (!moved && !page) return;
     if (scrollTimer !== undefined) clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => {
@@ -159,7 +236,12 @@ function onScroll(event: Event): void {
 
 /** A page change: the caps of the page content go at once, the new page's grow after the settle delay. */
 function onPageChange(): void {
-    for (const layer of LAYERS) dropSpans(layer, (host) => !host.isConnected || isInPageContent(host));
+    const leaving = (host: Element) => !host.isConnected || isInPageContent(host);
+    // Their snow falls over the new page; a cap that already crumbled on a scroll does not again.
+    const pick = (layer: CapLayer) =>
+        [...spans[layer]].filter(([host, span]) => leaving(host) && !span.classList.contains("is-falling")).map(([, span]) => span);
+    crumble({ chrome: pick("chrome"), content: pick("content") });
+    for (const layer of LAYERS) dropSpans(layer, leaving);
     contentPending = true;
     if (contentTimer !== undefined) clearTimeout(contentTimer);
     contentTimer = setTimeout(() => {
@@ -188,6 +270,11 @@ function stop(): void {
     unhookRoute?.();
     unhookRoute = undefined;
     for (const layer of LAYERS) dropSpans(layer);
+    for (const [batch, timer] of crumbles) {
+        clearTimeout(timer);
+        batch.remove();
+    }
+    crumbles.clear();
 }
 
 useEventListener(document, "scroll", onScroll, { capture: true, passive: true });

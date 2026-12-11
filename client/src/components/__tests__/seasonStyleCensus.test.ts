@@ -87,7 +87,9 @@ describe('the tile emoji show on phones too, standing on the cover edge', () => 
     })
 
     it('fades and drops in with a tiny settle: no overshoot, no tilt', () => {
-        const keyframes = seasons.slice(seasons.indexOf('@keyframes season-tile-fade'))
+        // Its own block only: the snow caps' clumps further down spin on purpose.
+        const keyframes = blockAfter(seasons, '@keyframes season-tile-fade')
+        expect(keyframes).toContain('scale(0.85)')
         expect(keyframes).not.toMatch(/rotate\(/)
         expect(keyframes).not.toMatch(/scale\(1\.1/)
     })
@@ -328,11 +330,31 @@ describe('Christmas: the snow caps on plates and buttons', () => {
         expect(blockAfter(seasons, '.season-cap {')).not.toMatch(/filter:/)
     })
 
-    it('falls with translate and opacity only, as the layer\'s fall', () => {
+    it('squashes away with scale, translate and opacity only (the grow animation owns transform)', () => {
         const fall = blockAfter(seasons, '.season-cap.is-falling {')
         const props = [...fall.matchAll(/^\s*([a-z-]+):/gm)].map((m) => m[1]).sort()
-        expect(props).toEqual(['opacity', 'transition', 'translate'])
-        expect(fall).not.toMatch(/filter:/)
+        expect(props).toEqual(['opacity', 'scale', 'transition', 'translate'])
+        expect(fall).not.toMatch(/filter:|transform:/)
+    })
+
+    it('crumbles into clumps that tumble with transform and opacity only, once, in the snow shade', () => {
+        const flake = blockAfter(seasons, '.season-flake {')
+        expect(flake).toContain('position: fixed')
+        expect(flake).toContain('pointer-events: none')
+        expect(flake).toContain(driftRim)
+        // White on the white plates they fall over: the line's ring is what keeps them visible there.
+        expect(flake).toMatch(/border:\s*\$mem-ring-w solid \$mem-line;/)
+        expect(flake).not.toMatch(/filter:/)
+        // Once: a clump that looped would stay on the page forever.
+        expect(flake).toMatch(/animation:\s*season-flake-tumble var\(--flake-dur\) var\(--flake-delay\) both;/)
+        expect(flake).not.toContain('infinite')
+        const tumble = blockAfter(seasons, '@keyframes season-flake-tumble')
+        const props = new Set([...tumble.matchAll(/^\s*([a-z-]+):/gm)].map((m) => m[1]))
+        expect([...props].sort()).toEqual(['animation-timing-function', 'opacity', 'transform'])
+        // It hops before it falls, and it is gone at the end.
+        expect(tumble).toContain('var(--flake-hop)')
+        expect(tumble).toMatch(/100% \{[^}]*opacity: 0;/)
+        expect(blockAfter(seasons, '.season-cap-layer.is-paused .season-flake {')).toContain('animation-play-state: paused')
     })
 
     it('sits in a fixed layer over the page, with no pointer, and the chrome layer above the bar', () => {

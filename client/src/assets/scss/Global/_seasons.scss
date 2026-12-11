@@ -183,7 +183,8 @@ html.season-christmas .fairy-lights {
 // Two layers, and the layer says only what a cap is drawn over: the chrome layer (the menu, the
 // sidebar's playlists, the player-bar buttons, the top bar) sits above the player bar, the content
 // layer (the page's own plates) under it. A cap falls off when a scroller around its host scrolls,
-// and grows again once it has stopped; a page change takes the caps of the page content. Under
+// and grows again once it has stopped; a page change takes the caps of the page content. A cap
+// that leaves crumbles: it squashes away while snow clumps hop up from it and tumble down. Under
 // "reduce motion" nothing is drawn.
 // ----------------------------------------------------------------------------
 
@@ -216,14 +217,75 @@ html.season-christmas .fairy-lights {
     animation-play-state: paused;
 }
 
-// A scroll: the caps it moves slide down and fade (translate + opacity, the grow animation owns
-// transform). The class is the cap's own: a scroll falls only the caps whose host it moves.
+// A scroll: the caps it moves squash down onto their edge and are gone in a blink, while their
+// snow tumbles on as clumps (below). `scale` and `translate`, not `transform`: the grow animation
+// owns transform, and the two compose around the same origin (the cap's foot). The class is the
+// cap's own: a scroll falls only the caps whose host it moves.
 .season-cap.is-falling {
-    translate: 0 1rem;
+    scale: 1.08 0.25;
+    translate: 0 3px;
     opacity: 0;
     transition:
-        translate $motion-settle ease-in,
-        opacity $motion-move $motion-curve;
+        scale $motion-move $motion-curve-settle,
+        translate $motion-move ease-in,
+        opacity $motion-move ease-in;
+}
+
+// The clumps a leaving cap crumbles into (components/SeasonSnowCaps.vue places one batch per
+// fall, the numbers come from utils/seasonSnowCaps.ts::crumbleFlakes). A clump is a lump of the
+// cap's snow and runs ONE animation, a hop up, then a fall with a sideways drift, a sway and a
+// turn, fading out at the end. Transform and opacity only, no filter; it runs once and is removed
+// (FLAKE_LIFE_MS). Fill mode `both`: it waits small through its delay and stays faded out until
+// its batch goes (no transform of its own for the last frame to beat, unlike a button role).
+//  - The ring is the drawing's line (`$mem-ring-w` in `$mem-line`): the clumps fall over the
+//    plates they came from, white on white, and without it they were gone exactly there.
+//  - Lumpy, with the snow shade on one side: a round white ball turns without anyone seeing it.
+.season-flake {
+    position: fixed;
+    width: var(--flake-size);
+    height: var(--flake-size);
+    border: $mem-ring-w solid $mem-line;
+    border-radius: 58% 42% 52% 48% / 46% 56% 44% 54%;
+    background: radial-gradient(circle at 34% 30%, #ffffff 52%, #9fc1e6 53%);
+    pointer-events: none;
+    animation: season-flake-tumble var(--flake-dur) var(--flake-delay) both;
+
+    &:nth-child(3n + 2) {
+        border-radius: 42% 58% 36% 64% / 60% 40% 60% 40%;
+        background-position: 2px 0;
+    }
+
+    &:nth-child(3n) {
+        border-radius: 64% 36% 56% 44% / 38% 62% 38% 62%;
+    }
+}
+
+.season-cap-layer.is-paused .season-flake {
+    animation-play-state: paused;
+}
+
+// The hop rises easing out, the fall eases in (gravity); opacity holds until the last third.
+@keyframes season-flake-tumble {
+    0% {
+        transform: translate(0, 0) rotate(0deg) scale(0.4);
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+    }
+    22% {
+        transform: translate(calc(var(--flake-dx) * 0.2), var(--flake-hop)) rotate(calc(var(--flake-rot) * 0.2)) scale(1);
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.6);
+    }
+    60% {
+        transform: translate(calc(var(--flake-dx) * 0.6 + var(--flake-sway)), calc(var(--flake-dy) * 0.45))
+            rotate(calc(var(--flake-rot) * 0.6)) scale(0.95);
+        opacity: 0.95;
+        animation-timing-function: cubic-bezier(0.4, 0.3, 0.8, 0.9);
+    }
+    100% {
+        transform: translate(var(--flake-dx), var(--flake-dy)) rotate(var(--flake-rot)) scale(0.6);
+        opacity: 0;
+    }
 }
 
 @keyframes season-cap-grow {
