@@ -58,7 +58,7 @@ const FLIP_MIN_SIDE = 2
 const SIDE_A: SlideId[] = ['first', 'minutes', 'week', 'worlds', 'albums']
 const SIDE_B: SlideId[] = ['cards', 'song', 'playlists', 'age', 'format', 'time']
 
-const ACCENT: Record<SlideId, string> = {
+export const ACCENT: Record<SlideId, string> = {
     start: 'lavender',
     first: 'coral',
     minutes: 'yellow',
