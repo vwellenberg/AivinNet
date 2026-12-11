@@ -11,6 +11,7 @@ import importlib.util
 import json
 import sys
 import types
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -151,7 +152,13 @@ def test_search_passes_special_characters_as_params_not_in_path(srv, api):
     assert "?" not in path
 
 
-def test_search_albums_slims_albumartists_and_date(srv, api):
+def _utc_year(year: int) -> int:
+    """A year-only tag as the server stores it (`taglib.parse_date`): the first second of the year in UTC."""
+    return int(datetime(year, 1, 1, tzinfo=UTC).timestamp())
+
+
+def test_search_albums_slims_albumartists_and_year(srv, api):
+    """The album `date` is a UTC timestamp; the tool hands out its year instead."""
     api.response = FakeResponse(
         body={
             "results": [
@@ -159,7 +166,7 @@ def test_search_albums_slims_albumartists_and_date(srv, api):
                     "albumhash": ALBUM_HASH,
                     "title": "Ancient Days",
                     "albumartists": [{"name": "Adam Sporka"}, {"name": "Jan Valta"}],
-                    "date": 1999,
+                    "date": _utc_year(1999),
                     "trackcount": 12,
                     "duration": 2400,
                 }
@@ -181,10 +188,36 @@ def test_search_albums_slims_albumartists_and_date(srv, api):
                 "albumhash": ALBUM_HASH,
                 "title": "Ancient Days",
                 "albumartists": ["Adam Sporka", "Jan Valta"],
-                "date": 1999,
+                "year": 1999,
             }
         ],
     }
+
+
+@pytest.mark.parametrize(
+    ("date", "year"),
+    [
+        # No year tag on any track: the server sends null, the tool says null, never 1970.
+        (None, None),
+        # A "1970" tag is timestamp 0: a real year.
+        (0, 1970),
+        # Before 1970 the timestamp is negative.
+        (_utc_year(1967), 1967),
+        # Read in UTC: the first second of 2020 is 2020 wherever the MCP server runs.
+        (_utc_year(2020), 2020),
+        # Out of range or not a number: no year rather than a crash.
+        (10**18, None),
+        ("1999", None),
+        (True, None),
+    ],
+)
+def test_search_albums_year_follows_the_servers_tag_rule(srv, api, date, year):
+    api.response = FakeResponse(body={"results": [{"albumhash": ALBUM_HASH, "title": "X", "date": date}]})
+
+    result = srv.search("x", itemtype="albums")["results"][0]
+
+    assert result["year"] == year
+    assert "date" not in result
 
 
 def test_search_artists_slims_name_and_hash(srv, api):
@@ -245,6 +278,7 @@ def test_get_album_posts_hash_and_slims_tracks_with_durations(srv, api):
                 "albumartists": [{"name": "Adam Sporka"}],
                 "trackcount": 2,
                 "duration": 400,
+                "date": _utc_year(2006),
             },
             "tracks": [
                 _track("Intro", HASH_A, 12),
@@ -262,10 +296,18 @@ def test_get_album_posts_hash_and_slims_tracks_with_durations(srv, api):
     assert out["albumartists"] == ["Adam Sporka"]
     assert out["trackcount"] == 2
     assert out["duration"] == 400
+    assert out["year"] == 2006
     assert [(t["index"], t["title"], t["duration"], t["trackhash"]) for t in out["tracks"]] == [
         (0, "Intro", 12, HASH_A),
         (1, "Saint Wenceslaus Theme", 388, HASH_B),
     ]
+
+
+@pytest.mark.parametrize(("date", "year"), [(None, None), (0, 1970)])
+def test_get_album_year_is_null_without_a_year_tag_and_1970_for_zero(srv, api, date, year):
+    api.response = FakeResponse(body={"info": {"albumhash": ALBUM_HASH, "date": date}, "tracks": []})
+
+    assert srv.get_album(ALBUM_HASH)["year"] == year
 
 
 def test_get_album_unknown_returns_404(srv, api):

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os
 import time
+from datetime import UTC, datetime, timedelta
 
 import requests
 from mcp.server.mcpserver import MCPServer
@@ -92,6 +93,28 @@ def _slim_track(t: dict, index: int) -> dict:
     }
 
 
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def _release_year(date: object) -> int | None:
+    """
+    The year of an album's `date`, or None when it has none.
+
+    The same rule as the server's `utils.dates.tag_year` (this process does not
+    import the app): `date` is a UTC timestamp, read in UTC ("2020" is stored
+    as 2020-01-01T00:00 UTC, west of UTC a local read gives 2019). `null` means
+    no track has a year tag; `0` is a real "1970" tag. Passed through raw, a
+    client read the null or 0 as 1970 and had to know both rules itself.
+    """
+    if isinstance(date, bool) or not isinstance(date, int | float):
+        return None
+    try:
+        # From the epoch, not `fromtimestamp`: on Windows that raises before 1970.
+        return (_EPOCH + timedelta(seconds=date)).year
+    except (OverflowError, ValueError):
+        return None
+
+
 def _failure(r: requests.Response) -> dict:
     """The tools' common answer for a failed API call: status plus the body (JSON if it is JSON)."""
     body: object = r.text
@@ -144,8 +167,8 @@ def search(query: str, itemtype: str = "tracks", limit: int = 20) -> dict:
     Search the library for tracks, albums or artists.
 
     `itemtype` is one of: tracks, albums, artists. Tracks come back with
-    trackhash (use it for add_tracks_to_playlist); albums with albumhash;
-    artists with artisthash. To get an album's tracks with durations, pass its
+    trackhash (use it for add_tracks_to_playlist); albums with albumhash and
+    `year` (null when no track has a year tag); artists with artisthash. To get an album's tracks with durations, pass its
     albumhash to `get_album`.
     """
     if itemtype not in _SEARCH_ITEMTYPES:
@@ -173,7 +196,7 @@ def search(query: str, itemtype: str = "tracks", limit: int = 20) -> dict:
                 "albumhash": a.get("albumhash"),
                 "title": a.get("title"),
                 "albumartists": [x.get("name") for x in (a.get("albumartists") or [])],
-                "date": a.get("date"),
+                "year": _release_year(a.get("date")),
             }
             for a in items
         ]
@@ -186,6 +209,9 @@ def search(query: str, itemtype: str = "tracks", limit: int = 20) -> dict:
 def get_album(albumhash: str) -> dict:
     """
     Get an album's info and its tracks (title, artists, album, duration, trackhash).
+
+    `year` is the album's earliest tagged release year, or null when no track
+    has a year tag.
 
     `duration` is in seconds, so a caller can e.g. drop short jingles before
     adding tracks to a playlist. One soundtrack can be split into several albums
@@ -204,6 +230,7 @@ def get_album(albumhash: str) -> dict:
         "albumhash": info.get("albumhash", albumhash),
         "title": info.get("title"),
         "albumartists": [a.get("name") for a in (info.get("albumartists") or [])],
+        "year": _release_year(info.get("date")),
         "trackcount": info.get("trackcount"),
         "duration": info.get("duration"),
         "tracks": [_slim_track(t, i) for i, t in enumerate(tracks)],

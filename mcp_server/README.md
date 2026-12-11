@@ -9,8 +9,8 @@ track tags.
 
 | Tool | What it does |
 | --- | --- |
-| `search(query, itemtype, limit)` | Search `tracks`, `albums` or `artists` (hashes included) |
-| `get_album(albumhash)` | Album info + tracks with durations in seconds |
+| `search(query, itemtype, limit)` | Search `tracks`, `albums` or `artists` (hashes included; albums carry `year`, null without a year tag) |
+| `get_album(albumhash)` | Album info (`year` as in `search`) + tracks with durations in seconds |
 
 ### Playlists
 
