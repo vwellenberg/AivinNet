@@ -613,6 +613,42 @@ darauf Ink. Der **Rahmen** ist aber eine Linie wie jede andere und läuft über 
 Füllung auf einen statischen Rahmen und war der eine schwarze Ring auf einer Kachel, deren Cover,
 Platten und Play-Scheibe alle grau gerahmt sind (2026-11-29). Zensus: `cardStamp.test.ts`.
 
+## ⚠️ Ein Wort-Etikett ist ein Sticker: `mem-tag`
+
+„NEW“ in den Charts, die Versions-Wörter eines Albums („REMASTERED“, „DELUXE“) und das „M“ für
+Master-Audio tragen **eine** Anatomie, `mem-tag($fill)` in [_candy.scss](../../src/assets/scss/_candy.scss):
+statische Akzentfüllung mit Ink-Schrift, der **Ring** (`$mem-ring-w` in `$mem-frame`, es sitzt
+auf einer Zeile oder Platte und ist kleiner als eine), Etikett-Ecken (`$candy-radius-xs`) und
+der harte Schatten. Keine Schraffur, kein eigener Hover: ein Etikett ist nicht drückbar.
+
+Bis 2026-12 waren es Lavendel-Pillen mit 1-px-Haarlinie (`MasterFlag`), die eine dünne Linie in
+Zeilen aus Ink-Rahmen, zweimal gemeldet als „passt nicht zum App-Stil“ (Chart-NEW, dann
+REMASTERED auf der Albumkarte). Dass es zweimal kam, war die eigentliche Ursache: Das Chart-NEW
+**borgte** sich das Audio-Etikett (`MasterFlag` mit erfundener `bitrate: 1900`). Ein Etikett,
+das etwas anderes meint, nimmt das Mixin, nicht die Komponente eines anderen Etiketts.
+
+Zwei Dinge, die das Mixin bewusst dem Wirt lässt:
+
+- **Das Etikett darf seine Zeile nicht erhöhen:** negative `margin-block` (in Fließtext dazu
+  `vertical-align: middle`). Sonst steht eine Chart-Zeile mit NEW oder eine Karte mit Versions-Wort
+  ein paar Pixel höher als ihre Nachbarn.
+- **Es steht dort, wo Platz ist, nicht in einer eigenen Zeile** (Nutzer, 2026-12-11). Auf der
+  Albumkarte teilt es die Künstlerzeile (`.artist-line`), statt unter einem kurzen Namen eine
+  Zeile für sich zu nehmen. In der Chart-Zeile am Handy steht es hinter der Unterzeile
+  („6 track plays“), nicht hinter dem Namen: Der Name braucht dort die ganze Zeile. Am Desktop
+  bleibt es hinter dem Namen. Das Etikett steht dafür zweimal im DOM, und CSS zeigt eins
+  (`.on-title`/`.on-sub`). Eine JS-Weiche am Breakpoint wäre eine zweite Hälfte, die driften kann.
+- **Neben Text mit Ellipse kürzt der TEXT, nicht die Zeile:** Die Zeile wird eine Flex-Reihe
+  ohne `overflow`, der Text darin (`.sub`, `.artist`) bekommt die Ellipse. Inline hinter dem Text
+  war das Etikett das Erste, was die Ellipse abschnitt, und ein `overflow: hidden` an der Zeile
+  schnitt Schatten und Neigung ab. ⚠️ In der Chart-Zeile `> .artist`: `ArtistName` nennt seine
+  Links ebenfalls `.artist`, und ein `display: flex` auf denen stapelte sie.
+
+Gemessen am Branch-Build (2026-12-05): Chart-Zeilen mit und ohne NEW gleich hoch (80,8 px
+Desktop, 84,4 px Handy), Songzeilen mit „M“ bleiben 72 px, Etikett mittig zum Titel (0 px
+Versatz). Zensus: `shared/__tests__/wordTag.test.ts`, `Stats/__tests__/chartNewSticker.test.ts`,
+`shared/__tests__/albumCardVersionLine.test.ts`.
+
 ## ⚠️ `$red` ist kein Rot, sondern statische Tinte — als TEXTFARBE im Dunkelmodus unsichtbar
 
 `_variables.scss` setzt `$red: $candy-black` („alarm accents are black in candy"), und

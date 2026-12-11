@@ -18,22 +18,25 @@
         </template>
         <img v-else :src="getItemImage(item)" class="chartimage" :class="name" />
         <div class="iteminfo">
-            <div class="title" :title="asArtist.name" v-if="isArtist || isPlaylist">
-                {{ asArtist.name }} <MasterFlag v-if="trend?.is_new" :text="trend?.is_new ? 'New' : ''" :bitrate="1900"/>
+            <!-- The NEW tag stands twice and CSS shows one: beside the name on a
+                 wide row, beside the subline on a phone, where the name needs
+                 the whole line and "6 track plays" leaves room. -->
+            <div class="title" :title="itemName">
+                <span class="name">{{ itemName }}</span>
+                <span v-if="trend?.is_new" class="new-sticker on-title">New</span>
             </div>
-            <div class="title" :title="asTrack.title" v-if="isAlbumOrTrack">
-                {{ asTrack.title }} <MasterFlag v-if="trend?.is_new" :text="trend?.is_new ? 'New' : ''" :bitrate="1900"/>
+            <div class="artist">
+                <span class="sub">
+                    <ArtistName
+                        v-if="isAlbumOrTrack"
+                        :artists="asTrack.artists ? asTrack.artists : asTrack.albumartists"
+                        :albumartists="asTrack.albumartists"
+                    />
+                    <template v-else>{{ asArtist.extra['playcount'] }} track plays</template>
+                </span>
+                <span v-if="trend?.is_new" class="new-sticker on-sub">New</span>
             </div>
-            <div class="artist" v-if="isAlbumOrTrack">
-                <ArtistName
-                    :artists="asTrack.artists ? asTrack.artists : asTrack.albumartists"
-                    :albumartists="asTrack.albumartists"
-                />
-            </div>
-            <div class="artist" v-if="isArtist || isPlaylist">
-                {{ asArtist.extra['playcount'] }} track plays
-            </div>
-            <div class="meter" v-if="meter_pct !== null">
+            <div v-if="meter_pct !== null" class="meter">
                 <i :style="{ width: meter_pct + '%' }"></i>
             </div>
         </div>
@@ -53,7 +56,6 @@ import PlaylistSvg from '@/assets/icons/playlist-1.svg'
 import ArtistName from '../shared/ArtistName.vue'
 import PlaylistImages from '../shared/PlaylistImages.vue'
 import { Routes } from '@/router'
-import MasterFlag from '../shared/MasterFlag.vue'
 import { rankBadgeClass } from '@/utils/chartMeter'
 
 type ChartName = 'artist' | 'album' | 'track' | 'playlist'
@@ -78,6 +80,8 @@ const asArtist = computed(() => props.item as Artist)
 const asTrack = computed(() => props.item as Track)
 // Every chart payload may carry a trend; the Playlist interface just doesn't declare it.
 const trend = computed(() => (props.item as Track).trend)
+// Albums and tracks are named by their title, artists and playlists by their name.
+const itemName = computed(() => (isAlbumOrTrack.value ? asTrack.value.title : asArtist.value.name))
 
 // Playlists may have no own image (image === "None"): fall back to the track
 // covers (collage or single), like the sidebar does. See CLAUDE.md
@@ -164,7 +168,8 @@ function getRouterParams() {
         }
 
         .chartimage,
-        .meter {
+        .meter,
+        .new-sticker {
             border-color: var(--mem-hover-text);
         }
     }
@@ -197,6 +202,28 @@ function getRouterParams() {
     &.r1 .rank { background-color: var(--look-stat-badge-fill, #{$mem-yellow}); color: var(--look-stat-badge-text, #{$mem-ink}); }
     &.r2 .rank { background-color: var(--look-stat-badge-fill, #{$mem-lavender}); color: var(--look-stat-badge-text, #{$mem-ink}); }
     &.r3 .rank { background-color: var(--look-stat-badge-fill, #{$mem-pink}); color: var(--look-stat-badge-text, #{$mem-ink}); }
+
+    // "New in this chart": a word tag (`mem-tag`), tilted like the rank badge
+    // beside it. Coral, like the "NEW · to you" stamp on Home's tiles. It used
+    // to borrow the audio-quality chip with a made-up `bitrate: 1900`.
+    // No arrival of its own: the row arrives with it.
+    .new-sticker {
+        // A look without accent labels (Boring) keeps the word, in its grey.
+        @include mem-tag(var(--look-stat-label-fill, #{$mem-coral}));
+        color: var(--look-stat-label-text, #{$mem-ink});
+        flex-shrink: 0;
+        margin-left: $small;
+        // Negative block margins: the tag must not grow the title's line box,
+        // or a NEW row would stand taller than its neighbours.
+        margin-block: -0.25rem;
+        vertical-align: middle;
+        transform: rotate(calc(-4deg * var(--shape-tilt, 1)));
+
+        // Wide rows: beside the name. The phone block below swaps the pair.
+        &.on-sub {
+            display: none;
+        }
+    }
 
     // Play-duration meter: the leaderboard made visible. Lavender by default
     // (teal means play, yellow means playing); the top 3 take their badge's
@@ -290,10 +317,6 @@ function getRouterParams() {
         color: $mem-content-text;
     }
 
-    .is_new {
-        color: $candy-text;
-    }
-
     .helptext {
         font-size: 0.75rem;
         color: $mem-content-muted;
@@ -362,9 +385,33 @@ function getRouterParams() {
                 overflow-wrap: normal;
             }
 
-            .artist {
+            // The NEW tag sits beside the subline here, not the name (user,
+            // 2026-12-11): a phone row's name needs its whole line, while
+            // "6 track plays" leaves room. The SUBLINE text takes the ellipsis,
+            // so a long artist list gives way and the tag stays in view, and the
+            // line does not clip, or the tag's shadow and tilted corners would
+            // be cut at its line box. `>`: ArtistName names its own links
+            // `.artist` too, and a flex display on those would stack them.
+            > .artist {
                 grid-area: sub;
+                display: flex;
+                align-items: center;
+                overflow: visible;
             }
+
+            .sub {
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+        }
+
+        .new-sticker.on-title {
+            display: none;
+        }
+
+        .new-sticker.on-sub {
+            display: inline-block;
         }
 
         .meter {

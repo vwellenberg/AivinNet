@@ -40,7 +40,10 @@
 - ⚠️ **Statische Füllung heißt nicht statischer Rahmen.** Ein Sticker auf Teal/Gelb (z. B. der
   Kachel-Stempel „1 to go“) hat Ink-**Schrift**, aber einen `$mem-frame`-**Rahmen**.
 - Radien: `$candy-radius` (Karten, Panels, Dialoge) · `$candy-radius-sm` (Buttons, Inputs,
-  Thumbnails) · `$candy-radius-pill` (Pillen, runde Scheiben).
+  Thumbnails) · `$candy-radius-xs` (Etiketten in einer Textzeile) · `$candy-radius-pill`
+  (Pillen, runde Scheiben).
+- **Wort-Etiketten** („NEW“, „REMASTERED“, das „M“) sind Sticker: `mem-tag` — Akzentfüllung,
+  Ink-Schrift, 2-px-Ring in `$mem-frame`, Etikett-Ecken, harter Schatten. Keine Haarlinie, keine Pille.
 - **Ein Schatten:** hart, ohne Blur, nach rechts unten, Farbe `--mem-shadow` — über
   `candy-shadow()` / `mem-shadow()` / `candy-raised()`. Ruhe 3 px, Hover 4 px.
 - Kacheln pressen nicht (`$press: false`), sonst hüpft die Karte beim Klick auf ihren Play-Button.

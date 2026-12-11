@@ -979,6 +979,39 @@ $mem-hatch-stir: 9px 6px;
 }
 
 // ---------------------------------------------------------------------------
+// A WORD TAG in a text line: "NEW" in the charts, an album's "REMASTERED", the
+// "M" for master audio. A small sticker, cut from the same sheet as the rank
+// badges and the card stamp: static accent fill, ink word, the hard shadow
+// every sticker throws.
+//
+// The ring, not the plate border: a tag sits ON a row or a plate and is
+// smaller than one (three stroke widths, styling.md). Its colour is the frame
+// token like every other frame (grey in dark mode, gone in Boring). Label
+// corners, not a pill: 10px on a 1rem label already reads as one.
+//
+// Until 2026-12 these were lavender pills with a 1px hairline (MasterFlag),
+// the one thin line in rows of ink frames, reported twice as "doesn't match
+// the app's style" (chart NEW, album card REMASTERED). A tag is not
+// pressable, so no hatch and no hover of its own.
+// ---------------------------------------------------------------------------
+@mixin mem-tag($fill: $mem-lavender) {
+  display: inline-block;
+  padding: 0.12rem 0.35rem;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background-color: $fill;
+  // Static fill, static ink: the fill is the same in both themes.
+  color: $mem-ink;
+  border: $mem-ring-w $mem-frame-style $mem-frame;
+  border-radius: $candy-radius-xs;
+  box-shadow: mem-shadow(3px, 3px);
+}
+
+// ---------------------------------------------------------------------------
 // A tab group is ONE segmented plate.
 //
 // Panel fill, ink frame, offset shadow, one ink divider between segments, and

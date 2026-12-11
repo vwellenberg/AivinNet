@@ -17,7 +17,8 @@ const FILES = readdirSync(DIR)
     .filter(name => name.endsWith('.vue'))
     .map(name => ({ name, source: readFileSync(`${DIR}/${name}`, 'utf8') }))
 
-const TRACK = /<div class="([\w-]+)"[^>]*>\s*<(?:i|span) :style="\{ width:/g
+// Attribute order free: lint puts `v-if` before `class`.
+const TRACK = /<div\b[^>]*?\bclass="([\w-]+)"[^>]*>\s*<(?:i|span) :style="\{ width:/g
 
 /** The declarations of every style rule whose selector ends in `.cls`. */
 function declarations(source: string, cls: string) {
