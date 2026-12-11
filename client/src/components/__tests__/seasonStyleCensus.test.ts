@@ -338,7 +338,7 @@ describe('Christmas: the snow caps on plates and buttons', () => {
     })
 
     it('crumbles into clumps that tumble with transform and opacity only, once, in the snow shade', () => {
-        const flake = blockAfter(seasons, '.season-flake {')
+        const flake = blockAfter(seasons, '.season-clump {')
         expect(flake).toContain('position: fixed')
         expect(flake).toContain('pointer-events: none')
         expect(flake).toContain(driftRim)
@@ -346,15 +346,15 @@ describe('Christmas: the snow caps on plates and buttons', () => {
         expect(flake).toMatch(/border:\s*\$mem-ring-w solid \$mem-line;/)
         expect(flake).not.toMatch(/filter:/)
         // Once: a clump that looped would stay on the page forever.
-        expect(flake).toMatch(/animation:\s*season-flake-tumble var\(--flake-dur\) var\(--flake-delay\) both;/)
+        expect(flake).toMatch(/animation:\s*season-clump-tumble var\(--clump-dur\) var\(--clump-delay\) both;/)
         expect(flake).not.toContain('infinite')
-        const tumble = blockAfter(seasons, '@keyframes season-flake-tumble')
+        const tumble = blockAfter(seasons, '@keyframes season-clump-tumble')
         const props = new Set([...tumble.matchAll(/^\s*([a-z-]+):/gm)].map((m) => m[1]))
         expect([...props].sort()).toEqual(['animation-timing-function', 'opacity', 'transform'])
         // It hops before it falls, and it is gone at the end.
-        expect(tumble).toContain('var(--flake-hop)')
+        expect(tumble).toContain('var(--clump-hop)')
         expect(tumble).toMatch(/100% \{[^}]*opacity: 0;/)
-        expect(blockAfter(seasons, '.season-cap-layer.is-paused .season-flake {')).toContain('animation-play-state: paused')
+        expect(blockAfter(seasons, '.season-cap-layer.is-paused .season-clump {')).toContain('animation-play-state: paused')
     })
 
     it('sits in a fixed layer over the page, with no pointer, and the chrome layer above the bar', () => {
@@ -496,5 +496,51 @@ describe('no endless season animation carries a filter', () => {
         const flake = endless.find((body) => body.includes('data:image/svg+xml')) ?? ''
         expect(flake).toContain('stroke="%23000" stroke-opacity=')
         expect(flake).toContain('viewBox="-4 -4 26 26"')
+    })
+})
+
+// Every season sheet is GLOBAL (no `scoped`), so one class name drawn in two of them is one
+// element styled by both. The snow caps' clumps were first called `.season-flake`, the name of
+// the falling snowflakes in SeasonParticles.vue: the flakes took the clumps' animation, whose
+// custom properties they do not set, and no snowflake fell any more (user, 2026-12-11). Each
+// sheet owns the classes it draws (the last compound of a selector); state classes on an
+// ancestor (`html.season-scrolled …`, `.is-paused …`) are not the subject and may be shared.
+describe('season sheets: no class or animation drawn by two of them', () => {
+    const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+    const styleOf = (path: string) => {
+        const src = read(path)
+        return path.endsWith('.vue') ? src.slice(src.indexOf('<style')) : src
+    }
+    const sheets = [SEASONS, PARTICLES, PEEK]
+
+    /** The `season-*` classes a sheet draws: those in the last compound of each selector. */
+    function drawn(src: string): Set<string> {
+        const out = new Set<string>()
+        for (const [, selectors] of strip(src).matchAll(/([^{};]+)\{/g))
+            for (const selector of selectors.split(',')) {
+                const last = selector.trim().split(/\s+/).pop() ?? ''
+                for (const [, name] of last.matchAll(/\.(season-[\w-]+)/g)) out.add(name)
+            }
+        return out
+    }
+    const keyframes = (src: string) => new Set([...strip(src).matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]))
+
+    it('reads every sheet (parser guard)', () => {
+        expect(drawn(styleOf(SEASONS))).toContain('season-clump')
+        expect(drawn(styleOf(PARTICLES))).toContain('season-flake')
+        expect(drawn(styleOf(PEEK)).size).toBeGreaterThan(0)
+        expect(keyframes(styleOf(PARTICLES))).toContain('season-snow')
+    })
+
+    it('gives every class and every keyframes name one owner', () => {
+        const clashes: string[] = []
+        for (let i = 0; i < sheets.length; i++)
+            for (let j = i + 1; j < sheets.length; j++) {
+                const [a, b] = [styleOf(sheets[i]), styleOf(sheets[j])]
+                const both = (x: Set<string>, y: Set<string>) => [...x].filter((n) => y.has(n) && !/^season-(christmas|halloween|newyear|scrolled)$/.test(n))
+                for (const n of both(drawn(a), drawn(b))) clashes.push(`${n}: ${sheets[i]} + ${sheets[j]}`)
+                for (const n of both(keyframes(a), keyframes(b))) clashes.push(`@keyframes ${n}: ${sheets[i]} + ${sheets[j]}`)
+            }
+        expect(clashes).toEqual([])
     })
 })

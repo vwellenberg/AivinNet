@@ -3,7 +3,8 @@ import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import SeasonSnowCaps from '@/components/SeasonSnowCaps.vue'
-import { CAP_RESYNC_MS, CAP_SCROLL_SETTLE_MS, CAP_SETTLE_DELAY_MS, FLAKE_LIFE_MS } from '@/utils/seasonSnowCaps'
+import { DRIFT_SETTLE_S } from '@/utils/seasonParticles'
+import { CAP_RESYNC_MS, CAP_SCROLL_SETTLE_MS, CAP_SETTLE_DELAY_MS, CLUMP_LIFE_MS } from '@/utils/seasonSnowCaps'
 
 // The router is replaced by a recorder: the test calls the `afterEach` callback the
 // component handed over (a page change), and checks that the hook is removed on unmount.
@@ -86,8 +87,10 @@ function fixture() {
 
 const contentCaps = () => document.querySelectorAll('.season-cap-layer.is-content .season-cap')
 const chromeCaps = () => document.querySelectorAll('.season-cap-layer.is-chrome .season-cap')
-const contentFlakes = () => document.querySelectorAll('.season-cap-layer.is-content .season-flake')
-const chromeFlakes = () => document.querySelectorAll('.season-cap-layer.is-chrome .season-flake')
+/** Lets the caps grow to their full height (DRIFT_SETTLE_S), so a fall drops all their snow. */
+const gather = () => vi.advanceTimersByTime(DRIFT_SETTLE_S * 1000)
+const contentClumps = () => document.querySelectorAll('.season-cap-layer.is-content .season-clump')
+const chromeClumps = () => document.querySelectorAll('.season-cap-layer.is-chrome .season-clump')
 
 beforeEach(() => {
     vi.useFakeTimers()
@@ -184,72 +187,110 @@ describe('SeasonSnowCaps: a page change clears the content caps at once', () => 
 })
 
 describe('SeasonSnowCaps: a leaving cap crumbles into falling clumps', () => {
-    it('crumbles the caps a scroll moves, once per gesture, at their place, and removes the clumps once landed', async () => {
+    it('lets nothing fall from a cap that has not gathered yet, and more the longer it grew', async () => {
         const { scroller } = fixture()
         mount(SeasonSnowCaps, { attachTo: document.body })
         vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
 
+        // Just appeared: the cap leaves, but no snow falls from it.
+        scroller.dispatchEvent(new Event('scroll'))
+        await nextTick()
+        expect(contentCaps()[0].classList.contains('is-falling')).toBe(true)
+        expect(contentClumps()).toHaveLength(0)
+
+        // Rebuilt after the scroll: it starts from nothing again, so a quick second scroll drops nothing either.
+        vi.advanceTimersByTime(CAP_SCROLL_SETTLE_MS)
+        vi.advanceTimersByTime(10_000)
+        scroller.dispatchEvent(new Event('scroll'))
+        await nextTick()
+        expect(contentClumps()).toHaveLength(0)
+
+        // Half-grown: some falls, fewer than from a full cap.
+        vi.advanceTimersByTime(CAP_SCROLL_SETTLE_MS)
+        vi.advanceTimersByTime((DRIFT_SETTLE_S * 1000) / 2)
+        scroller.dispatchEvent(new Event('scroll'))
+        await nextTick()
+        const half = contentClumps().length
+        expect(half).toBeGreaterThan(0)
+
+        vi.advanceTimersByTime(CAP_SCROLL_SETTLE_MS)
+        gather()
+        expect(contentClumps()).toHaveLength(0)
+        scroller.dispatchEvent(new Event('scroll'))
+        await nextTick()
+        expect(contentClumps().length).toBeGreaterThan(half)
+    })
+
+    it('crumbles the caps a scroll moves, once per gesture, at their place, and removes the clumps once landed', async () => {
+        const { scroller } = fixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        gather()
+
         scroller.dispatchEvent(new Event('scroll'))
         await nextTick()
         // The content cap (100 px wide after the corner inset) crumbles, the chrome cap does not.
-        const flakes = contentFlakes()
+        const flakes = contentClumps()
         expect(flakes.length).toBeGreaterThanOrEqual(3)
-        expect(chromeFlakes()).toHaveLength(0)
+        expect(chromeClumps()).toHaveLength(0)
         // They start on the cap: within its width, at or below its top.
         const cap = contentCaps()[0] as HTMLElement
         const capLeft = parseFloat(cap.style.left)
         const capTop = parseFloat(cap.style.top)
         for (const el of flakes) {
             const f = el as HTMLElement
-            expect(parseFloat(f.style.left)).toBeGreaterThanOrEqual(capLeft - parseFloat(f.style.getPropertyValue('--flake-size')))
+            expect(parseFloat(f.style.left)).toBeGreaterThanOrEqual(capLeft - parseFloat(f.style.getPropertyValue('--clump-size')))
             expect(parseFloat(f.style.left)).toBeLessThanOrEqual(capLeft + parseFloat(cap.style.width))
             expect(parseFloat(f.style.top)).toBeGreaterThanOrEqual(capTop)
-            expect(f.style.getPropertyValue('--flake-dur')).toMatch(/ms$/)
+            expect(f.style.getPropertyValue('--clump-dur')).toMatch(/ms$/)
         }
 
         // More scroll events of the same gesture: the cap is already falling, no second batch.
         scroller.dispatchEvent(new Event('scroll'))
         await nextTick()
-        expect(contentFlakes()).toHaveLength(flakes.length)
+        expect(contentClumps()).toHaveLength(flakes.length)
 
-        vi.advanceTimersByTime(FLAKE_LIFE_MS)
-        expect(contentFlakes()).toHaveLength(0)
+        vi.advanceTimersByTime(CLUMP_LIFE_MS)
+        expect(contentClumps()).toHaveLength(0)
     })
 
     it("crumbles the page's caps on a page change, while their spans go at once", () => {
         fixture()
         mount(SeasonSnowCaps, { attachTo: document.body })
         vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        gather()
 
         routes.onChange?.()
         expect(contentCaps()).toHaveLength(0)
-        expect(contentFlakes().length).toBeGreaterThanOrEqual(3)
-        expect(chromeFlakes()).toHaveLength(0)
+        expect(contentClumps().length).toBeGreaterThanOrEqual(3)
+        expect(chromeClumps()).toHaveLength(0)
 
-        vi.advanceTimersByTime(FLAKE_LIFE_MS)
-        expect(contentFlakes()).toHaveLength(0)
+        vi.advanceTimersByTime(CLUMP_LIFE_MS)
+        expect(contentClumps()).toHaveLength(0)
     })
 
     it('does not crumble a cap twice when a page change follows its scroll', async () => {
         const { scroller } = fixture()
         mount(SeasonSnowCaps, { attachTo: document.body })
         vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        gather()
         scroller.dispatchEvent(new Event('scroll'))
         await nextTick()
-        const once = contentFlakes().length
+        const once = contentClumps().length
 
         routes.onChange?.()
-        expect(contentFlakes()).toHaveLength(once)
+        expect(contentClumps()).toHaveLength(once)
     })
 
     it('crumbles nothing in a hidden tab', async () => {
         const { scroller } = fixture()
         mount(SeasonSnowCaps, { attachTo: document.body })
         vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        gather()
         setVisibility('hidden')
         scroller.dispatchEvent(new Event('scroll'))
         await nextTick()
-        expect(contentFlakes()).toHaveLength(0)
+        expect(contentClumps()).toHaveLength(0)
         expect(contentCaps()[0].classList.contains('is-falling')).toBe(true)
     })
 
@@ -257,11 +298,12 @@ describe('SeasonSnowCaps: a leaving cap crumbles into falling clumps', () => {
         const { scroller } = fixture()
         const wrapper = mount(SeasonSnowCaps, { attachTo: document.body })
         vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        gather()
         scroller.dispatchEvent(new Event('scroll'))
         await nextTick()
-        expect(contentFlakes().length).toBeGreaterThan(0)
+        expect(contentClumps().length).toBeGreaterThan(0)
         wrapper.unmount()
-        expect(document.querySelectorAll('.season-flake')).toHaveLength(0)
+        expect(document.querySelectorAll('.season-clump')).toHaveLength(0)
         // The layers go with the component, so the clumps would be gone either way; their removal
         // timers would not, and would fire into a component that no longer exists.
         expect(vi.getTimerCount()).toBe(0)

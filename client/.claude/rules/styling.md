@@ -2070,16 +2070,29 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
   nicht, solange etwas scrollt oder eine neue Seite sich setzt. Zensus: `seasonStyleCensus.test.ts`,
   `seasonSnowCaps.test.ts`.
 - **Eine Kappe, die geht, zerbröselt** (Nutzer, 2026-12-11: „verspielter, wenn der Schnee herunterrieselt“).
-  Statt 1rem zu rutschen, wird sie zu 3–9 Klümpchen (`crumbleFlakes`): kurz hochhüpfen, seitlich vom
-  Kappenmittelpunkt weg trudeln, ausblenden, eine Animation pro Klümpchen (`season-flake-tumble`, nur
+  Statt 1rem zu rutschen, wird sie zu bis zu 9 Klümpchen (`crumbleClumps`, `.season-clump`): kurz hochhüpfen, seitlich vom
+  Kappenmittelpunkt weg trudeln, ausblenden, eine Animation pro Klümpchen (`season-clump-tumble`, nur
   `transform`/`opacity`, einmal). Beim Scrollen **und** beim Seitenwechsel, dort rieseln sie über die neue
   Seite, denn der Stapel liegt neben der Kappe und überlebt ihr Element. Ein Fall startet höchstens
-  `FLAKES_PER_FALL_MAX` (160) Klümpchen, eine Kachelseite hätte sonst Hunderte. ⚠️ **Weiße Klümpchen fallen
+  `CLUMPS_PER_FALL_MAX` (160) Klümpchen, eine Kachelseite hätte sonst Hunderte. ⚠️ **Weiße Klümpchen fallen
   über die weißen Platten, von denen sie kommen**, und waren genau dort unsichtbar (erste Vorschau): Sie
   tragen deshalb den Ring der Zeichnung (`$mem-ring-w` in `$mem-line`) und sind unrund mit einem
   Schneeschatten auf einer Seite, denn eine runde weiße Kugel dreht sich, ohne dass man es sieht.
   ⚠️ Der Spinner-Zensus (`motionPolicy.test.ts`) liest jedes `animation:` bis zum nächsten `;` und meldete das
   Wort „spin“ in einem **Kommentar** als Drehung.
+- **Erst sammeln, dann rieseln** (Nutzer, 2026-12-11). Eine Kappe wächst nach jedem Scrollen und auf jeder
+  neuen Seite von null; fiel sie gleich wieder, rieselten aus einem Hauch von Schnee volle neun Klümpchen.
+  Jetzt richtet sich die Zahl nach dem Wachstum (`gatheredClumps`, `capGrowth` = das CSS-`ease-out` über
+  `DRIFT_SETTLE_S`): unter `CRUMBLE_MIN_GROWTH` (25 %, rund 35 s) fällt nichts, die Kappe staucht sich nur
+  weg, danach mehr, bis zur vollen Zahl. Das Wachstum liest die Uhr der Animation selbst
+  (`getAnimations()`, steht im versteckten Tab still wie das Wachsen), sonst die Zeit seit dem Anlegen.
+- ⚠️ **Die Saison-Stylesheets sind alle GLOBAL, ein Klassenname gehört genau einem.** Die Klümpchen hießen
+  zuerst `.season-flake`, wie die fallenden Schneeflocken in `SeasonParticles.vue`: Die Flocken bekamen
+  Ring, Größe und Animation der Klümpchen, deren Custom Properties sie nicht setzen, also `animation: none`
+  bei 4 px Breite, und es fiel kein Schnee mehr (gemeldet „sehe keine Schneeflocken mehr“; gemessen am
+  gebauten CSS, vorher `none`, nachher `season-snow`). Kein Test sah es, jeder prüfte nur seine eigene
+  Datei. Wächter: „no class or animation drawn by two of them“ in `seasonStyleCensus.test.ts`. Wer einer
+  Saison eine neue Klasse gibt, sucht den Namen vorher in allen `Season*.vue` und `_seasons.scss`.
 
 ## Klick-Feedback
 

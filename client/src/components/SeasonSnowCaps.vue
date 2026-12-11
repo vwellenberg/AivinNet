@@ -27,9 +27,11 @@
 //    settle delay. The menu, the sidebar, the top bar and the player bar keep theirs.
 //
 // Either way a leaving cap CRUMBLES: it squashes away while a handful of snow clumps hop up from
-// it and tumble down (`crumble`, the numbers from utils/seasonSnowCaps.ts::crumbleFlakes). The
+// it and tumble down (`crumble`, the numbers from utils/seasonSnowCaps.ts::crumbleClumps). The
 // clumps are a batch of their own beside the cap, so the cap's span can go at once on a page
-// change while its snow is still falling over the new page.
+// change while its snow is still falling over the new page. Snow must gather first: a cap that has
+// only just started to grow squashes away without clumps (`gatheredClumps`), and the more it has
+// grown, the more falls.
 
 // @libraries
 import { useDocumentVisibility, useEventListener, useMediaQuery } from "@vueuse/core";
@@ -43,10 +45,12 @@ import {
     CAP_RESYNC_MS,
     CAP_SCROLL_SETTLE_MS,
     CAP_SETTLE_DELAY_MS,
+    capGrowth,
     collectCaps,
-    crumbleFlakes,
-    FLAKE_LIFE_MS,
-    flakeBudget,
+    crumbleClumps,
+    gatheredClumps,
+    CLUMP_LIFE_MS,
+    clumpBudget,
     floatsWithPage,
     type CapLayer,
 } from "@/utils/seasonSnowCaps";
@@ -78,6 +82,8 @@ let unhookRoute: (() => void) | undefined;
 // A page change cleared the content and waits for the new page to be laid out: the resync tick
 // must not place caps in the meantime (they would land on a page that is still loading).
 let contentPending = false;
+// When each cap span was created: its growth, where the browser cannot report its animation.
+const born = new WeakMap<HTMLSpanElement, number>();
 // The batches of clumps still falling, each removed by its own timer (or by `stop`).
 const crumbles = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
 
@@ -100,6 +106,16 @@ function readPx(span: HTMLSpanElement, prop: "left" | "top" | "width" | "height"
 }
 
 /**
+ * How far a cap has grown, 0 to 1. The browser's own clock of the grow animation where it has one
+ * (it stands still in a hidden tab, like the growth), else the time since the span was created.
+ */
+function growthOf(span: HTMLSpanElement): number {
+    const grow = span.getAnimations?.().find((a) => (a as { animationName?: string }).animationName === "season-cap-grow");
+    const ms = grow ? Number(grow.currentTime ?? 0) : Date.now() - (born.get(span) ?? Date.now());
+    return capGrowth(ms / 1000);
+}
+
+/**
  * Crumbles the caps of one fall into falling clumps: one batch per layer, placed fixed at each
  * cap's last place, removed once the longest clump has landed. The caps of BOTH layers share one
  * budget (a phone's page scroll falls the page's caps and the floating top bar's together). Not in
@@ -109,7 +125,7 @@ function crumble(caps: Record<CapLayer, HTMLSpanElement[]>): void {
     if (document.visibilityState === "hidden") return;
     const all = LAYERS.flatMap((layer) => caps[layer]);
     if (all.length === 0) return;
-    const counts = flakeBudget(all.map((span) => readPx(span, "width")));
+    const counts = clumpBudget(all.map((span) => gatheredClumps(readPx(span, "width"), growthOf(span))));
     let at = 0;
     for (const layer of LAYERS) {
         const own = counts.slice(at, at + caps[layer].length);
@@ -126,23 +142,23 @@ function crumbleLayer(layer: CapLayer, caps: HTMLSpanElement[], counts: number[]
     caps.forEach((span, i) => {
         const left = readPx(span, "left");
         const top = readPx(span, "top");
-        for (const f of crumbleFlakes(readPx(span, "width"), readPx(span, "height"), counts[i])) {
-            const flake = document.createElement("i");
-            flake.className = "season-flake";
+        for (const f of crumbleClumps(readPx(span, "width"), readPx(span, "height"), counts[i])) {
+            const clump = document.createElement("i");
+            clump.className = "season-clump";
             const vars: Record<string, string> = {
                 left: `${left + f.x}px`,
                 top: `${top + f.y}px`,
-                "--flake-size": `${f.size}px`,
-                "--flake-dx": `${f.dx}px`,
-                "--flake-dy": `${f.dy}px`,
-                "--flake-hop": `${f.hop}px`,
-                "--flake-sway": `${f.sway}px`,
-                "--flake-rot": `${f.rot}deg`,
-                "--flake-delay": `${f.delay}ms`,
-                "--flake-dur": `${f.dur}ms`,
+                "--clump-size": `${f.size}px`,
+                "--clump-dx": `${f.dx}px`,
+                "--clump-dy": `${f.dy}px`,
+                "--clump-hop": `${f.hop}px`,
+                "--clump-sway": `${f.sway}px`,
+                "--clump-rot": `${f.rot}deg`,
+                "--clump-delay": `${f.delay}ms`,
+                "--clump-dur": `${f.dur}ms`,
             };
-            for (const [prop, value] of Object.entries(vars)) flake.style.setProperty(prop, value);
-            batch.appendChild(flake);
+            for (const [prop, value] of Object.entries(vars)) clump.style.setProperty(prop, value);
+            batch.appendChild(clump);
         }
     });
     if (!batch.firstChild) return;
@@ -152,7 +168,7 @@ function crumbleLayer(layer: CapLayer, caps: HTMLSpanElement[], counts: number[]
         setTimeout(() => {
             crumbles.delete(batch);
             batch.remove();
-        }, FLAKE_LIFE_MS),
+        }, CLUMP_LIFE_MS),
     );
 }
 
@@ -175,6 +191,7 @@ function sync(layer: CapLayer): void {
             // Creating the span starts its growth; a span that already exists is only moved.
             span = document.createElement("span");
             span.className = "season-cap";
+            born.set(span, Date.now());
             root.appendChild(span);
             own.set(host, span);
         }

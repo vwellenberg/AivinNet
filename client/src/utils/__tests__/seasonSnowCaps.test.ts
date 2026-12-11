@@ -10,17 +10,21 @@ import {
     CAP_SCROLL_SETTLE_MS,
     capGeometry,
     clipRectFor,
-    crumbleFlakes,
-    FLAKE_LIFE_MS,
-    flakeBudget,
-    flakeCount,
-    FLAKES_MAX,
-    FLAKES_MIN,
-    FLAKES_PER_FALL_MAX,
+    crumbleClumps,
+    CLUMP_LIFE_MS,
+    capGrowth,
+    clumpBudget,
+    clumpCount,
+    CRUMBLE_MIN_GROWTH,
+    gatheredClumps,
+    CLUMPS_MAX,
+    CLUMPS_MIN,
+    CLUMPS_PER_FALL_MAX,
     floatsWithPage,
     hasVisibleTopEdge,
     type Rect,
 } from '@/utils/seasonSnowCaps'
+import { DRIFT_SETTLE_S } from '@/utils/seasonParticles'
 import { SCROLL_SETTLE_MS } from '@/utils/seasonScrolled'
 
 const WIDE: Rect = { left: 0, top: 0, right: 1000, bottom: 1000 }
@@ -206,34 +210,71 @@ function seeded(seed: number): () => number {
 
 describe('the crumble: how many clumps a cap falls into', () => {
     it('grows with the width, between the floor and the ceiling', () => {
-        expect(flakeCount(24)).toBe(FLAKES_MIN)
-        expect(flakeCount(80)).toBe(5)
-        expect(flakeCount(2000)).toBe(FLAKES_MAX)
+        expect(clumpCount(24)).toBe(CLUMPS_MIN)
+        expect(clumpCount(80)).toBe(5)
+        expect(clumpCount(2000)).toBe(CLUMPS_MAX)
     })
 
     it('keeps every count when the fall fits the budget', () => {
-        expect(flakeBudget([80, 80, 2000])).toEqual([5, 5, FLAKES_MAX])
+        expect(clumpBudget([5, 5, CLUMPS_MAX])).toEqual([5, 5, CLUMPS_MAX])
     })
 
     it('never passes the budget, a grid page of covers included', () => {
         for (const caps of [40, 100, 400]) {
-            const counts = flakeBudget(Array.from({ length: caps }, () => 180))
-            expect(counts.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(FLAKES_PER_FALL_MAX)
+            const counts = clumpBudget(Array.from({ length: caps }, () => clumpCount(180)))
+            expect(counts.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(CLUMPS_PER_FALL_MAX)
             expect(counts[0]).toBeGreaterThanOrEqual(1)
         }
+    })
+})
+
+describe('the crumble: snow must gather before it can fall again', () => {
+    it('grows like the CSS ease-out: nothing at the start, all at the end, fast first', () => {
+        expect(capGrowth(0)).toBe(0)
+        expect(capGrowth(-5)).toBe(0)
+        expect(capGrowth(DRIFT_SETTLE_S)).toBeCloseTo(1, 5)
+        expect(capGrowth(DRIFT_SETTLE_S * 3)).toBeCloseTo(1, 5)
+        // ease-out is ahead of linear in the middle (CSS: 0.5 → ~0.69).
+        expect(capGrowth(DRIFT_SETTLE_S / 2)).toBeGreaterThan(0.6)
+        expect(capGrowth(DRIFT_SETTLE_S / 2)).toBeLessThan(0.75)
+        const steps = [1, 10, 30, 60, 120, 200].map((s) => capGrowth(s))
+        expect(steps).toEqual([...steps].sort((a, b) => a - b))
+    })
+
+    it('lets nothing fall from a cap that has only just started to grow', () => {
+        expect(gatheredClumps(180, 0)).toBe(0)
+        expect(gatheredClumps(180, capGrowth(2))).toBe(0)
+        expect(gatheredClumps(180, CRUMBLE_MIN_GROWTH - 0.01)).toBe(0)
+        // It takes a while: not before ~20 s of growth.
+        expect(gatheredClumps(180, capGrowth(15))).toBe(0)
+    })
+
+    it('lets more fall the more has gathered, up to the full count', () => {
+        const counts = [0.25, 0.5, 0.75, 1].map((g) => gatheredClumps(180, g))
+        expect(counts[0]).toBeGreaterThanOrEqual(1)
+        expect(counts).toEqual([...counts].sort((a, b) => a - b))
+        expect(counts[0]).toBeLessThan(counts[3])
+        expect(counts[3]).toBe(clumpCount(180))
+    })
+
+    it('keeps a cap that gathered nothing at nothing, also under the budget', () => {
+        expect(clumpBudget([0, 5, 0])).toEqual([0, 5, 0])
+        const many = clumpBudget([...Array.from({ length: 100 }, () => 0), ...Array.from({ length: 40 }, () => 9)])
+        expect(many.slice(0, 100).every((n) => n === 0)).toBe(true)
+        expect(many.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(160)
     })
 })
 
 describe('the crumble: the clumps of one cap', () => {
     const W = 180
     const H = 14
-    const flakes = crumbleFlakes(W, H + CAP_RIM_PX, 9, seeded(7))
+    const flakes = crumbleClumps(W, H + CAP_RIM_PX, 9, seeded(7))
 
     it('makes as many clumps as asked', () => {
         expect(flakes).toHaveLength(9)
-        expect(crumbleFlakes(W, H, 0, seeded(1))).toHaveLength(0)
+        expect(crumbleClumps(W, H, 0, seeded(1))).toHaveLength(0)
         // A cap without a width (nothing written yet) crumbles into nothing, not into NaN drifts.
-        expect(crumbleFlakes(0, H, 5, seeded(1))).toHaveLength(0)
+        expect(crumbleClumps(0, H, 5, seeded(1))).toHaveLength(0)
     })
 
     it('starts them spread along the cap, in order, and inside it', () => {
@@ -254,7 +295,7 @@ describe('the crumble: the clumps of one cap', () => {
     })
 
     it('flies apart from the middle: the left end drifts left, the right end right', () => {
-        const many = Array.from({ length: 40 }, (_, seed) => crumbleFlakes(W, H, 9, seeded(seed)))
+        const many = Array.from({ length: 40 }, (_, seed) => crumbleClumps(W, H, 9, seeded(seed)))
         const mean = (i: number) => many.reduce((sum, fl) => sum + fl[i].dx, 0) / many.length
         expect(mean(0)).toBeLessThan(0)
         expect(mean(8)).toBeGreaterThan(0)
@@ -262,10 +303,10 @@ describe('the crumble: the clumps of one cap', () => {
 
     it('lands every clump within its life, so the batch can go then', () => {
         for (let seed = 0; seed < 50; seed++)
-            for (const f of crumbleFlakes(W, H, 9, seeded(seed))) {
+            for (const f of crumbleClumps(W, H, 9, seeded(seed))) {
                 expect(f.delay).toBeGreaterThanOrEqual(0)
                 expect(f.dur).toBeGreaterThan(0)
-                expect(f.delay + f.dur).toBeLessThanOrEqual(FLAKE_LIFE_MS)
+                expect(f.delay + f.dur).toBeLessThanOrEqual(CLUMP_LIFE_MS)
             }
     })
 
