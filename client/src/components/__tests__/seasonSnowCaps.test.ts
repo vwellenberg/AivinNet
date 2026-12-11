@@ -1,4 +1,3 @@
-import { createPinia, setActivePinia } from 'pinia'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,8 +6,6 @@ import SeasonSnowCaps from '@/components/SeasonSnowCaps.vue'
 import { DRIFT_SETTLE_S } from '@/utils/seasonParticles'
 import { CAP_RESYNC_MS, CAP_SCROLL_SETTLE_MS, CAP_SETTLE_DELAY_MS, CLUMP_LIFE_MS } from '@/utils/seasonSnowCaps'
 
-// The settings store is read through useLessMotion(): a Pinia must be active.
-beforeEach(() => setActivePinia(createPinia()))
 
 // The router is replaced by a recorder: the test calls the `afterEach` callback the
 // component handed over (a page change), and checks that the hook is removed on unmount.

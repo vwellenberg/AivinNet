@@ -1,11 +1,8 @@
-import { createPinia, setActivePinia } from 'pinia'
 import { readFileSync } from 'fs'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MarqueeText from '../MarqueeText.vue'
 
-// The settings store is read through useLessMotion(): a Pinia must be active.
-beforeEach(() => setActivePinia(createPinia()))
 
 // The marquee measures two widths: the box (`.marquee`) and the natural width of
 // the text (`.marquee-text`). jsdom has no layout, so both are answered from

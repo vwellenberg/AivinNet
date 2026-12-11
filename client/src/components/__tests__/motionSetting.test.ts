@@ -228,3 +228,20 @@ describe('settings store: the motion setting', () => {
         expect(store.motion).toBe('full')
     })
 })
+
+describe('useLessMotion', () => {
+    it('follows the class on <html> while mounted, without a store', async () => {
+        vi.stubGlobal('matchMedia', (media: string) => ({ matches: true, media, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }))
+        try {
+            const { useLessMotion } = await import('@/composables/useLessMotion')
+            const less = useLessMotion()
+            expect(less.value).toBe(true)
+            document.documentElement.classList.add('motion-full')
+            await new Promise(resolve => setTimeout(resolve))
+            expect(less.value).toBe(false)
+        } finally {
+            document.documentElement.classList.remove('motion-full')
+            vi.unstubAllGlobals()
+        }
+    })
+})
