@@ -98,3 +98,24 @@ und wie sie aussehen.
   jede 29. Kachel: Bei 29 Covern stand auf allen 66 Kacheln dasselbe Bild, bei 58 zwei im
   Wechsel. Jetzt `wallTiles` in `rewindSlides.ts` (Schritt teilerfremd zur Länge). Gefunden erst in
   der Vorschau mit echten Zahlen — die Tests hatten 24 Cover, und 24 ist zu 29 teilerfremd.
+
+## Ton
+
+- **Eigenes Element:** Die Geschichte spielt auf zwei eigenen `<audio>`-Elementen aus
+  `utils/audio/storyAudio.ts`, nie auf dem des Players. Warteschlange, Scrobbles und Medien-Sitzung
+  bleiben unberührt; `storyAudio.ts` importiert bewusst keinen Store.
+- **Welcher Titel zu welchem Bild:** `slideSample` und `sampleAt` in `rewindSlides.ts`. Zurückblättern
+  spielt, was dort gespielt hat.
+- **Nur per Tipp:** Ton startet nur aus einem Tipp, und `unlock()` läuft in diesem Tipp. iOS
+  entsperrt ein Element nur innerhalb einer Berührung.
+- **Player:** Er pausiert beim Start und spielt beim Schließen weiter, wenn er vorher lief. Startet
+  eine Medientaste den Player während der Geschichte, wird der Ton stumm und bleibt es; der Player
+  wird dann nicht wieder angeworfen.
+- **Kein Ton in einer Gruppe.** Beitritt während des Tons schaltet ihn ab.
+- **Ausschnitte zählen nicht als gehört.** Das Abspielen der Geschichte schreibt keinen Scrobble und
+  keinen Tracker-Eintrag.
+- **Fehler bleiben stumm:** ein nicht ladbarer Titel gibt nur eine Debug-Meldung aus.
+- **Der Beat nur außerhalb von WebKit und nur gleicher Herkunft.** Web Audio folgt dort dem
+  Stummschalter und stirbt beim Sperren des Bildschirms. Der Beat setzt `--rs-beat` am Rahmen; die
+  Formen skalieren daran, sonst bewegt sich nichts.
+- **Stores nur in `composables/useStorySound.ts`.** Der Player-Store ist unter Test nicht importierbar.
