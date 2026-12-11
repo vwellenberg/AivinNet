@@ -59,6 +59,8 @@ interface StoryTotals {
     tracks: number
     /** A trackhash in `samples`, or null when the track is gone. */
     sample: string | null
+    /** Up to two more trackhashes in `samples`, for when `sample` is heard elsewhere (missing from an older server). */
+    alternatives?: string[]
 }
 
 export interface RewindStory {
@@ -70,7 +72,7 @@ export interface RewindStory {
     hour_seconds: number[]
     counts: { tracks: number; albums: number; artists: number; worlds: number; playlists: number }
     root: { name: string; share: number } | null
-    worlds: { name: string; seconds: number; share: number; sample: string | null }[]
+    worlds: { name: string; seconds: number; share: number; sample: string | null; alternatives?: string[] }[]
     albums: (RewindCard & StoryTotals & { albumhash: string })[]
     artists: (StoryTotals & {
         artisthashes: string[]
@@ -95,6 +97,7 @@ export interface RewindStory {
         seconds: number
         plays: number
         sample: string | null
+        alternatives?: string[]
     }[]
     playlist_share: number
     release: { median: number | null; covered: number; years: [number, number][] }

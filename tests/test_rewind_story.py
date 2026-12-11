@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from aivinnet.lib.home.discover import TrackFacts
 from aivinnet.lib.rewind_story import (
     PREVIOUS_MIN_PLAYS,
+    SAMPLE_ALTERNATIVES,
     STORY_MIN_PLAYS,
     StoryTrack,
     build_previous,
@@ -208,6 +209,102 @@ class TestAlbumsAndArtists:
 
         assert numbers["artists"] == []
         assert numbers["counts"]["artists"] == 0
+
+
+class TestAlternatives:
+    """A row names the next tracks it may play when its sample is heard elsewhere."""
+
+    def row(self, numbers, album):
+        return next(a for a in numbers["albums"] if a["albumhash"] == album)
+
+    def test_the_next_tracks_by_time_after_the_sample(self):
+        plays = [
+            *filler(),
+            Play("a/one/1", at(1, 5), 100),
+            Play("a/one/2", at(2, 5), 300),
+            Play("a/one/3", at(3, 5), 200),
+        ]
+
+        album = self.row(story(plays), "one")
+
+        assert album["sample"] == "a/one/2"
+        assert album["alternatives"] == ["a/one/3", "a/one/1"]
+
+    def test_at_most_sample_alternatives_are_named(self):
+        plays = [Play(f"a/one/{n}", at(1, n), 100 + n) for n in range(1, 6)]
+
+        album = self.row(story([*filler(), *plays]), "one")
+
+        assert len(album["alternatives"]) == SAMPLE_ALTERNATIVES == 2
+        assert album["alternatives"] == ["a/one/4", "a/one/3"]
+
+    def test_ties_go_by_hash(self):
+        plays = [Play("a/tie/c", at(1, 5), 100), Play("a/tie/a", at(1, 6), 100), Play("a/tie/b", at(1, 7), 100)]
+
+        album = self.row(story([*filler(), *plays]), "tie")
+
+        assert album["sample"] == "a/tie/a"
+        assert album["alternatives"] == ["a/tie/b", "a/tie/c"]
+
+    def test_a_row_with_one_track_has_none(self):
+        numbers = story([*filler(), Play("a/solo/1", at(1, 5), 100)])
+
+        assert self.row(numbers, "solo")["alternatives"] == []
+        assert self.row(numbers, "fill")["alternatives"] == []
+
+    def test_an_artist_card_names_its_own_next_tracks(self):
+        plays = [
+            *filler(),
+            Play("a/one/1", at(1, 5), 100),
+            Play("a/one/2", at(2, 5), 300),
+            Play("a/two/1", at(3, 5), 200),
+        ]
+
+        card = next(a for a in story(plays)["artists"] if a["artisthashes"] == ["a"])
+
+        assert card["sample"] == "a/one/2"
+        assert card["alternatives"] == ["a/two/1", "a/one/1"]
+
+    def test_a_playlist_names_its_next_tracks_in_the_playlist(self):
+        plays = [
+            *filler(),
+            Play("a/x/1", at(1, 5), 100, "pl:7"),
+            Play("a/x/2", at(1, 6), 500, "pl:7"),
+            Play("a/x/3", at(1, 7), 300, "pl:7"),
+            Play("b/y/1", at(1, 8), 900),
+        ]
+
+        playlist = story(plays, playlists={"7"})["playlists"][0]
+
+        assert playlist["sample"] == "a/x/2"
+        assert playlist["alternatives"] == ["a/x/3", "a/x/1"]
+
+    def test_a_world_names_its_next_tracks_from_its_own_folder(self):
+        # Artist "a" holds nearly all the time, so its albums are the worlds.
+        plays = [
+            *filler(),
+            Play("a/one/1", at(1, 5), 100),
+            Play("a/one/2", at(2, 5), 300),
+            Play("a/two/1", at(3, 5), 200),
+        ]
+
+        world = next(w for w in story(plays)["worlds"] if w["name"] == "one")
+
+        assert world["sample"] == "a/one/2"
+        assert world["alternatives"] == ["a/one/1"]
+
+    def test_no_row_names_its_sample_as_an_alternative(self):
+        plays = [
+            *filler(),
+            *[Play(f"a/{album}/{n}", at(1, n), 100 * n + len(album)) for album in ("one", "two") for n in range(1, 4)],
+            *[Play(f"b/{album}/{n}", at(2, n), 50 + n, "pl:7") for album in ("x", "y") for n in range(1, 4)],
+        ]
+
+        numbers = story(plays, playlists={"7"})
+        rows = [*numbers["albums"], *numbers["artists"], *numbers["worlds"], *numbers["playlists"]]
+
+        assert all(row["sample"] not in row["alternatives"] for row in rows)
+        assert all(len(row["alternatives"]) <= SAMPLE_ALTERNATIVES for row in rows)
 
 
 class TestSongs:

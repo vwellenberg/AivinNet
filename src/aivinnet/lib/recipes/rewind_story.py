@@ -89,6 +89,10 @@ class _Samples:
         }
         return trackhash
 
+    def takes(self, trackhashes: Sequence[str]) -> list[str]:
+        """The alternatives of a row: those that exist, each with its file."""
+        return [h for h in map(self.take, trackhashes) if h]
+
 
 def story_payload(
     year: int,
@@ -125,13 +129,13 @@ def story_payload(
     for row in story["albums"]:
         album = AlbumStore.get_album_by_hash(row["albumhash"])
         if album:
-            albums.append({**serialize_for_album_card(album), **row, "sample": samples.take(row["sample"])})
+            albums.append({**serialize_for_album_card(album), **row, **_sampled(row, samples)})
 
     artists = []
     for row in story["artists"]:
         names, image = _people(row["artisthashes"])
         if names:
-            artists.append({**row, "names": names, "image": image, "sample": samples.take(row["sample"])})
+            artists.append({**row, "names": names, "image": image, **_sampled(row, samples)})
 
     songs = []
     for row in story["songs"]:
@@ -146,7 +150,7 @@ def story_payload(
         "artists": artists,
         "songs": songs,
         "mosaic": _covers(story["mosaic"]),
-        "worlds": [{**row, "sample": samples.take(row["sample"])} for row in story["worlds"]],
+        "worlds": [{**row, **_sampled(row, samples)} for row in story["worlds"]],
         "playlists": [_playlist(row, playlists[row["id"]], samples) for row in story["playlists"]],
         "obsession": {**obsession, "trackhash": samples.take(obsession["trackhash"])} if obsession else None,
         "first": samples.take(first),
@@ -154,6 +158,11 @@ def story_payload(
         # Last: the dict above filled it.
         "samples": samples.found,
     }
+
+
+def _sampled(row: dict, samples: _Samples) -> dict:
+    """The track a row plays and its alternatives, each resolved into `samples`."""
+    return {"sample": samples.take(row["sample"]), "alternatives": samples.takes(row["alternatives"])}
 
 
 def _playlist(row: dict, playlist: Playlist, samples: _Samples) -> dict:
@@ -164,7 +173,7 @@ def _playlist(row: dict, playlist: Playlist, samples: _Samples) -> dict:
         "covers": [track.image for track in map(_track, row["tops"]) if track],
         "seconds": row["seconds"],
         "plays": row["plays"],
-        "sample": samples.take(row["sample"]),
+        **_sampled(row, samples),
     }
 
 
