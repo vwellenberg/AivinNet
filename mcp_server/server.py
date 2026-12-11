@@ -168,8 +168,8 @@ def search(query: str, itemtype: str = "tracks", limit: int = 20) -> dict:
 
     `itemtype` is one of: tracks, albums, artists. Tracks come back with
     trackhash (use it for add_tracks_to_playlist); albums with albumhash and
-    `year` (null when no track has a year tag); artists with artisthash. To get an album's tracks with durations, pass its
-    albumhash to `get_album`.
+    `year` (null when no track has a year tag); artists with artisthash. To
+    get an album's tracks with durations, pass its albumhash to `get_album`.
     """
     if itemtype not in _SEARCH_ITEMTYPES:
         return {"ok": False, "error": f"Unknown itemtype '{itemtype}'. Use one of: {', '.join(_SEARCH_ITEMTYPES)}."}
