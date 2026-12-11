@@ -2052,7 +2052,7 @@ Real passiert bei #240 — der ganze Staffel-Effekt aus #279 wäre still gestorb
 Der Weihnachtsschnee liegt auf den Oberkanten von Platten und Knöpfen (`SeasonSnowCaps.vue`,
 `utils/seasonSnowCaps.ts`), wie die Kachel-Emojis zu Halloween auf den Covern: in **festen Ebenen**,
 aus den gemessenen Rechtecken platziert, denn ein Wirt mit `overflow: hidden` schneidet alles über
-seiner Kante ab. Vier Dinge, die beim Bauen schiefgingen (2026-12-05):
+seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
 
 - **Die Ebene sagt nur, wovor gemalt wird** (Chrome z 51 über der Player-Leiste, Inhalt z 41 darunter).
   **Wann eine Kappe fällt, folgt aus dem Ort ihres Wirts:** wenn ein Scroller um ihn scrollt (Seite,
@@ -2064,11 +2064,22 @@ seiner Kante ab. Vier Dinge, die beim Bauen schiefgingen (2026-12-05):
   der Ordnerplatte. Geprüft wird Breite, Stil **und** Farbe (`hasVisibleTopEdge`).
 - **Die Top-Bar am Handy schwebt und gleitet weg** (`.topnav` `absolute`, `data-away`). Deko auf ihr
   muss mit dem Seiten-Scroll fallen, sonst hängt sie in der Luft, wo die Bar war (`floatsWithPage`).
-- **Wachsen ist ein Transform, Fallen ein `translate`.** Die Kappe wächst per `scaleY` (Compositor,
-  null Paints gemessen); das Fallen nimmt die Einzel-Eigenschaft `translate` und `opacity`, weil die
+- **Wachsen ist ein Transform, Fallen sind die Einzel-Eigenschaften.** Die Kappe wächst per `scaleY` (Compositor,
+  null Paints gemessen); beim Fallen staucht sie sich über `scale`, `translate` und `opacity` weg, weil die
   Animation `transform` besitzt. Gemessen wird pro Sekunde einmal (spätes Layout), nie pro Frame, und
   nicht, solange etwas scrollt oder eine neue Seite sich setzt. Zensus: `seasonStyleCensus.test.ts`,
   `seasonSnowCaps.test.ts`.
+- **Eine Kappe, die geht, zerbröselt** (Nutzer, 2026-12-11: „verspielter, wenn der Schnee herunterrieselt“).
+  Statt 1rem zu rutschen, wird sie zu 3–9 Klümpchen (`crumbleFlakes`): kurz hochhüpfen, seitlich vom
+  Kappenmittelpunkt weg trudeln, ausblenden, eine Animation pro Klümpchen (`season-flake-tumble`, nur
+  `transform`/`opacity`, einmal). Beim Scrollen **und** beim Seitenwechsel, dort rieseln sie über die neue
+  Seite, denn der Stapel liegt neben der Kappe und überlebt ihr Element. Ein Fall startet höchstens
+  `FLAKES_PER_FALL_MAX` (160) Klümpchen, eine Kachelseite hätte sonst Hunderte. ⚠️ **Weiße Klümpchen fallen
+  über die weißen Platten, von denen sie kommen**, und waren genau dort unsichtbar (erste Vorschau): Sie
+  tragen deshalb den Ring der Zeichnung (`$mem-ring-w` in `$mem-line`) und sind unrund mit einem
+  Schneeschatten auf einer Seite, denn eine runde weiße Kugel dreht sich, ohne dass man es sieht.
+  ⚠️ Der Spinner-Zensus (`motionPolicy.test.ts`) liest jedes `animation:` bis zum nächsten `;` und meldete das
+  Wort „spin“ in einem **Kommentar** als Drehung.
 
 ## Klick-Feedback
 

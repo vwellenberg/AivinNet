@@ -3,7 +3,7 @@ import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import SeasonSnowCaps from '@/components/SeasonSnowCaps.vue'
-import { CAP_RESYNC_MS, CAP_SCROLL_SETTLE_MS, CAP_SETTLE_DELAY_MS } from '@/utils/seasonSnowCaps'
+import { CAP_RESYNC_MS, CAP_SCROLL_SETTLE_MS, CAP_SETTLE_DELAY_MS, FLAKE_LIFE_MS } from '@/utils/seasonSnowCaps'
 
 // The router is replaced by a recorder: the test calls the `afterEach` callback the
 // component handed over (a page change), and checks that the hook is removed on unmount.
@@ -86,6 +86,8 @@ function fixture() {
 
 const contentCaps = () => document.querySelectorAll('.season-cap-layer.is-content .season-cap')
 const chromeCaps = () => document.querySelectorAll('.season-cap-layer.is-chrome .season-cap')
+const contentFlakes = () => document.querySelectorAll('.season-cap-layer.is-content .season-flake')
+const chromeFlakes = () => document.querySelectorAll('.season-cap-layer.is-chrome .season-flake')
 
 beforeEach(() => {
     vi.useFakeTimers()
@@ -178,6 +180,91 @@ describe('SeasonSnowCaps: a page change clears the content caps at once', () => 
         vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
         expect(contentCaps()).toHaveLength(1)
         expect(chromeCaps()[0]).toBe(chromeBefore)
+    })
+})
+
+describe('SeasonSnowCaps: a leaving cap crumbles into falling clumps', () => {
+    it('crumbles the caps a scroll moves, once per gesture, at their place, and removes the clumps once landed', async () => {
+        const { scroller } = fixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+
+        scroller.dispatchEvent(new Event('scroll'))
+        await nextTick()
+        // The content cap (100 px wide after the corner inset) crumbles, the chrome cap does not.
+        const flakes = contentFlakes()
+        expect(flakes.length).toBeGreaterThanOrEqual(3)
+        expect(chromeFlakes()).toHaveLength(0)
+        // They start on the cap: within its width, at or below its top.
+        const cap = contentCaps()[0] as HTMLElement
+        const capLeft = parseFloat(cap.style.left)
+        const capTop = parseFloat(cap.style.top)
+        for (const el of flakes) {
+            const f = el as HTMLElement
+            expect(parseFloat(f.style.left)).toBeGreaterThanOrEqual(capLeft - parseFloat(f.style.getPropertyValue('--flake-size')))
+            expect(parseFloat(f.style.left)).toBeLessThanOrEqual(capLeft + parseFloat(cap.style.width))
+            expect(parseFloat(f.style.top)).toBeGreaterThanOrEqual(capTop)
+            expect(f.style.getPropertyValue('--flake-dur')).toMatch(/ms$/)
+        }
+
+        // More scroll events of the same gesture: the cap is already falling, no second batch.
+        scroller.dispatchEvent(new Event('scroll'))
+        await nextTick()
+        expect(contentFlakes()).toHaveLength(flakes.length)
+
+        vi.advanceTimersByTime(FLAKE_LIFE_MS)
+        expect(contentFlakes()).toHaveLength(0)
+    })
+
+    it("crumbles the page's caps on a page change, while their spans go at once", () => {
+        fixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+
+        routes.onChange?.()
+        expect(contentCaps()).toHaveLength(0)
+        expect(contentFlakes().length).toBeGreaterThanOrEqual(3)
+        expect(chromeFlakes()).toHaveLength(0)
+
+        vi.advanceTimersByTime(FLAKE_LIFE_MS)
+        expect(contentFlakes()).toHaveLength(0)
+    })
+
+    it('does not crumble a cap twice when a page change follows its scroll', async () => {
+        const { scroller } = fixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        scroller.dispatchEvent(new Event('scroll'))
+        await nextTick()
+        const once = contentFlakes().length
+
+        routes.onChange?.()
+        expect(contentFlakes()).toHaveLength(once)
+    })
+
+    it('crumbles nothing in a hidden tab', async () => {
+        const { scroller } = fixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        setVisibility('hidden')
+        scroller.dispatchEvent(new Event('scroll'))
+        await nextTick()
+        expect(contentFlakes()).toHaveLength(0)
+        expect(contentCaps()[0].classList.contains('is-falling')).toBe(true)
+    })
+
+    it('removes falling clumps on unmount, and leaves no timer of theirs behind', async () => {
+        const { scroller } = fixture()
+        const wrapper = mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        scroller.dispatchEvent(new Event('scroll'))
+        await nextTick()
+        expect(contentFlakes().length).toBeGreaterThan(0)
+        wrapper.unmount()
+        expect(document.querySelectorAll('.season-flake')).toHaveLength(0)
+        // The layers go with the component, so the clumps would be gone either way; their removal
+        // timers would not, and would fire into a component that no longer exists.
+        expect(vi.getTimerCount()).toBe(0)
     })
 })
 
