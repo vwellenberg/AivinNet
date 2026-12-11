@@ -232,23 +232,23 @@ html.season-christmas .fairy-lights {
 }
 
 // The clumps a leaving cap crumbles into (components/SeasonSnowCaps.vue places one batch per
-// fall, the numbers come from utils/seasonSnowCaps.ts::crumbleFlakes). A clump is a lump of the
+// fall, the numbers come from utils/seasonSnowCaps.ts::crumbleClumps). A clump is a lump of the
 // cap's snow and runs ONE animation, a hop up, then a fall with a sideways drift, a sway and a
 // turn, fading out at the end. Transform and opacity only, no filter; it runs once and is removed
-// (FLAKE_LIFE_MS). Fill mode `both`: it waits small through its delay and stays faded out until
+// (CLUMP_LIFE_MS). Fill mode `both`: it waits small through its delay and stays faded out until
 // its batch goes (no transform of its own for the last frame to beat, unlike a button role).
 //  - The ring is the drawing's line (`$mem-ring-w` in `$mem-line`): the clumps fall over the
 //    plates they came from, white on white, and without it they were gone exactly there.
 //  - Lumpy, with the snow shade on one side: a round white ball turns without anyone seeing it.
-.season-flake {
+.season-clump {
     position: fixed;
-    width: var(--flake-size);
-    height: var(--flake-size);
+    width: var(--clump-size);
+    height: var(--clump-size);
     border: $mem-ring-w solid $mem-line;
     border-radius: 58% 42% 52% 48% / 46% 56% 44% 54%;
     background: radial-gradient(circle at 34% 30%, #ffffff 52%, #9fc1e6 53%);
     pointer-events: none;
-    animation: season-flake-tumble var(--flake-dur) var(--flake-delay) both;
+    animation: season-clump-tumble var(--clump-dur) var(--clump-delay) both;
 
     &:nth-child(3n + 2) {
         border-radius: 42% 58% 36% 64% / 60% 40% 60% 40%;
@@ -260,30 +260,30 @@ html.season-christmas .fairy-lights {
     }
 }
 
-.season-cap-layer.is-paused .season-flake {
+.season-cap-layer.is-paused .season-clump {
     animation-play-state: paused;
 }
 
 // The hop rises easing out, the fall eases in (gravity); opacity holds until the last third.
-@keyframes season-flake-tumble {
+@keyframes season-clump-tumble {
     0% {
         transform: translate(0, 0) rotate(0deg) scale(0.4);
         opacity: 1;
         animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
     }
     22% {
-        transform: translate(calc(var(--flake-dx) * 0.2), var(--flake-hop)) rotate(calc(var(--flake-rot) * 0.2)) scale(1);
+        transform: translate(calc(var(--clump-dx) * 0.2), var(--clump-hop)) rotate(calc(var(--clump-rot) * 0.2)) scale(1);
         opacity: 1;
         animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.6);
     }
     60% {
-        transform: translate(calc(var(--flake-dx) * 0.6 + var(--flake-sway)), calc(var(--flake-dy) * 0.45))
-            rotate(calc(var(--flake-rot) * 0.6)) scale(0.95);
+        transform: translate(calc(var(--clump-dx) * 0.6 + var(--clump-sway)), calc(var(--clump-dy) * 0.45))
+            rotate(calc(var(--clump-rot) * 0.6)) scale(0.95);
         opacity: 0.95;
         animation-timing-function: cubic-bezier(0.4, 0.3, 0.8, 0.9);
     }
     100% {
-        transform: translate(var(--flake-dx), var(--flake-dy)) rotate(var(--flake-rot)) scale(0.6);
+        transform: translate(var(--clump-dx), var(--clump-dy)) rotate(var(--clump-rot)) scale(0.6);
         opacity: 0;
     }
 }

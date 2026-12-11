@@ -15,6 +15,7 @@
  * host (`clipRectFor`). On a phone the top bar floats over the page and slides away while it
  * scrolls, so its caps fall with the page scroll too (`floatsWithPage`).
  */
+import { DRIFT_SETTLE_S } from './seasonParticles'
 import { SCROLL_SETTLE_MS } from './seasonScrolled'
 
 export type CapLayer = 'chrome' | 'content'
@@ -182,20 +183,20 @@ export function collectCaps(doc: Document, layer: CapLayer): Map<Element, CapBox
 // not just slide away, it CRUMBLES into a handful of snow clumps. Each clump hops up a little,
 // then tumbles down with a sideways drift, a sway and a spin, and fades out. The numbers are
 // drawn here, per clump, from a random source the test can seed; the motion itself is a CSS
-// animation (`season-flake-tumble`, _seasons.scss) that reads them as custom properties.
+// animation (`season-clump-tumble`, _seasons.scss) that reads them as custom properties.
 // ----------------------------------------------------------------------------
 
 /** One clump per this many px of cap width ... */
-export const FLAKE_PER_PX = 16
+export const CLUMP_PER_PX = 16
 /** ... but at least this many and at most this many per cap. */
-export const FLAKES_MIN = 3
-export const FLAKES_MAX = 9
+export const CLUMPS_MIN = 3
+export const CLUMPS_MAX = 9
 /** All caps of one fall together: a grid page of covers must not start hundreds of animations. */
-export const FLAKES_PER_FALL_MAX = 160
+export const CLUMPS_PER_FALL_MAX = 160
 /** The longest a clump can take (its delay plus its own duration), in ms: the batch is removed after it. */
-export const FLAKE_LIFE_MS = 1400
+export const CLUMP_LIFE_MS = 1400
 
-export interface Flake {
+export interface Clump {
     /** Where it starts, in px from the cap's left edge and top edge. */
     x: number
     y: number
@@ -213,9 +214,42 @@ export interface Flake {
     dur: number
 }
 
-/** How many clumps one cap crumbles into, before the budget of the fall. */
-export function flakeCount(width: number): number {
-    return Math.min(FLAKES_MAX, Math.max(FLAKES_MIN, Math.round(width / FLAKE_PER_PX)))
+/** How many clumps one FULL cap crumbles into, before the budget of the fall. */
+export function clumpCount(width: number): number {
+    return Math.min(CLUMPS_MAX, Math.max(CLUMPS_MIN, Math.round(width / CLUMP_PER_PX)))
+}
+
+/**
+ * Snow must gather before it can fall again (user, 2026-12-11): a cap that has only just started
+ * to grow (after a scroll or on a new page) squashes away WITHOUT clumps. Below this share of its
+ * full height nothing falls; with the ease-out growth over DRIFT_SETTLE_S that is about half a minute.
+ */
+export const CRUMBLE_MIN_GROWTH = 0.25
+
+/**
+ * How far a cap has grown, 0 to 1, after `elapsedS` seconds of its grow animation: the CSS
+ * `ease-out` (cubic-bezier(0, 0, 0.58, 1)) over DRIFT_SETTLE_S, as `season-cap-grow` runs it.
+ */
+export function capGrowth(elapsedS: number, settleS: number = DRIFT_SETTLE_S): number {
+    if (!(elapsedS > 0) || !(settleS > 0)) return 0
+    const t = Math.min(1, elapsedS / settleS)
+    // x(u) and y(u) of the curve with P1 = (0, 0), P2 = (0.58, 1); solve x(u) = t by bisection.
+    const x = (u: number) => 3 * (1 - u) * u * u * 0.58 + u * u * u
+    const y = (u: number) => 3 * (1 - u) * u * u + u * u * u
+    let lo = 0
+    let hi = 1
+    for (let i = 0; i < 30; i++) {
+        const mid = (lo + hi) / 2
+        if (x(mid) < t) lo = mid
+        else hi = mid
+    }
+    return y((lo + hi) / 2)
+}
+
+/** How many clumps a cap that has grown to `growth` crumbles into: none until it has gathered enough. */
+export function gatheredClumps(width: number, growth: number): number {
+    if (!(growth >= CRUMBLE_MIN_GROWTH)) return 0
+    return Math.max(1, Math.round(clumpCount(width) * Math.min(1, growth)))
 }
 
 /**
@@ -223,8 +257,8 @@ export function flakeCount(width: number): number {
  * slot, jittered inside it, so they never bunch up), sit in its upper part, and fly apart from
  * its middle: a clump on the left drifts left, one on the right drifts right.
  */
-export function crumbleFlakes(width: number, height: number, count: number, rand: () => number = Math.random): Flake[] {
-    const out: Flake[] = []
+export function crumbleClumps(width: number, height: number, count: number, rand: () => number = Math.random): Clump[] {
+    const out: Clump[] = []
     // No width, no place to start from (and `side` below would divide by zero).
     if (!(width > 0)) return out
     const slot = width / Math.max(count, 1)
@@ -245,25 +279,25 @@ export function crumbleFlakes(width: number, height: number, count: number, rand
             sway: Math.round((rand() - 0.5) * 18),
             rot: Math.round((rand() - 0.5) * 600),
             delay,
-            dur: Math.round(Math.min(FLAKE_LIFE_MS - delay, 820 + rand() * 400)),
+            dur: Math.round(Math.min(CLUMP_LIFE_MS - delay, 820 + rand() * 400)),
         })
     }
     return out
 }
 
 /**
- * How many clumps each cap of one fall gets: its own count, scaled down evenly when the caps
- * together would pass FLAKES_PER_FALL_MAX. A cap keeps at least one while the budget lasts;
- * past it (more caps than the budget) the last caps get none and only squash away.
+ * How many clumps each cap of one fall gets: what it has gathered (`gatheredClumps`), scaled down
+ * evenly when the caps together would pass CLUMPS_PER_FALL_MAX. A cap that gathered some keeps at
+ * least one while the budget lasts; past it the last caps get none and only squash away. A cap
+ * that gathered none gets none.
  */
-export function flakeBudget(widths: readonly number[]): number[] {
-    const wanted = widths.map(flakeCount)
+export function clumpBudget(wanted: readonly number[]): number[] {
     const total = wanted.reduce((a, b) => a + b, 0)
-    if (total <= FLAKES_PER_FALL_MAX) return wanted
-    const share = FLAKES_PER_FALL_MAX / total
-    let left = FLAKES_PER_FALL_MAX
+    if (total <= CLUMPS_PER_FALL_MAX) return [...wanted]
+    const share = CLUMPS_PER_FALL_MAX / total
+    let left = CLUMPS_PER_FALL_MAX
     return wanted.map((n) => {
-        const got = Math.min(left, Math.max(1, Math.floor(n * share)))
+        const got = n > 0 ? Math.min(left, Math.max(1, Math.floor(n * share))) : 0
         left -= got
         return got
     })
