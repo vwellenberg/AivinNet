@@ -25,6 +25,7 @@
                     <Transition :name="playback.direction.value > 0 ? 'rs-next' : 'rs-back'">
                         <component
                             :is="SLIDES[current.id]"
+                            ref="slideRef"
                             :key="playback.index.value"
                             class="rs-slide"
                             :data-slide="current.id"
@@ -33,6 +34,7 @@
                             :story="story"
                             :step="playback.step.value"
                             :reduced="reduced"
+                            :sound="sound.available.value && hasSamples"
                             @next="playback.next()"
                             @step="pickStep"
                             @start="start"
@@ -52,7 +54,18 @@
                         <span v-if="current.tag" class="rs-chip">{{ current.tag }}</span>
                         <span class="rs-spacer"></span>
                         <button
-                            v-if="!bare && current.steps.some(Boolean) && auto"
+                            v-if="!bare && sound.available.value && hasSamples"
+                            type="button"
+                            class="rs-icon"
+                            aria-label="Sound"
+                            :aria-pressed="sound.on.value"
+                            @click="toggleSound"
+                        >
+                            <VolumeHighSvg v-if="sound.on.value" />
+                            <VolumeMuteSvg v-else />
+                        </button>
+                        <button
+                            v-if="!bare && current.steps.some(Boolean)"
                             type="button"
                             class="rs-icon"
                             :aria-label="playback.isPaused('user') ? 'Play' : 'Pause'"
@@ -99,7 +112,7 @@
                 class="rs-side is-next"
                 :class="{ 'is-off': bare || playback.atEnd.value }"
                 aria-label="Next"
-                @click="playback.next()"
+                @click="forward()"
             >
                 <ArrowSvg />
             </button>
@@ -115,10 +128,13 @@ import ChartSvg from '@/assets/icons/chart.svg'
 import CloseSvg from '@/assets/icons/close.svg'
 import PauseSvg from '@/assets/icons/pause.svg'
 import PlaySvg from '@/assets/icons/play.svg'
+import VolumeHighSvg from '@/assets/icons/volume-high.svg'
+import VolumeMuteSvg from '@/assets/icons/volume-mute.svg'
+import useStorySound from '@/composables/useStorySound'
 import useStoryPlayback from '@/composables/useStoryPlayback'
 import { rewindStoryOpen } from '@/stores/rewindStory'
-import type { RewindPayload, RewindStory } from '@/utils/rewind'
-import { slideNumbers, type Slide, type SlideId } from '@/utils/rewindSlides'
+import type { RewindPayload, RewindStory, StorySample } from '@/utils/rewind'
+import { sampleAt, slideNumbers, type Slide, type SlideId } from '@/utils/rewindSlides'
 
 import AgeSlide from './slides/AgeSlide.vue'
 import AlbumsSlide from './slides/AlbumsSlide.vue'
@@ -168,13 +184,15 @@ const BACK_ZONE = 0.3
 const SWIPE_PX = 45
 const HOLD_MS = 280
 
-// "Reduce motion" asks for less movement: the slides draw complete at once and
-// nothing moves on by itself — the listener taps from slide to slide.
+// "Reduce motion" asks for less movement: the slides draw complete at once,
+// nothing counts up, the shapes keep still. The story still moves on by itself,
+// with its pause button: a slide changing on time is not the movement the
+// setting is against, and the sound lives from that timing (user, 2026-12-11 —
+// until then every slide waited for a tap, and many turn the setting on for speed).
 const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-const auto = !reduced
 
 const story = computed(() => props.payload.story as RewindStory)
-const playback = useStoryPlayback(toRef(props, 'slides'), ref(auto))
+const playback = useStoryPlayback(toRef(props, 'slides'), ref(true))
 const current = computed(() => playback.slide.value ?? props.slides[0])
 // The start waits for "Press rewind": no bars, no taps, no numbers.
 const bare = computed(() => current.value.id === 'start')
@@ -187,9 +205,75 @@ const sheetOpen = ref(false)
 const numbers = computed(() => slideNumbers(current.value.id, props.payload))
 const live = ref('')
 
-function start() {
+// ---- Sound (client/.claude/rules/rewind-story.md, section Ton) ---------------
+const sound = useStorySound()
+const hasSamples = Object.keys(story.value.samples ?? {}).length > 0
+const trackOf = (hash: string | null): StorySample | null => (hash ? (story.value.samples[hash] ?? null) : null)
+const trackNow = () => trackOf(sampleAt(props.slides, playback.index.value, playback.step.value, story.value))
+
+// "Press rewind" with sound: the first track starts inside the click, then the story moves on.
+function start(withSound: boolean) {
+    if (withSound) sound.start(trackOf(sampleAt(props.slides, 1, 0, story.value)))
     // Without motion the counter has nothing to show: straight to the first slide.
     if (reduced) playback.next()
+    playback.next()
+}
+
+function toggleSound() {
+    if (sound.on.value) sound.off()
+    else sound.start(trackNow())
+}
+
+watch([playback.index, playback.step], ([i, s]) =>
+    sound.follow(trackOf(sampleAt(props.slides, i, s, story.value)), trackOf(sampleAt(props.slides, i + 1, 0, story.value)))
+)
+
+// The beat: the shapes swell with the low end while the story sounds (not on
+// WebKit, see beatSupported). Smoothed (quick up, slow down), in steps, and
+// written onto the shapes themselves only when it changed: the shapes float in
+// SVG on the main thread, and a custom property on the frame, set every frame,
+// recalculated the whole story — the floating stuttered (user, 2026-12-11).
+const BEAT_SWELL = 0.08
+const BEAT_UP = 0.3
+const BEAT_DOWN = 0.05
+let beatRaf = 0
+let beatLevel = 0
+let beatShown = -1
+function paintBeat(scale: string) {
+    stageEl.value?.querySelectorAll<SVGElement>('.rs-shape').forEach(el => (el.style.scale = scale))
+}
+function beatFrame() {
+    const raw = sound.level()
+    beatLevel += (raw - beatLevel) * (raw > beatLevel ? BEAT_UP : BEAT_DOWN)
+    const shown = Math.round(beatLevel * 50) / 50
+    if (shown !== beatShown) {
+        beatShown = shown
+        paintBeat(String(1 + shown * BEAT_SWELL))
+    }
+    beatRaf = requestAnimationFrame(beatFrame)
+}
+function stopBeat() {
+    cancelAnimationFrame(beatRaf)
+    beatRaf = 0
+    beatLevel = 0
+    beatShown = -1
+    paintBeat('')
+}
+watch(
+    () => sound.on.value && sound.beat && !reduced,
+    run => {
+        if (!run) return stopBeat()
+        if (!beatRaf) beatRaf = requestAnimationFrame(beatFrame)
+    },
+    { immediate: true }
+)
+
+// The listener moves on (tap, swipe, arrow key, the side button). A slide may
+// claim that first: the flip turns the tape over and moves on by itself, instead
+// of being skipped (user, 2026-12-11: only its button played the turn).
+const slideRef = ref<{ claimNext?: () => boolean } | null>(null)
+function forward() {
+    if (slideRef.value?.claimNext?.()) return
     playback.next()
 }
 
@@ -284,12 +368,12 @@ function onUp(e: PointerEvent) {
     if (d.hold) return playback.resume('hold')
     if (bare.value) return
     const dx = e.clientX - d.x
-    if (Math.abs(dx) > SWIPE_PX) return dx < 0 ? playback.next() : back()
+    if (Math.abs(dx) > SWIPE_PX) return dx < 0 ? forward() : back()
     if (Math.abs(e.clientY - d.y) > SWIPE_PX) return
     const box = stageEl.value?.getBoundingClientRect()
     if (!box?.width) return
     if ((e.clientX - box.left) / box.width < BACK_ZONE) back()
-    else playback.next()
+    else forward()
 }
 
 function onCancel() {
@@ -334,11 +418,11 @@ function onKeydown(e: KeyboardEvent) {
     const onButton = (e.target as Element).closest?.('button')
     if (e.key === 'ArrowRight') {
         e.preventDefault()
-        playback.next()
+        forward()
     } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
         back()
-    } else if (e.key === ' ' && !onButton && auto) {
+    } else if (e.key === ' ' && !onButton) {
         e.preventDefault()
         togglePause()
     }
@@ -357,6 +441,8 @@ function onStrayKey(e: KeyboardEvent) {
 // ---- Slide changes ----------------------------------------------------------
 watch(playback.index, async () => {
     sheetOpen.value = false
+    // A new slide's shapes take the beat on the next frame.
+    beatShown = -1
     await nextTick()
     // Read out by screen readers: the slide's headline (its label where the
     // headline is a number still counting up).
@@ -389,6 +475,8 @@ onMounted(() => {
 onUnmounted(() => {
     rewindStoryOpen.value = false
     cancelAnimationFrame(raf)
+    stopBeat()
+    sound.close()
     clearTimeout(holdTimer)
     document.removeEventListener('visibilitychange', onVisibility)
     window.removeEventListener('pointerup', onUp)

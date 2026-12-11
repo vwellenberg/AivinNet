@@ -92,6 +92,15 @@ function flip() {
     timers.push(window.setTimeout(() => emit('next'), props.reduced ? NEXT_REDUCED_MS : NEXT_MS))
 }
 
+// A tap, swipe or arrow key on this slide turns the tape like the button does
+// (the frame asks first). Once it is turning, the next one moves on: not claimed.
+function claimNext(): boolean {
+    if (flipped) return false
+    flip()
+    return true
+}
+defineExpose({ claimNext })
+
 onUnmounted(clearTimers)
 </script>
 

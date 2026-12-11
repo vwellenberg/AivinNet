@@ -921,3 +921,71 @@ export function slideNumbers(id: SlideId, p: RewindPayload): SlideNumbers | null
             return null
     }
 }
+
+// ---------------------------------------------------------------------------
+// Sound: which track a slide plays
+// ---------------------------------------------------------------------------
+
+/** The trackhash, if the story carries its sample; a missing track plays nothing. */
+const playable = (story: RewindStory, hash: string | null | undefined): string | null =>
+    hash && ownKey(story.samples, hash) ? hash : null
+
+/** The trackhash a slide plays on a step, or null when it lets the current track go on. */
+export function slideSample(id: SlideId, step: number, story: RewindStory): string | null {
+    switch (id) {
+        case 'start':
+        case 'week':
+        case 'flip':
+        case 'age':
+        case 'format':
+            return null
+        case 'first':
+            return playable(story, story.first)
+        case 'minutes':
+            return playable(story, story.obsession?.trackhash)
+        case 'worlds':
+            return playable(story, story.worlds[0]?.sample)
+        case 'albums': {
+            if (step <= 0) return null
+            const albums = crateAlbums(story)
+            const k = albums.length
+            if (!k) return null
+            return playable(story, albums[k - Math.min(step, k)].sample)
+        }
+        case 'cards': {
+            if (step <= 0) return null
+            const artists = packArtists(story)
+            const k = artists.length
+            if (!k) return null
+            return playable(story, artists[k - Math.min(step, k)].sample)
+        }
+        case 'song':
+        case 'end':
+            return playable(story, story.songs[0]?.trackhash)
+        case 'playlists':
+            return playable(story, story.playlists[0]?.sample)
+        case 'time':
+            return step <= 0 ? playable(story, story.previous?.sample) : playable(story, story.songs[0]?.trackhash)
+    }
+}
+
+/**
+ * The trackhash that should be playing at slide `index`, step `step`: the slide's own,
+ * else the last one before it (earlier steps of the same slide, then earlier slides,
+ * their last step first). Null when nothing before has a track. Going back therefore
+ * plays what played there going forward.
+ */
+export function sampleAt(slides: Slide[], index: number, step: number, story: RewindStory): string | null {
+    if (!slides.length || index >= slides.length) return null
+    let i = Math.max(0, index)
+    let s = Math.min(Math.max(0, step), slides[i].steps.length - 1)
+    for (;;) {
+        for (let st = s; st >= 0; st--) {
+            const hash = slideSample(slides[i].id, st, story)
+            if (hash) return hash
+        }
+        i--
+        if (i < 0) return null
+        s = slides[i].steps.length - 1
+    }
+}

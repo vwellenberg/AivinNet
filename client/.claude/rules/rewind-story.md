@@ -3,6 +3,8 @@ paths:
   - "src/components/RewindStory/**"
   - "src/utils/rewindSlides.ts"
   - "src/composables/useStoryPlayback.ts"
+  - "src/composables/useStorySound.ts"
+  - "src/utils/audio/storyAudio.ts"
   - "src/views/Rewind/**"
 ---
 
@@ -51,8 +53,11 @@ und wie sie aussehen.
   dort trotzdem und holt den Fokus zurück (`onStrayKey`), und `useKeyboard` ruht, solange
   `stores/rewindStory.ts` gesetzt ist — sonst startet die Leertaste den Player dahinter. Gefunden
   erst im Browser: Im Test blieb der Fokus, wo er war.
-- „Weniger Bewegung“: keine Automatik (jedes Bild wartet auf einen Tipp), kein Hochzählen, der
-  Start springt direkt aufs erste Bild. Der Rest erledigt `motion-policy.scss`.
+- „Weniger Bewegung“: kein Hochzählen, kein Takt, der Start springt direkt aufs erste Bild; der
+  Rest erledigt `motion-policy.scss`. **Die Automatik und ihr Pause-Knopf bleiben**: Ein Bildwechsel
+  nach Zeit ist nicht die Bewegung, gegen die die Einstellung da ist, und der Ton lebt vom Takt. Bis
+  2026-12-11 wartete dort jedes Bild auf einen Tipp — auf Android, wo viele „Animationen entfernen“
+  fürs Tempo einschalten, sah die Story dann aus wie kaputt (kein Pause-Knopf, nichts lief).
 
 ## Aussehen
 
@@ -88,6 +93,9 @@ und wie sie aussehen.
 - **Was man antippt und was es trägt, sind zwei Elemente**, sobald es eine Liste oder ein
   Diagramm trägt: Ein `<button>` darf nur Fließtext halten. Die Sammelkarten sind deshalb `div`s,
   und nur die oberste bekommt einen klaren Knopf darübergelegt (`rs-card-turn`, `aria-pressed`).
+- **Weiter fragt erst das Bild** (`claimNext`, per `defineExpose`): Tippen, Wischen, Pfeiltaste und
+  der Seitenknopf gehen über `forward()` im Rahmen. Das Umdrehen nutzt das, damit die Kassette sich
+  auch ohne ihren Knopf dreht, statt übersprungen zu werden.
 - **Ein Tab-Schalter sitzt immer in seinem Scroller** (`mem-seg-scroll` um `mem-seg-tabs`), auch
   mit zwei Jahren, die nie überlaufen — der Zensus in `chartsNarrowViewport.test.ts` fragt nicht
   nach der Breite.
@@ -98,3 +106,26 @@ und wie sie aussehen.
   jede 29. Kachel: Bei 29 Covern stand auf allen 66 Kacheln dasselbe Bild, bei 58 zwei im
   Wechsel. Jetzt `wallTiles` in `rewindSlides.ts` (Schritt teilerfremd zur Länge). Gefunden erst in
   der Vorschau mit echten Zahlen — die Tests hatten 24 Cover, und 24 ist zu 29 teilerfremd.
+
+## Ton
+
+- **Eigenes Element:** Die Story spielt auf zwei eigenen `<audio>`-Elementen aus
+  `utils/audio/storyAudio.ts`, nie auf dem des Players. Warteschlange, Scrobbles und Medien-Sitzung
+  bleiben unberührt; `storyAudio.ts` importiert bewusst keinen Store.
+- **Welcher Titel zu welchem Bild:** `slideSample` und `sampleAt` in `rewindSlides.ts`. Zurückblättern
+  spielt, was dort gespielt hat.
+- **Nur per Tipp:** Ton startet nur aus einem Tipp, und `unlock()` läuft in diesem Tipp. iOS
+  entsperrt ein Element nur innerhalb einer Berührung.
+- **Player:** Er pausiert beim Start und spielt beim Schließen weiter, wenn er vorher lief. Startet
+  eine Medientaste den Player während der Story, wird der Ton stumm und bleibt es; der Player
+  wird dann nicht wieder angeworfen.
+- **Kein Ton in einer Gruppe.** Beitritt während des Tons schaltet ihn ab.
+- **Ausschnitte zählen nicht als gehört.** Das Abspielen der Story schreibt keinen Scrobble und
+  keinen Tracker-Eintrag.
+- **Fehler bleiben stumm:** ein nicht ladbarer Titel gibt nur eine Debug-Meldung aus.
+- **Der Beat nur außerhalb von WebKit und nur gleicher Herkunft.** Web Audio folgt dort dem
+  Stummschalter und stirbt beim Sperren des Bildschirms. Der Rahmen schreibt den Beat geglättet und in Stufen
+  direkt als `scale` auf die Formen, nur bei Änderung. ⚠️ Nicht als Custom Property am Rahmen: Die
+  Formen schweben in SVG auf dem Main-Thread, und eine Variable, die jedes Bild die ganze Story neu
+  berechnen lässt, ließ das Schweben ruckeln (gemerkt auf Android, 2026-12-11).
+- **Stores nur in `composables/useStorySound.ts`.** Der Player-Store ist unter Test nicht importierbar.
