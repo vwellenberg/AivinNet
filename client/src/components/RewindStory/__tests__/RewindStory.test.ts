@@ -123,6 +123,22 @@ describe('the Rewind story frame', () => {
         await flushPromises()
     }
 
+    it('with reduced motion still moves on by itself and offers its pause button', async () => {
+        vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }))
+        try {
+            await open()
+            await pressRewind()
+            // No counter to watch: straight to the first slide.
+            expect(slideId()).toBe('first')
+            expect(document.querySelector('.rs-chrome button[aria-label="Pause"]')).not.toBeNull()
+            playback().tick(9000)
+            await flushPromises()
+            expect(slideId()).toBe('minutes')
+        } finally {
+            vi.unstubAllGlobals()
+        }
+    })
+
     it('is a modal dialog named after the year, and takes the focus', async () => {
         await open()
         expect(root().getAttribute('role')).toBe('dialog')

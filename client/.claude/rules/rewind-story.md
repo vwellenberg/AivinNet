@@ -53,8 +53,11 @@ und wie sie aussehen.
   dort trotzdem und holt den Fokus zurück (`onStrayKey`), und `useKeyboard` ruht, solange
   `stores/rewindStory.ts` gesetzt ist — sonst startet die Leertaste den Player dahinter. Gefunden
   erst im Browser: Im Test blieb der Fokus, wo er war.
-- „Weniger Bewegung“: keine Automatik (jedes Bild wartet auf einen Tipp), kein Hochzählen, der
-  Start springt direkt aufs erste Bild. Der Rest erledigt `motion-policy.scss`.
+- „Weniger Bewegung“: kein Hochzählen, kein Takt, der Start springt direkt aufs erste Bild; der
+  Rest erledigt `motion-policy.scss`. **Die Automatik und ihr Pause-Knopf bleiben**: Ein Bildwechsel
+  nach Zeit ist nicht die Bewegung, gegen die die Einstellung da ist, und der Ton lebt vom Takt. Bis
+  2026-12-11 wartete dort jedes Bild auf einen Tipp — auf Android, wo viele „Animationen entfernen“
+  fürs Tempo einschalten, sah die Story dann aus wie kaputt (kein Pause-Knopf, nichts lief).
 
 ## Aussehen
 

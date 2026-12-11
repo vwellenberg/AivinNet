@@ -64,7 +64,7 @@
                             <VolumeMuteSvg v-else />
                         </button>
                         <button
-                            v-if="!bare && current.steps.some(Boolean) && auto"
+                            v-if="!bare && current.steps.some(Boolean)"
                             type="button"
                             class="rs-icon"
                             :aria-label="playback.isPaused('user') ? 'Play' : 'Pause'"
@@ -183,13 +183,15 @@ const BACK_ZONE = 0.3
 const SWIPE_PX = 45
 const HOLD_MS = 280
 
-// "Reduce motion" asks for less movement: the slides draw complete at once and
-// nothing moves on by itself — the listener taps from slide to slide.
+// "Reduce motion" asks for less movement: the slides draw complete at once,
+// nothing counts up, the shapes keep still. The story still moves on by itself,
+// with its pause button: a slide changing on time is not the movement the
+// setting is against, and the sound lives from that timing (user, 2026-12-11 —
+// until then every slide waited for a tap, and many turn the setting on for speed).
 const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-const auto = !reduced
 
 const story = computed(() => props.payload.story as RewindStory)
-const playback = useStoryPlayback(toRef(props, 'slides'), ref(auto))
+const playback = useStoryPlayback(toRef(props, 'slides'), ref(true))
 const current = computed(() => playback.slide.value ?? props.slides[0])
 // The start waits for "Press rewind": no bars, no taps, no numbers.
 const bare = computed(() => current.value.id === 'start')
@@ -390,7 +392,7 @@ function onKeydown(e: KeyboardEvent) {
     } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
         back()
-    } else if (e.key === ' ' && !onButton && auto) {
+    } else if (e.key === ' ' && !onButton) {
         e.preventDefault()
         togglePause()
     }
