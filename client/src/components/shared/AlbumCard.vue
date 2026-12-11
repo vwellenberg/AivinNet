@@ -46,20 +46,22 @@
             <h4 v-tooltip class="title ellip">
                 {{ album.title }}
             </h4>
-            <div class="artist ellip" @click.prevent.stop="() => {}">
-                <template v-if="year"> {{ year }} </template>
-                <span v-if="year && artists.length > 0"> • </span>
-                <RouterLink
-                    v-if="artists.length > 0"
-                    :to="{
-                        name: Routes.artist,
-                        params: { hash: artists[0].artisthash },
-                    }"
-                >
-                    {{ `${artists[0].name}` }}
-                </RouterLink>
-            </div>
-            <div v-if="album.versions.length" class="versions">
+            <!-- Artist and version tag share a line: the tag takes the room
+                 beside a short name instead of a line of its own under it. -->
+            <div class="artist-line">
+                <div class="artist ellip" @click.prevent.stop="() => {}">
+                    <template v-if="year"> {{ year }} </template>
+                    <span v-if="year && artists.length > 0"> • </span>
+                    <RouterLink
+                        v-if="artists.length > 0"
+                        :to="{
+                            name: Routes.artist,
+                            params: { hash: artists[0].artisthash },
+                        }"
+                    >
+                        {{ `${artists[0].name}` }}
+                    </RouterLink>
+                </div>
                 <MasterFlag
                     v-for="v in getVersions(album.versions, useAlbumStore().info.versions)"
                     :key="v"
@@ -179,12 +181,24 @@ function showMenu(e: MouseEvent) {
         }
     }
 
-    // Its distance to the artist line above is the plate's `gap` like every
-    // other caption line's; only the horizontal pull-back is this row's own.
-    .versions {
+    // Artist and version tag on ONE line (user, 2026-12-11): the tag used to
+    // take a line of its own under a short artist name, with the room beside
+    // the name empty. A long name gives way (its ellipsis), the tag stays.
+    // The line is the plate's caption line, so it wears the cover (cards.scss).
+    .artist-line {
         display: flex;
-        gap: $smaller;
-        margin-left: -$smaller;
+        align-items: center;
+    }
+
+    .artist-line .artist {
+        min-width: 0;
+    }
+
+    // It must not make the line taller than an artist line without a tag, or
+    // tiles with one would stand a few pixels taller in a grid row.
+    .artist-line .master-flag {
+        margin-left: $small;
+        margin-block: -0.2rem;
     }
 }
 </style>

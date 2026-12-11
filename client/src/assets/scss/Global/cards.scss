@@ -473,9 +473,10 @@ $card-cover-pad: 6px;
         }
     }
 
-    // Version badges vary per album and would rock the fixed plate; they stay
-    // on the album page, rows do without them.
-    .album-card .versions {
+    // Version tags vary per album and would rock the fixed plate; they stay on
+    // the grid pages and the album page, rows do without them. (They share the
+    // artist line since 2026-12-11; the rule follows the tag, not a row.)
+    .album-card .artist-line .master-flag {
         display: none;
     }
 }

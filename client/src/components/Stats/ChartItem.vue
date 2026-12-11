@@ -18,18 +18,23 @@
         </template>
         <img v-else :src="getItemImage(item)" class="chartimage" :class="name" />
         <div class="iteminfo">
+            <!-- The NEW tag stands twice and CSS shows one: beside the name on a
+                 wide row, beside the subline on a phone, where the name needs
+                 the whole line and "6 track plays" leaves room. -->
             <div class="title" :title="itemName">
                 <span class="name">{{ itemName }}</span>
-                <span v-if="trend?.is_new" class="new-sticker">New</span>
+                <span v-if="trend?.is_new" class="new-sticker on-title">New</span>
             </div>
-            <div v-if="isAlbumOrTrack" class="artist">
-                <ArtistName
-                    :artists="asTrack.artists ? asTrack.artists : asTrack.albumartists"
-                    :albumartists="asTrack.albumartists"
-                />
-            </div>
-            <div v-if="isArtist || isPlaylist" class="artist">
-                {{ asArtist.extra['playcount'] }} track plays
+            <div class="artist">
+                <span class="sub">
+                    <ArtistName
+                        v-if="isAlbumOrTrack"
+                        :artists="asTrack.artists ? asTrack.artists : asTrack.albumartists"
+                        :albumartists="asTrack.albumartists"
+                    />
+                    <template v-else>{{ asArtist.extra['playcount'] }} track plays</template>
+                </span>
+                <span v-if="trend?.is_new" class="new-sticker on-sub">New</span>
             </div>
             <div v-if="meter_pct !== null" class="meter">
                 <i :style="{ width: meter_pct + '%' }"></i>
@@ -213,6 +218,11 @@ function getRouterParams() {
         margin-block: -0.25rem;
         vertical-align: middle;
         transform: rotate(calc(-4deg * var(--shape-tilt, 1)));
+
+        // Wide rows: beside the name. The phone block below swaps the pair.
+        &.on-sub {
+            display: none;
+        }
     }
 
     // Play-duration meter: the leaderboard made visible. Lavender by default
@@ -370,27 +380,38 @@ function getRouterParams() {
                 white-space: nowrap;
             }
 
-            // The NAME takes the ellipsis, not the title: a long name gives way
-            // and the NEW sticker stays in view (inline, it was the first thing
-            // the ellipsis cut). And the title does not clip, or the sticker's
-            // shadow and tilted corners would be cut at its line box.
             .title {
                 grid-area: title;
                 overflow-wrap: normal;
+            }
+
+            // The NEW tag sits beside the subline here, not the name (user,
+            // 2026-12-11): a phone row's name needs its whole line, while
+            // "6 track plays" leaves room. The SUBLINE text takes the ellipsis,
+            // so a long artist list gives way and the tag stays in view, and the
+            // line does not clip, or the tag's shadow and tilted corners would
+            // be cut at its line box. `>`: ArtistName names its own links
+            // `.artist` too, and a flex display on those would stack them.
+            > .artist {
+                grid-area: sub;
                 display: flex;
                 align-items: center;
                 overflow: visible;
             }
 
-            .name {
+            .sub {
                 min-width: 0;
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
+        }
 
-            .artist {
-                grid-area: sub;
-            }
+        .new-sticker.on-title {
+            display: none;
+        }
+
+        .new-sticker.on-sub {
+            display: inline-block;
         }
 
         .meter {

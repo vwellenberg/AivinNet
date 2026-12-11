@@ -629,18 +629,25 @@ das etwas anderes meint, nimmt das Mixin, nicht die Komponente eines anderen Eti
 
 Zwei Dinge, die das Mixin bewusst dem Wirt lässt:
 
-- **Steht das Etikett im Fließtext einer Titelzeile**, darf es die Zeile nicht erhöhen:
-  `vertical-align: middle` und negative `margin-block` (Chart-Zeile). In einer Flex-Reihe
-  (Versions-Leiste unter dem Kartentitel) nicht: dort schöbe die negative Marge das Etikett in
-  die Zeile darüber.
-- **Neben einem Titel mit Ellipse kürzt der NAME, nicht der Titelkasten** (Chart am Handy:
-  `.title` als Flex-Reihe ohne `overflow`, `.name` mit Ellipse). Inline hinter dem Namen war das
-  Etikett das Erste, was die Ellipse abschnitt, und ein `overflow: hidden` am Titel schnitt dem
-  Rest Schatten und Neigung ab.
+- **Das Etikett darf seine Zeile nicht erhöhen:** negative `margin-block` (in Fließtext dazu
+  `vertical-align: middle`). Sonst steht eine Chart-Zeile mit NEW oder eine Karte mit Versions-Wort
+  ein paar Pixel höher als ihre Nachbarn.
+- **Es steht dort, wo Platz ist, nicht in einer eigenen Zeile** (Nutzer, 2026-12-11). Auf der
+  Albumkarte teilt es die Künstlerzeile (`.artist-line`), statt unter einem kurzen Namen eine
+  Zeile für sich zu nehmen. In der Chart-Zeile am Handy steht es hinter der Unterzeile
+  („6 track plays“), nicht hinter dem Namen: Der Name braucht dort die ganze Zeile. Am Desktop
+  bleibt es hinter dem Namen. Das Etikett steht dafür zweimal im DOM, und CSS zeigt eins
+  (`.on-title`/`.on-sub`). Eine JS-Weiche am Breakpoint wäre eine zweite Hälfte, die driften kann.
+- **Neben Text mit Ellipse kürzt der TEXT, nicht die Zeile:** Die Zeile wird eine Flex-Reihe
+  ohne `overflow`, der Text darin (`.sub`, `.artist`) bekommt die Ellipse. Inline hinter dem Text
+  war das Etikett das Erste, was die Ellipse abschnitt, und ein `overflow: hidden` an der Zeile
+  schnitt Schatten und Neigung ab. ⚠️ In der Chart-Zeile `> .artist`: `ArtistName` nennt seine
+  Links ebenfalls `.artist`, und ein `display: flex` auf denen stapelte sie.
 
 Gemessen am Branch-Build (2026-12-05): Chart-Zeilen mit und ohne NEW gleich hoch (80,8 px
 Desktop, 84,4 px Handy), Songzeilen mit „M“ bleiben 72 px, Etikett mittig zum Titel (0 px
-Versatz). Zensus: `shared/__tests__/wordTag.test.ts`, `Stats/__tests__/chartNewSticker.test.ts`.
+Versatz). Zensus: `shared/__tests__/wordTag.test.ts`, `Stats/__tests__/chartNewSticker.test.ts`,
+`shared/__tests__/albumCardVersionLine.test.ts`.
 
 ## ⚠️ `$red` ist kein Rot, sondern statische Tinte — als TEXTFARBE im Dunkelmodus unsichtbar
 

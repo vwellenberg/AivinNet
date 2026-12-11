@@ -61,8 +61,12 @@ function row(isNew: boolean) {
 describe('the NEW sticker on a chart row', () => {
     it('is a sticker of its own, shown only for a new entry', () => {
         const fresh = row(true)
-        expect(fresh.find('.new-sticker').text()).toBe('New')
+        // Twice, CSS shows one: beside the name on a wide row, beside the
+        // subline on a phone.
+        expect(fresh.find('.title .new-sticker.on-title').text()).toBe('New')
+        expect(fresh.find('.artist .new-sticker.on-sub').text()).toBe('New')
         expect(fresh.find('.title .name').text()).toBe('Chic')
+        expect(fresh.find('.artist .sub').text()).toBe('23 track plays')
         expect(fresh.find('.master-flag').exists(), 'the audio-quality chip is not a NEW label').toBe(false)
 
         expect(row(false).find('.new-sticker').exists()).toBe(false)
@@ -84,9 +88,17 @@ describe('the NEW sticker on a chart row', () => {
         expect(own).toMatch(/margin-block:\s*-/)
     })
 
-    it('stays in view on a phone, where the name takes the ellipsis', () => {
+    it('sits beside the name on a wide row and beside the subline on a phone', () => {
+        // Wide: the subline copy is hidden.
+        expect(STYLE).toMatch(/&\.on-sub \{\s*display:\s*none;/)
+
         const phones = STYLE.slice(STYLE.indexOf('@include allPhones'))
-        const name = phones.slice(phones.indexOf('.name {'))
-        expect(name, 'the phone layout has no `.name` rule').toMatch(/^\.name \{[^}]*text-overflow:\s*ellipsis/)
+        expect(phones).toMatch(/\.new-sticker\.on-title \{\s*display:\s*none;/)
+        expect(phones).toMatch(/\.new-sticker\.on-sub \{\s*display:\s*inline-block;/)
+        // The subline TEXT takes the ellipsis, so the tag stays in view, and
+        // the line does not clip the tag's shadow. Only the row's own subline:
+        // ArtistName names its links `.artist` too.
+        expect(phones).toMatch(/> \.artist \{[^}]*display:\s*flex;[^}]*overflow:\s*visible/)
+        expect(phones).toMatch(/\.sub \{[^}]*text-overflow:\s*ellipsis/)
     })
 })
