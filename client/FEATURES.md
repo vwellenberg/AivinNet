@@ -63,6 +63,7 @@ with upstream.
 - 🆕 **Download a single track** from a track's context menu.
 - 🆕 **Download an album as a ZIP** from the album context menu.
 - 🆕 **Download a playlist as a ZIP** from the playlist header.
+- 🆕 **Rewind video** — the year as an MP4 (720 × 1280, H.264 with AAC or Opus), made in the browser from the story's cards and soundtrack; saved or shared from the report or the story's end, nothing uploaded.
 
 ## Appearance & layout
 

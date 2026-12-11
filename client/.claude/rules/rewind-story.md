@@ -6,6 +6,7 @@ paths:
   - "src/composables/useStorySound.ts"
   - "src/utils/audio/storyAudio.ts"
   - "src/views/Rewind/**"
+  - "src/utils/rewindVideo/**"
 ---
 
 # Rewind als Story
@@ -134,3 +135,36 @@ und wie sie aussehen.
   Formen schweben in SVG auf dem Main-Thread, und eine Variable, die jedes Bild die ganze Story neu
   berechnen lässt, ließ das Schweben ruckeln (gemerkt auf Android, 2026-12-11).
 - **Stores nur in `composables/useStorySound.ts`.** Der Player-Store ist unter Test nicht importierbar.
+
+## Video
+
+Das Jahr als MP4 (`aivinnet-rewind-<jahr>.mp4`, 720 × 1280, 30 fps), auf dem Gerät gemacht. **Nichts
+wird hochgeladen**, solange der Nutzer nicht selbst teilt. Die Karten sind die Bilder der Story (dieselben
+Zahlen und Texte, aus `rewindSlides.ts`), nur als Standbilder mit Überblendung.
+
+| Datei | Aufgabe |
+|---|---|
+| `utils/rewindVideo/plan.ts` | rein: welche Karten, Zeiten, Überblendung (`FADE_S`), welches Stück zu welcher Karte |
+| `utils/rewindVideo/layout.ts` | rein: die Bilder einer Karte zu einem Zeitpunkt (Orte, Schrift, Alpha) |
+| `utils/rewindVideo/paint.ts` | zeichnet einen Frame auf eine 2D-Fläche; Farben aus `readRoles` (Rückfall: Memphis-Literale) |
+| `utils/rewindVideo/audio.ts` | Ausschnitte je Stück (Range-Abrufe), Mischung offline |
+| `utils/rewindVideo/encode.ts` | ordnet an: Cover, Schriften, Ton, Frames → Mediabunny → `Blob`; `canMakeVideo()` |
+| `components/RewindStory/parts/ShareVideo.vue` | der Knopf, Fortschritt, Teilen und Sichern; auf dem Endbild und im Bericht |
+| `components/RewindStory/shapePaths.ts` | die Formen-Pfade, von `StoryShapes.vue` und vom Maler gemeinsam genutzt |
+
+- **Ausschnitte je Format** (`strategyOf` in `audio.ts`): MP3 nur der Mittelteil per Range-Abruf.
+  FLAC, WAV und OGG den Kopf (erst 64 KiB, dann 512 KiB) plus Mittelteil, weil sie vom Anfang an
+  dekodieren. M4A, MP4 und AAC als ganze Datei, weil ihr Decoder nur vom Anfang aus liest. Scheitert
+  ein Versuch, kommt der nächste.
+- **Ton:** AAC, sonst Opus (`getFirstEncodableAudioCodec`). Video: H.264 (`avc`). Die Lautstärke folgt
+  dem ReplayGain-Modus aus den Einstellungen, nicht der Player-Lautstärke.
+- **Mediabunny nur lazy:** `encode.ts` lädt es mit `await import('mediabunny')`, in einem eigenen
+  Chunk. Home und Story laden es nicht. `canMakeVideo()` fragt WebCodecs direkt ab, damit schon das
+  Endbild den Chunk nicht holt.
+- **Teilen braucht einen eigenen Tipp.** Das Erzeugen dauert lange und verbraucht die Tipp-Berechtigung
+  (User Activation) des Klicks, der es startete. `navigator.share` läuft deshalb aus einem zweiten
+  Knopf „Teilen“ nach „fertig“. Ein abgebrochenes Teilen (`AbortError`) ist kein Fehler.
+- **Abbruch** gibt alles frei und fertigt nichts ab: `makeVideo` lehnt mit `AbortError` ab, der
+  Encoder wird abgebrochen (`cancel`), nicht abgeschlossen.
+- Die Pfad-Liste in `client/CLAUDE.md` und in `.claude/INDEX.md` nennt `src/utils/rewindVideo/**`;
+  `contextDocs.test.ts` prüft, dass beide zur `paths:`-Angabe oben passen.

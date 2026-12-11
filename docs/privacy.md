@@ -28,6 +28,9 @@ server is the timing numbers of each click, and only a few recent runs are kept,
 in memory, for diagnosis. The browser asks for microphone permission first.
 Calibration by ear needs no microphone at all.
 
+**The Rewind video** is made on the device, in the browser, and nothing is
+uploaded: it leaves only when you share it yourself.
+
 No install path needs the network to run: the AppImage, the binaries and the
 **Docker** image all ship the web interface inside the artifact. (Docker
 images before 2026.10 downloaded it from GitHub on first start; that fallback
