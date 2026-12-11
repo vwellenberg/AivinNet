@@ -31,6 +31,8 @@ import {
     endCard,
     firstLine,
     hasSlide,
+    sampleAt,
+    slideSample,
     sleeplessLine,
     slideNumbers,
     stepsOf,
@@ -39,6 +41,7 @@ import {
     weekShape,
     weekWords,
     worldsWords,
+    type Slide,
     type SlideId,
     WALL_TILES,
     wallTiles,
@@ -608,5 +611,147 @@ describe('the side B numbers sheets', () => {
         expect(roundTime(30)).toBe('1 min')
         expect(roundTime(45 * 60)).toBe('45 min')
         expect(roundTime(26 * 3600 + 1700)).toBe('26 h')
+    })
+})
+
+describe('slideSample: which track a slide plays', () => {
+    // Every hash the story names is in `samples`, so only the table decides.
+    const hashes = ['first', 'ob', 'w0', 'pl', 'prev', 's0', 's1', 's2', 's3', 's4', 'a0', 'a1', 'a2', 'a3', 'a4', 'r0', 'r1', 'r2', 'r3', 'r4']
+    const library = Object.fromEntries(hashes.map(h => [h, sample(h)]))
+    const sounded = (over: Partial<RewindStory> = {}) =>
+        story({
+            first: 'first',
+            obsession: { trackhash: 'ob', date: '2026-03-01', plays: 9 },
+            worlds: [{ name: 'rock', seconds: 50, share: 0.5, sample: 'w0' }],
+            albums: [0, 1, 2, 3, 4].map(i => ({ albumhash: `al${i}`, title: `Album ${i}`, ...totals(i), sample: `a${i}` })),
+            artists: [0, 1, 2, 3, 4].map(i => ({ artisthashes: [`ar${i}`], names: [`Artist ${i}`], image: null, new: false, share: 0.1, ...totals(i), sample: `r${i}` })),
+            songs: [0, 1, 2, 3, 4].map(i => ({ ...sample(`s${i}`), seconds: 100, plays: 5, first: 1, month_plays: Array(12).fill(0), best_day: { date: '2026-01-01', plays: 2 } })),
+            playlists: [{ id: 1, name: 'Mine', image: null, covers: [], seconds: 100, plays: 10, sample: 'pl' }],
+            previous: { year: 2025, first_ever: false, seconds: 100, plays: 30, days: 5, tracks: 10, first_day: '2025-01-03', artist: null, album: null, sample: 'prev' },
+            samples: library,
+            ...over,
+        })
+    const s = sounded()
+
+    it('plays nothing of its own on start, week, age, format, flip and the closed slides', () => {
+        for (const id of ['start', 'week', 'age', 'format', 'flip'] as SlideId[]) {
+            expect(slideSample(id, 0, s), id).toBeNull()
+            expect(slideSample(id, 3, s), id).toBeNull()
+        }
+        expect(slideSample('albums', 0, s)).toBeNull()
+        expect(slideSample('cards', 0, s)).toBeNull()
+    })
+
+    it('plays the first play, the obsession, the top folder, the top list and the playlist', () => {
+        expect(slideSample('first', 0, s)).toBe('first')
+        expect(slideSample('first', 4, s)).toBe('first')
+        expect(slideSample('minutes', 0, s)).toBe('ob')
+        expect(slideSample('minutes', 2, s)).toBe('ob')
+        expect(slideSample('worlds', 0, s)).toBe('w0')
+        expect(slideSample('song', 0, s)).toBe('s0')
+        expect(slideSample('song', 2, s)).toBe('s0')
+        expect(slideSample('playlists', 0, s)).toBe('pl')
+    })
+
+    it('plays the crate record of the step, counting down to number one', () => {
+        // Five albums: step 1 pulls place 5 (a4), step 5 and beyond place 1 (a0).
+        expect(slideSample('albums', 1, s)).toBe('a4')
+        expect(slideSample('albums', 2, s)).toBe('a3')
+        expect(slideSample('albums', 5, s)).toBe('a0')
+        expect(slideSample('albums', 9, s)).toBe('a0')
+    })
+
+    it('plays the pack card of the step, counting down to number one', () => {
+        expect(slideSample('cards', 1, s)).toBe('r4')
+        expect(slideSample('cards', 2, s)).toBe('r3')
+        expect(slideSample('cards', 5, s)).toBe('r0')
+        expect(slideSample('cards', 9, s)).toBe('r0')
+    })
+
+    it('plays the year before on the first time step, this year on the second and the end', () => {
+        expect(slideSample('time', 0, s)).toBe('prev')
+        expect(slideSample('time', 1, s)).toBe('s0')
+        expect(slideSample('end', 0, s)).toBe('s0')
+    })
+
+    it('plays nothing for a hash that is not in samples', () => {
+        const gone = sounded({ samples: {}, obsession: { trackhash: 'nope', date: '2026-03-01', plays: 9 } })
+        expect(slideSample('first', 0, gone)).toBeNull()
+        expect(slideSample('minutes', 0, gone)).toBeNull()
+        expect(slideSample('worlds', 0, gone)).toBeNull()
+        expect(slideSample('song', 0, gone)).toBeNull()
+        expect(slideSample('playlists', 0, gone)).toBeNull()
+        expect(slideSample('time', 0, gone)).toBeNull()
+        expect(slideSample('albums', 1, gone)).toBeNull()
+        expect(slideSample('cards', 1, gone)).toBeNull()
+        expect(slideSample('minutes', 0, sounded({ obsession: null }))).toBeNull()
+    })
+
+    it('plays nothing for a missing track in the crate, the pack or the lists', () => {
+        const bare = sounded({ albums: [{ ...s.albums[0], sample: null }], artists: [], playlists: [], songs: [] })
+        expect(slideSample('albums', 1, bare)).toBeNull()
+        expect(slideSample('cards', 1, bare)).toBeNull()
+        expect(slideSample('playlists', 0, bare)).toBeNull()
+        expect(slideSample('song', 0, bare)).toBeNull()
+        expect(slideSample('end', 0, bare)).toBeNull()
+    })
+})
+
+describe('sampleAt: the track at a slide and step', () => {
+    const s = story({
+        first: 'first',
+        samples: { first: sample('first'), a0: sample('a0'), a3: sample('a3'), a4: sample('a4'), s0: sample('s0') },
+        albums: [0, 1, 2, 3, 4].map(i => ({ albumhash: `al${i}`, title: `Album ${i}`, ...totals(i), sample: `a${i}` })),
+        songs: [{ ...sample('s0'), seconds: 100, plays: 5, first: 1, month_plays: Array(12).fill(0), best_day: { date: '2026-01-01', plays: 2 } }],
+    })
+    const slide = (id: SlideId, steps: Slide['steps']): Slide => ({ id, tag: '', accent: 'coral', steps })
+    const slides: Slide[] = [
+        slide('start', [null, 3300]),
+        slide('first', [9000]),
+        slide('week', [10000]),
+        slide('albums', [null, null, null]),
+        slide('end', [null]),
+    ]
+
+    it('plays the slide\'s own track', () => {
+        expect(sampleAt(slides, 1, 0, s)).toBe('first')
+    })
+
+    it('walks back over a slide without a track', () => {
+        expect(sampleAt(slides, 2, 0, s)).toBe('first')
+    })
+
+    it('takes the previous slide\'s track on albums step 0, then its own from step 1', () => {
+        expect(sampleAt(slides, 3, 0, s)).toBe('first')
+        expect(sampleAt(slides, 3, 1, s)).toBe('a4')
+    })
+
+    it('walks back over earlier steps of the same slide before the slides before it', () => {
+        const cassette = [slide('first', [9000]), slide('flip', [null, null])]
+        expect(sampleAt(cassette, 1, 1, s)).toBe('first')
+        expect(sampleAt(cassette, 1, 0, s)).toBe('first')
+    })
+
+    it('clamps a step past the slide\'s steps to its last step', () => {
+        // The albums slide has three steps: step 7 is its last one, step 2, which pulls place 3.
+        expect(sampleAt(slides, 3, 7, s)).toBe('a3')
+        expect(sampleAt([slide('first', [9000]), slide('flip', [null])], 1, 5, s)).toBe('first')
+    })
+
+    it('returns null at the start, where nothing comes before', () => {
+        expect(sampleAt(slides, 0, 0, s)).toBeNull()
+        expect(sampleAt(slides, 0, 1, s)).toBeNull()
+        expect(sampleAt([slide('week', [10000]), slide('flip', [null])], 1, 0, s)).toBeNull()
+    })
+
+    it('returns null for an index past the end, and for no slides', () => {
+        expect(sampleAt(slides, slides.length, 0, s)).toBeNull()
+        expect(sampleAt(slides, 99, 0, s)).toBeNull()
+        expect(sampleAt([], 0, 0, s)).toBeNull()
+    })
+
+    it('clamps a negative index to the first slide', () => {
+        expect(sampleAt(slides, -1, 0, s)).toBeNull()
+        expect(sampleAt([slide('first', [9000])], -2, 0, s)).toBe('first')
     })
 })
