@@ -51,9 +51,9 @@ def genres_with_decade(artist) -> list[dict[str, str]]:
     whichever one the user looked at second.
     """
     # `tag_year` reads in UTC, as the tag date was stored ("2020" read in local
-    # time west of UTC gave a "10s" chip, #391), and gives None for `date == 0`
-    # (UNKNOWN, not 1970: every artist without a date once got a "70s" chip)
-    # and for out-of-range values from bad tags. No chip beats a wrong one.
+    # time west of UTC gave a "10s" chip, #391), and gives None for `date is
+    # None` (no year tag on any track) and for out-of-range values from bad
+    # tags. No chip beats a wrong one. `0` is a "1970" tag: the "70s" chip.
     year = tag_year(artist.date)
     if year is None:
         return [*artist.genres]
@@ -213,7 +213,8 @@ def get_artist_albums(path: ArtistHashSchema, query: GetArtistAlbumsQuery):
             album.check_type(group, config.showAlbumsAsSingles)
 
     albums = [a for a in albumdict.values()]
-    all_albums = sorted(albums, key=lambda a: a.date, reverse=True)
+    # Newest first, the albums without a year (`None`) last; 0 is 1970.
+    all_albums = sorted(albums, key=lambda a: (a.date is not None, a.date or 0), reverse=True)
 
     res: dict[str, Any] = {
         "albums": [],

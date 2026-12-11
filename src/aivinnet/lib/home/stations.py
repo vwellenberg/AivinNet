@@ -146,7 +146,7 @@ class StationPools:
     decades: Mapping[str, Sequence[tuple[str, str]]]
 
 
-def decade_of(release: int) -> int | None:
+def decade_of(release: int | None) -> int | None:
     """
     The decade of a release timestamp (`TrackFacts.release`), or None. Read
     with `tag_year`, so "2020" in a tag is 2020 wherever the server runs.

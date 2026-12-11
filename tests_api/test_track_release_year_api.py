@@ -72,7 +72,8 @@ def test_a_tagged_track_carries_its_release_year_and_an_untagged_one_null(album_
         (TAGGED, MTIME, 1999),
         # No year tag: `date` is the mtime, no release year.
         (MTIME, MTIME, None),
-        (0, MTIME, None),
+        # A "1970" tag is timestamp 0, and a year like any other.
+        (0, MTIME, 1970),
         # Before 1970, which Windows' clock cannot read with fromtimestamp.
         (int(datetime(1965, 7, 1, tzinfo=UTC).timestamp()), MTIME, 1965),
         # A year-only tag: the first second of the year in UTC (#391).
@@ -88,7 +89,8 @@ def test_release_year_rule(date, last_mod, expected):
     [
         (TAGGED, MTIME, TAGGED),
         # No year tag: the mtime is no release date (albums and artists read this, #391).
-        (MTIME, MTIME, 0),
+        (MTIME, MTIME, None),
+        # A "1970" tag: 0 is a date, not "none".
         (0, MTIME, 0),
         (int(datetime(1965, 7, 1, tzinfo=UTC).timestamp()), MTIME, int(datetime(1965, 7, 1, tzinfo=UTC).timestamp())),
     ],
@@ -101,4 +103,4 @@ def test_a_non_numeric_date_is_no_year_not_a_failed_listing():
     track = _track(1, TAGGED, MTIME)
     track.date = "2019-05-03"  # a stray TEXT value in an old row
     assert track.release_year() is None
-    assert track.release_date() == 0
+    assert track.release_date() is None

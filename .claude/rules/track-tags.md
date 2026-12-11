@@ -465,15 +465,23 @@ ist kein Erscheinungsjahr; `serialize_track` schickt es als `year`. Echte Zeitpu
 gespielt) bleiben lokal (`formatDate`).
 
 **Alben und Artists lesen dieselbe Regel** — `Track.release_date()` gibt den Zeitstempel des Tags
-oder `0` ohne Jahres-Tag, und `create_albums`/`create_artists` nehmen daraus das früheste **echte**
-Datum (`utils/dates.earliest_release`, `0` verliert gegen jedes Datum, auch gegen ein negatives
-vor 1970). Ohne Jahr bei allen Tracks bleibt `date` 0: kein Jahr in der Karte, kein Dekaden-Chip,
-und `/getall` sortiert solche Alben nach Datum in **beiden** Richtungen ans Ende (nach Titel).
+oder `None` ohne Jahres-Tag, und `create_albums`/`create_artists` nehmen daraus das früheste **echte**
+Datum (`utils/dates.earliest_release`, `None` verliert gegen jedes Datum, auch gegen ein negatives
+vor 1970). Ohne Jahr bei allen Tracks bleibt `date` `None` (JSON `null`): kein Jahr in der Karte,
+kein Dekaden-Chip, und `/getall` sortiert solche Alben nach Datum in **beiden** Richtungen ans Ende
+(nach Titel).
 Vorher nahmen sie `min(track.date)` mit den mtimes darin — nach einem Genre-Lauf über 11.974
 Dateien zeigten am 2026-12-04 317 von 455 ungetaggten Alben „2026“. Ebenso die Ordneransicht:
 „Release Date“ (`sortlib.sort_tracks`, Schlüssel `date`, auch „Ordner als Playlist speichern“)
-sortiert nach `release_date()`, Dateien ohne Jahr stehen in beiden Richtungen hinten. Bekannte
-Lücke: Ein Tag „1970“ ist Zeitstempel 0 und liest sich überall als „kein Jahr“.
+sortiert nach `release_date()`, Dateien ohne Jahr stehen in beiden Richtungen hinten.
+
+⚠️ **„Kein Datum“ ist `None`/`null`, nie `0`.** Ein Tag „1970“ ist 1970-01-01T00:00 UTC, also
+Zeitstempel **0**. Solange 0 auch „unbekannt“ hieß, hatte ein echtes 1970er Album (live: Genesis,
+„Trespass“, die einzigen sechs Zeilen mit `date = 0`) kein Jahr, keinen „70s“-Chip und stand beim
+Sortieren hinten. Woran man den Fehler erkennt: eine Prüfung per Wahrheitswert (`if date`,
+`date or …`, im Client `!timestamp`) auf einem Release-Datum. Stattdessen `is None` bzw.
+`=== null`; `tag_year(0)` und `releaseYear(0)` sind 1970. In der DB steht nie 0 für „unbekannt“
+(ohne Tag die mtime), Alben und Artists sind abgeleitet: keine Migration nötig.
 
 `parse_date` nimmt nur noch eine Jahreszahl vorn (mit Monat/Tag, wenn sie folgen) oder eine
 alleinstehende vierstellige Jahreszahl. `pendulum.parse(strict=False)` machte aus „1“ den 1. des

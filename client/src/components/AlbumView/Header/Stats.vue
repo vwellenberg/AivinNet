@@ -24,7 +24,7 @@ const props = defineProps<{
 const statsText = computed(() => {
   const { album } = props;
 
-  // No year when no track has a year tag (`date` 0), and no track count on a
+  // No year when no track has a year tag (`date` null), and no track count on a
   // single: a part that is not there takes its "•" with it.
   return [
     releaseYear(album.date),

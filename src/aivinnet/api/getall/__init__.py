@@ -97,14 +97,14 @@ class GetAllItemsPath(BaseModel):
 
 def _by_release_date(albums: list[Album], reverse: bool) -> list[Album]:
     """
-    Albums by release date, the ones without a year (`date == 0`) last either way.
+    Albums by release date, the ones without a year (`date is None`) last either way.
 
     No year is not older than every year: sorted as 0, the albums without a
     year tag led the list oldest-first. They follow by title, so where a page
-    ends does not depend on the store's order.
+    ends does not depend on the store's order. `0` is a date (a "1970" tag).
     """
-    dated = sorted((a for a in albums if a.date), key=lambda a: a.date, reverse=reverse)
-    undated = sorted((a for a in albums if not a.date), key=lambda a: a.title.casefold())
+    dated = sorted((a for a in albums if a.date is not None), key=lambda a: a.date or 0, reverse=reverse)
+    undated = sorted((a for a in albums if a.date is None), key=lambda a: a.title.casefold())
     return dated + undated
 
 

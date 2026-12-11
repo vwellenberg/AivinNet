@@ -50,9 +50,19 @@ export function formatDateAdded(timestamp: number) {
  * moments (added, played) the local date stays right: use `formatDate`.
  * @param timestamp unix timestamp in seconds
  */
-export function releaseYear(timestamp: number): number | '' {
-    // 0 is an unknown date, not 1970: the server's `tag_year` says the same.
-    if (!timestamp) return ''
+export function releaseYear(timestamp: number | null | undefined): number | '' {
+    // null is an unknown date (no track has a year tag). 0 is a date: a "1970"
+    // tag is 1970-01-01T00:00 UTC. The server's `tag_year` reads both the same.
+    if (timestamp === null || timestamp === undefined || !Number.isFinite(timestamp)) return ''
     return new Date(timestamp * 1000).getUTCFullYear()
+}
+
+/**
+ * Sort comparator for albums: newest release first, the ones without a year
+ * (`date` null) last. 0 is 1970, a date like any other.
+ */
+export function newestReleaseFirst(a: { date: number | null }, b: { date: number | null }): number {
+    if (a.date === null || b.date === null) return Number(a.date === null) - Number(b.date === null)
+    return b.date - a.date
 }
 

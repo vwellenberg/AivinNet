@@ -379,7 +379,7 @@ Dial-Reihenfolge, nur belegte Plätze). Jeder Eintrag ist eine erzeugte Playlist
 ⚠️ **Das Erscheinungsjahr ist nur dort eines, wo ein Tag steht.** `taglib.py` schreibt die mtime
 als `track.date`, wenn die Datei kein Jahr trägt (`date == last_mod`) — sonst bekäme jedes untaggte
 Album das Jahrzehnt seines Dateidatums. Die Regel steht an **einer** Stelle, `Track.release_date()`
-(Zeitstempel oder 0) und `Track.release_year()` darauf (`models/track.py`); `track_facts`
+(Zeitstempel oder `None`; `0` ist ein Tag „1970“) und `Track.release_year()` darauf (`models/track.py`); `track_facts`
 (`TrackFacts.release`), `serialize_track` (`year`), `smart_playlist_tracks._year_of` und
 `create_albums`/`create_artists` rufen genau diese Methoden auf. Wer das Jahr anders liest, baut
 eine zweite Regel — so zeigten Alben und Artists bis 2026-12-05 die mtime (`track-tags.md`).

@@ -45,7 +45,7 @@
     /><br />
     <div v-if="artist.toShow.length" class="cards">
       <AlbumCard
-        v-for="album in artist.toShow.sort((a, b) => parseInt(String(b.date)) - parseInt(String(a.date)))"
+        v-for="album in artist.toShow.sort(newestReleaseFirst)"
         :key="album.albumhash"
         :album="album"
         :artist_page="true"
@@ -70,6 +70,7 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from "vue-router";
 import { discographyAlbumTypes } from "@/enums";
 import useArtistDiscography from "@/stores/pages/artistDiscog";
 import updatePageTitle from "@/utils/updatePageTitle";
+import { newestReleaseFirst } from "@/utils/dates";
 
 import AlbumSvg from "@/assets/icons/album.svg";
 import ArrowSvg from "@/assets/icons/arrow.svg";

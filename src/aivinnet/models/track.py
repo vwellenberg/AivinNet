@@ -88,20 +88,23 @@ class Track:
     def pathhash(self):
         return create_hash(self.folder)
 
-    def release_date(self) -> int:
+    def release_date(self) -> int | None:
         """
-        The release date from the file's tag (UTC timestamp), or 0 when the file has none.
+        The release date from the file's tag (UTC timestamp), or None when the file has none.
 
         `date` is the mtime when the file has no year tag (`taglib.py`), so
         `date == last_mod` means "no release date", not a release on that day.
         `release_year`, and the dates of albums and artists (`tagger.py`), read
         it through here, so the exception lives in one place for all of them:
         an album of untagged files showed the year they were last written.
+
+        `0` is a date: a "1970" tag is 1970-01-01T00:00 UTC. While 0 also
+        meant "none", a 1970 album had no year and sorted after all others.
         """
         # Not a number (a stray TEXT value in an old row) is no date either:
         # this runs for every serialized track, and must not fail a listing.
-        if not isinstance(self.date, int | float) or not self.date or self.date == self.last_mod:
-            return 0
+        if isinstance(self.date, bool) or not isinstance(self.date, int | float) or self.date == self.last_mod:
+            return None
         return int(self.date)
 
     def release_year(self) -> int | None:

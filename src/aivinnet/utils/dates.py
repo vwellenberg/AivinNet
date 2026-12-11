@@ -34,9 +34,9 @@ def tag_year(timestamp: int | float | None) -> int | None:
 
     Read in UTC, because that is how `taglib.parse_date` stores it: "2020"
     is 2020-01-01T00:00 UTC, and in local time west of UTC that is 2019 (#391).
-    `0` means unknown, not 1970.
+    `None` means unknown; `0` is 1970, the timestamp of a "1970" tag.
     """
-    if not timestamp:
+    if timestamp is None or isinstance(timestamp, bool):
         return None
     try:
         # From the epoch, not `fromtimestamp`: on Windows that raises for any
@@ -46,18 +46,20 @@ def tag_year(timestamp: int | float | None) -> int | None:
         return None
 
 
-def earliest_release(a: int, b: int) -> int:
+def earliest_release(a: int | None, b: int | None) -> int | None:
     """
-    The earlier of two release dates from tags, where `0` is no date at all.
+    The earlier of two release dates from tags, where `None` is no date at all.
 
     An album or artist is as old as its earliest release. A track without a
-    year tag says nothing about that: a plain `min()` let its 0 win (no year
-    for a whole album), and before `Track.release_date` its mtime (the year
-    the files were last written). A date before 1970 is negative, and a date.
+    year tag says nothing about that: before `Track.release_date` its mtime
+    won (the year the files were last written). A date before 1970 is
+    negative, and a date; `0` is 1970, a date too.
     """
-    if a and b:
-        return min(a, b)
-    return a or b
+    if a is None:
+        return b
+    if b is None:
+        return a
+    return min(a, b)
 
 
 def timestamp_to_time_passed(timestamp: str | int | float):

@@ -123,7 +123,7 @@ const stamp = computed(() => {
     return null
 })
 
-// '' when no track of the album has a year tag (`date` 0): then no year, and
+// '' when no track of the album has a year tag (`date` null): then no year, and
 // no "•" in front of the artist either.
 const year = computed(() => (props.show_date ? releaseYear(props.album.date) : ''))
 

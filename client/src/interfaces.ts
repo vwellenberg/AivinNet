@@ -103,7 +103,8 @@ export interface Album {
     albumartists: Artist[]
     trackcount: number
     duration: number
-    date: number
+    // The earliest tagged release (UTC timestamp), null without any year tag; 0 is 1970.
+    date: number | null
     image: string
     artistimg: string
     albumhash: string
