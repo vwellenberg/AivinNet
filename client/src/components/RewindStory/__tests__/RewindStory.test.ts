@@ -1,10 +1,37 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import RewindStory from '../RewindStory.vue'
 import { rewindStoryOpen } from '@/stores/rewindStory'
 import type { RewindPayload, RewindStory as Story, StorySample } from '@/utils/rewind'
 import { storySlides } from '@/utils/rewindSlides'
+
+// The sound is the composable's business (its own tests cover it): the frame gets a fake with spies.
+const sound = await vi.hoisted(async () => {
+    const { ref } = await import('vue')
+    return {
+        available: ref(true),
+        on: ref(false),
+        start: vi.fn(),
+        off: vi.fn(),
+        follow: vi.fn(),
+        level: vi.fn(() => 0),
+        close: vi.fn(),
+    }
+})
+
+vi.mock('@/composables/useStorySound', () => ({
+    default: () => ({
+        available: sound.available,
+        on: sound.on,
+        beat: false,
+        start: sound.start,
+        off: sound.off,
+        follow: sound.follow,
+        level: sound.level,
+        close: sound.close,
+    }),
+}))
 
 function sample(trackhash: string): StorySample {
     return { trackhash, filepath: `/music/a/${trackhash}.flac`, title: `Song ${trackhash}`, artist: 'An Artist', album: 'An Album', image: `${trackhash}.webp?pathhash=x`, duration: 200 }
@@ -59,6 +86,12 @@ function payload(): RewindPayload {
 describe('the Rewind story frame', () => {
     let wrapper: VueWrapper<any> | null = null
 
+    beforeEach(() => {
+        sound.available.value = true
+        sound.on.value = false
+        for (const spy of [sound.start, sound.off, sound.follow, sound.close]) spy.mockClear()
+    })
+
     afterEach(() => {
         wrapper?.unmount()
         wrapper = null
@@ -89,6 +122,22 @@ describe('the Rewind story frame', () => {
         playback().go(i)
         await flushPromises()
     }
+
+    it('with reduced motion still moves on by itself and offers its pause button', async () => {
+        vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }))
+        try {
+            await open()
+            await pressRewind()
+            // No counter to watch: straight to the first slide.
+            expect(slideId()).toBe('first')
+            expect(document.querySelector('.rs-chrome button[aria-label="Pause"]')).not.toBeNull()
+            playback().tick(9000)
+            await flushPromises()
+            expect(slideId()).toBe('minutes')
+        } finally {
+            vi.unstubAllGlobals()
+        }
+    })
 
     it('is a modal dialog named after the year, and takes the focus', async () => {
         await open()
@@ -201,6 +250,22 @@ describe('the Rewind story frame', () => {
             )
         }
 
+        it('a tap on the flip turns the tape instead of skipping it, then moves on', async () => {
+            const p = payload()
+            const slides = storySlides(p, new Set(['start', 'first', 'minutes', 'flip', 'cards', 'song', 'format', 'end']))!
+            const at = slides.findIndex(s => s.id === 'flip')
+            expect(at, 'the flip needs two slides on each side').toBeGreaterThan(0)
+            wrapper = mount(RewindStory, { props: { payload: p, slides }, attachTo: document.body })
+            await flushPromises()
+            await toSlide(at)
+            await tap(80)
+            await flushPromises()
+            expect(slideId()).toBe('flip')
+            await new Promise(resolve => setTimeout(resolve, 1600))
+            await flushPromises()
+            expect(slideId()).toBe(slides[at + 1].id)
+        })
+
         it('goes back on the left 30 %, forward on the rest', async () => {
             await open()
             await toSlide(2)
@@ -302,5 +367,75 @@ describe('the Rewind story frame', () => {
         expect(document.activeElement?.textContent).toContain('Press rewind')
         key('Tab', { shiftKey: true })
         expect(document.activeElement).toBe(close)
+    })
+
+    describe('sound', () => {
+        const sound1 = () => expect.objectContaining({ trackhash: 's1' })
+        const soundToggle = () => document.querySelector<HTMLButtonElement>('[aria-label="Sound"]')
+
+        it('the start offers two starts with sound, and "Press rewind" starts the first track inside the click', async () => {
+            await open()
+            const buttons = [...document.querySelectorAll<HTMLButtonElement>('.rs-start-buttons button')]
+            expect(buttons.map(b => b.textContent?.trim())).toEqual(['Press rewind', 'Without sound'])
+            buttons[0].click()
+            await flushPromises()
+            expect(sound.start).toHaveBeenCalledTimes(1)
+            expect(sound.start).toHaveBeenCalledWith(sound1())
+            // The start's own steps move on: the first slide is still index 0.
+            expect(playback().step.value).toBe(1)
+        })
+
+        it('"Without sound" moves on and never starts the sound', async () => {
+            await open()
+            document.querySelector<HTMLButtonElement>('.rs-start .btn-pill')!.click()
+            await flushPromises()
+            expect(sound.start).not.toHaveBeenCalled()
+            expect(playback().step.value).toBe(1)
+        })
+
+        it('a slide change follows the sound with the slide sample and the next one', async () => {
+            await open()
+            await toSlide(1)
+            expect(sound.follow).toHaveBeenLastCalledWith(sound1(), sound1())
+        })
+
+        it('the sound toggle shows with samples and an offer, and is absent without the offer', async () => {
+            await open()
+            await toSlide(1)
+            expect(soundToggle()?.getAttribute('aria-pressed')).toBe('false')
+            wrapper!.unmount()
+            wrapper = null
+            sound.available.value = false
+            await open()
+            await toSlide(1)
+            expect(soundToggle()).toBeNull()
+        })
+
+        it('the sound toggle turns the sound off when on, and on with the current sample when off', async () => {
+            sound.on.value = true
+            await open()
+            await toSlide(1)
+            expect(soundToggle()?.getAttribute('aria-pressed')).toBe('true')
+            soundToggle()!.click()
+            await flushPromises()
+            expect(sound.off).toHaveBeenCalledTimes(1)
+            expect(sound.start).not.toHaveBeenCalled()
+        })
+
+        it('the sound toggle starts the sound with the sample of the slide it is on', async () => {
+            await open()
+            await toSlide(1)
+            soundToggle()!.click()
+            await flushPromises()
+            expect(sound.start).toHaveBeenCalledWith(sound1())
+            expect(sound.off).not.toHaveBeenCalled()
+        })
+
+        it('unmounting closes the sound', async () => {
+            await open()
+            wrapper!.unmount()
+            wrapper = null
+            expect(sound.close).toHaveBeenCalledTimes(1)
+        })
     })
 })
