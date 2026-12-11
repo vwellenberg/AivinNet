@@ -35,6 +35,10 @@ def index_everything():
     # After an apply or edit in progress, never alongside it (lib/library_lock.py).
     with library_lock.hold():
         _index_everything()
+    # The scan changed the library: the genre index and covers are rebuilt
+    # here, on this thread, not by the next request (lib/genres.py::warm).
+    # Outside the lock: it only reads, and an edit need not wait ~1 s for it.
+    genres.warm()
 
 
 def _index_everything():
@@ -77,9 +81,6 @@ def _index_everything():
 
     CordinateMedia(instance_key=str(time()))
     gc.collect()
-    # The scan changed the library: the genre index and covers are rebuilt
-    # here, on this thread, not by the next request (lib/genres.py::warm).
-    genres.warm()
     log.info("Indexing completed")
 
 

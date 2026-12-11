@@ -164,7 +164,7 @@ nicht durchgehend dem Modulnamen:
 | `/playlists` `/playlistfolders` `/favorites` `/ratings` | gleichnamig | Bibliotheks-Mutationen |
 | `/smartplaylists` | gleichnamig | Regel-Playlists: Regeln gespeichert, Titel beim Lesen ausgewertet (`lib/smart_playlists.py`) |
 | `/search` `/getall` | gleichnamig | Suche, paginierte Listen |
-| `/genres` | `genres.py` | Genre-Seiten: Genres, Stücke, Alben und Künstler je Genre (Index in `lib/genres.py`, am `TrackStore.generation` gecacht) |
+| `/genres` | `genres.py` | Genre-Seiten: Genres, Stücke, Alben und Künstler je Genre (Index in `lib/genres.py`, am `TrackStore.generation` gecacht; Index und Kachel-Cover werden nach dem Start und nach jedem Scan im Hintergrund vorgebaut, `genres.warm()`) |
 | `/file` | `stream.py` | Audio-Auslieferung |
 | `/img` | `imgserver.py` | Cover, Artist-, Playlist- und Nutzerbilder |
 | `/nothome` | `home/` | Startseiten-Sektionen |
