@@ -3,6 +3,8 @@ paths:
   - "src/components/RewindStory/**"
   - "src/utils/rewindSlides.ts"
   - "src/composables/useStoryPlayback.ts"
+  - "src/composables/useStorySound.ts"
+  - "src/utils/audio/storyAudio.ts"
   - "src/views/Rewind/**"
 ---
 
@@ -101,7 +103,7 @@ und wie sie aussehen.
 
 ## Ton
 
-- **Eigenes Element:** Die Geschichte spielt auf zwei eigenen `<audio>`-Elementen aus
+- **Eigenes Element:** Die Story spielt auf zwei eigenen `<audio>`-Elementen aus
   `utils/audio/storyAudio.ts`, nie auf dem des Players. Warteschlange, Scrobbles und Medien-Sitzung
   bleiben unberührt; `storyAudio.ts` importiert bewusst keinen Store.
 - **Welcher Titel zu welchem Bild:** `slideSample` und `sampleAt` in `rewindSlides.ts`. Zurückblättern
@@ -109,10 +111,10 @@ und wie sie aussehen.
 - **Nur per Tipp:** Ton startet nur aus einem Tipp, und `unlock()` läuft in diesem Tipp. iOS
   entsperrt ein Element nur innerhalb einer Berührung.
 - **Player:** Er pausiert beim Start und spielt beim Schließen weiter, wenn er vorher lief. Startet
-  eine Medientaste den Player während der Geschichte, wird der Ton stumm und bleibt es; der Player
+  eine Medientaste den Player während der Story, wird der Ton stumm und bleibt es; der Player
   wird dann nicht wieder angeworfen.
 - **Kein Ton in einer Gruppe.** Beitritt während des Tons schaltet ihn ab.
-- **Ausschnitte zählen nicht als gehört.** Das Abspielen der Geschichte schreibt keinen Scrobble und
+- **Ausschnitte zählen nicht als gehört.** Das Abspielen der Story schreibt keinen Scrobble und
   keinen Tracker-Eintrag.
 - **Fehler bleiben stumm:** ein nicht ladbarer Titel gibt nur eine Debug-Meldung aus.
 - **Der Beat nur außerhalb von WebKit und nur gleicher Herkunft.** Web Audio folgt dort dem
