@@ -34,12 +34,14 @@ import { useToast } from '@/stores/notification'
 import useSettings from '@/stores/settings'
 import type { RewindPayload } from '@/utils/rewind'
 import { canMakeVideo, makeVideo, videoFilename } from '@/utils/rewindVideo/encode'
+import { storySlides } from '@/utils/rewindSlides'
 import { saveBlob } from '@/utils/rewindStoryImage'
 
 const props = defineProps<{ payload: RewindPayload }>()
 
 const available = ref(false)
-const story = computed(() => props.payload.story ?? null)
+// The same rule as the story: a year too quiet for one (too few plays or slides) gets no video either.
+const story = computed(() => (storySlides(props.payload) ? props.payload.story : null))
 const state = ref<'idle' | 'making' | 'done' | 'failed'>('idle')
 const progress = ref(0)
 const percent = computed(() => Math.round(progress.value * 100))
