@@ -45,7 +45,7 @@
     /><br />
     <div v-if="artist.toShow.length" class="cards">
       <AlbumCard
-        v-for="album in artist.toShow.sort(newestReleaseFirst)"
+        v-for="album in [...artist.toShow].sort(newestReleaseFirst)"
         :key="album.albumhash"
         :album="album"
         :artist_page="true"
