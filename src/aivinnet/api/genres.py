@@ -52,8 +52,11 @@ def list_genres():
     List genres
 
     Every genre at least one track of the library carries, most tracks first.
+    `images` are the covers of its leading albums for the tile (0 to 4, see
+    `genrelib.genre_covers`).
     """
-    return {"genres": [g.summary() for g in genrelib.library_genres()]}
+    covers = genrelib.library_covers()
+    return {"genres": [{**g.summary(), "images": covers.get(g.genrehash, [])} for g in genrelib.library_genres()]}
 
 
 @api.get("/<string:genrehash>")

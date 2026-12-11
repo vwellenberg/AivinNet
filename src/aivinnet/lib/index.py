@@ -4,7 +4,7 @@ import os
 from time import time
 
 from aivinnet.config import UserConfig
-from aivinnet.lib import library_lock
+from aivinnet.lib import genres, library_lock
 from aivinnet.lib.mapstuff import (
     map_album_colors,
     map_artist_colors,
@@ -77,6 +77,9 @@ def _index_everything():
 
     CordinateMedia(instance_key=str(time()))
     gc.collect()
+    # The scan changed the library: the genre index and covers are rebuilt
+    # here, on this thread, not by the next request (lib/genres.py::warm).
+    genres.warm()
     log.info("Indexing completed")
 
 

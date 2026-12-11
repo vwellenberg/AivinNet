@@ -6,6 +6,7 @@ import setproctitle
 from aivinnet import app_builder
 from aivinnet.crons import start_cron_jobs, stop_cron_jobs
 from aivinnet.db.engine import DbEngine
+from aivinnet.lib import genres
 from aivinnet.lib.index import index_if_never_scanned, index_if_read_before_artist_rule
 from aivinnet.plugins.register import register_plugins
 from aivinnet.setup import load_into_mem, run_setup
@@ -101,6 +102,9 @@ def start_aivinnet(host: str, port: int):
 
         setproctitle.setproctitle(f"aivinnet {host}:{port}")
         start_cron_jobs()
+        # The genre index and tile covers, before Home's first request asks
+        # for them on the one request thread (lib/genres.py::warm).
+        genres.warm()
 
     app = app_builder.build()
 

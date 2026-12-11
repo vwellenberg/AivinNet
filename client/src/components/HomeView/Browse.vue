@@ -56,7 +56,7 @@ type CrateEntity = "album" | "artist" | "genre";
 // How the shown pictures were chosen. Albums are the newest, or the
 // most-played while fewer than NEW_IN_MIN of the newest have a cover; artists
 // are the most-played, or the newest while no played artist has a picture yet.
-type Order = "newest" | "most-played";
+type Order = "newest" | "most-played" | "top";
 
 interface CrateData {
   total: number | null;
@@ -64,7 +64,7 @@ interface CrateData {
   order: Order;
 }
 
-const FIRST_ORDER: Record<CrateEntity, Order> = { album: "newest", artist: "most-played", genre: "most-played" };
+const FIRST_ORDER: Record<CrateEntity, Order> = { album: "newest", artist: "most-played", genre: "top" };
 
 // How far back the newest albums are read for covers, in ONE request: the most
 // the list endpoint answers `artwork` for (`ARTWORK_LIMIT_MAX` in
@@ -106,11 +106,10 @@ import { getAllItems } from "@/requests/getall";
 import { getGenres } from "@/requests/genres";
 import { Routes } from "@/router";
 import { crateFan } from "@/utils/crateFan";
+import { imageName } from "@/utils/playlistImages";
 
 // Home's way into the library lists (Albums and Artists have no navigation
-// entry since 2026-11-14; Genres never had one). The genres crate has no
-// pictures: it is the name and the count, and the sleeves and the board stay
-// out of it. Each card is a record crate: its name,
+// entry since 2026-11-14; Genres never had one). Each card is a record crate: its name,
 // how many there are, a fan of sleeves standing in it across the whole card,
 // and a front board that says what the row is. Playlists and Favorites are
 // not here: they keep their navigation entries.
@@ -128,7 +127,7 @@ const crates = computed(() => [
     ...data.album,
     countLabel: countLabel(data.album.total, "album"),
     tag: tagFor(data.album.order),
-    fan: crateFan(data.album.images.length, cardWidth.value, cardHeight.value),
+    fan: crateFan(data.album.images.length, widths.value.album, cardHeight.value),
   },
   {
     entity: "artist" as const,
@@ -137,7 +136,7 @@ const crates = computed(() => [
     ...data.artist,
     countLabel: countLabel(data.artist.total, "artist"),
     tag: tagFor(data.artist.order),
-    fan: crateFan(data.artist.images.length, cardWidth.value, cardHeight.value, true),
+    fan: crateFan(data.artist.images.length, widths.value.artist, cardHeight.value, true),
   },
   {
     entity: "genre" as const,
@@ -146,16 +145,19 @@ const crates = computed(() => [
     ...data.genre,
     countLabel: countLabel(data.genre.total, "genre"),
     tag: tagFor(data.genre.order),
-    fan: crateFan(data.genre.images.length, cardWidth.value, cardHeight.value),
+    fan: crateFan(data.genre.images.length, widths.value.genre, cardHeight.value),
   },
 ]);
 
-// The card size the fan is laid out against, measured on the first card
-// whenever the list resizes: the card is 12rem tall on desktop, 9rem on phones.
+// The card size the fan is laid out against, measured whenever the list
+// resizes: the card is 12rem tall on desktop, 9rem on phones. The width per
+// card: on a phone the genres crate spans both columns, and a fan laid out
+// against the albums card's width stood in its left half.
 const list = ref<HTMLElement | null>(null);
 const { width, height } = useElementSize(list);
 const cardWidth = ref(0);
 const cardHeight = ref(0);
+const widths = ref<Record<CrateEntity, number>>({ album: 0, artist: 0, genre: 0 });
 
 function measure() {
   const el = list.value;
@@ -165,6 +167,11 @@ function measure() {
   // what clientWidth measures, whatever the column count.
   cardWidth.value = first.clientWidth;
   cardHeight.value = first.clientHeight;
+  const next = { ...widths.value };
+  for (const entity of Object.keys(next) as CrateEntity[]) {
+    next[entity] = el.querySelector<HTMLElement>(`.browseitem.ent-${entity}`)?.clientWidth ?? first.clientWidth;
+  }
+  widths.value = next;
 }
 
 watch([width, height], measure);
@@ -175,6 +182,7 @@ function countLabel(total: number | null, noun: string) {
 }
 
 function tagFor(order: Order) {
+  if (order === "top") return "TOP GENRES";
   return order === "newest" ? "NEW IN" : "MOST PLAYED";
 }
 
@@ -193,12 +201,18 @@ const withArtwork = (it: Item) => !!it.image && it.has_artwork !== false;
 type Page = NonNullable<Awaited<ReturnType<typeof fetchShown>>>;
 type Shown = { page: Page | null; order: Order };
 
-// The genres crate has no artwork, so only the count comes from the list. An
-// empty answer (or a failed one, which reads the same) leaves the card name-only.
+// The genres crate: one sleeve per genre, its tile's lead cover, the genres
+// with the most songs first ("TOP GENRES": the list's own order). A genre
+// without a cover sends no image and stands out of the fan. An empty answer
+// (or a failed one, which reads the same) leaves the card name-only.
 async function fetchGenres(): Promise<Shown> {
   const genres = await getGenres();
-  if (!genres?.length) return { page: null, order: "most-played" };
-  return { page: { total: genres.length, items: [] }, order: "most-played" };
+  if (!genres?.length) return { page: null, order: "top" };
+  const items = genres
+    .filter((g) => g.images?.length)
+    .map((g) => ({ image: imageName(g.images![0]) }))
+    .slice(0, FETCH_LIMIT);
+  return { page: { total: genres.length, items }, order: "top" };
 }
 
 // The albums crate reads two lists, and asks for both AT ONCE: the newest
@@ -264,7 +278,8 @@ async function load(entity: CrateEntity) {
     data[entity].total = typeof page.total === "number" ? page.total : null;
     data[entity].order = order;
 
-    const base = entity === "album" ? paths.images.thumb.medium : paths.images.artist.medium;
+    // Albums and genres show album sleeves; artists their portraits.
+    const base = entity === "artist" ? paths.images.artist.medium : paths.images.thumb.medium;
     data[entity].images = page.items
       .filter(withArtwork)
       .map((it) => base + it.image)
@@ -477,6 +492,15 @@ onMounted(() => {
     }
   }
 
+  // A genre is no palette entity, and the albums crate already wears the
+  // lavender: the genres crate takes the orchid, as the genre overview's
+  // glyph tile does (GenreListView.vue).
+  .browseitem.ent-genre {
+    --row-fill: #{mem-pastel($mem-orchid)};
+    @include mem-bacterio($on: accent);
+    color: $mem-ink;
+  }
+
   .browseitem:hover {
     --row-fill: var(--mem-hover);
     background-color: var(--mem-hover);
@@ -503,11 +527,10 @@ onMounted(() => {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    // The genres crate takes the row below, whole width. It holds no sleeves
-    // and no board, only its name and count, so it is only as tall as those.
+    // The genres crate takes the row below, whole width, at the crates'
+    // height: its fan of sleeves spreads across the width it has.
     .browseitem.ent-genre {
       grid-column: 1 / -1;
-      height: auto;
     }
 
     .browseitem {

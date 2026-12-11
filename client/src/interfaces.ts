@@ -1,4 +1,5 @@
 import { FromOptions, NotifType } from './enums'
+import type { PlaylistImageEntry } from './utils/playlistImages'
 
 export interface Genre {
     name: string
@@ -14,6 +15,11 @@ export interface GenreSummary {
     trackcount: number
     albumcount: number
     artistcount: number
+    /**
+     * The overview only (`GET /genres`): covers of the genre's leading albums
+     * for its tile, 0 to 4, each picture once. Absent from an older server.
+     */
+    images?: PlaylistImageEntry[]
 }
 
 /** A genre next to the one on screen (the chips on the genre page, the hits in search). */
