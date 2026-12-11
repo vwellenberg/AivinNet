@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 // The Halloween layer is drawn by CSS, which no unit test runs. These checks read
@@ -511,7 +511,14 @@ describe('season sheets: no class or animation drawn by two of them', () => {
         const src = read(path)
         return path.endsWith('.vue') ? src.slice(src.indexOf('<style')) : src
     }
-    const sheets = [SEASONS, PARTICLES, PEEK]
+    // Collected, not listed: a season component that gets its own <style> later is compared too.
+    const sheets = [
+        SEASONS,
+        ...readdirSync('src/components')
+            .filter((f) => /^Season\w*\.vue$/.test(f))
+            .map((f) => `src/components/${f}`)
+            .filter((path) => read(path).includes('<style')),
+    ]
 
     /** The `season-*` classes a sheet draws: those in the last compound of each selector. */
     function drawn(src: string): Set<string> {
@@ -526,6 +533,7 @@ describe('season sheets: no class or animation drawn by two of them', () => {
     const keyframes = (src: string) => new Set([...strip(src).matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]))
 
     it('reads every sheet (parser guard)', () => {
+        expect(sheets).toEqual(expect.arrayContaining([SEASONS, PARTICLES, PEEK]))
         expect(drawn(styleOf(SEASONS))).toContain('season-clump')
         expect(drawn(styleOf(PARTICLES))).toContain('season-flake')
         expect(drawn(styleOf(PEEK)).size).toBeGreaterThan(0)
