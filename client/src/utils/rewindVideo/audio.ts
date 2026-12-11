@@ -9,8 +9,8 @@
 import { STORY_START_AT } from '@/utils/audio/storyAudio'
 import type { StorySample } from '@/utils/rewind'
 
-/** Crossfade between two snippets, seconds. */
-export const FADE_S = 0.5
+import { FADE_S } from './plan'
+
 /** Fade in at the very start of the video, seconds. */
 const START_FADE_S = 0.3
 /** Fade out at the very end of the video, seconds. */

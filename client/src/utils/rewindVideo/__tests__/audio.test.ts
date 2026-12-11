@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { FADE_S } from '@/utils/rewindVideo/plan'
 import {
-    FADE_S,
     loadSnippet,
     mixSoundtrack,
     snippetLengths,
