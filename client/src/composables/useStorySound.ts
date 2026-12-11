@@ -16,6 +16,13 @@ import { getUrl } from '@/utils/streamUrl'
  * away for good. The audio itself is utils/audio/storyAudio.ts, on its own
  * elements, so the queue, scrobbles and the media session never hear the story.
  */
+/**
+ * A story that closed resumes the player after its fade. A story opened with
+ * sound before that takes the resume over: the old timer would start the player
+ * over the new story, which would then go quiet (a media key, as it seems).
+ */
+let closing: { timer: ReturnType<typeof setTimeout>; audio: StoryAudio; resume: boolean } | null = null
+
 export default function useStorySound(): {
     /** Sound can be offered: not in a group session. */
     available: ComputedRef<boolean>
@@ -91,6 +98,12 @@ export default function useStorySound(): {
         const a = ensure()
         // Inside the listener's tap: iOS unlocks an element only there.
         a.unlock()
+        if (closing) {
+            clearTimeout(closing.timer)
+            closing.audio.dispose()
+            if (closing.resume) resumeAfter = true
+            closing = null
+        }
         if (queue.playing) {
             resumeAfter = true
             // Only while playing: on a paused queue this would start playback.
@@ -129,12 +142,17 @@ export default function useStorySound(): {
             return
         }
         a.stop()
-        setTimeout(() => {
-            a.dispose()
-            const resume = resumeAfter && !queue.playing && !ds.joined
-            resumeAfter = false
-            if (resume) queue.playPause()
-        }, STORY_FADE_MS + 100)
+        const pending: NonNullable<typeof closing> = {
+            audio: a,
+            resume: resumeAfter,
+            timer: setTimeout(() => {
+                if (closing === pending) closing = null
+                a.dispose()
+                if (pending.resume && !queue.playing && !ds.joined) queue.playPause()
+            }, STORY_FADE_MS + 100),
+        }
+        closing = pending
+        resumeAfter = false
     }
 
     return { available, on, beat, start, off, follow, level, close }

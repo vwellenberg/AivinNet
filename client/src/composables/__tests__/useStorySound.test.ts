@@ -74,6 +74,8 @@ beforeEach(() => {
 afterEach(() => {
     story?.close()
     story = null
+    // A closed story's resume is pending module-wide: let it run out before the next test.
+    if (vi.isFakeTimers()) vi.runOnlyPendingTimers()
     vi.useRealTimers()
 })
 
@@ -103,6 +105,30 @@ describe('useStorySound', () => {
         expect(queue.playing).toBe(true)
         expect(queue.play).not.toHaveBeenCalled()
         expect(queue.next).not.toHaveBeenCalled()
+    })
+
+    it('a story reopened with sound during the fade takes the resume over', () => {
+        vi.useFakeTimers()
+        queue.playing = true
+        const first = create()
+        first.start(sample('a'))
+        first.close()
+        expect(queue.playPause).toHaveBeenCalledTimes(1)
+
+        // Reopened before the old fade ended: the player is still paused.
+        vi.advanceTimersByTime(AFTER_CLOSE_MS / 2)
+        const second = create()
+        second.start(sample('b'))
+        expect(audio.dispose).toHaveBeenCalledTimes(1)
+        vi.advanceTimersByTime(AFTER_CLOSE_MS)
+        // The old timer is gone: the player did not start over the new story.
+        expect(queue.playPause).toHaveBeenCalledTimes(1)
+        expect(second.on.value).toBe(true)
+
+        second.close()
+        vi.advanceTimersByTime(AFTER_CLOSE_MS)
+        expect(queue.playPause).toHaveBeenCalledTimes(2)
+        expect(queue.playing).toBe(true)
     })
 
     it('start with a paused player never calls playPause, and close does not start it', () => {
