@@ -75,6 +75,8 @@
   bringt Schatten, Press, Schraffur, Hover und 44-px-Ziel mit.
 - `btn-primary` ist **die** Hauptaktion (Teal), eine pro Bildschirmbereich.
 - Glyph-Größe kommt aus der Rolle (`$glyph`), nie aus einer `svg { width }`-Regel am Aufrufer.
+- **Glyph neben einem Wort** (Wort-Button mit Icon): Rolle + `btn-glyph-label`, Glyph zuerst, Wort
+  in `.text`, Glyph 20 px (`$glyph-label`) — in jeder Rolle gleich groß.
 - **Icons:** 24×24-Satz in `currentColor`, offene Formen als 2,4-px-Striche. Einfärben über
   `color`, nie `fill`. `opacity` auf einem Glyph ist ein Zustand (z. B. Shuffle aus), keine Deko.
 - **Hover nur auf Zeigergeräten** (`@media (hover: hover)`, an der Quelle); `:hover` latcht auf
@@ -155,6 +157,9 @@ Vollbild über allem (Ebene 80), Regeln: [`.claude/rules/rewind-story.md`](../.c
   **Spielautomaten-Walze** im Papierfenster.
 - Maß: `1em` = ein 24stel der Bühnenbreite, von der Höhe gedeckelt; breite Fenster zeigen die
   Bühne als Hochkant-Karte zwischen zwei Pfeilen.
+- Der **Kopf des Berichts** (die Jahres-Platte mit der Tür zur Story) trägt dieselben
+  Memphis-Formen: rechts im ganzen freien Platz, von der Platte angeschnitten; am Handy nur zwei
+  in der Ecke über der Zahl, die Knöpfe darunter in voller Breite.
 
 ## Layout
 
