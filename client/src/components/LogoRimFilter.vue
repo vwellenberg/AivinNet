@@ -10,8 +10,9 @@
         round body, and eight with fractional offsets drift — Chrome rounds each one
         on its own, the error adds up, measured as a crescent offset up-left.
 
-        stdDeviation 1.45 gives the 2px ring of $mem-ring-w (~1.5 x sigma at the cut
-        on a straight edge; 1.6 measured 2.1-2.4px on average, 1.45 brings it to the planet's 2px).
+        stdDeviation 1.45 gives the 2px ring of $mem-ring-w: the cut lands ~1.5 x sigma
+        out on a straight edge. Measured in a build, median 2.0px (phone) / 2.25px
+        (desktop) around the body, light and dark; 1.6 had measured 2.1-2.4px.
         Mounted once in App.vue, always: a url() to a missing filter hides the image.
     -->
     <svg class="logo-rim-defs" width="0" height="0" aria-hidden="true" focusable="false">
