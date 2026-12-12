@@ -517,12 +517,14 @@ watch(
     // full width on a phone (below).
     .rewind-actions {
         display: grid;
-        grid-template-columns: repeat(2, 15rem);
+        // 16rem: the video's progress pill ("Making video… 100 %") and its
+        // Cancel button share one cell's row.
+        grid-template-columns: repeat(2, 16rem);
         gap: $small;
         margin-top: $medium;
 
-        @container rewind-page (max-width: 47rem) {
-            grid-template-columns: 15rem;
+        @container rewind-page (max-width: 49rem) {
+            grid-template-columns: 16rem;
         }
     }
 
