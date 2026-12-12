@@ -37,8 +37,9 @@ function setShare(canShare: boolean) {
     Object.defineProperty(navigator, 'canShare', { value: () => canShare, configurable: true })
 }
 
-type Buttons = { findAll(selector: string): { text(): string; trigger(event: string): Promise<void> }[] }
-const buttonByText = (w: Buttons, text: string) => w.findAll('button').find(b => b.text() === text)
+type Buttons = { findAll(selector: string): { text(): string; attributes(name: string): string | undefined; trigger(event: string): Promise<void> }[] }
+// By its words, or by its name where it is an icon (Cancel, and Save beside Share).
+const buttonByText = (w: Buttons, text: string) => w.findAll('button').find(b => b.text() === text || b.attributes('aria-label') === text)
 
 beforeEach(() => {
     vi.mocked(canMakeVideo).mockResolvedValue(true)
@@ -80,7 +81,7 @@ describe('ShareVideo', () => {
         await w.find('button').trigger('click')
         await flushPromises()
 
-        expect(w.find('[aria-live="polite"]').text()).toBe('Making your video… 42 %')
+        expect(w.find('[aria-live="polite"]').text()).toBe('Making video… 42 %')
         expect(makeVideo).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ replayGain: 'track' }))
 
         await buttonByText(w, 'Cancel')!.trigger('click')
