@@ -150,13 +150,14 @@ onBeforeUnmount(() => {
     gap: $small;
     align-items: center;
 
-    // One width for the button, the progress pill and the first button after it; with an icon
-    // button beside it, it still fits one row of a phone's report (about 288 px).
-    // It grows into a host that stretches it (the report's phone column, the
-    // story's end), so it is as wide as the buttons above it there.
+    // The host gives the width (a cell of the report's button grid, the story's end column), and
+    // the button, the progress pill and the first button after it fill it, an icon button beside
+    // them in the same row: so it is as wide as the buttons around it, and the box does not jump
+    // between states. No minimum of its own: 13rem plus the Cancel button did not fit a 15rem
+    // cell of the report, and Cancel wrapped under the pill.
     .share-video-main {
         flex-grow: 1;
-        min-width: 13rem;
+        min-width: 0;
     }
 
     .share-video-icon {

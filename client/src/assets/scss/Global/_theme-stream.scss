@@ -155,6 +155,8 @@ body.theme-dark.theme-stream {
     --look-stat-badge-fill: transparent;
     --look-stat-badge-text: #ffffff;
     --look-stat-bar: #b3b3b3;
+    // Rewind's minutes without the yellow marker stroke.
+    --look-hero-marker: transparent;
     // The crooked rank stickers stand straight (a factor on their tilt).
     --shape-tilt: 0;
 
