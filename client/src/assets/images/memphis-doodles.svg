@@ -113,6 +113,8 @@
     <use href="#quarter" transform="translate(2340 280) rotate(11) scale(3.4)" fill="#C36BBE" stroke="#2B2733" stroke-width="0.88" stroke-linejoin="round"/>
     <use href="#half" transform="translate(375 1515) rotate(-14) scale(4.2)" fill="#2B2733"/>
     <use href="#half" transform="translate(370 1510) rotate(-14) scale(4.2)" fill="#F2A9C4" stroke="#2B2733" stroke-width="0.71" stroke-linejoin="round"/>
+    <use href="#half" transform="translate(375 -85) rotate(-14) scale(4.2)" fill="#2B2733"/>
+    <use href="#half" transform="translate(370 -90) rotate(-14) scale(4.2)" fill="#F2A9C4" stroke="#2B2733" stroke-width="0.71" stroke-linejoin="round"/>
     <use href="#squig" transform="translate(2445 1345) scale(3.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#2B2733" stroke-width="5.27"/>
     <use href="#squig" transform="translate(2440 1340) scale(3.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#2B2733" stroke-width="5.27"/>
     <use href="#squig" transform="translate(2440 1340) scale(3.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#3EBFAF" stroke-width="3.6"/>

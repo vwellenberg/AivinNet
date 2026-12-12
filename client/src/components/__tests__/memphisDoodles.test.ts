@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { DOTS, PATH, SCRIBBLE, SOLO } from '@/components/RewindStory/shapePaths'
-import { COLOURS, H, INK, MIN_GAP, OUTLINE, PLACEMENTS, SHADOW, W, memphisDoodle } from '../../../scripts/memphis-doodles.mjs'
+import { COLOURS, H, INK, MIN_GAP, OUTLINE, PLACEMENTS, SHADOW, W, memphisDoodle, reach as reachOf } from '../../../scripts/memphis-doodles.mjs'
 
 // ---------------------------------------------------------------------------
 // THE GROUND DRAWS THE REWIND STORY'S SHAPES (2026-12-12).
@@ -73,7 +73,7 @@ describe('the Memphis ground doodle', () => {
 
     it('tiles without a seam: a shape crossing an edge comes back on the opposite one', () => {
         for (const [kind, x, y, scale] of placements) {
-            const reach = 16 * scale + OUTLINE + SHADOW
+            const reach = reachOf(scale)
             const copies = [
                 ...(x - reach < 0 ? [[x + W, y]] : []),
                 ...(x + reach > W ? [[x - W, y]] : []),

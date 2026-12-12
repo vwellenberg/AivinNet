@@ -124,8 +124,9 @@ export const MIN_GAP = 270;
 const num = (n) => String(Math.round(n * 100) / 100);
 
 // How far a shape reaches from its centre, in CSS pixels: the farthest point
-// of any story path is 16 units out, plus outline and shadow.
-const reach = (scale) => 16 * scale + OUTLINE + SHADOW;
+// of any story path is under 18 units out (the zigzag's corners), a line
+// shape adds half its stroke, then outline and shadow.
+export const reach = (scale) => (18 + LINE / 2) * scale + OUTLINE + SHADOW;
 
 /** The placement itself and its copies across every edge it crosses. */
 function wrapped([kind, x, y, scale, colour, turn]) {
