@@ -384,9 +384,8 @@ const mobileTitle = computed(() => {
             // $mem-ring-w like the desktop logo. It was 1.5px here, and the
             // browser draws a fractional outline at the whole pixel below it:
             // computed `outline-width: 1px` — next to the 3px pill and avatar.
-            // Seasonal logos: the eight-way contour (_candy.scss), even around
-            // their round body.
-            @include mem-logo-contour;
+            // Seasonal logos: the even contour of LogoRimFilter.vue.
+            filter: url(#logo-rim);
 
             // The plain planet: a true circle, even all the way round (Logo.vue).
             &.logo-round {

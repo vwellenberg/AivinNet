@@ -12,6 +12,8 @@
          (the vampire at Halloween, the snowman at Christmas, the party-goer on New Year's Eve). -->
     <SeasonTileEmojis v-if="season" :season="season" />
     <SeasonVampire v-if="season" :season="season" />
+    <!-- The seasonal logos' contour filter, `url(#logo-rim)` (components/LogoRimFilter.vue). -->
+    <LogoRimFilter />
     <!-- The logo's easter egg: seven clicks, one find (components/SignalFind.vue, #828). -->
     <SignalFind />
     <div id="drag-img" class="ellip2" style=""></div>
@@ -84,6 +86,7 @@ import SeasonSnowCaps from "@/components/SeasonSnowCaps.vue";
 import SeasonTileEmojis from "@/components/SeasonTileEmojis.vue";
 import SeasonVampire from "@/components/SeasonVampire.vue";
 import SignalFind from "@/components/SignalFind.vue";
+import LogoRimFilter from "@/components/LogoRimFilter.vue";
 
 // @app-grid-components
 import BottomBar from "@/components/BottomBar/BottomBar.vue";

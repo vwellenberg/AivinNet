@@ -104,9 +104,9 @@ function onLeave(e: PointerEvent) {
     // keeps an edge on both themes without a box. $mem-ring-w, the width the
     // design gives rings (the hover orbit too); $candy-border-w (3px) was
     // tried: right for a tile, too heavy as a ring around a picture.
-    // Seasonal logos (round body + cap, stem or hat) take the eight-way
-    // contour; the plain planet the true circle below.
-    @include mem-logo-contour;
+    // Seasonal logos (round body + cap, stem or hat): the even contour of the
+    // SVG filter in LogoRimFilter.vue. The plain planet: the true circle below.
+    filter: url(#logo-rim);
 
     // The plain planet is a disc, and four offset shadows around a disc are
     // not a ring: they stack into a rounded square, thicker on the diagonals
