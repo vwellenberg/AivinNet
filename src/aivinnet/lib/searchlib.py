@@ -3,6 +3,7 @@ This library contains all the functions related to the search functionality.
 """
 
 import heapq
+from typing import NamedTuple
 
 from rapidfuzz import fuzz, process, utils
 from unidecode import unidecode
@@ -23,6 +24,35 @@ from aivinnet.store.artists import ArtistStore
 from aivinnet.store.folder import FolderStore
 from aivinnet.store.tracks import TrackStore
 from aivinnet.utils.remove_duplicates import remove_duplicates
+
+
+class GenreScope(NamedTuple):
+    """
+    What a search restricted to one genre may return: the songs, albums and
+    artists the genre holds. Built once per request, before ranking, so the
+    cut to `Limit.*` falls on genre hits only.
+    """
+
+    trackhashes: frozenset[str]
+    albumhashes: frozenset[str]
+    artisthashes: frozenset[str]
+
+
+def genre_scope(genrehash: str | None) -> GenreScope | None:
+    """
+    The scope of `genrehash`, or None for no genre filter.
+
+    A genre the library does not hold (any more, after a rescan) gives a scope
+    with three empty sets: the search finds nothing, and the client that still
+    holds the genre gets an empty answer instead of an error.
+    """
+    if not genrehash:
+        return None
+    genre = genrelib.find_genre(genrehash)
+    if genre is None:
+        return GenreScope(frozenset(), frozenset(), frozenset())
+    return GenreScope(genre.trackhashes, frozenset(genre.albums), frozenset(genre.artists))
+
 
 # ratio = fuzz.ratio
 # wratio = fuzz.WRatio
@@ -170,9 +200,11 @@ class Limit:
 
 
 class SearchTracks:
-    def __init__(self, query: str) -> None:
+    def __init__(self, query: str, scope: GenreScope | None = None) -> None:
         self.query = query
         self.tracks = TrackStore.get_flat_list()
+        if scope is not None:
+            self.tracks = [t for t in self.tracks if t.trackhash in scope.trackhashes]
 
     def __call__(self, limit: int = Limit.tracks) -> list[models.Track]:
         """
@@ -193,9 +225,11 @@ class SearchTracks:
 
 
 class SearchArtists:
-    def __init__(self, query: str) -> None:
+    def __init__(self, query: str, scope: GenreScope | None = None) -> None:
         self.query = query
         self.artists = ArtistStore.get_flat_list()
+        if scope is not None:
+            self.artists = [a for a in self.artists if a.artisthash in scope.artisthashes]
 
     def __call__(self, limit: int = Limit.artists):
         """
@@ -215,9 +249,11 @@ class SearchArtists:
 
 
 class SearchAlbums:
-    def __init__(self, query: str) -> None:
+    def __init__(self, query: str, scope: GenreScope | None = None) -> None:
         self.query = query
         self.albums = AlbumStore.get_flat_list()
+        if scope is not None:
+            self.albums = [a for a in self.albums if a.albumhash in scope.albumhashes]
 
     def __call__(self, limit: int = Limit.albums):
         """
@@ -348,7 +384,7 @@ class TopResults:
         return all_items, get_titles(all_items)
 
     @staticmethod
-    def get_track_items(item: Track | Album | Artist | None, limit=5):
+    def get_track_items(item: Track | Album | Artist | None, limit=5, scope: GenreScope | None = None):
         tracks: list[Track] = []
 
         # INFO: If the item is a track, return empty list
@@ -358,19 +394,26 @@ class TopResults:
 
         # INFO: If the item is an album, get the tracks from the album
         if isinstance(item, Album):
-            tracks = TrackStore.get_tracks_by_albumhash(item.albumhash)[:limit]
+            tracks = TrackStore.get_tracks_by_albumhash(item.albumhash)
+            # A genre scope narrows before the cut, so the limit fills with its tracks.
+            if scope is not None:
+                tracks = [t for t in tracks if t.trackhash in scope.trackhashes]
+            tracks = tracks[:limit]
             tracks.sort(key=lambda x: x.playduration, reverse=True)
             return tracks
 
         # INFO: If the item is an artist, get the tracks from the artist
         if isinstance(item, Artist):
-            tracks = TrackStore.get_tracks_by_artisthash(item.artisthash)[:limit]
+            tracks = TrackStore.get_tracks_by_artisthash(item.artisthash)
+            if scope is not None:
+                tracks = [t for t in tracks if t.trackhash in scope.trackhashes]
+            tracks = tracks[:limit]
             tracks.sort(key=lambda x: x.playduration, reverse=True)
 
         return tracks
 
     @staticmethod
-    def get_album_items(item: Track | Album | Artist | None, limit=6):
+    def get_album_items(item: Track | Album | Artist | None, limit=6, scope: GenreScope | None = None):
         albums: list[Album] = []
 
         # INFO: If the item is a track or album, search for albums
@@ -379,7 +422,10 @@ class TopResults:
 
         # INFO: If the item is an artist, get the albums from the artist
         if isinstance(item, Artist):
-            albums = AlbumStore.get_albums_by_artisthash(item.artisthash)[:limit]
+            albums = AlbumStore.get_albums_by_artisthash(item.artisthash)
+            if scope is not None:
+                albums = [a for a in albums if a.albumhash in scope.albumhashes]
+            albums = albums[:limit]
 
         return albums
 
@@ -389,15 +435,16 @@ class TopResults:
         limit: int | None = None,
         albums_only=False,
         tracks_only=False,
+        scope: GenreScope | None = None,
     ):
         tracks_limit = Limit.tracks if tracks_only else 4
         albums_limit = Limit.albums if albums_only else limit
         artists_limit = limit
 
         # INFO: Individually search all stores as each type has a different scorer
-        tracks = SearchTracks(query)(limit=tracks_limit) if not albums_only else []
-        albums = SearchAlbums(query)(limit=albums_limit)
-        artists = SearchArtists(query)(limit=artists_limit)
+        tracks = SearchTracks(query, scope)(limit=tracks_limit) if not albums_only else []
+        albums = SearchAlbums(query, scope)(limit=albums_limit)
+        artists = SearchArtists(query, scope)(limit=artists_limit)
 
         # INFO: Combine all results and sort them by score
         all_results = artists + tracks + albums
@@ -409,7 +456,7 @@ class TopResults:
         top_tracks = []
 
         if not albums_only:
-            own = TopResults.get_track_items(top_result, limit=tracks_limit)
+            own = TopResults.get_track_items(top_result, limit=tracks_limit, scope=scope)
             # Tracks whose TITLE holds the query as a word. They used to come
             # only after the top result's own tracks, so "saint" with an artist
             # "Saint …" on top listed four songs of that artist and not one
@@ -435,7 +482,7 @@ class TopResults:
             if tracks_only:
                 return top_tracks
 
-        top_albums = TopResults.get_album_items(top_result, limit=albums_limit)
+        top_albums = TopResults.get_album_items(top_result, limit=albums_limit, scope=scope)
 
         # INFO: If there are not enough albums, fill with search results
         if len(top_albums) < albums_limit:
