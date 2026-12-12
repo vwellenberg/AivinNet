@@ -17,6 +17,10 @@
         search.switchTab(tab);
       }"
       />
+      <!-- The genre filter: the server narrows songs, albums and artists, so
+        it stands only beside those tabs (playlists and folders are not
+        searched by genre). -->
+      <GenreFilter v-if="genreTabs.includes($route.params.page as string)" />
     </div>
     <div v-auto-animate class="page no-scroll">
       <component :is="component.component" v-bind="component.props" />
@@ -37,6 +41,7 @@ import updatePageTitle from "@/utils/updatePageTitle";
 import Tabs from "@/components/RightSideBar/Search/TabsWrapper.vue";
 import CardGridPage from "./CardGridPage.vue";
 import FolderResults from "@/components/RightSideBar/Search/FolderResults.vue";
+import GenreFilter from "./GenreFilter.vue";
 import TopResults from "./TopResults.vue";
 import TracksPage from "./tracks.vue";
 
@@ -47,6 +52,8 @@ const is_alt_layout = computed(() => settings.is_alt_layout || content_width.val
 const has_query = computed(() => (search.query || "").trim().length > 0);
 
 const pages = ["top", "tracks", "albums", "artists", "playlists", "folders"];
+// The tabs the genre filter narrows (GenreFilter.vue).
+const genreTabs = ["top", "tracks", "albums", "artists"];
 
 const route = useRoute();
 
@@ -116,6 +123,26 @@ onMounted(() => {
   .buttons-area {
     position: relative;
     padding-left: $padleft;
+    // The chip row takes what is left; the genre filter keeps its width at
+    // the end of it. On a phone the filter wraps to its own line below the
+    // chips, so it does not scroll away with them.
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: $small;
+
+    > :first-child {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    .search-genre-filter {
+      flex: 0 0 13rem;
+
+      @include allPhones {
+        flex-basis: 100%;
+      }
+    }
 
     // No `border-radius` here: the scroller has no fill of its own, so the
     // pill radius was only ever a clip mask — invisible while the box was

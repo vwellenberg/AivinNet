@@ -22,8 +22,17 @@ async function fetchData(url: string) {
     return data
 }
 
-async function searchTopResults(query: string, limit: number) {
-    const url = searchTopResultsUrl + encodeURIComponent(query.trim()) + `&limit=${limit}`
+/**
+ * The genre filter of the search page (Part 3 of the genre search): the server
+ * narrows songs, albums and artists to the genre before it ranks them. Absent
+ * when no genre is chosen, so a request without one is the same as before.
+ */
+function genreParam(genre?: string | null) {
+    return genre ? `&genre=${encodeURIComponent(genre)}` : ''
+}
+
+async function searchTopResults(query: string, limit: number, genre?: string | null) {
+    const url = searchTopResultsUrl + encodeURIComponent(query.trim()) + `&limit=${limit}` + genreParam(genre)
     return await fetchData(url)
 }
 
@@ -31,10 +40,11 @@ async function searchItems(
     type: 'tracks' | 'albums' | 'artists' | 'folders',
     index: number,
     query: string,
-    silent = false
+    silent = false,
+    genre?: string | null
 ) {
     const { data } = await useAxios({
-        url: base + `/?itemtype=${type}&start=${index}&q=${encodeURIComponent(query)}&limit=30`,
+        url: base + `/?itemtype=${type}&start=${index}&q=${encodeURIComponent(query)}&limit=30` + genreParam(genre),
         method: 'GET',
         silent,
     })
@@ -46,17 +56,26 @@ async function searchItems(
 async function searchTracks(
     query: string,
     start: number = 0,
-    silent = false
+    silent = false,
+    genre?: string | null
 ): Promise<{ results: Track[]; more: boolean }> {
-    return searchItems('tracks', start, query, silent)
+    return searchItems('tracks', start, query, silent, genre)
 }
 
-async function searchAlbums(query: string, start: number = 0): Promise<{ results: Album[]; more: boolean }> {
-    return searchItems('albums', start, query)
+async function searchAlbums(
+    query: string,
+    start: number = 0,
+    genre?: string | null
+): Promise<{ results: Album[]; more: boolean }> {
+    return searchItems('albums', start, query, false, genre)
 }
 
-async function searchArtists(query: string, start: number = 0): Promise<{ results: Artist[]; more: boolean }> {
-    return searchItems('artists', start, query)
+async function searchArtists(
+    query: string,
+    start: number = 0,
+    genre?: string | null
+): Promise<{ results: Artist[]; more: boolean }> {
+    return searchItems('artists', start, query, false, genre)
 }
 
 async function searchFolders(query: string, start: number = 0): Promise<{ results: Folder[]; more: boolean }> {

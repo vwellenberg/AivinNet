@@ -14,7 +14,7 @@ import usePlaylists from './pages/playlists'
 import { fetchCardCount } from './content-width'
 import { recordRecentSearch } from '@/utils/recentSearches'
 
-import { Album, Artist, Folder, GenreRelated, Playlist, Track } from '../interfaces'
+import { Album, Artist, Folder, GenreRelated, GenreSummary, Playlist, Track } from '../interfaces'
 
 /** Lowercase + strip accents so "Tropico" matches "trópico" and vice-versa. */
 function normalize(text: string) {
@@ -32,6 +32,28 @@ export default defineStore('search', () => {
     const { startLoading, stopLoading } = useLoader()
 
     const currentTab = ref('top')
+
+    /**
+     * The genre the search is narrowed to (the menu on the search page), or
+     * null for all. The server narrows songs, albums and artists; playlists
+     * and folders are not searched by genre. It stays while the app is open,
+     * across queries: the menu shows it on every search.
+     */
+    const genre = ref<Pick<GenreSummary, 'genrehash' | 'name'> | null>(null)
+
+    /**
+     * What a tab's results answer: the query AND the genre. The tabs cache by
+     * it, so a tab opened after the genre changed fetches again instead of
+     * showing the other genre's results.
+     */
+    function keyOf(searchQuery: string) {
+        return `${searchQuery}\u0000${genre.value?.genrehash ?? ''}`
+    }
+
+    /** A response for another genre or query than the one now asked: drop it. */
+    function stale(key: string, searchQuery: string) {
+        return key !== keyOf(searchQuery) || searchQuery !== query.value
+    }
     const top_results = reactive({
         query: '',
         top_result: <Track | Album | Artist>{},
@@ -124,7 +146,10 @@ export default defineStore('search', () => {
         // Matching playlists come from the local library, not the search API.
         filterPlaylists(query)
 
-        searchTopResults(query, limit).then(res => {
+        const key = keyOf(query)
+        top_results.query = key
+        searchTopResults(query, limit, genre.value?.genrehash).then(res => {
+            if (stale(key, query)) return
             top_results.top_result = res.top_result
             top_results.tracks = res.tracks
             top_results.albums = res.albums
@@ -144,30 +169,36 @@ export default defineStore('search', () => {
     function fetchTracks(query: string) {
         if (!query) return
 
-        searchTracks(query).then(data => {
+        const key = keyOf(query)
+        searchTracks(query, 0, false, genre.value?.genrehash).then(data => {
+            if (stale(key, query)) return
             tracks.value = data.results
             tracks.more = data.more
-            tracks.query = query
+            tracks.query = key
         })
     }
 
     function fetchAlbums(query: string) {
         if (!query) return
 
-        searchAlbums(query).then(res => {
+        const key = keyOf(query)
+        searchAlbums(query, 0, genre.value?.genrehash).then(res => {
+            if (stale(key, query)) return
             albums.value = res.results
             albums.more = res.more
-            albums.query = query
+            albums.query = key
         })
     }
 
     function fetchArtists(query: string) {
         if (!query) return
 
-        searchArtists(query).then(res => {
+        const key = keyOf(query)
+        searchArtists(query, 0, genre.value?.genrehash).then(res => {
+            if (stale(key, query)) return
             artists.value = res.results
             artists.more = res.more
-            artists.query = query
+            artists.query = key
         })
     }
 
@@ -183,7 +214,7 @@ export default defineStore('search', () => {
 
     async function loadTracks() {
         startLoading()
-        const { results: moretracks, more } = await searchTracks(query.value, tracks.value.length)
+        const { results: moretracks, more } = await searchTracks(query.value, tracks.value.length, false, genre.value?.genrehash)
         tracks.value = [...tracks.value, ...moretracks]
         tracks.more = more
         return stopLoading()
@@ -191,7 +222,7 @@ export default defineStore('search', () => {
 
     async function loadAlbums() {
         startLoading()
-        const { results: morealbums, more } = await searchAlbums(query.value, albums.value.length)
+        const { results: morealbums, more } = await searchAlbums(query.value, albums.value.length, genre.value?.genrehash)
         albums.value = [...albums.value, ...morealbums]
         albums.more = more
         return stopLoading()
@@ -199,7 +230,7 @@ export default defineStore('search', () => {
 
     async function loadArtists() {
         startLoading()
-        const { results: moreartists, more } = await searchArtists(query.value, artists.value.length)
+        const { results: moreartists, more } = await searchArtists(query.value, artists.value.length, genre.value?.genrehash)
         artists.value = [...artists.value, ...moreartists]
         artists.more = more
         return stopLoading()
@@ -303,21 +334,21 @@ export default defineStore('search', () => {
 
             switch (newTab) {
                 case 'top':
-                    if (top_results.query == current_query) break
+                    if (top_results.query == keyOf(current_query)) break
                     fetchTopResults(current_query)
                     break
                 case 'tracks':
-                    if (tracks.query == current_query) break
+                    if (tracks.query == keyOf(current_query)) break
                     fetchTracks(current_query)
                     break
 
                 case 'albums':
-                    if (albums.query == current_query) break
+                    if (albums.query == keyOf(current_query)) break
                     fetchAlbums(current_query)
                     break
 
                 case 'artists':
-                    if (artists.query == current_query) break
+                    if (artists.query == keyOf(current_query)) break
                     fetchArtists(current_query)
                     break
                 case 'playlists':
@@ -338,6 +369,31 @@ export default defineStore('search', () => {
         currentTab.value = tab
     }
 
+    // A new genre answers the tab on screen again. The others refetch when
+    // they are opened: their cache key no longer matches (keyOf).
+    watch(
+        () => genre.value?.genrehash,
+        () => {
+            const current_query = query.value
+            if (!current_query || !current_query.trim()) return
+
+            switch (currentTab.value) {
+                case 'top':
+                    fetchTopResults(current_query)
+                    break
+                case 'tracks':
+                    fetchTracks(current_query)
+                    break
+                case 'albums':
+                    fetchAlbums(current_query)
+                    break
+                case 'artists':
+                    fetchArtists(current_query)
+                    break
+            }
+        }
+    )
+
     return {
         top_results,
         tracks,
@@ -347,6 +403,7 @@ export default defineStore('search', () => {
         playlistCards,
         folders,
         query,
+        genre,
         currentTab,
         loadTracks,
         loadAlbums,
