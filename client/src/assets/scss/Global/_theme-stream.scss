@@ -35,6 +35,8 @@ body.theme-dark.theme-stream {
     // --- Lines: gone. Separation comes from the surface steps above. -------
     --mem-line: transparent;
     --mem-grid-line: transparent;
+    // The ink frame of controls on a light fill (`$mem-fill-frame`) goes too.
+    --mem-fill-line: transparent;
 
     // --- Text ----------------------------------------------------------------
     --mem-content-text: #ffffff;

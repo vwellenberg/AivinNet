@@ -207,6 +207,15 @@ $candy-border-w: 3px;
 $mem-frame: var(--shape-frame, #{$mem-line});
 $mem-frame-style: var(--shape-frame-style, solid);
 $candy-border: $candy-border-w $mem-frame-style $mem-frame;
+// The frame of a CONTROL on a light fill (the play CTA, an accent pill, the
+// yellow on-state): ink in both themes, as every frame is in the light one
+// (user, 2026-12-12, dark mode: "nicht nur Schatten schwarz, sondern auch der
+// Button-Rand"). `--mem-line` cannot carry it: in dark it is grey so that a
+// DARK surface keeps an edge on the near-black ground — plates, labels and a
+// control on a dark fill (btn-action at rest) still take that. A look without
+// lines sets `--mem-fill-line: transparent`.
+$mem-fill-frame: var(--shape-frame, var(--mem-fill-line, #{$mem-ink}));
+$candy-fill-border: $candy-border-w $mem-frame-style $mem-fill-frame;
 // THE HAIRLINE — the design's second line weight, and a role rather than a
 // slip (#141). A 3px ink frame is right on a plate, a row or a card; on a
 // chip inside a line of text, a 40px number field, a tooltip, a table
@@ -480,6 +489,8 @@ $range-track-default: calc(#{$range-h-default} - #{$candy-border-w * 2});
 // ---------------------------------------------------------------------------
 @mixin mem-transport-aux-on($fill: $mem-yellow, $glyph-color: $mem-ink) {
   @include candy-box(var(--look-on-fill, #{$fill}), $candy-radius-sm);
+  // A control on a light fill: an ink frame in both themes (`$mem-fill-frame`).
+  border-color: $mem-fill-frame;
   // The on-state paints a COMPLETE surface, texture included — so whatever the
   // rest state used has to be cleared, not left to show through. `candy-box`
   // only sets `background-color`, so a rest state with a hatch (anything on

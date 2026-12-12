@@ -403,7 +403,8 @@ $btn-primary-glyph-veil: radial-gradient(closest-side, $mem-hatch-veil-rest 58%,
   justify-content: center;
   gap: 0.4rem;
   background-color: var(--look-play-fill, #{$mem-teal});
-  border: $candy-border;
+  // Ink in both themes: a light fill (`$mem-fill-frame`, _candy.scss).
+  border: $candy-fill-border;
   border-radius: $radius;
   // Static ink is correct here: the teal underneath is identical in both themes.
   color: var(--look-play-glyph, #{$mem-ink});
@@ -733,7 +734,10 @@ $btn-primary-glyph-veil: radial-gradient(closest-side, $mem-hatch-veil-rest 58%,
   // ink sprite vanished on it (measured on the search tabs). A pill
   // whose height comes from its padding gets a thinner ring, so the strokes
   // stay inside that padding.
-  border: $candy-border;
+  // The frame follows the fill like the ring does: ink around a static accent
+  // in both themes (`$mem-fill-frame`), the theme's line around panel and soft,
+  // which go dark with the theme and need the grey edge on the dark ground.
+  border: if($fill == $mem-panel or $fill == $mem-soft, $candy-border, $candy-fill-border);
   border-radius: $radius;
   color: $mem-ink;
   font-size: 0.9rem;
