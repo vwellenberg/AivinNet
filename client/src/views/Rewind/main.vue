@@ -50,17 +50,14 @@
                     <!-- The year as a cassette label (user, 2026-12-12, variant "B"):
                          four stripes run off the plate, and the round disc on them is
                          the door to the story, the biggest thing on the plate (variant
-                         "L1": "Play ist das Wichtigste"). The stripes and the burst are
-                         decoration, gone in a look without motifs (--shape-motif); the
-                         button stays. A year without a story keeps the disc as a label. -->
+                         "L1": "Play ist das Wichtigste"). The stripes are decoration,
+                         gone in a look without motifs (--shape-motif); the button stays.
+                         A year without a story keeps the disc as a label. -->
                     <div class="rewind-hero-art">
                         <div class="rewind-hero-stripes" aria-hidden="true">
                             <i v-for="c in STRIPES" :key="c" :style="{ backgroundColor: `var(--mem-${c})` }"></i>
                         </div>
                         <div class="rewind-hero-disc">
-                            <svg class="rewind-hero-burst" viewBox="-54 -54 108 108" aria-hidden="true">
-                                <polygon :points="BURST" />
-                            </svg>
                             <button v-if="slides" type="button" class="rewind-play" aria-label="Play the story" @click="openStory">
                                 <PlaySvg aria-hidden="true" />
                             </button>
@@ -254,14 +251,11 @@ const momentCount = computed(() => {
     return [d.summer_track, d.first_track, d.busiest_day, d.new_artists].filter(Boolean).length
 })
 
-// The cassette label on the hero: its stripes, and the starburst behind the
-// play disc (16 points, in a 100-unit box).
-const STRIPES = ['teal', 'yellow', 'coral', 'pink']
-const BURST = Array.from({ length: 32 }, (_, i) => {
-    const r = i % 2 ? 41 : 50
-    const a = (Math.PI * i) / 16 - Math.PI / 2
-    return `${(r * Math.cos(a)).toFixed(1)},${(r * Math.sin(a)).toFixed(1)}`
-}).join(' ')
+// The cassette label's stripes: warm colours only. The play disc is the play
+// colour (teal, blue in some schemes) on a cool plate, and with a teal stripe
+// under it, it went under (user, 2026-12-12: "so viel Blau, und der Play-Button
+// selbst ist ja auch blau").
+const STRIPES = ['yellow', 'coral', 'pink', 'kraft']
 
 function momentStyle(i: number) {
     const span = 12 / Math.max(momentCount.value, 1)
@@ -620,34 +614,14 @@ watch(
         }
     }
 
-    // The play disc, on a starburst, with its caption under it.
+    // The play disc on the stripes, with its caption under it.
     .rewind-hero-disc {
         position: absolute;
-        left: 40%;
+        left: 38%;
         top: 46%;
-        width: min(60cqmin, 12rem);
+        width: min(56cqmin, 11rem);
         aspect-ratio: 1;
         transform: translate(-50%, -50%);
-    }
-
-    .rewind-hero-burst {
-        position: absolute;
-        inset: -24%;
-        width: 148%;
-        height: 148%;
-        display: var(--shape-motif, block);
-        overflow: visible;
-        filter: drop-shadow(mem-shadow(3px, 3px));
-        transform: rotate(-8deg);
-        @include mem-motif-pop;
-
-        polygon {
-            fill: $mem-yellow;
-            stroke: $mem-ink;
-            stroke-width: $candy-border-w;
-            stroke-linejoin: round;
-            vector-effect: non-scaling-stroke;
-        }
     }
 
     // The door to the story (`openStory`): the primary role, round, the glyph
@@ -699,17 +673,13 @@ watch(
         }
     }
 
-    // One after the other, after the plate has risen: stripes, burst, disc.
+    // One after the other, after the plate has risen: stripes, then the disc.
     .rewind-hero-stripes {
         animation-delay: #{$motion-stagger * 3};
     }
 
-    .rewind-hero-burst {
-        animation-delay: #{$motion-stagger * 5};
-    }
-
     .rewind-play {
-        animation-delay: #{$motion-stagger * 6};
+        animation-delay: #{$motion-stagger * 5};
     }
 
     // A phone: one column — the numbers, then the art as a band across the
@@ -737,7 +707,7 @@ watch(
         .rewind-hero-disc {
             left: 50%;
             top: 44%;
-            width: 58cqmin;
+            width: 56cqmin;
         }
 
         // Full-width buttons, one under the other.
