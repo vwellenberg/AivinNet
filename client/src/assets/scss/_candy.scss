@@ -1290,8 +1290,8 @@ $mem-row-marker-w: 9px;
 // Grid-paper ground — THE signature surface. Apply to the page ground only
 // (one owner per screen region; nested grids drift out of alignment).
 // Theme-aware grid lines; $doodles layers the scattered memphis shapes
-// (assets/images/memphis-doodles.svg — copied from the 90s reference art)
-// over the grid. Both stay fixed while the content scrolls past (backgrounds
+// (assets/images/memphis-doodles.svg — the Rewind story's shapes, written by
+// scripts/memphis-doodles.mjs) over the grid. Both stay fixed while the content scrolls past (backgrounds
 // on the overflow container don't scroll), like paper under the UI.
 // Cell + line weight follow the reference art's proportions (cell ~47px with a
 // bold ~2px line on the 750px-wide reference).
