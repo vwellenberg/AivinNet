@@ -23,6 +23,7 @@
                 <span class="text">See everything</span>
             </button>
             <button type="button" class="btn-pill" @click="emit('again')">Watch again</button>
+            <ShareVideo :payload="payload" />
         </div>
     </section>
 </template>
@@ -32,6 +33,7 @@ import { computed } from 'vue'
 
 import { endCard } from '@/utils/rewindSlides'
 
+import ShareVideo from '../parts/ShareVideo.vue'
 import StoryConfetti from '../parts/StoryConfetti.vue'
 import StoryShapes from '../parts/StoryShapes.vue'
 import type { SlideProps, StoryShape } from '../story'

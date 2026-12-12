@@ -20,29 +20,30 @@ import {
     storyFacts,
 } from './rewindStory'
 
-/** Used only where the stylesheet is absent (no CSS loaded): the Memphis literals. */
-const FALLBACK: Record<Role, string> = {
-    ink: brandColors.memphis.ink,
-    paper: brandColors.memphis.paper,
-    lavender: brandColors.memphis.lavender,
-    yellow: brandColors.memphis.yellow,
-}
-
 /** A cover that takes longer than this is drawn without; the card waits for no image. */
 const COVER_TIMEOUT_MS = 4000
 
 /**
  * The card's colours, read from the live palette (`--mem-<role>` on `<html>`)
  * so that a colour scheme recolours the card. `var()` does not resolve in a
- * canvas, so the values are read, not referenced.
+ * canvas, so the values are read, not referenced. A role the stylesheet does
+ * not set falls back to the Memphis literal (`shadow` to the ink).
  */
+export function readRoles<R extends string>(style: Pick<CSSStyleDeclaration, 'getPropertyValue'>, roles: readonly R[]): Record<R, string> {
+    const brand = brandColors.memphis as Record<string, string>
+    const out = {} as Record<R, string>
+    for (const role of roles) {
+        out[role] = style.getPropertyValue(`--mem-${role}`).trim() || brand[role] || brand.ink
+    }
+    return out
+}
+
 export function readPalette(style: Pick<CSSStyleDeclaration, 'getPropertyValue'>): Record<Role, string> {
-    const read = (role: Role) => style.getPropertyValue(`--mem-${role}`).trim() || FALLBACK[role]
-    return { ink: read('ink'), paper: read('paper'), lavender: read('lavender'), yellow: read('yellow') }
+    return readRoles<Role>(style, ['ink', 'paper', 'lavender', 'yellow'])
 }
 
 /** The app font's family list, from the body: the font switch sets it there. */
-function readFamily(): string {
+export function readFamily(): string {
     return getComputedStyle(document.body).getPropertyValue('--app-font').trim() || 'sans-serif'
 }
 

@@ -52,6 +52,7 @@
                             <button v-if="canShare" type="button" class="btn-pill" :disabled="rendering" @click="saveImage(true)">
                                 Share image
                             </button>
+                            <ShareVideo :payload="data" />
                         </div>
                     </template>
                     <div v-else class="rewind-sub">No music in {{ data.year }}.</div>
@@ -169,6 +170,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { paths } from '@/config'
 import { getRewind, markRewindSeen } from '@/requests/stats'
 import { Routes } from '@/router'
+import ShareVideo from '@/components/RewindStory/parts/ShareVideo.vue'
 import { useToast } from '@/stores/notification'
 import { brandGradient, BRAND_RED } from '@/utils/colortools/pageGradient'
 import {

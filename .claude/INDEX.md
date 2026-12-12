@@ -74,7 +74,7 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
   Nachladen auf Sichtbarkeit, nicht beim Mounten. `useAxios` lehnt nicht ab, sondern liefert
   `{ error, data: undefined }`.
 - **`client/.claude/rules/rewind-story.md`** (`components/RewindStory/**`, `utils/rewindSlides.ts`,
-  `useStoryPlayback.ts`, `useStorySound.ts`, `utils/audio/storyAudio.ts`, `views/Rewind/**`): Schwellen nur in `rewindSlides.ts` (Kennungen rücken
+  `useStoryPlayback.ts`, `useStorySound.ts`, `utils/audio/storyAudio.ts`, `views/Rewind/**`, `utils/rewindVideo/**`): Video (MP4, auf dem Gerät, Mediabunny lazy, Teilen braucht einen eigenen Tipp); Schwellen nur in `rewindSlides.ts` (Kennungen rücken
   auf). Bilder zeichnen nur. Pausen je Quelle. Ton: eigenes Element, nur per Tipp, Player pausiert und
   setzt fort. Ebene 80, 1em aus der Bühne, nie `vh`. „Gesehen“ am
   Ende-Bild, der Bericht-Wächter ruht. Etikett auf einem Bild ≠ Überschrift. Knopf und Inhalt
