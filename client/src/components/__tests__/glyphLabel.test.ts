@@ -61,7 +61,7 @@ describe("glyph + word in a label button", () => {
     const buttons = readFileSync("src/assets/scss/Global/_buttons.scss", "utf-8");
     const classes = readFileSync("src/assets/scss/Global/_button-classes.scss", "utf-8");
     expect(buttons).toMatch(/\$glyph-label:\s*\$glyph-lone;/);
-    expect(buttons).toMatch(/@mixin btn-glyph-label\(\$glyph: \$glyph-label\)/);
+    expect(buttons).toMatch(/@mixin btn-glyph-label\(\$glyph: \$glyph-label\) \{\s*--btn-primary-veil: #\{\$btn-primary-label-veil\};/);
     expect(classes).toMatch(/:is\(\.btn-primary, \.btn-pill, \.btn-pill--wrap, \.btn-action\)\.btn-glyph-label \{\s*@include btn-glyph-label;/);
   });
 });

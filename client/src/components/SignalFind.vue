@@ -294,7 +294,8 @@ async function play() {
 
 // A glyph beside a word: the label roles' one pattern (`btn-glyph-label`).
 .sf-play {
-    @include btn-primary($h: $bar-control, $glyph: $glyph-label);
+    @include btn-primary($h: $bar-control);
+    @include btn-glyph-label;
 }
 
 .sf-another {

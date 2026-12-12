@@ -76,7 +76,10 @@ trägt **zusätzlich** `btn-glyph-label` — als Klasse im Template oder als Mix
 (`@include btn-glyph-label`, bei `btn-primary` auch `$glyph: $glyph-label`). Markup: Glyph zuerst,
 Wort in `<span class="text">`. Der Modifikator setzt nur die Glyph-Größe, `$glyph-label` = 20 px
 (= `$glyph-lone`, Strich 2 px wie der Ring); Fläche, Rahmen, Schatten, Schraffur und Hover bleiben
-bei der Rolle. Ohne ihn zeichnet `btn-primary` sein Glyph mit den 28 px des kurzen Header-„Play“
+bei der Rolle — bis auf die Maske des Hauptbuttons: Glyph **und** Wort sind breiter als die
+Ellipse, die seine Streusel freihält (70 % von `closest-side`, für ein kurzes Wort gebaut), bei
+„Play the story“ reichten sie bis ans ▶. Der Modifikator setzt dort `--btn-primary-veil` auf den
+Ring der Pillen (`$btn-primary-label-veil`: Textur nur im Rand, im 20-px-Polster). Ohne ihn zeichnet `btn-primary` sein Glyph mit den 28 px des kurzen Header-„Play“
 und `btn-pill` mit den 24 px der SVG-Datei — zwei Größen in einer Reihe, und keine Datei sieht
 für sich falsch aus. Erste Wirte: die Knöpfe im Kopf des Rewind-Berichts, „Share video“
 (`ShareVideo.vue`), Signal Finds Play/Another (per Mixin). Speichern heißt `save.svg`

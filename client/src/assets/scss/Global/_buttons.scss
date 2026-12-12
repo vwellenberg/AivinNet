@@ -208,7 +208,19 @@ $glyph-lone: 1.25rem;
 // first and the word in `.text` (2026-12-12).
 $glyph-label: $glyph-lone;
 
+// On a primary, glyph AND word are wider than the ellipse its sprinkle keeps
+// clear (70% of closest-side, sized for one short word): on "Play the story"
+// the sprinkles reached the ▶ (measured, 2026-12-12), and around a glyph it
+// stays free (styling.md). The ring the pills wear instead: texture in a band
+// along the edges, inside the 20px padding, nothing over glyph and word. Read
+// only by `btn-primary`'s masked layer, so harmless on the other roles.
+$btn-primary-label-veil: linear-gradient(to right, #000 0.75rem, transparent calc(0.75rem + 6px), transparent calc(100% - 0.75rem - 6px), #000 calc(100% - 0.75rem)),
+  linear-gradient(#000 0.15rem, transparent 0.45rem, transparent calc(100% - 0.45rem), #000 calc(100% - 0.15rem)),
+  linear-gradient($mem-hatch-veil-rest, $mem-hatch-veil-rest);
+
 @mixin btn-glyph-label($glyph: $glyph-label) {
+  --btn-primary-veil: #{$btn-primary-label-veil};
+
   svg {
     width: $glyph;
     height: $glyph;
