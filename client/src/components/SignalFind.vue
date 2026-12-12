@@ -290,22 +290,17 @@ async function play() {
 .sf-actions {
     display: flex;
     gap: $small;
-
-    svg {
-        width: 1.25rem;
-        height: 1.25rem;
-    }
 }
 
+// A glyph beside a word: the label roles' one pattern (`btn-glyph-label`).
 .sf-play {
-    @include btn-primary($h: $bar-control, $glyph: 1.25rem);
-    gap: 0.4rem;
+    @include btn-primary($h: $bar-control, $glyph: $glyph-label);
 }
 
 .sf-another {
     @include btn-pill($h: $bar-control, $fill: $mem-panel);
+    @include btn-glyph-label;
     color: $mem-content-text;
-    gap: 0.4rem;
 }
 
 // Out of the planet: small, turned and tucked into the icon's corner, then it

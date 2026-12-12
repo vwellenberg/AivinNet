@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none">
+    <!-- Chrome set: share — three nodes, the one on the left handing on to the two on the right. -->
+    <path d="M15.2 6.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0Z" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M4.2 12a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0Z" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M15.2 17.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0Z" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M8.6 10.9 15.4 7.6M8.6 13.1l6.8 3.3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

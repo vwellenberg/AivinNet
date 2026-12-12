@@ -144,6 +144,15 @@ form .btn-pill[type="submit"] {
   line-height: 1.3;
 }
 
+// A glyph beside a word, on any label role (`btn-glyph-label` in
+// Global/_buttons.scss): `<button class="btn-pill btn-glyph-label"><SaveSvg />
+// <span class="text">Save as image</span></button>`. The role keeps fill,
+// border, shadow, hatch and hover; this only sizes the glyph. (0,2,1), so it
+// outranks the role's own `svg` rule and a host's plain one.
+:is(.btn-primary, .btn-pill, .btn-pill--wrap, .btn-action).btn-glyph-label {
+  @include btn-glyph-label;
+}
+
 // ---------------------------------------------------------------------------
 // Glyph punch — the play/pause swap, and every other glyph that REPLACES
 // another one rather than changing colour (#143).
