@@ -10,13 +10,13 @@
         round body, and eight with fractional offsets drift — Chrome rounds each one
         on its own, the error adds up, measured as a crescent offset up-left.
 
-        stdDeviation 1.6 gives the ~2px ring of $mem-ring-w (1.5 x sigma at the cut
-        on a straight edge; measured 1.8-2.2px around the body, desktop and phone).
+        stdDeviation 1.45 gives the 2px ring of $mem-ring-w (~1.5 x sigma at the cut
+        on a straight edge; 1.6 measured 2.1-2.4px on average, 1.45 brings it to the planet's 2px).
         Mounted once in App.vue, always: a url() to a missing filter hides the image.
     -->
     <svg class="logo-rim-defs" width="0" height="0" aria-hidden="true" focusable="false">
         <filter id="logo-rim" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
-            <feGaussianBlur in="SourceAlpha" stdDeviation="1.6" result="spread" />
+            <feGaussianBlur in="SourceAlpha" stdDeviation="1.45" result="spread" />
             <feComponentTransfer in="spread" result="shape">
                 <feFuncA type="linear" slope="20" intercept="-0.84" />
             </feComponentTransfer>
