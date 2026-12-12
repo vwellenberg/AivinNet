@@ -276,7 +276,7 @@ const HERO_SHAPES: HeroShape[] = [
     { kind: 'tri', color: 'coral', turn: -14, wide: [24, 26, 56], phone: [32, 46, 80] },
     { kind: 'zig', color: 'teal', turn: -8, wide: [40, 78, 72] },
     { kind: 'squig', color: 'pink', turn: 22, wide: [90, 82, 54] },
-    { kind: 'ring', color: 'blue', turn: 0, wide: [8, 66, 34] },
+    { kind: 'ring', color: 'blue', turn: 0, wide: [14, 64, 34] },
 ]
 
 function heroShapeStyle(s: HeroShape) {
