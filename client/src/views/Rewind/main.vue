@@ -261,9 +261,9 @@ const momentCount = computed(() => {
     return [d.summer_track, d.first_track, d.busiest_day, d.new_artists].filter(Boolean).length
 })
 
-// The hero's shapes: [x, y, size] in % of the art box — x and y the centre,
-// size the shape's box against the art's width. `phone` is the place in the
-// corner on a phone; a shape without one stays off there, to keep it calm.
+// The hero's shapes: [x, y, size] — x and y the centre in % of the art box,
+// size the shape's box in % of the art's smaller side. `phone` is the place in
+// the corner on a phone; a shape without one stays off there, to keep it calm.
 interface HeroShape {
     kind: ShapeKind
     color: string
@@ -272,17 +272,18 @@ interface HeroShape {
     phone?: [number, number, number]
 }
 const HERO_SHAPES: HeroShape[] = [
-    { kind: 'circle', color: 'yellow', turn: 0, wide: [62, 40, 74], phone: [74, 52, 66] },
-    { kind: 'tri', color: 'coral', turn: -14, wide: [20, 24, 50], phone: [34, 42, 44] },
-    { kind: 'zig', color: 'teal', turn: -8, wide: [36, 80, 62] },
-    { kind: 'squig', color: 'pink', turn: 22, wide: [90, 84, 46] },
-    { kind: 'ring', color: 'blue', turn: 0, wide: [10, 62, 30] },
+    { kind: 'circle', color: 'yellow', turn: 0, wide: [64, 40, 80], phone: [74, 54, 112] },
+    { kind: 'tri', color: 'coral', turn: -14, wide: [24, 26, 56], phone: [32, 46, 80] },
+    { kind: 'zig', color: 'teal', turn: -8, wide: [40, 78, 72] },
+    { kind: 'squig', color: 'pink', turn: 22, wide: [90, 82, 54] },
+    { kind: 'ring', color: 'blue', turn: 0, wide: [8, 66, 34] },
 ]
 
 function heroShapeStyle(s: HeroShape) {
     const at = (v: number) => `${v}%`
-    const style: Record<string, string> = { '--wx': at(s.wide[0]), '--wy': at(s.wide[1]), '--ws': at(s.wide[2]) }
-    if (s.phone) Object.assign(style, { '--px': at(s.phone[0]), '--py': at(s.phone[1]), '--ps': at(s.phone[2]) })
+    const side = (v: number) => `${v}cqmin`
+    const style: Record<string, string> = { '--wx': at(s.wide[0]), '--wy': at(s.wide[1]), '--ws': side(s.wide[2]) }
+    if (s.phone) Object.assign(style, { '--px': at(s.phone[0]), '--py': at(s.phone[1]), '--ps': side(s.phone[2]) })
     return style
 }
 
@@ -573,10 +574,11 @@ watch(
     }
 
     // The year itself: one accent plate, ink on a pastel in both modes. The
-    // words on the left, the story's shapes in a column on the right that the
-    // plate crops (2026-12-12: "Kachel oben schicker", a flat plate with half
-    // its width empty). The column is `auto`, so a look without motifs
-    // (--shape-motif: none) gets the words over the full width again.
+    // words on the left, the story's shapes in the rest of the width, cropped
+    // by the plate (2026-12-12: "Kachel oben schicker", a flat plate with half
+    // its width empty). The words take what they need in one row and the art
+    // all that is left, so no hole opens between them; a look without motifs
+    // (--shape-motif: none) leaves the art column empty.
     .rewind-hero {
         background-color: mem-pastel($mem-lavender);
         color: $mem-ink;
@@ -587,21 +589,23 @@ watch(
         position: relative;
         overflow: hidden;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: auto minmax(11rem, 1fr);
     }
 
     .rewind-hero-body {
         grid-area: 1 / 1;
         position: relative;
         z-index: 1;
-        min-width: 0;
     }
 
     .rewind-hero-art {
         grid-area: 1 / 2;
         position: relative;
         display: var(--shape-motif, block);
-        width: clamp(11rem, 28cqw, 19rem);
+        // Shapes are sized against the art's smaller side (`cqmin`) and placed
+        // in % of each side: a wide art spreads them, a short one keeps them
+        // inside it.
+        container-type: size;
         min-height: 10rem;
         // Out to the plate's inner edge on the right, top and bottom, so the
         // shapes there are cut by the plate like a stat tile's motif.
@@ -616,7 +620,7 @@ watch(
         width: var(--ws);
         height: auto;
         aspect-ratio: 1;
-        // Centred on its point: margins in % read the art's WIDTH, like the size.
+        // Centred on its point.
         margin: calc(var(--ws) / -2) 0 0 calc(var(--ws) / -2);
         overflow: visible;
         // The plates' offset, through the shape token (as RadioDial's dial).
@@ -669,7 +673,9 @@ watch(
             grid-template-columns: minmax(0, 1fr);
         }
 
+        // Out of the grid: a grid area would be its containing block.
         .rewind-hero-art {
+            grid-area: auto;
             position: absolute;
             top: 0;
             right: 0;
