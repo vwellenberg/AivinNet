@@ -9,7 +9,6 @@ from flask_openapi3 import APIBlueprint, Tag
 from pydantic import Field
 from unidecode import unidecode
 
-from aivinnet import models
 from aivinnet.api.apischemas import GenericLimitSchema
 from aivinnet.lib import searchlib
 from aivinnet.lib.server_card import SERVER_TOTALS, STARTED_AT, build_card
@@ -51,7 +50,6 @@ class SearchLoadMoreQuery(SearchQuery):
 
 class Search:
     def __init__(self, query: str, scope: searchlib.GenreScope | None = None) -> None:
-        self.tracks: list[models.Track] = []
         self.query = unidecode(query)
         # Restricts songs, albums and artists to a genre before ranking. The
         # genre hits and the folders ignore it.
@@ -62,7 +60,6 @@ class Search:
         Calls :class:`SearchTracks` which returns the tracks that fuzzily match
         the search terms. Then adds them to the `SearchResults` store.
         """
-        self.tracks = TrackStore.get_flat_list()
         return searchlib.TopResults().search(self.query, tracks_only=True, scope=self.scope)
 
     def search_artists(self):

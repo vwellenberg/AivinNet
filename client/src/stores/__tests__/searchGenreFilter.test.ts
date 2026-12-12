@@ -140,6 +140,39 @@ describe('search store: genre filter', () => {
         expect(searchArtists).toHaveBeenLastCalledWith('love', expect.any(Number), ROCK.genrehash)
     })
 
+    it('drops a page of more results that arrives after the genre changed', async () => {
+        const search = useSearchStore()
+        search.switchTab('tracks')
+        search.query = 'love'
+        await flushPromises()
+
+        let answerPage: (value: unknown) => void = () => {}
+        searchTracks.mockImplementationOnce(() => new Promise(resolve => (answerPage = resolve)))
+        const loading = search.loadTracks()
+        search.genre = JAZZ
+        searchTracks.mockResolvedValue(page('jazz first'))
+        await flushPromises()
+
+        answerPage(page('old page two'))
+        await loading
+        expect(search.tracks.value.map(t => t.title)).toEqual(['jazz first'])
+    })
+
+    it('asks for the top results again after a request that failed', async () => {
+        const search = useSearchStore()
+        // How a failed request arrives: useAxios resolves without data.
+        searchTopResults.mockResolvedValueOnce(undefined)
+        search.query = 'love'
+        await flushPromises()
+
+        search.switchTab('tracks')
+        await flushPromises()
+        searchTopResults.mockClear()
+        search.switchTab('top')
+        await flushPromises()
+        expect(searchTopResults).toHaveBeenCalledTimes(1)
+    })
+
     it('leaves folders alone: they are not searched by genre', async () => {
         const search = useSearchStore()
         search.switchTab('folders')

@@ -147,9 +147,13 @@ export default defineStore('search', () => {
         filterPlaylists(query)
 
         const key = keyOf(query)
-        top_results.query = key
         searchTopResults(query, limit, genre.value?.genrehash).then(res => {
-            if (stale(key, query)) return
+            // `useAxios` answers a failed request with no data rather than a
+            // rejection: nothing to show, and nothing cached.
+            if (!res || stale(key, query)) return
+            // Only once answered: a failed request must be retried when the
+            // tab is opened again, not taken as cached.
+            top_results.query = key
             top_results.top_result = res.top_result
             top_results.tracks = res.tracks
             top_results.albums = res.albums
@@ -214,7 +218,11 @@ export default defineStore('search', () => {
 
     async function loadTracks() {
         startLoading()
-        const { results: moretracks, more } = await searchTracks(query.value, tracks.value.length, false, genre.value?.genrehash)
+        const asked = query.value
+        const key = keyOf(asked)
+        const { results: moretracks, more } = await searchTracks(asked, tracks.value.length, false, genre.value?.genrehash)
+        // The genre or query changed meanwhile: these belong to the old list.
+        if (stale(key, asked)) return stopLoading()
         tracks.value = [...tracks.value, ...moretracks]
         tracks.more = more
         return stopLoading()
@@ -222,7 +230,11 @@ export default defineStore('search', () => {
 
     async function loadAlbums() {
         startLoading()
-        const { results: morealbums, more } = await searchAlbums(query.value, albums.value.length, genre.value?.genrehash)
+        const asked = query.value
+        const key = keyOf(asked)
+        const { results: morealbums, more } = await searchAlbums(asked, albums.value.length, genre.value?.genrehash)
+        // The genre or query changed meanwhile: these belong to the old list.
+        if (stale(key, asked)) return stopLoading()
         albums.value = [...albums.value, ...morealbums]
         albums.more = more
         return stopLoading()
@@ -230,7 +242,11 @@ export default defineStore('search', () => {
 
     async function loadArtists() {
         startLoading()
-        const { results: moreartists, more } = await searchArtists(query.value, artists.value.length, genre.value?.genrehash)
+        const asked = query.value
+        const key = keyOf(asked)
+        const { results: moreartists, more } = await searchArtists(asked, artists.value.length, genre.value?.genrehash)
+        // The genre or query changed meanwhile: these belong to the old list.
+        if (stale(key, asked)) return stopLoading()
         artists.value = [...artists.value, ...moreartists]
         artists.more = more
         return stopLoading()
