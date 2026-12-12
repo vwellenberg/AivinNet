@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { DOTS, PATH, SCRIBBLE, SOLO } from '@/components/RewindStory/shapePaths'
-import { COLOURS, H, INK, MIN_GAP, OUTLINE, PLACEMENTS, SHADOW, W, memphisDoodle, reach as reachOf } from '../../../scripts/memphis-doodles.mjs'
+import { COLOURS, H, INK, MIN_GAP, OUTLINE, PLACEMENTS, SHADOW, W, memphisDoodle, type Placement, reach as reachOf } from '../../../scripts/memphis-doodles.mjs'
 
 // ---------------------------------------------------------------------------
 // THE GROUND DRAWS THE REWIND STORY'S SHAPES (2026-12-12).
@@ -18,8 +18,7 @@ import { COLOURS, H, INK, MIN_GAP, OUTLINE, PLACEMENTS, SHADOW, W, memphisDoodle
 
 const SVG = readFileSync('src/assets/images/memphis-doodles.svg', 'utf-8')
 
-type Placement = [kind: keyof typeof PATH, x: number, y: number, scale: number, colour: string, turn: number]
-const placements = PLACEMENTS as Placement[]
+const placements: Placement[] = PLACEMENTS
 
 describe('the Memphis ground doodle', () => {
     it('is exactly what scripts/memphis-doodles.mjs writes', () => {
