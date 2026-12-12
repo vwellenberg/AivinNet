@@ -665,6 +665,8 @@ watch(
         left: 50%;
         top: 100%;
         @include mem-sticker($fill: $mem-paper);
+        // Wider than the disc it hangs from (the sticker caps itself at its box).
+        max-width: none;
         transform: translate(-50%, -35%) rotate(4deg);
         white-space: nowrap;
         font-size: 0.95rem;
