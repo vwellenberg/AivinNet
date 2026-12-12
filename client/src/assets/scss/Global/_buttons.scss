@@ -199,6 +199,24 @@ $control-dense-glyph: 1rem;
 // computed stroke-width x rendered width / viewBox width).
 $glyph-lone: 1.25rem;
 
+// A glyph BESIDE a word in a label button (Rewind's "Play the story", "Save as
+// image", "Share image", "Share video"; Signal Find's Play / Another): the same
+// 20px, so its stroke is the ring width like a lone glyph's, and every button in
+// a row draws its glyph at one size — the primary's 28px default is for the
+// header's short "Play", and beside a pill's 24px intrinsic size it read as two
+// sets. One pattern: the role, plus `btn-glyph-label` (class or mixin), the glyph
+// first and the word in `.text` (2026-12-12).
+$glyph-label: $glyph-lone;
+
+@mixin btn-glyph-label($glyph: $glyph-label) {
+  svg {
+    width: $glyph;
+    height: $glyph;
+    // The word may wrap or truncate; the glyph keeps its size.
+    flex-shrink: 0;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // The keyboard focus ring. `Global/basic.scss` gives it to every <button>; this
 // mixin exists because a control that WEARS a button role is not always a
