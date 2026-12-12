@@ -102,11 +102,15 @@ Pro Aufgabe/Issue:
 - **CI gatet jetzt:** Branch Protection auf `master` erzwingt die **acht Linux-Checks** aus `ci.yml` (`strict:false`, kein Review-Zwang, `enforce_admins:false`), seit 2026-09-19 auch `Docker Smoke Test`. Die zwei Windows-Checks (#508) laufen mit, sind aber **kein** Gate. Ein direkter `--squash`-Merge vor grünem CI scheitert — deshalb `--auto` nutzen. ⚠️ **`--auto` wartet NUR auf Pflicht-Checks:** Ein neuer Job ist erst Gate, wenn er in der Branch Protection steht (#189 wurde gemergt, bevor der damals freiwillige Smoke-Test fertig war). Nachsehen: `gh api repos/vwellenberg/AivinNet/branches/master/protection/required_status_checks --jq .contexts`.
 - Danach **deployt der Server selbst**, sobald auf ihm der Timer läuft (siehe „Deploy“ unten; sonst von Hand, Befehl: `MAINTAINER.local.md`) — **verifizieren** bleibt Pflicht. Worktree entfernen — und am Rundenende **einmal die Leichen wegkehren** (siehe unten).
 - Kein `dev`-Branch. (Policy-Memory: `feedback-workflow-pr-worktree`.)
-- **Umsetzung mit Haiku** (Wunsch des Users, 2026-10-29, steht hier statt im Memory, weil
-  Cloud-Sessions keins behalten): Issues als Haiku-Subagenten bauen lassen, je einer pro Aufgabe
-  im eigenen Worktree, parallel, nur lokal committen. Die Hauptsession liest jeden Diff, bevor
-  sie pusht und den PR öffnet — das ersetzt nicht das Self-Review oben. Größere Umbauten (z. B.
-  ein Major-Bump mit API-Bruch) gehen auch an Haiku, mit Abbruchkriterium im Auftrag.
+- **Umsetzung** (Wunsch des Users, steht hier statt im Memory, weil Cloud-Sessions keins
+  behalten): Wo die Codex-CLI verfügbar ist (lokal, Einrichtung in der globalen Config des
+  Users), baut **Codex** — je Aufgabe ein Lauf im eigenen Worktree, Modell im Zweifel stärker statt
+  schwächer, es darf dort auch die Tests fahren. **Ohne Codex** (Cloud-Sessions): Subagenten, je
+  einer pro Aufgabe im eigenen Worktree, parallel, nur lokal committen; **Modell nach
+  Komplexität** wählen, Tokens sparen, **Haiku wo es reicht**. Größere Umbauten (z. B. ein
+  Major-Bump mit API-Bruch) mit Abbruchkriterium im Auftrag. In beiden Fällen liest die
+  Hauptsession jeden Diff und fährt die Tests selbst gegen, bevor sie pusht und den PR öffnet —
+  das ersetzt nicht das Self-Review oben.
 
 ### Branch-Hygiene — `--delete-branch` räumt nur die HÄLFTE
 
