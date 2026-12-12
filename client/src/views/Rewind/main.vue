@@ -43,58 +43,53 @@
                             <div class="rewind-big">{{ minutes(data.seconds) }}</div>
                             <div class="rewind-label">minutes of music</div>
                             <div class="rewind-sub">{{ data.plays.toLocaleString('en') }} plays on {{ data.days }} days</div>
-                            <!-- A glyph beside each word: the label roles' one pattern
-                                 (`btn-glyph-label`, Global/_buttons.scss). -->
-                            <div class="rewind-actions">
-                                <button v-if="slides" type="button" class="btn-primary btn-glyph-label" @click="openStory">
-                                    <PlaySvg aria-hidden="true" />
-                                    <span class="text">Play the story</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    class="btn-glyph-label"
-                                    :class="slides ? 'btn-pill' : 'btn-primary'"
-                                    :disabled="rendering"
-                                    @click="saveImage(false)"
-                                >
-                                    <SaveSvg aria-hidden="true" />
-                                    <span class="text">Save as image</span>
-                                </button>
-                                <button v-if="canShare" type="button" class="btn-pill btn-glyph-label" :disabled="rendering" @click="saveImage(true)">
-                                    <ShareSvg aria-hidden="true" />
-                                    <span class="text">Share image</span>
-                                </button>
-                                <ShareVideo :payload="data" />
-                            </div>
                         </template>
                         <div v-else class="rewind-sub">No music in {{ data.year }}.</div>
                     </div>
 
-                    <!-- The story's shapes, waiting beside the year: its door is on this
-                         plate. Decoration only — hidden from screen readers, gone in a
-                         look without motifs (--shape-motif). Wide, a loose cluster in
-                         the plate's right column, cut by its edge; on a phone the few
-                         with a phone place sit in the corner above the number. -->
-                    <div class="rewind-hero-art" aria-hidden="true">
-                        <svg
-                            v-for="s in HERO_SHAPES"
-                            :key="s.kind"
-                            class="rewind-hero-shape"
-                            :class="{ 'on-phone': s.phone }"
-                            viewBox="-22 -22 44 44"
-                            :style="heroShapeStyle(s)"
+                    <!-- The year as a cassette label (user, 2026-12-12, variant "B"):
+                         four stripes run off the plate, and the round disc on them is
+                         the door to the story, the biggest thing on the plate (variant
+                         "L1": "Play ist das Wichtigste"). The stripes and the burst are
+                         decoration, gone in a look without motifs (--shape-motif); the
+                         button stays. A year without a story keeps the disc as a label. -->
+                    <div class="rewind-hero-art">
+                        <div class="rewind-hero-stripes" aria-hidden="true">
+                            <i v-for="c in STRIPES" :key="c" :style="{ backgroundColor: `var(--mem-${c})` }"></i>
+                        </div>
+                        <div class="rewind-hero-disc">
+                            <svg class="rewind-hero-burst" viewBox="-54 -54 108 108" aria-hidden="true">
+                                <polygon :points="BURST" />
+                            </svg>
+                            <button v-if="slides" type="button" class="rewind-play" aria-label="Play the story" @click="openStory">
+                                <PlaySvg aria-hidden="true" />
+                            </button>
+                            <div v-else class="rewind-side" aria-hidden="true">
+                                <small>Side A</small>
+                                {{ data.year }}
+                            </div>
+                            <span v-if="slides" class="rewind-play-caption" aria-hidden="true">Play the story</span>
+                        </div>
+                    </div>
+
+                    <!-- One size for every button, a glyph beside each word (the label
+                         roles' pattern, `btn-glyph-label` in Global/_buttons.scss). -->
+                    <div v-if="data.plays" class="rewind-actions">
+                        <button
+                            type="button"
+                            class="btn-glyph-label"
+                            :class="slides ? 'btn-pill' : 'btn-primary'"
+                            :disabled="rendering"
+                            @click="saveImage(false)"
                         >
-                            <g :transform="`rotate(${s.turn})`">
-                                <template v-if="SOLO.has(s.kind)">
-                                    <path :d="PATH[s.kind]" class="rewind-hero-line is-under" />
-                                    <path :d="PATH[s.kind]" class="rewind-hero-line" :style="{ stroke: `var(--mem-${s.color})` }" />
-                                </template>
-                                <template v-else>
-                                    <path :d="PATH[s.kind]" class="rewind-hero-body-shape" :style="{ fill: `var(--mem-${s.color})` }" />
-                                    <path v-if="s.kind === 'circle'" :d="DOTS" class="rewind-hero-dots" />
-                                </template>
-                            </g>
-                        </svg>
+                            <SaveSvg aria-hidden="true" />
+                            <span class="text">Save as image</span>
+                        </button>
+                        <button v-if="canShare" type="button" class="btn-pill btn-glyph-label" :disabled="rendering" @click="saveImage(true)">
+                            <ShareSvg aria-hidden="true" />
+                            <span class="text">Share image</span>
+                        </button>
+                        <ShareVideo :payload="data" />
                     </div>
                 </section>
 
@@ -215,8 +210,6 @@ import { paths } from '@/config'
 import { getRewind, markRewindSeen } from '@/requests/stats'
 import { Routes } from '@/router'
 import ShareVideo from '@/components/RewindStory/parts/ShareVideo.vue'
-import { DOTS, PATH, SOLO } from '@/components/RewindStory/shapePaths'
-import type { ShapeKind } from '@/components/RewindStory/story'
 import { useToast } from '@/stores/notification'
 import { brandGradient, BRAND_RED } from '@/utils/colortools/pageGradient'
 import {
@@ -261,31 +254,14 @@ const momentCount = computed(() => {
     return [d.summer_track, d.first_track, d.busiest_day, d.new_artists].filter(Boolean).length
 })
 
-// The hero's shapes: [x, y, size] — x and y the centre in % of the art box,
-// size the shape's box in % of the art's smaller side. `phone` is the place in
-// the corner on a phone; a shape without one stays off there, to keep it calm.
-interface HeroShape {
-    kind: ShapeKind
-    color: string
-    turn: number
-    wide: [number, number, number]
-    phone?: [number, number, number]
-}
-const HERO_SHAPES: HeroShape[] = [
-    { kind: 'circle', color: 'yellow', turn: 0, wide: [64, 40, 80], phone: [74, 54, 112] },
-    { kind: 'tri', color: 'coral', turn: -14, wide: [24, 26, 56], phone: [32, 46, 80] },
-    { kind: 'zig', color: 'teal', turn: -8, wide: [40, 78, 72] },
-    { kind: 'squig', color: 'pink', turn: 22, wide: [90, 82, 54] },
-    { kind: 'ring', color: 'blue', turn: 0, wide: [14, 64, 34] },
-]
-
-function heroShapeStyle(s: HeroShape) {
-    const at = (v: number) => `${v}%`
-    const side = (v: number) => `${v}cqmin`
-    const style: Record<string, string> = { '--wx': at(s.wide[0]), '--wy': at(s.wide[1]), '--ws': side(s.wide[2]) }
-    if (s.phone) Object.assign(style, { '--px': at(s.phone[0]), '--py': at(s.phone[1]), '--ps': side(s.phone[2]) })
-    return style
-}
+// The cassette label on the hero: its stripes, and the starburst behind the
+// play disc (16 points, in a 100-unit box).
+const STRIPES = ['teal', 'yellow', 'coral', 'pink']
+const BURST = Array.from({ length: 32 }, (_, i) => {
+    const r = i % 2 ? 41 : 50
+    const a = (Math.PI * i) / 16 - Math.PI / 2
+    return `${(r * Math.cos(a)).toFixed(1)},${(r * Math.sin(a)).toFixed(1)}`
+}).join(' ')
 
 function momentStyle(i: number) {
     const span = 12 / Math.max(momentCount.value, 1)
@@ -584,11 +560,10 @@ watch(
     }
 
     // The year itself: one accent plate, ink on a pastel in both modes. The
-    // words on the left, the story's shapes in the rest of the width, cropped
-    // by the plate (2026-12-12: "Kachel oben schicker", a flat plate with half
-    // its width empty). The words take what they need in one row and the art
-    // all that is left, so no hole opens between them; a look without motifs
-    // (--shape-motif: none) leaves the art column empty.
+    // words on the left with the buttons under them, the cassette label in the
+    // rest of the width, cropped by the plate (2026-12-12: "Kachel oben
+    // schicker", a flat plate with half its width empty). The words take what
+    // they need and the art all that is left, so no hole opens between them.
     .rewind-hero {
         background-color: mem-pastel($mem-lavender);
         color: $mem-ink;
@@ -598,121 +573,173 @@ watch(
     .rewind-hero.has-art {
         position: relative;
         display: grid;
-        grid-template-columns: auto minmax(11rem, 1fr);
+        grid-template-columns: auto minmax(13rem, 1fr);
+        grid-template-rows: auto 1fr;
     }
 
     .rewind-hero-body {
         grid-area: 1 / 1;
-        position: relative;
-        z-index: 1;
+    }
+
+    .rewind-hero.has-art > .rewind-actions {
+        grid-area: 2 / 1;
+        align-self: end;
     }
 
     .rewind-hero-art {
-        grid-area: 1 / 2;
+        grid-area: 1 / 2 / 3 / 3;
         position: relative;
-        display: var(--shape-motif, block);
-        // Shapes are sized against the art's smaller side (`cqmin`) and placed
-        // in % of each side: a wide art spreads them, a short one keeps them
-        // inside it.
+        // The disc and the stripes are sized against the art's smaller side.
         container-type: size;
-        min-height: 10rem;
+        min-height: 13rem;
         // Out to the plate's inner edge on the right, top and bottom, so the
-        // shapes there are cut by the plate like a stat tile's motif.
+        // stripes run off the plate. The art clips, not the plate: a clipping
+        // plate cut off the sticker's arrival (it slaps in from above).
         margin: -1.25rem -1.25rem -1.25rem $medium;
-        // The art clips, not the plate: a clipping plate cut off the sticker's
-        // arrival (it slaps in from above, turned and scaled). The plate's inner
-        // radius on the corners the art shares with it.
         overflow: hidden;
         border-radius: 0 calc(#{$candy-radius} - #{$candy-border-w}) calc(#{$candy-radius} - #{$candy-border-w}) 0;
-        pointer-events: none;
     }
 
-    .rewind-hero-shape {
+    // Four stripes across the art, like a cassette label's. An illustration:
+    // ink frames in both themes, like the story's shapes.
+    .rewind-hero-stripes {
         position: absolute;
-        left: var(--wx);
-        top: var(--wy);
-        width: var(--ws);
-        height: auto;
-        aspect-ratio: 1;
-        // Centred on its point.
-        margin: calc(var(--ws) / -2) 0 0 calc(var(--ws) / -2);
-        overflow: visible;
-        // The plates' offset, through the shape token (as RadioDial's dial).
-        // On the svg, so it falls down-right whatever the shape's turn (the
-        // turn sits on the group inside).
-        filter: drop-shadow(mem-shadow(3px, 3px));
+        inset: -45% -35% -45% 4%;
+        display: var(--shape-motif, grid);
+        align-content: center;
+        gap: 7cqmin;
+        transform: rotate(-22deg);
+        @include mem-motif-pop;
         transform-origin: center;
+
+        i {
+            display: block;
+            height: 15cqmin;
+            border: $candy-border-w solid $mem-ink;
+            box-shadow: mem-shadow(3px, 3px);
+        }
+    }
+
+    // The play disc, on a starburst, with its caption under it.
+    .rewind-hero-disc {
+        position: absolute;
+        left: 40%;
+        top: 46%;
+        width: min(60cqmin, 12rem);
+        aspect-ratio: 1;
+        transform: translate(-50%, -50%);
+    }
+
+    .rewind-hero-burst {
+        position: absolute;
+        inset: -24%;
+        width: 148%;
+        height: 148%;
+        display: var(--shape-motif, block);
+        overflow: visible;
+        filter: drop-shadow(mem-shadow(3px, 3px));
+        transform: rotate(-8deg);
+        @include mem-motif-pop;
+
+        polygon {
+            fill: $mem-yellow;
+            stroke: $mem-ink;
+            stroke-width: $candy-border-w;
+            stroke-linejoin: round;
+            vector-effect: non-scaling-stroke;
+        }
+    }
+
+    // The door to the story (`openStory`): the primary role, round, the glyph
+    // kept clear of the sprinkle (`$veil: glyph`).
+    .rewind-play {
+        @include btn-primary($w: 100%, $h: 100%, $radius: 50%, $pad: 0, $glyph: 44%, $veil: glyph);
+        position: absolute;
+        inset: 0;
         @include mem-motif-pop;
     }
 
-    // One after the other, after the plate has risen.
-    @for $i from 1 through 5 {
-        .rewind-hero-shape:nth-child(#{$i}) {
-            animation-delay: #{$motion-stagger * ($i + 2)};
+    // The words under the disc, for the eye (the button carries its own name).
+    .rewind-play-caption {
+        position: absolute;
+        left: 50%;
+        top: 100%;
+        @include mem-sticker($fill: $mem-paper);
+        transform: translate(-50%, -35%) rotate(4deg);
+        white-space: nowrap;
+        font-size: 0.95rem;
+        font-weight: 800;
+        color: $mem-ink;
+        pointer-events: none;
+    }
+
+    // A year without a story: the disc is the label, "Side A" and the year.
+    .rewind-side {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        border-radius: 50%;
+        background-color: $mem-paper;
+        border: $candy-border-w solid $mem-ink;
+        box-shadow: mem-shadow(4px, 4px);
+        color: $mem-ink;
+        font-size: 2.2rem;
+        font-weight: 900;
+        line-height: 1;
+        transform: rotate(-8deg);
+
+        small {
+            font-size: 0.4em;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
         }
     }
 
-    // The strokes in px whatever the shape's size: 3px like every plate and print
-    // (styling.md, an illustration has the chrome's two weights).
-    .rewind-hero-body-shape {
-        stroke: $mem-ink;
-        stroke-width: $candy-border-w;
-        stroke-linejoin: round;
-        vector-effect: non-scaling-stroke;
+    // One after the other, after the plate has risen: stripes, burst, disc.
+    .rewind-hero-stripes {
+        animation-delay: #{$motion-stagger * 3};
     }
 
-    .rewind-hero-dots {
-        fill: $mem-ink;
+    .rewind-hero-burst {
+        animation-delay: #{$motion-stagger * 5};
     }
 
-    // A line shape: its colour on an ink line 3px wider on each side.
-    .rewind-hero-line {
-        fill: none;
-        stroke-width: 5px;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        vector-effect: non-scaling-stroke;
-
-        &.is-under {
-            stroke: $mem-ink;
-            stroke-width: 11px;
-        }
+    .rewind-play {
+        animation-delay: #{$motion-stagger * 6};
     }
 
-    // A phone: one column, and the art a small box in the top-right corner,
-    // beside the sticker and above the number, with only the shapes that have
-    // a place there.
+    // A phone: one column — the numbers, then the art as a band across the
+    // plate with the disc in the middle of it, then the buttons. The disc is
+    // the biggest thing on the plate here too.
     @container rewind-page (max-width: 34rem) {
         .rewind-hero.has-art {
             grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: none;
         }
 
-        // Out of the grid: a grid area would be its containing block.
-        .rewind-hero-art {
+        .rewind-hero-body,
+        .rewind-hero-art,
+        .rewind-hero.has-art > .rewind-actions {
             grid-area: auto;
-            position: absolute;
-            top: 0;
-            right: 0;
-            width: min(9rem, 42%);
-            height: 4.75rem;
+        }
+
+        .rewind-hero-art {
+            height: 11.5rem;
             min-height: 0;
-            margin: 0;
+            margin: $medium -1.25rem 0;
+            border-radius: 0;
         }
 
-        .rewind-hero-shape {
-            left: var(--px);
-            top: var(--py);
-            width: var(--ps);
-            margin: calc(var(--ps) / -2) 0 0 calc(var(--ps) / -2);
-
-            &:not(.on-phone) {
-                display: none;
-            }
+        .rewind-hero-disc {
+            left: 50%;
+            top: 44%;
+            width: 58cqmin;
         }
 
-        // Full-width buttons, one under the other: the words wrapped into a
-        // ragged stack of three widths before.
-        .rewind-actions {
+        // Full-width buttons, one under the other.
+        .rewind-hero.has-art > .rewind-actions {
             grid-template-columns: minmax(0, 1fr);
         }
     }

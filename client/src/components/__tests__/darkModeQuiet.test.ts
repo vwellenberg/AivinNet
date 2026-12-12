@@ -38,10 +38,26 @@ describe('dark mode: darker and quieter', () => {
         expect(busiest).not.toContain('$mem-ink')
     })
 
-    it('the offset shadow is a faint edge, not a bright one', () => {
-        const alpha = block('body.theme-dark').match(/--mem-shadow: rgba\(244, 242, 237, ([\d.]+)\);/)
-        expect(alpha, 'the dark shadow').not.toBeNull()
-        expect(parseFloat(alpha![1])).toBeLessThanOrEqual(0.2)
+    // It was a faint paper edge (0.14) until 2026-12-12: grey beside the grey
+    // frames, it read as a thicker border ("dark mode hat gar keinen Schatten,
+    // nur n einfacher Rand"). The user's call: ink, as in the light theme —
+    // never a bright edge again.
+    it('the offset shadow is ink, as in the light theme', () => {
+        expect(block('body.theme-dark')).toMatch(/--mem-shadow: #\{\$mem-ink\};/)
+        expect(block('body.theme-dark')).not.toMatch(/--mem-shadow: rgba\(244, 242, 237/)
+    })
+
+    // …and a control on a light fill keeps the ink frame of the light theme;
+    // the grey `--mem-line` stays for dark surfaces, which need an edge on the
+    // near-black ground.
+    it('controls on a light fill wear the ink frame, dark surfaces the grey line', () => {
+        const candy = readFileSync('src/assets/scss/_candy.scss', 'utf-8')
+        const buttons = readFileSync('src/assets/scss/Global/_buttons.scss', 'utf-8')
+        expect(candy).toMatch(/\$mem-fill-frame: var\(--shape-frame, var\(--mem-fill-line, #\{\$mem-ink\}\)\);/)
+        expect(buttons).toMatch(/background-color: var\(--look-play-fill, #\{\$mem-teal\}\);\s*\/\/[^\n]*\n\s*border: \$candy-fill-border;/)
+        expect(buttons).toMatch(/border: if\(\$fill == \$mem-panel or \$fill == \$mem-soft, \$candy-border, \$candy-fill-border\);/)
+        expect(candy).toMatch(/@mixin mem-transport-aux-on[\s\S]*?border-color: \$mem-fill-frame;/)
+        expect(readFileSync('src/assets/scss/Global/_theme-stream.scss', 'utf-8')).toMatch(/--mem-fill-line: transparent;/)
     })
 
     it('the doodle sits under a veil that covers most of it', () => {
