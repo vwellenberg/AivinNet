@@ -4,7 +4,7 @@ import os
 from time import time
 
 from aivinnet.config import UserConfig
-from aivinnet.lib import library_lock
+from aivinnet.lib import genres, library_lock
 from aivinnet.lib.mapstuff import (
     map_album_colors,
     map_artist_colors,
@@ -35,6 +35,10 @@ def index_everything():
     # After an apply or edit in progress, never alongside it (lib/library_lock.py).
     with library_lock.hold():
         _index_everything()
+    # The scan changed the library: the genre index and covers are rebuilt
+    # here, on this thread, not by the next request (lib/genres.py::warm).
+    # Outside the lock: it only reads, and an edit need not wait ~1 s for it.
+    genres.warm()
 
 
 def _index_everything():

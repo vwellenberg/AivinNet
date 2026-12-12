@@ -7,7 +7,9 @@ import logging
 import os
 import random
 import string
+from collections.abc import Iterable
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
 from PIL import Image, ImageSequence
 
@@ -15,6 +17,10 @@ from aivinnet import settings
 from aivinnet.models.track import Track
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.tracks import TrackStore
+
+if TYPE_CHECKING:
+    # Only a type here: importing the model pulls in the auth layer at import time.
+    from aivinnet.models.album import Album
 
 logger = logging.getLogger(__name__)
 
@@ -200,13 +206,35 @@ def get_first_4_images(
     When tracks are not passed, trackhashes need to be passed.
     Tracks are then resolved from the store.
     """
-    images = []
-    seen_covers = set()
+    albums = (
+        a for h in _albumhashes_in_order(tracks or [], trackhashes or []) for a in AlbumStore.get_albums_by_hashes([h])
+    )
+    images, coverless_fallback = distinct_covers(albums)
+
+    if len(images) == 4:
+        return images
+
+    if not images and coverless_fallback is not None:
+        images.append(coverless_fallback)
+
+    return duplicate_images(images)
+
+
+def distinct_covers(albums: "Iterable[Album]", limit: int = 4) -> tuple[list[dict[str, str]], dict[str, str] | None]:
+    """
+    The covers of the first `limit` albums with a cover of their own, in the
+    order given, each picture once (by content, see get_cover_content_key);
+    and the first coverless album's image, for a caller that wants a
+    placeholder rather than nothing.
+
+    Reads the albums LAZILY and stops at `limit`: callers hand it every album
+    of a playlist or a genre.
+    """
+    images: list[dict[str, str]] = []
+    seen_covers: set[str] = set()
     coverless_fallback = None
 
-    for album in (
-        a for h in _albumhashes_in_order(tracks or [], trackhashes or []) for a in AlbumStore.get_albums_by_hashes([h])
-    ):
+    for album in albums:
         key = get_cover_content_key(album.image)
 
         if key is None:
@@ -218,20 +246,12 @@ def get_first_4_images(
             continue
 
         seen_covers.add(key)
-        images.append(
-            {
-                "image": album.image,
-                "color": album.color,
-            }
-        )
+        images.append({"image": album.image, "color": album.color})
 
-        if len(images) == 4:
-            return images
+        if len(images) == limit:
+            break
 
-    if not images and coverless_fallback is not None:
-        images.append(coverless_fallback)
-
-    return duplicate_images(images)
+    return images, coverless_fallback
 
 
 def cleanup_playlist_images() -> None:

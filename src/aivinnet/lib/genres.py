@@ -18,7 +18,9 @@ not part of it. They move with every play, so the tracks endpoint sorts them at
 request time.
 """
 
+import logging
 import threading
+import time
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -34,6 +36,9 @@ T = TypeVar("T")
 
 RELATED_LIMIT = 12
 """How many genres the detail page offers as "related"."""
+
+COVER_COUNT = 4
+"""How many covers a genre's tile shows: four make the 2x2 collage."""
 
 
 class GenreFile(NamedTuple):
@@ -197,6 +202,12 @@ def window(items: Sequence[T], start: int, limit: int) -> list[T]:
 
 _lock = threading.Lock()
 _cache: tuple[int, object, GenreIndex] | None = None
+# (generation, groups, when, genrehash -> tile covers): the index's key, plus
+# an age, because a cover can arrive without the library changing.
+_covers_cache: tuple[int, object, float, dict[str, list[dict[str, str]]]] | None = None
+
+COVER_CACHE_SECONDS = 600.0
+"""How long the tile covers are reused before they are looked up again."""
 
 
 def _file_of(track: "Track") -> GenreFile:
@@ -240,6 +251,51 @@ def library_genres() -> list[Genre]:
     return sorted_genres(library_index().genres.values())
 
 
+def library_covers() -> Mapping[str, list[dict[str, str]]]:
+    """
+    Every genre's tile covers (`genre_covers`), kept like the index: until the
+    library changes, and at most COVER_CACHE_SECONDS, so a cover fetched since
+    shows up. Looking them up reads a thumbnail per album; the cached answer
+    reads none.
+    """
+    global _covers_cache
+    from aivinnet.store.tracks import TrackStore
+
+    generation = TrackStore.generation
+    groups = TrackStore.trackhashmap
+    now = time.monotonic()
+    with _lock:
+        cached = _covers_cache
+        if (
+            cached is not None
+            and cached[0] == generation
+            and cached[1] is groups
+            and now - cached[2] < COVER_CACHE_SECONDS
+        ):
+            return cached[3]
+
+    covers = {genre.genrehash: genre_covers(genre) for genre in library_genres()}
+    with _lock:
+        _covers_cache = (generation, groups, now, covers)
+    return covers
+
+
+def warm() -> None:
+    """
+    Build the index and the tile covers ahead of the first request. Both are
+    built on the request thread otherwise, and the server answers one request
+    at a time: the first `GET /genres` after a start or a scan held every other
+    request for about 1.3 s on the live library (measured, 2026-12-11). Called
+    on a background thread; a request that comes first simply builds them itself.
+    A failure is logged and goes no further: the scan that calls this is done,
+    and the next request tries again.
+    """
+    try:
+        library_covers()
+    except Exception:
+        logging.getLogger(__name__).exception("Could not prepare the genre index ahead of time")
+
+
 def find_genre(genrehash: str) -> Genre | None:
     return library_index().genres.get(genrehash)
 
@@ -258,14 +314,32 @@ def genre_artists(genre: Genre, limit: int) -> "list[Artist]":
     return ranked[:limit]
 
 
-def genre_albums(genre: Genre, limit: int) -> "list[Album]":
+def _ranked_library_albums(genre: Genre) -> "list[Album]":
+    """The genre's albums the store holds, in `ranked_albums` order."""
     from aivinnet.store.albums import AlbumStore
 
     entries = AlbumStore.albummap
     known = {h: entries[h].album for h in list(genre.albums) if h in entries}
     dates = {h: album.date for h, album in known.items()}
-    ranked = [known[h] for h in ranked_albums(genre, dates) if h in known]
-    return ranked[:limit]
+    return [known[h] for h in ranked_albums(genre, dates) if h in known]
+
+
+def genre_albums(genre: Genre, limit: int) -> "list[Album]":
+    return _ranked_library_albums(genre)[:limit]
+
+
+def genre_covers(genre: Genre, limit: int = COVER_COUNT) -> list[dict[str, str]]:
+    """
+    The tile's pictures: the covers of the genre's leading albums that have a
+    cover of their own, each picture once, at most `limit`. The playlists'
+    rule (`playlistlib.distinct_covers`), so a genre tile and a playlist tile
+    pick their covers alike. Unpadded and without a placeholder: an empty
+    list is a genre without any cover, and the client draws its glyph.
+    """
+    from aivinnet.lib.playlistlib import distinct_covers
+
+    covers, _ = distinct_covers(_ranked_library_albums(genre), limit)
+    return covers
 
 
 def genre_tracks(genre: Genre) -> "list[Track]":

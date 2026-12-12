@@ -116,6 +116,8 @@ with upstream.
   related genres and all its songs, playable and shuffleable), reached from an
   overview under Browse Library, from the genre chips on album and artist pages
   and in Now Playing, and from the top search, which lists matching genres.
+  Each genre's tile shows its leading albums' covers (a 2×2 collage, as a playlist
+  tile does), and the Home crate fans them out under TOP GENRES.
 
 ## Removed
 

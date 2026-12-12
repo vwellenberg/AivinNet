@@ -13,7 +13,13 @@
                 class="genre-tile"
                 :to="{ name: Routes.genre, params: { hash: g.genrehash } }"
             >
-                <div class="card-art is-glyph">
+                <!-- The covers of the genre's leading albums, as a playlist tile
+                     shows its own: a 2x2 collage of four different covers,
+                     otherwise the first. No cover at all: the note glyph. -->
+                <div v-if="g.images?.length" class="card-art no-scroll">
+                    <PlaylistImages :images="g.images" size="large" />
+                </div>
+                <div v-else class="card-art is-glyph">
                     <NoteSvg class="bg" aria-hidden="true" />
                 </div>
                 <div class="card-plate">
@@ -50,6 +56,7 @@ import updatePageTitle from '@/utils/updatePageTitle'
 
 import GenericHeader from '@/components/shared/GenericHeader.vue'
 import NoItems from '@/components/shared/NoItems.vue'
+import PlaylistImages from '@/components/shared/PlaylistImages.vue'
 import NoteSvg from '@/assets/icons/note.svg'
 
 const genres = ref<GenreSummary[]>([])
@@ -68,14 +75,24 @@ onMounted(async () => {
 
 <style lang="scss">
 .genre-list-page {
-    // The grid takes the page's own side padding and the card grid's tokens,
-    // like the other card pages: on a phone the narrower card and gap, so two
-    // tiles share a row instead of one tile filling the screen.
+    // The page scrolls itself: `#acontent` clips (`overflow: hidden`), and
+    // every `content-page` view carries this pair. Without it the overview
+    // stopped at the first screen of tiles, on a phone and the desktop alike
+    // (`pageScrolls.test.ts` holds every such page to it).
+    height: 100%;
+    overflow: auto;
+
+    // The card grid's tokens, like the other card pages: on a phone the
+    // narrower card and gap, so two tiles share a row instead of one tile
+    // filling the screen. No side padding of its own: `content-page` already
+    // insets the page, and a second inset put the tiles 32px right of the
+    // "Genres" title on the desktop and 31px further in than Home's cards on
+    // a phone (measured, 2026-12-11).
     .genre-grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax($cardwidth, 1fr));
         gap: $card-row-gap $card-col-gap;
-        padding: 1rem $alt_layout_pad 3rem;
+        padding: 1rem 0 3rem;
 
         @include mediumPhones {
             grid-template-columns: repeat(auto-fill, minmax($cardwidth-phone, 1fr));
@@ -88,6 +105,13 @@ onMounted(async () => {
     // The whole tile is the link; nothing inside it takes its own press.
     .genre-tile {
         color: inherit;
+    }
+
+    // A genre is no entity of the palette (`$mem-entities`), so the glyph tile
+    // took the soft blush and read as a blank white square. It wears the
+    // orchid of the genres crate on Home instead (the albums have the lavender).
+    .genre-tile .card-art.is-glyph {
+        background-color: mem-pastel($mem-orchid);
     }
 
     .genre-name {

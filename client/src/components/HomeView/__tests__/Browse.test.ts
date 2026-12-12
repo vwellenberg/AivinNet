@@ -67,18 +67,40 @@ describe('Browse Library', () => {
         expect(links).toEqual(['AlbumList', 'ArtistList', 'GenreListView'])
     })
 
-    // The genres crate has no pictures: its count is the whole of it.
-    it('counts the genres in the library, without covers or a board', async () => {
+    // The genres crate: the count, and a fan of the genres' lead covers (the
+    // first of each genre's tile), most songs first, under TOP GENRES. A genre
+    // without a cover stands out of the fan. It was count-only and read as an
+    // empty white box (user, 2026-12-11).
+    it('counts the genres and fans out the lead cover of each genre that has one', async () => {
         getGenres.mockResolvedValue([
-            { genrehash: 'g1', name: 'rock', trackcount: 9, albumcount: 2, artistcount: 2 },
-            { genrehash: 'g2', name: 'jazz', trackcount: 4, albumcount: 1, artistcount: 1 },
-            { genrehash: 'g3', name: 'ambient', trackcount: 1, albumcount: 1, artistcount: 1 },
+            { genrehash: 'g1', name: 'rock', trackcount: 9, albumcount: 2, artistcount: 2,
+                images: [{ image: 'r1.webp?pathhash=1', color: '' }, { image: 'r2.webp?pathhash=2', color: '' }] },
+            { genrehash: 'g2', name: 'jazz', trackcount: 4, albumcount: 1, artistcount: 1, images: [] },
+            { genrehash: 'g3', name: 'ambient', trackcount: 1, albumcount: 1, artistcount: 1,
+                images: [{ image: 'a1.webp?pathhash=3', color: '' }] },
         ])
         const browse = mountBrowse()
         await flushPromises()
         const card = browse.findAll('.browseitem').find(c => c.text().includes('Genres'))
         expect(card, 'the Genres crate').toBeDefined()
         expect(card!.text()).toContain('3 genres')
+        // Album sleeves: the thumbnail path, not the artist one.
+        expect(srcsOf(card!, '.covers img')).toEqual([
+            '/img/thumbnail/medium/r1.webp?pathhash=1',
+            '/img/thumbnail/medium/a1.webp?pathhash=3',
+        ])
+        expect(card!.find('.board .tag').text()).toBe('TOP GENRES')
+    })
+
+    it('keeps the genres crate count-only when no genre has a cover, or the server sends none', async () => {
+        getGenres.mockResolvedValue([
+            { genrehash: 'g1', name: 'rock', trackcount: 9, albumcount: 2, artistcount: 2, images: [] },
+            { genrehash: 'g2', name: 'jazz', trackcount: 4, albumcount: 1, artistcount: 1 },
+        ])
+        const browse = mountBrowse()
+        await flushPromises()
+        const card = browse.findAll('.browseitem').find(c => c.text().includes('Genres'))
+        expect(card!.text()).toContain('2 genres')
         expect(card!.findAll('.covers').length).toBe(0)
         expect(card!.findAll('.board').length).toBe(0)
     })

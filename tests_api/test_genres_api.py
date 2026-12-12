@@ -181,11 +181,32 @@ def test_lists_every_genre_most_tracks_first(library, api_client):
     res = api.get("/genres")
 
     assert res.status_code == 200
+    # No thumbnail on disk in this library: every tile is the glyph.
     assert res.json["genres"] == [
-        {"genrehash": ROCK, "name": "rock", "trackcount": 4, "albumcount": 3, "artistcount": 3},
-        {"genrehash": JAZZ, "name": "jazz", "trackcount": 2, "albumcount": 1, "artistcount": 1},
-        {"genrehash": POP, "name": "pop", "trackcount": 1, "albumcount": 1, "artistcount": 1},
+        {"genrehash": ROCK, "name": "rock", "trackcount": 4, "albumcount": 3, "artistcount": 3, "images": []},
+        {"genrehash": JAZZ, "name": "jazz", "trackcount": 2, "albumcount": 1, "artistcount": 1, "images": []},
+        {"genrehash": POP, "name": "pop", "trackcount": 1, "albumcount": 1, "artistcount": 1, "images": []},
     ]
+
+
+def test_a_tile_shows_the_covers_of_its_leading_albums(library, api_client, monkeypatch, tmp_path):
+    """Rock ranks A1, B1, C1. B1 has no thumbnail and is skipped, not drawn as a placeholder."""
+    from types import SimpleNamespace
+
+    from aivinnet.lib import playlistlib
+
+    playlistlib._file_md5.cache_clear()
+    monkeypatch.setattr(playlistlib.settings, "Paths", lambda: SimpleNamespace(sm_thumb_path=tmp_path))
+    a1, c1 = create_hash("A1", "Ann"), create_hash("C1", "Cy")
+    (tmp_path / f"{a1}.webp").write_bytes(b"a1 cover")
+    (tmp_path / f"{c1}.webp").write_bytes(b"c1 cover")
+
+    genres = {g["name"]: g for g in api_client("aivinnet.api.genres").get("/genres").json["genres"]}
+
+    # The real `Album.image`, with its `?pathhash=` suffix, as the collage reads it.
+    assert [img["image"] for img in genres["rock"]["images"]] == [f"{a1}.webp?pathhash=", f"{c1}.webp?pathhash="]
+    assert genres["jazz"]["images"] == []
+    assert [img["image"] for img in genres["pop"]["images"]] == [f"{a1}.webp?pathhash="]
 
 
 # ------------------------------------------------------- GET /genres/<hash>
@@ -455,3 +476,41 @@ def test_genre_hits_rank_exact_then_word_start_then_contains(monkeypatch, api_cl
     names = [g["name"] for g in api.get("/search/top?q=rock").json["genres"]]
 
     assert names == ["rock", "rock opera", "hard rock", "krockodile"]
+
+
+# ------------------------------------------------- tile covers, cached and warmed
+
+
+def test_the_covers_are_looked_up_once_until_the_library_changes_or_they_age(library, monkeypatch):
+    from aivinnet.lib import genres as genrelib
+    from aivinnet.store.tracks import TrackStore
+
+    looked_up: list[str] = []
+    monkeypatch.setattr(genrelib, "genre_covers", lambda genre: looked_up.append(genre.name) or [])
+    clock = [1000.0]
+    monkeypatch.setattr(genrelib.time, "monotonic", lambda: clock[0])
+
+    genrelib.library_covers()
+    genrelib.library_covers()
+    assert sorted(looked_up) == ["jazz", "pop", "rock"], "the second call reads the cache"
+
+    clock[0] += genrelib.COVER_CACHE_SECONDS
+    genrelib.library_covers()
+    assert len(looked_up) == 6, "a cover can arrive without a scan: after a while they are read again"
+
+    monkeypatch.setattr(TrackStore, "generation", TrackStore.generation + 1)
+    genrelib.library_covers()
+    assert len(looked_up) == 9, "a changed library reads them again"
+
+
+def test_the_warm_up_logs_a_failure_and_raises_nothing(library, monkeypatch, caplog):
+    from aivinnet.lib import genres as genrelib
+
+    def broken():
+        raise RuntimeError("no thumbnails today")
+
+    monkeypatch.setattr(genrelib, "library_covers", broken)
+
+    genrelib.warm()
+
+    assert "Could not prepare the genre index" in caplog.text
