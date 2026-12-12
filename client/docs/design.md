@@ -75,6 +75,8 @@
   bringt Schatten, Press, Schraffur, Hover und 44-px-Ziel mit.
 - `btn-primary` ist **die** Hauptaktion (Teal), eine pro Bildschirmbereich.
 - Glyph-Größe kommt aus der Rolle (`$glyph`), nie aus einer `svg { width }`-Regel am Aufrufer.
+- **Knöpfe, die als Reihe zusammenstehen, sind gleich groß** (gleiche Zellen, nicht je so breit wie
+  ihr Wort; am Handy volle Breite untereinander).
 - **Glyph neben einem Wort** (Wort-Button mit Icon): Rolle + `btn-glyph-label`, Glyph zuerst, Wort
   in `.text`, Glyph 20 px (`$glyph-label`) — in jeder Rolle gleich groß.
 - **Icons:** 24×24-Satz in `currentColor`, offene Formen als 2,4-px-Striche. Einfärben über

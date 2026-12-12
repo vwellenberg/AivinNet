@@ -511,11 +511,19 @@ watch(
         margin-top: $medium;
     }
 
+    // One size for every button (user, 2026-12-12: "buttongrößen sind
+    // unterschiedlich, das ist komisch"): equal cells, not each button as wide
+    // as its word. Two columns beside the art, one where the plate is narrower,
+    // full width on a phone (below).
     .rewind-actions {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: repeat(2, 15rem);
         gap: $small;
         margin-top: $medium;
+
+        @container rewind-page (max-width: 47rem) {
+            grid-template-columns: 15rem;
+        }
     }
 
     .rewind-years {
@@ -703,15 +711,20 @@ watch(
         // Full-width buttons, one under the other: the words wrapped into a
         // ragged stack of three widths before.
         .rewind-actions {
-            display: grid;
             grid-template-columns: minmax(0, 1fr);
         }
     }
 
-    // The number the year is about, at poster size where the page has room.
+    // The number the year is about, at poster size where the page has room,
+    // on a marker stroke. A table box: as wide as the number, still on its own
+    // line. A look can take the stroke away (`--look-hero-marker`).
     .rewind-hero .rewind-big {
+        display: table;
+        padding-right: 0.1em;
         font-size: clamp(3.5rem, 7cqw, 5rem);
         letter-spacing: -0.02em;
+        $marker: var(--look-hero-marker, #{$mem-yellow});
+        background-image: linear-gradient(transparent 56%, #{$marker} 56%, #{$marker} 92%, transparent 92%);
     }
 
     .rewind-big {
