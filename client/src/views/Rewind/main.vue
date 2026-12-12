@@ -587,7 +587,6 @@ watch(
     // The year's plate (the "not yet" and "failed" plates have no art).
     .rewind-hero.has-art {
         position: relative;
-        overflow: hidden;
         display: grid;
         grid-template-columns: auto minmax(11rem, 1fr);
     }
@@ -610,6 +609,11 @@ watch(
         // Out to the plate's inner edge on the right, top and bottom, so the
         // shapes there are cut by the plate like a stat tile's motif.
         margin: -1.25rem -1.25rem -1.25rem $medium;
+        // The art clips, not the plate: a clipping plate cut off the sticker's
+        // arrival (it slaps in from above, turned and scaled). The plate's inner
+        // radius on the corners the art shares with it.
+        overflow: hidden;
+        border-radius: 0 calc(#{$candy-radius} - #{$candy-border-w}) calc(#{$candy-radius} - #{$candy-border-w}) 0;
         pointer-events: none;
     }
 
