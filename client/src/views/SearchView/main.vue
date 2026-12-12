@@ -124,12 +124,15 @@ onMounted(() => {
     position: relative;
     padding-left: $padleft;
     // The chip row takes what is left; the genre filter keeps its width at
-    // the end of it. On a phone the filter wraps to its own line below the
-    // chips, so it does not scroll away with them.
+    // the end of it, on the results' right edge (the same inset as the left).
+    // On a phone the chips take a line of their own and scroll to the screen
+    // edge as before; the filter stands below them at its own width, so it
+    // neither scrolls away with them nor runs into the edge.
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
     gap: $small;
+    padding-right: $padright;
 
     > :first-child {
       flex: 1 1 0;
@@ -138,8 +141,12 @@ onMounted(() => {
 
     .search-genre-filter {
       flex: 0 0 13rem;
+    }
 
-      @include allPhones {
+    @include allPhones {
+      padding-right: 0;
+
+      > :first-child {
         flex-basis: 100%;
       }
     }
