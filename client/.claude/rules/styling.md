@@ -82,7 +82,8 @@ Ellipse, die seine Streusel freihält (70 % von `closest-side`, für ein kurzes 
 Ring der Pillen (`$btn-primary-label-veil`: Textur nur im Rand, im 20-px-Polster). Ohne ihn zeichnet `btn-primary` sein Glyph mit den 28 px des kurzen Header-„Play“
 und `btn-pill` mit den 24 px der SVG-Datei — zwei Größen in einer Reihe, und keine Datei sieht
 für sich falsch aus. Erste Wirte: die Knöpfe im Kopf des Rewind-Berichts, „Share video“
-(`ShareVideo.vue`), Signal Finds Play/Another (per Mixin). Speichern heißt `save.svg`
+(`ShareVideo.vue`), Signal Finds Play/Another (per Mixin) und „New user“ unter Settings →
+Accounts, das der Zensus beim ersten Lauf fand (Glyph per `height: 75%` von Hand, ~28 px). Speichern heißt `save.svg`
 (Diskette), Teilen `share.svg`, Video `video.svg`. Zensus: `glyphLabel.test.ts`.
 
 ## ⚠️ Icons nie über `fill` einfärben — immer über `color`
