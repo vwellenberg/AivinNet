@@ -471,6 +471,7 @@
   "GET /search/": {
     "query": {
       "allowed": [
+        "genre",
         "itemtype",
         "limit",
         "q",
@@ -486,6 +487,7 @@
   "GET /search/top": {
     "query": {
       "allowed": [
+        "genre",
         "limit",
         "q",
         "start"

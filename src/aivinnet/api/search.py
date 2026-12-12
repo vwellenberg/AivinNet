@@ -9,7 +9,6 @@ from flask_openapi3 import APIBlueprint, Tag
 from pydantic import Field
 from unidecode import unidecode
 
-from aivinnet import models
 from aivinnet.api.apischemas import GenericLimitSchema
 from aivinnet.lib import searchlib
 from aivinnet.lib.server_card import SERVER_TOTALS, STARTED_AT, build_card
@@ -35,6 +34,7 @@ class SearchQuery(GenericLimitSchema):
     )
     start: int = Field(description="The index to start from", default=0)
     limit: int = Field(description="The number of items to return", default=SEARCH_COUNT)
+    genre: str | None = Field(default=None, description="Only results in this genre (its genrehash)")
 
 
 class TopResultsQuery(SearchQuery):
@@ -49,30 +49,31 @@ class SearchLoadMoreQuery(SearchQuery):
 
 
 class Search:
-    def __init__(self, query: str) -> None:
-        self.tracks: list[models.Track] = []
+    def __init__(self, query: str, scope: searchlib.GenreScope | None = None) -> None:
         self.query = unidecode(query)
+        # Restricts songs, albums and artists to a genre before ranking. The
+        # genre hits and the folders ignore it.
+        self.scope = scope
 
     def search_tracks(self):
         """
         Calls :class:`SearchTracks` which returns the tracks that fuzzily match
         the search terms. Then adds them to the `SearchResults` store.
         """
-        self.tracks = TrackStore.get_flat_list()
-        return searchlib.TopResults().search(self.query, tracks_only=True)
+        return searchlib.TopResults().search(self.query, tracks_only=True, scope=self.scope)
 
     def search_artists(self):
         """Calls :class:`SearchArtists` which returns the artists that fuzzily match
         the search term. Then adds them to the `SearchResults` store.
         """
-        artists = searchlib.SearchArtists(self.query)()
+        artists = searchlib.SearchArtists(self.query, self.scope)()
         return serialize_for_cards(artists)
 
     def search_albums(self):
         """Calls :class:`SearchAlbums` which returns the albums that fuzzily match
         the search term. Then adds them to the `SearchResults` store.
         """
-        return searchlib.TopResults().search(self.query, albums_only=True)
+        return searchlib.TopResults().search(self.query, albums_only=True, scope=self.scope)
 
     def search_folders(self):
         """Calls :class:`SearchFolders` which returns the folders whose name
@@ -85,7 +86,7 @@ class Search:
         limit: int,
     ):
         finder = searchlib.TopResults()
-        results = finder.search(self.query, limit=limit)
+        results = finder.search(self.query, limit=limit, scope=self.scope)
         # Genre hits sit beside the rest, never inside them: the top result and
         # the lists keep their meaning, and a client that does not know the key
         # ignores it.
@@ -103,7 +104,7 @@ def get_top_results(query: TopResultsQuery):
     if not query.q:
         return {"error": "No query provided"}, 400
 
-    return Search(query.q).get_top_results(limit=query.limit)
+    return Search(query.q, searchlib.genre_scope(query.genre)).get_top_results(limit=query.limit)
 
 
 @api.get("/")
@@ -112,16 +113,17 @@ def search_items(query: SearchLoadMoreQuery):
     Find tracks, albums or artists from a search query.
     """
     results: Any = []
+    search = Search(query.q, searchlib.genre_scope(query.genre))
 
     match query.itemtype:
         case "tracks":
-            results = Search(query.q).search_tracks()
+            results = search.search_tracks()
         case "albums":
-            results = Search(query.q).search_albums()
+            results = search.search_albums()
         case "artists":
-            results = Search(query.q).search_artists()
+            results = search.search_artists()
         case "folders":
-            results = Search(query.q).search_folders()
+            results = search.search_folders()
         case _:
             return {"error": "Invalid item type. Valid types are 'tracks', 'albums', 'artists' and 'folders'"}, 400
 
