@@ -405,6 +405,21 @@ $range-track-default: calc(#{$range-h-default} - #{$candy-border-w * 2});
   box-shadow: mem-shadow($x, $y, $state);
 }
 
+// The logo's contour when it is not a plain disc (the seasonal logos: a round
+// body with a cap, stem or hat). Drop-shadows follow any silhouette, but four
+// orthogonal ones stack into a rounded SQUARE around a round body — sqrt(2)
+// thicker on the diagonals. Eight directions (0/45/90/135 degrees, both ways)
+// stack into an octagon instead: its width varies by 8% around the ring, ~2px
+// +/- 0.1 at the default, which reads as even. Each offset is 0.4 x the ring,
+// because the eight stack to 2.4-2.6 x one offset.
+@mixin mem-logo-contour($w: $mem-ring-w, $color: $mem-line) {
+  $a: $w * 0.4;
+  $d: $a * 0.7071;
+  filter: drop-shadow($a 0 0 $color) drop-shadow(-$a 0 0 $color) drop-shadow(0 $a 0 $color)
+    drop-shadow(0 (-$a) 0 $color) drop-shadow($d $d 0 $color) drop-shadow(-$d (-$d) 0 $color)
+    drop-shadow($d (-$d) 0 $color) drop-shadow(-$d $d 0 $color);
+}
+
 // The standard bordered surface.
 @mixin candy-box($bg: $mem-panel, $radius: $candy-radius) {
   background-color: $bg;

@@ -99,17 +99,14 @@ function onLeave(e: PointerEvent) {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    // What replaces the frame: a hard outline hugging the silhouette (the
-    // planet's round rim, or a seasonal logo's pixel edge),
-    // in the theme's line colour (ink on paper, paper on the dark ground), so
-    // the planet keeps an edge on both themes without a box. Four orthogonal
-    // drop-shadows are enough — they apply cumulatively, so the diagonals come
-    // out closed. No blur: this design has no soft edges.
-    // $mem-ring-w, the width the design gives rings (the hover orbit too).
-    // $candy-border-w (3px) was tried: right for a tile, too heavy as a ring
-    // around a picture.
-    filter: drop-shadow($mem-ring-w 0 0 $mem-line) drop-shadow(-$mem-ring-w 0 0 $mem-line)
-      drop-shadow(0 $mem-ring-w 0 $mem-line) drop-shadow(0 (-$mem-ring-w) 0 $mem-line);
+    // What replaces the frame: a hard contour hugging the silhouette, in the
+    // theme's line colour (ink on paper, paper on the dark ground), so the logo
+    // keeps an edge on both themes without a box. $mem-ring-w, the width the
+    // design gives rings (the hover orbit too); $candy-border-w (3px) was
+    // tried: right for a tile, too heavy as a ring around a picture.
+    // Seasonal logos (round body + cap, stem or hat) take the eight-way
+    // contour; the plain planet the true circle below.
+    @include mem-logo-contour;
 
     // The plain planet is a disc, and four offset shadows around a disc are
     // not a ring: they stack into a rounded square, thicker on the diagonals
