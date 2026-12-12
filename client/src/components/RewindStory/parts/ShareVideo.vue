@@ -153,10 +153,10 @@ onBeforeUnmount(() => {
     // The host gives the width (a cell of the report's button grid, the story's end column), and
     // the button, the progress pill and the first button after it fill it, an icon button beside
     // them in the same row: so it is as wide as the buttons around it, and the box does not jump
-    // between states. No minimum of its own: 13rem plus the Cancel button did not fit a 15rem
-    // cell of the report, and Cancel wrapped under the pill.
+    // between states. No minimum of its own and no basis: with 13rem, or with its text as the
+    // basis, the pill plus Cancel did not fit a cell of the report, and Cancel wrapped under it.
     .share-video-main {
-        flex-grow: 1;
+        flex: 1 1 0;
         min-width: 0;
     }
 
@@ -175,7 +175,7 @@ onBeforeUnmount(() => {
         display: grid;
         place-items: center;
         height: 2.75rem;
-        padding: 0 1rem;
+        padding: 0 0.75rem;
         overflow: hidden;
         background-color: var(--mem-veil);
         border: $candy-border;
@@ -201,7 +201,9 @@ onBeforeUnmount(() => {
         font-variant-numeric: tabular-nums;
     }
 
+    // A line of its own, under "Try again" (the button has no basis to push it there).
     .share-video-error {
+        flex-basis: 100%;
         margin: 0;
         font-weight: 700;
     }
