@@ -7,6 +7,7 @@ paths:
   - "src/utils/audio/storyAudio.ts"
   - "src/views/Rewind/**"
   - "src/utils/rewindVideo/**"
+  - "src/share/**"
 ---
 
 # Rewind als Story
@@ -176,3 +177,31 @@ Zahlen und Texte, aus `rewindSlides.ts`), nur als Standbilder mit Überblendung.
   Encoder wird abgebrochen (`cancel`), nicht abgeschlossen.
 - Die Pfad-Liste in `client/CLAUDE.md` und in `.claude/INDEX.md` nennt `src/utils/rewindVideo/**`;
   `contextDocs.test.ts` prüft, dass beide zur `paths:`-Angabe oben passen.
+
+## Teilen-Link
+
+Der Besitzer teilt ein Jahr als Link (`/share/<token>`, Server: `api/share.py`, Modell:
+`lib/rewind_share.py`). Wer ihn öffnet, sieht dieselbe Story aus einem eingefrorenen Stand, ohne
+Konto. Die Seite ist ein **eigener Vite-Einstieg** (`client/share.html` + `src/share/main.ts`):
+
+- **Ohne Stores, Router und Axios.** Der Player-Store baut beim Import Audio-Elemente, und ein
+  401 in `useAxios` öffnet den Anmelde-Dialog. Die Seite holt ihre Daten mit plainem `fetch`
+  (`ShareApp.vue`). Sie darf keinen Store importieren: `shareSound.ts` hängt nur an
+  `storyAudio.ts`, und `shareSound.test.ts` prüft das am Quelltext.
+- **Die Story bekommt ihre Außenwelt vom Gastgeber.** `RewindStory` nimmt `sound` als Prop
+  (die App: `useStorySound()` aus `views/Rewind/main.vue`; die Seite: `createShareSound(token)`,
+  Lautstärke 1, keine Gruppe, Ton von `/share/<token>/audio/<trackhash>`) und `shared` (kein
+  `seen`, am Endbild nur „Watch again“, kein Weg zurück zum Bericht). Der Typ `StorySound` ist
+  ein reiner Typimport, damit der Rahmen die Komposable nicht lädt.
+- **Bilder über `paths.images`.** `pointImagesAt` (`shareImages.ts`) biegt jeden `/img/…`-Pfad auf
+  `/share/<token>/img/…` um, die Folien rufen unverändert `paths.images.*` auf. Die Funktion ist
+  idempotent.
+- **Owner-Seiten nur mit `!shared`.** `EndSlide.vue` lädt `ShareVideo` und `ShareLink` mit
+  `defineAsyncComponent`: Die Seite wertet sie nie aus (ShareVideo zieht die Einstellungen und
+  damit den Player).
+- **Owner-UI (`parts/ShareLink.vue`):** „Share link“ (Pille, 13 rem), danach ein Feld mit der
+  URL, Kopieren und — wo es das gibt — das Teilen-Blatt, eine Zeile in fester Höhe. Mit `manage`
+  (nur im Bericht) die aktiven Links des Jahres mit „expires“ und „Revoke“. Requests in
+  `src/requests/rewindShare.ts`, im Vertrags-Test.
+- **Das Layout bleibt in einer Zeile.** Das Feld schrumpft; zwei Icon-Knöpfe (44 px) bleiben
+  daneben. Wer die Pille im Bericht umsortiert, prüft die Breite auf dem Telefon.

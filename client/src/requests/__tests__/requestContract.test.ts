@@ -304,6 +304,9 @@ const CALLS: Record<string, unknown[]> = {
     'stats/getRecords': [],
     'stats/getRewindYears': [],
     'stats/markRewindSeen': [2025],
+    'rewindShare/createShareLink': [2025],
+    'rewindShare/listShareLinks': [],
+    'rewindShare/revokeShareLink': ['tok_abc-123'],
     'track/editTrackTags': ['t1', { title: 'B' }],
 }
 

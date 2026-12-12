@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none">
+    <!-- Chrome set: a tray open at the top, an arrow leaving it. -->
+    <path d="M12 14.6V3.8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M7.6 8 12 3.6 16.4 8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M8.4 11H6.4a2 2 0 0 0-2 2v6.4a2 2 0 0 0 2 2h11.2a2 2 0 0 0 2-2V13a2 2 0 0 0-2-2h-2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

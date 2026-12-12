@@ -167,6 +167,14 @@ export default defineConfig({
     reportCompressedSize: false,
     chunkSizeWarningLimit: 1500,
     emptyOutDir: true,
+    // Two pages: the app, and the shared Rewind story (share.html, src/share/): it has
+    // its own entry so it never loads the app's stores (client/.claude/rules/rewind-story.md).
+    rollupOptions: {
+      input: {
+        main: "index.html",
+        share: "share.html",
+      },
+    },
   },
   test: {
     environment: "jsdom",

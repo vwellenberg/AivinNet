@@ -12,6 +12,7 @@ vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ replac
 vi.mock('@/router', () => ({ Routes: { artist: 'ArtistView', album: 'AlbumView', Rewind: 'RewindView' } }))
 vi.mock('@/requests/stats', () => ({ getRewind: vi.fn(), markRewindSeen: vi.fn() }))
 vi.mock('@/utils/updatePageTitle', () => ({ default: vi.fn() }))
+vi.mock('@/composables/useStorySound', () => ({ default: () => ({ available: { value: true }, on: { value: false }, beat: false, start() {}, off() {}, follow() {}, level: () => 0, close() {} }) }))
 // Which slides a year gets is rewindSlides' business (its own tests); here a
 // payload with a story has one. The story itself is a stand-in that only says
 // "close" and "seen" — the frame has its own tests.

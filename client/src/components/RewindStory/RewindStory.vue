@@ -35,6 +35,7 @@
                             :step="playback.step.value"
                             :reduced="reduced"
                             :sound="sound.available.value && hasSamples"
+                            :shared="shared"
                             @next="playback.next()"
                             @step="pickStep"
                             @start="start"
@@ -130,7 +131,7 @@ import PauseSvg from '@/assets/icons/pause.svg'
 import PlaySvg from '@/assets/icons/play.svg'
 import VolumeHighSvg from '@/assets/icons/volume-high.svg'
 import VolumeMuteSvg from '@/assets/icons/volume-mute.svg'
-import useStorySound from '@/composables/useStorySound'
+import type { StorySound } from '@/composables/useStorySound'
 import useStoryPlayback from '@/composables/useStoryPlayback'
 import { rewindStoryOpen } from '@/stores/rewindStory'
 import type { RewindPayload, RewindStory, StorySample } from '@/utils/rewind'
@@ -159,7 +160,9 @@ import { prefersLessMotion } from '@/utils/motion'
  * file and only draws; which slides a year gets is utils/rewindSlides.ts, and
  * where the story stands is composables/useStoryPlayback.ts.
  */
-const props = defineProps<{ payload: RewindPayload; slides: Slide[] }>()
+// The sound comes from the host: the app passes its useStorySound(), the share page
+// its own player-less one (src/share/shareSound.ts). `shared` is a link's story: no seen.
+const props = defineProps<{ payload: RewindPayload; slides: Slide[]; sound: StorySound; shared?: boolean }>()
 const emit = defineEmits<{ close: []; seen: [] }>()
 
 // Every slide id has its file: a new id without one fails the typecheck.
@@ -208,7 +211,7 @@ const numbers = computed(() => slideNumbers(current.value.id, props.payload))
 const live = ref('')
 
 // ---- Sound (client/.claude/rules/rewind-story.md, section Ton) ---------------
-const sound = useStorySound()
+const sound = props.sound
 const hasSamples = Object.keys(story.value.samples ?? {}).length > 0
 const trackOf = (hash: string | null): StorySample | null => (hash ? (story.value.samples[hash] ?? null) : null)
 const trackNow = () => trackOf(sampleAt(props.slides, playback.index.value, playback.step.value, story.value))
@@ -455,7 +458,7 @@ watch(playback.index, async () => {
 // Seen means the end came into view: once per opening.
 let seen = false
 watch(playback.atEnd, end => {
-    if (end && !seen) {
+    if (end && !seen && !props.shared) {
         seen = true
         emit('seen')
     }

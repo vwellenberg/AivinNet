@@ -23,6 +23,9 @@ import { getUrl } from '@/utils/streamUrl'
  */
 let closing: { timer: ReturnType<typeof setTimeout>; audio: StoryAudio; resume: boolean } | null = null
 
+/** What the story needs from its sound. The app's `useStorySound` and the share page's `createShareSound` both have it. */
+export type StorySound = ReturnType<typeof useStorySound>
+
 export default function useStorySound(): {
     /** Sound can be offered: not in a group session. */
     available: ComputedRef<boolean>

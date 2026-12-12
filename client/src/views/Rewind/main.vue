@@ -53,6 +53,7 @@
                                 Share image
                             </button>
                             <ShareVideo :payload="data" />
+                            <ShareLink v-if="slides" :payload="data" manage />
                         </div>
                     </template>
                     <div v-else class="rewind-sub">No music in {{ data.year }}.</div>
@@ -159,7 +160,7 @@
                 <div ref="end" class="rewind-end" aria-hidden="true"></div>
             </template>
         </div>
-        <RewindStory v-if="storyOpen && data && slides" :payload="data" :slides="slides" @close="closeStory" @seen="markSeen(data.year)" />
+        <RewindStory v-if="storyOpen && data && slides" :payload="data" :slides="slides" :sound="storySound" @close="closeStory" @seen="markSeen(data.year)" />
     </div>
 </template>
 
@@ -171,6 +172,8 @@ import { paths } from '@/config'
 import { getRewind, markRewindSeen } from '@/requests/stats'
 import { Routes } from '@/router'
 import ShareVideo from '@/components/RewindStory/parts/ShareVideo.vue'
+import ShareLink from '@/components/RewindStory/parts/ShareLink.vue'
+import useStorySound from '@/composables/useStorySound'
 import { useToast } from '@/stores/notification'
 import { brandGradient, BRAND_RED } from '@/utils/colortools/pageGradient'
 import {
@@ -347,6 +350,8 @@ function showYear(year: number) {
 
 // The story card (#558): drawn here from the payload, never sent anywhere.
 const canShare = canShareImage()
+// The story's sound is the app's (player, queue, group); the share page has its own (src/share/shareSound.ts).
+const storySound = useStorySound()
 const rendering = ref(false)
 
 async function saveImage(share: boolean) {
