@@ -33,6 +33,10 @@
 - **Dunkelmodus:** Grund dunkel reicht nicht, auch Tönungen, Stat-Kacheln und Doodles gehen runter.
 - **Text auf dem Grund braucht eine Platte** (`--mem-veil`); Überschriften sind **Sticker**
   (`mem-sticker`), keine bloße Textfarbe.
+- **Der Grund zeigt die Formen der Rewind-Story** (`shapePaths.ts`): Kreis, Dreieck, Halbkreis,
+  Viertel, Plus, Zickzack, Welle, Balken, Ring. Flache Rollenfarbe, 3-px-Tintenrand, harter Schatten
+  5 px nach rechts unten, keine Illustrationen, kein Muster. Gleichmäßig verteilt, rund fünfzig auf
+  der 3840×1600-Kachel. Erzeugt von `scripts/memphis-doodles.mjs`, nie von Hand.
 
 ## Rahmen, Radien, Schatten
 

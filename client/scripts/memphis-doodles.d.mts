@@ -1,0 +1,16 @@
+// Types for memphis-doodles.mjs, a plain node script read by memphisDoodles.test.ts.
+import type { ShapeKind } from '../src/components/RewindStory/story'
+
+export type Colour = 'teal' | 'green' | 'amber' | 'coral' | 'lavender' | 'pink' | 'orchid' | 'lemon'
+export type Placement = [kind: ShapeKind, x: number, y: number, scale: number, colour: Colour, turn: number]
+
+export const W: number
+export const H: number
+export const INK: string
+export const COLOURS: Record<Colour, string>
+export const OUTLINE: number
+export const SHADOW: number
+export const MIN_GAP: number
+export const PLACEMENTS: Placement[]
+export function reach(scale: number): number
+export function memphisDoodle(): string

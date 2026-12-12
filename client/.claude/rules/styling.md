@@ -748,6 +748,39 @@ Sidebar-Zwilling), und ein `margin-top` auf *jeder* Zeile addiert sich an der Ob
 das Platten-Padding (8 px oben gegen 4 px unten). Beides war auf dem nackten Grund
 unsichtbar — wer eine Fläche einzieht, liest die Innenabstände und die Leerzustände neu.
 
+## ⚠️ Der Grund zeichnet die Formen der Rewind-Story — erzeugt, nie von Hand
+
+Bis 2026-12 war das Doodle eine handgezeichnete Collage nach 90er-Vorlagen: Pastellflächen,
+gestreifte Balken, Terrazzo, Bücher, Eiswaffeln, alles bei 62 % Deckkraft. Der Nutzer fand die
+Formen der Rewind-Story „cleaner, peppiger“ und die Eiswaffel komisch. Jetzt schreibt
+`scripts/memphis-doodles.mjs` die Kachel, und zwar aus den Pfaden der Story selbst
+(`RewindStory/shapePaths.ts`, direkt importiert): flache Rollenfarbe, Tintenrand, harter Schatten.
+
+- **Rand und Schatten kommen aus dem Code, nicht aus Kopien.** 3 px Rand (wie jede Platte) und
+  5 px Schatten, beides in Bildschirm-Pixeln, egal wie groß die Form ist; der Schatten fällt
+  **im Bildschirm** nach rechts unten und dreht sich nicht mit der Form. In der alten Datei
+  war jeder Schatten eine handkopierte Form darunter, und mehrere waren dabei verloren gegangen.
+- **Keine Illustration, kein Muster, keine Deckkraft.** Nur die zehn Story-Formen
+  (`memphisDoodles.test.ts` prüft Pfade, Farben, Schatten und Naht). Ruhig wird der Grund über
+  **Abstand**, nicht über Blässe: rund fünfzig Formen, keine zwei näher als 270 px, gleiche
+  Form ≥ 540 px, gleiche Farbe ≥ 405 px auseinander (Teal und Grün zählen als eine).
+- ⚠️ **Ein Handy sieht nur die obere linke Ecke der Kachel.** Der Grund hängt an `#acontent`
+  und scrollt nie (siehe `mem-grid`), also zeigt ein 390×844-Handy **immer** dieselben
+  390×844 px der 3840×1600-Kachel, ein 1440er-Laptop rund 1185×750. Was dort nicht steht, sieht
+  am Handy nie jemand. Die Komposition muss deshalb in ineinander liegenden Fenstern aufgehen;
+  die drei Formen des Handy-Fensters sind von Hand gesetzt, der Rest gleichmäßig auf der Kachel
+  als Torus verteilt (auch über die Naht hinweg).
+- **Zwei Teals, die in Memphis gleich aussehen, sind Absicht.** Die Saisons trennen sie:
+  Weihnachten Beere und Tannengrün, Halloween Limette und Kürbis. Mit nur einem Teal hätte
+  Weihnachten kein Grün.
+- **Im Dunkelmodus verschwindet der Tintenrand** (Tinte auf fast Schwarz, darüber der Schleier
+  aus `--mem-doodle-veil`): Die Formen lesen sich als gedämpfte Flächen. Gewollt, siehe
+  `darkModeQuiet.test.ts`.
+- **Entwürfe ohne Build prüfen:** `~/uitest/bgshot.js` mit `DOODLES=<ordner>` liefert der
+  laufenden App per `page.route` das Kandidaten-SVG statt des gebauten aus (Schema aus dem
+  Dateinamen), `~/uitest/tileshot.js` zeigt die ganze Kachel mit den Fenstern von Handy, Laptop
+  und 1920er-Bildschirm.
+
 ## ⚠️ Die Sidebar-Zeile IST ein Button (#378)
 
 Navigation und Bibliothek tragen dieselbe **Platte**: `mem-row-plate` / `-hover` / `-active` in
@@ -1263,8 +1296,11 @@ Die dritte Achse neben Look und Modus, gespeichert **pro Gerät** wie der Look
 - **Doodle:** `scripts/palette-doodles.mjs` schreibt `memphis-doodles-<schema>.svg` aus der
   Memphis-Datei und der Farbtabelle (ein Durchgang, also A→B und B→C ohne A→C). `mem-grid`
   liest `var(--shape-doodles, var(--mem-doodles, url(memphis)))` — ein Look ersetzt das Bild,
-  ein Schema färbt es nur um. **Nach jeder Änderung an Doodle oder Tabelle das Skript laufen
-  lassen**; der Test schlägt an, solange die Dateien davon abweichen.
+  ein Schema färbt es nur um. **Nach jeder Änderung an Doodle oder Tabelle
+  `node scripts/memphis-doodles.mjs` laufen lassen** (schreibt die Memphis-Datei und über
+  `palette-doodles.mjs` alle Schemata); der Test schlägt an, solange die Dateien davon abweichen.
+  Die Tabelle nennt **genau** die Farben der Zeichnung (`paletteSchemes.test.ts`): Eine neue Farbe
+  im Doodle braucht eine Zeile in jedem Schema, eine weggefallene fliegt aus jedem raus.
 
 ⚠️ **Ähnlichere Farben kosten Abstand — die Regeln gelten für jedes Schema.**
 `paletteSchemes.test.ts` misst, was für Memphis gemessen wurde: Nav-**Nachbarn** ΔE ≥ 20,
