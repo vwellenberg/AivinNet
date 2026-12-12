@@ -74,6 +74,16 @@ und wie sie aussehen.
   hellsten aus.
 - **Formen** (`parts/StoryShapes.vue`) sind Deko: `aria-hidden`, und ohne Motiv im Look
   (`--shape-motif: none`) weg.
+- **Der Kopf des Berichts trägt dieselben Formen** (`PATH`/`DOTS`/`SOLO` aus `shapePaths.ts`,
+  `HERO_SHAPES` in `views/Rewind/main.vue`): Die Worte nehmen, was sie in einer Zeile brauchen
+  (`auto`), die Formen den ganzen Rest (`minmax(11rem, 1fr)`), sonst klafft zwischen beiden ein
+  Loch. Die Kunst-Box ist ein Size-Container, Formen in `cqmin` der kürzeren Seite und an
+  %-Punkten, Striche `non-scaling-stroke` (3 px), Schatten als `drop-shadow(mem-shadow(…))` am
+  `<svg>` und die Drehung an der Gruppe darin, sonst dreht der Schatten mit. Am Handy
+  (`rewind-page` ≤ 34rem) ist sie eine kleine Box oben rechts über der Zahl, nur Formen mit
+  `phone`-Platz. ⚠️ Dafür `grid-area: auto`: Ein absolut positioniertes Grid-Kind mit eigener
+  Grid-Area nimmt diese als Bezugsrahmen, und die leere zweite Spalte war 0 px breit (gemessen:
+  8 px breite Box, Formen 2 px groß).
 - ⚠️ **Ebenen über dem ganzen Bild behalten ihre eigene Box.** Die Rahmen-Regel, die die Teile
   eines Bildes über die Formen hebt, nimmt `.rs-shapes` und `.rs-confetti` aus und steht in
   `:where()`. Bis PR 4 war sie ein nacktes `> *`: gleiche Spezifität wie der Baustein, später im

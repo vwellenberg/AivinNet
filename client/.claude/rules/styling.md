@@ -53,6 +53,7 @@ Ordner-Platte, jeweils mit Begründung.
 | Wort-Button, Chip, Filter, Tab (Muster: Such-Tabs) | `btn-pill` (Chips: `$radius: $candy-radius-pill`) |
 | Icon-Button auf einer Fläche, Header-Aktion | `btn-action` (Wort darauf: `$hatch: label`) |
 | Haupt-CTA (Play, Speichern im Hauptfluss) | `btn-primary` |
+| Icon **und** Wort in einem dieser Wort-Buttons | die Rolle + `btn-glyph-label` (siehe unten) |
 | blanker Glyph ohne Ruhefläche | `btn-quiet` |
 | blanker Glyph, der beim Hover eine **gerahmte** Platte bekommt (✕ der Home-Karten) | `btn-action($rest: bare)` |
 | „An"-Zustand eines Toggles | `btn-toggle-on` |
@@ -67,6 +68,19 @@ Ausgewählt/gedrückt (`aria-pressed`, aktiver Tab) heißt `var(--look-selected-
 statischer Akzent, ohne den Sprite-Tausch steht im Dark-Theme ein leerer Ring. Und vor dem PR
 einmal ansehen: hell **und** dunkel, Desktop **und** Handy, Computed `box-shadow` ≠ `none`.
 `~/uitest/chipshot.js` zeigt, wie man das für eine Reihe Chips misst.
+
+### Glyph neben einem Wort: `btn-glyph-label` (2026-12-12)
+
+Ein Wort-Button mit Icon (`btn-primary`, `btn-pill`, `btn-pill--wrap`, `btn-action` mit Wort)
+trägt **zusätzlich** `btn-glyph-label` — als Klasse im Template oder als Mixin
+(`@include btn-glyph-label`, bei `btn-primary` auch `$glyph: $glyph-label`). Markup: Glyph zuerst,
+Wort in `<span class="text">`. Der Modifikator setzt nur die Glyph-Größe, `$glyph-label` = 20 px
+(= `$glyph-lone`, Strich 2 px wie der Ring); Fläche, Rahmen, Schatten, Schraffur und Hover bleiben
+bei der Rolle. Ohne ihn zeichnet `btn-primary` sein Glyph mit den 28 px des kurzen Header-„Play“
+und `btn-pill` mit den 24 px der SVG-Datei — zwei Größen in einer Reihe, und keine Datei sieht
+für sich falsch aus. Erste Wirte: die Knöpfe im Kopf des Rewind-Berichts, „Share video“
+(`ShareVideo.vue`), Signal Finds Play/Another (per Mixin). Speichern heißt `save.svg`
+(Diskette), Teilen `share.svg`, Video `video.svg`. Zensus: `glyphLabel.test.ts`.
 
 ## ⚠️ Icons nie über `fill` einfärben — immer über `color`
 
@@ -89,7 +103,8 @@ chart, settings, album, artist, delete, plus, queue, more, expand, arrow\*, volu
 download, pencil, reload, devices, headphones, a, square, check.filled, check.circle.fill,
 heart\*, note, sowie seit der Settings-Runde paintbrush, phone, info, users, profile, cover, backup und
 seit den Home-Zeilen-Icons cassette, history, sparkle, artist.plus, gem, heart.dashed, progress,
-calendar.day, tray, layers, moon.outline, sun.outline — `utils/homeRowIcons.ts`)
+calendar.day, tray, layers, moon.outline, sun.outline — `utils/homeRowIcons.ts` — und seit dem
+Rewind-Kopf save, share, video)
 **ein** Satz:
 
 - **24×24-Box, ~18 px optisches Glyph** (Ink von 3 bis 21), **2,4 px** Strich, runde Kappen und
