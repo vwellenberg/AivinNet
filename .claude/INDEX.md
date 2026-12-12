@@ -19,7 +19,7 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
   (bjoern), nichts Blockierendes im Handler; große JSON-Antworten selbst gegzippt streamen. Server transkodiert nicht. Erst prüfen, dann
   mutieren. `basis / name_vom_client` ist keine Eingrenzung (Pfad-Ausbruch). flask_openapi3 4.x
   und leere Formulare. 500 ohne Traceback: Handler direkt aufrufen. `serverId` verlässt den
-  Server nie.
+  Server nie. Rewind-Share-Link (`api/share.py`): eingefrorener Snapshot, nie ein Pfad nach außen, Bilder und Audio nur aus dem Snapshot, Budget 600 je 10 min.
 - **`.claude/rules/database.md`** (`db/`, `migrations/`, `setup/`): Store und DB sind
   zwei Wahrheiten. Was zusammen stimmen muss, in EINE Transaktion. Schema-Änderungen erreichen
   bestehende DBs nur per Migration. SQL-`localtime` ≠ pendulum. `userid`-Filter nicht vergessen.

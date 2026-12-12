@@ -464,3 +464,32 @@ RAM-Store, ohne Zeitraum. Die Bibliothekswerte liegen einmal pro Bibliothek im C
 Wer eine Stelle baut, die den Store ändert, muss `generation` **nach** der Änderung erhöhen (Swap in
 `load_all_tracks`, `add_track`, `remove_track`, `remove_tracks_by_filepaths`). Sonst liefert der Cache
 bis zum nächsten Play bzw. Scan veraltete Zahlen, ohne dass ein Test rot wird.
+
+## Rewind-Teilen: der Share-Link (`api/share.py`)
+
+Ein Link zeigt die Rewind-Story eines Jahres ohne Login. Owner (Login):
+`POST /logger/rewind/share?year=` (404, wenn das Jahr nicht offen ist oder keine Story hat),
+`GET /logger/rewind/shares` (eigene, nicht widerrufene, nicht abgelaufene), `DELETE
+/logger/rewind/share/<token>` (fremder Token: 404). Öffentlich (`/share/<token>`): die Seite,
+`/data`, `/audio/<trackhash>`, `/img/<route>/<name>`. Die Regeln stehen in `lib/rewind_share.py`.
+
+- **Eingefroren.** Beim Anlegen wird die Payload gespeichert, wie sie dann ist (`freeze`). Spätere
+  Plays ändern einen geteilten Link nicht; der Test prüft genau das.
+- **Kein Pfad geht hinaus.** `filepath` und `folder` fallen auf jeder Ebene weg. Die Dateien stehen
+  nur im Snapshot-Teil `files` (trackhash → Pfad), den nur der Server liest. Der Audio-Endpunkt
+  nimmt den Trackhash aus der URL und schlägt ihn dort nach; ein Pfad aus dem Request kommt nie vor.
+- **Bilder und Audio nur aus dem Snapshot.** Ein Bild wird nur beantwortet, wenn sein Name (ohne
+  Query) in `images` steht; sonst 404. Die Antwort kommt von `send_file_or_fallback` des Bildservers,
+  Platzhalter inklusive. `thumbnail/smallish/` ist der Client-Name für `thumbnail/small/`.
+- **Ein Ergebnis für „weg“.** Unbekannt, abgelaufen und widerrufen sind dieselbe Antwort
+  `404 {"error": "gone"}`. Am Token soll man nicht ablesen können, in welchem Zustand es ist.
+- **Budget.** 600 Anfragen je Token in 10 Minuten, im RAM (`SHARE_BUDGET`), darüber 429. Der Server
+  bearbeitet einen Request nach dem anderen, ein Link darf ihn nicht festhalten. Gezählt wird nur für
+  Tokens lebender Links, sonst würden erfundene Tokens den Speicher füllen.
+- **Öffentlich nur per Endpunkt-Name.** `PUBLIC_ENDPOINTS` nennt `share.share_page`,
+  `share.share_data`, `share.share_audio`, `share.share_image`. Die Owner-Routen bleiben hinter dem Login
+  (`tests_api/test_share_api.py` prüft beides).
+- **Tabelle `share_link`** ist neu, also legt `create_all` sie an; kein ALTER. `revoked` trägt ein
+  `server_default`, kein `default=`: Ein Python-Default lässt den Dataclass-Mapper von SQLAlchemy
+  den folgenden Pflichtfeld-`snapshot` ablehnen.
+- **API-Vertrag.** Neue Routen ändern `api-contract.json`; siehe oben.
