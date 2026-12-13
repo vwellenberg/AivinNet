@@ -476,6 +476,7 @@ watch(
     // as its word. Two columns beside the art, one where the plate is narrower,
     // full width on a phone (below).
     .rewind-actions {
+        @include btn-pop-stagger;
         display: grid;
         // 16rem: the video's progress pill ("Making video… 100 %") and its
         // Cancel button share one cell's row.

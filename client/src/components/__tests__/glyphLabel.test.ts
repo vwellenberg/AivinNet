@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // ---------------------------------------------------------------------------
 // A glyph beside a word in a label button has ONE pattern (2026-12-12, the
-// Rewind report's actions: "Play the story", "Save as image", "Share image",
+// Rewind report's actions: "Save as image", "Share image",
 // "Share video"): the role class, plus `btn-glyph-label`, which sizes the glyph
 // to `$glyph-label` (20px). Without it a `btn-primary` draws its glyph at the
 // 28px meant for the header's short "Play", and a `btn-pill` at the SVG's own
@@ -49,7 +49,7 @@ describe("glyph + word in a label button", () => {
   it("finds the Rewind report's actions and the video button", () => {
     // Guard over the scan: a regex that matches nothing passes forever.
     const found = labelled.map(b => b.label);
-    expect(found).toEqual(expect.arrayContaining(["Play the story", "Save as image", "Share image", "Share video"]));
+    expect(found).toEqual(expect.arrayContaining(["Save as image", "Share image", "Share video"]));
   });
 
   it("every one wears btn-glyph-label", () => {

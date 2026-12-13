@@ -55,9 +55,21 @@ describe('dark mode: darker and quieter', () => {
         const buttons = readFileSync('src/assets/scss/Global/_buttons.scss', 'utf-8')
         expect(candy).toMatch(/\$mem-fill-frame: var\(--shape-frame, var\(--mem-fill-line, #\{\$mem-ink\}\)\);/)
         expect(buttons).toMatch(/background-color: var\(--look-play-fill, #\{\$mem-teal\}\);\s*\/\/[^\n]*\n\s*border: \$candy-fill-border;/)
-        expect(buttons).toMatch(/border: if\(\$fill == \$mem-panel or \$fill == \$mem-soft, \$candy-border, \$candy-fill-border\);/)
+        expect(candy).toContain('$candy-fill-border: $candy-border-w $mem-frame-style $mem-fill-frame;')
+        const pill = buttons.match(/@mixin btn-pill\([^)]*\$frame: auto\) \{[\s\S]*?\n\}/)?.[0]
+        expect(pill).toContain('border: if($frame == line or $fill == $mem-panel or $fill == $mem-soft, $candy-border, $candy-fill-border);')
         expect(candy).toMatch(/@mixin mem-transport-aux-on[\s\S]*?border-color: \$mem-fill-frame;/)
         expect(readFileSync('src/assets/scss/Global/_theme-stream.scss', 'utf-8')).toMatch(/--mem-fill-line: transparent;/)
+    })
+
+    it('keeps the theme line on Cancel and the dark advent doors', () => {
+        const modal = read('src/components/modals/ConfirmModal.vue')
+        expect(modal).toMatch(/<button class="cancel"[^>]*>Cancel<\/button>/)
+        const cancel = modal.match(/\.cancel\s*\{([^}]*)\}/)?.[1]
+        expect(cancel).toContain('@include btn-pill($fill: $mem-panel);')
+        expect(cancel).not.toMatch(/background(?:-color)?:/)
+        const advent = read('src/components/HomeView/AdventCalendar.vue')
+        expect(advent).toMatch(/\.advent-door\s*\{\s*@include btn-pill\([^)]*\$fill: \$advent-fir, \$frame: line\);/)
     })
 
     it('the doodle sits under a veil that covers most of it', () => {

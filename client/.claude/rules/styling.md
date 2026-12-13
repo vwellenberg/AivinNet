@@ -84,7 +84,11 @@ und `btn-pill` mit den 24 px der SVG-Datei — zwei Größen in einer Reihe, und
 für sich falsch aus. Erste Wirte: die Knöpfe im Kopf des Rewind-Berichts, „Share video“
 (`ShareVideo.vue`), Signal Finds Play/Another (per Mixin) und „New user“ unter Settings →
 Accounts, das der Zensus beim ersten Lauf fand (Glyph per `height: 75%` von Hand, ~28 px). Speichern heißt `save.svg`
-(Diskette), Teilen `share.svg`, Video `video.svg`. Zensus: `glyphLabel.test.ts`.
+(Diskette), Teilen `share.svg`, Video `video.svg`.
+
+`glyphLabel.test.ts` prüft nur `<button>` mit `btn-pill` oder `btn-primary` im Template.
+Die übrigen Mixin-Wirte und Wort-Knöpfe mit `btn-action` (Home-Aktionen, „Surprise me“ in
+`NotFound.vue`) sind noch umzustellen und gehören ins Folge-Issue.
 
 ## ⚠️ Icons nie über `fill` einfärben — immer über `color`
 
@@ -634,9 +638,11 @@ und Platten alle grau gerahmt sind (2026-11-29). Zensus: `cardStamp.test.ts`.
 
 **Ausnahme seit 2026-12-12:** Bedienelemente auf heller Füllung tragen in beiden Themes
 Tinte als Rahmen (`$mem-fill-frame` bzw. `$candy-fill-border`). Das gilt für `btn-primary`,
-`btn-pill` mit Akzentfüllung und `mem-transport-aux-on`/`btn-toggle-on`. Mit `$fill: $mem-panel`
-oder `$mem-soft` bleibt die Pille bei `$candy-border`. Wie `btn-action` in Ruhe braucht sie im
-Dunkeln die graue Kante, damit sich die dunkle Fläche vom fast schwarzen Grund abhebt.
+`btn-pill` mit Akzentfüllung und `mem-transport-aux-on`/`btn-toggle-on`. Bei `btn-pill` wählt
+`$frame: auto` für `$mem-panel` und `$mem-soft` die Theme-Linie (`$candy-border`), für Akzente
+Tinte. Die Füllung direkt ans Mixin geben. In `ConfirmModal.vue` ließ die nachträgliche
+Panel-Füllung von Cancel den Tintenrahmen auf dunklem Grund verschwinden. Für eigene dunkle
+Füllungen erzwingt `$frame: line` die Theme-Linie, etwa beim Tannengrün der Adventstüren.
 Boring setzt `--mem-fill-line: transparent`. Zensus: `darkModeQuiet.test.ts`.
 
 ## ⚠️ Ein Wort-Etikett ist ein Sticker: `mem-tag`

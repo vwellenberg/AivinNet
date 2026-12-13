@@ -199,8 +199,8 @@ $control-dense-glyph: 1rem;
 // computed stroke-width x rendered width / viewBox width).
 $glyph-lone: 1.25rem;
 
-// A glyph BESIDE a word in a label button (Rewind's "Play the story", "Save as
-// image", "Share image", "Share video"; Signal Find's Play / Another): the same
+// A glyph BESIDE a word in a label button (Rewind's "Save as image",
+// "Share image", "Share video"; Signal Find's Play / Another): the same
 // 20px, so its stroke is the ring width like a lone glyph's, and every button in
 // a row draws its glyph at one size — the primary's 28px default is for the
 // header's short "Play", and beside a pill's 24px intrinsic size it read as two
@@ -706,8 +706,10 @@ $btn-primary-glyph-veil: radial-gradient(closest-side, $mem-hatch-veil-rest 58%,
 // ---------------------------------------------------------------------------
 // pill — a labelled text button: modals, settings, dialogs. This is the look
 // the global base was actually trying to give everything.
+// $frame: auto uses ink on accents and the theme line on panel and soft.
+// Pass line for a custom dark fill that also needs the theme line.
 // ---------------------------------------------------------------------------
-@mixin btn-pill($h: 2.75rem, $radius: $candy-radius-sm, $fill: $candy-pink) {
+@mixin btn-pill($h: 2.75rem, $radius: $candy-radius-sm, $fill: $candy-pink, $frame: auto) {
   @include btn-pop;
   height: $h;
   padding: 0 $medium;
@@ -737,7 +739,7 @@ $btn-primary-glyph-veil: radial-gradient(closest-side, $mem-hatch-veil-rest 58%,
   // The frame follows the fill like the ring does: ink around a static accent
   // in both themes (`$mem-fill-frame`), the theme's line around panel and soft,
   // which go dark with the theme and need the grey edge on the dark ground.
-  border: if($fill == $mem-panel or $fill == $mem-soft, $candy-border, $candy-fill-border);
+  border: if($frame == line or $fill == $mem-panel or $fill == $mem-soft, $candy-border, $candy-fill-border);
   border-radius: $radius;
   color: $mem-ink;
   font-size: 0.9rem;
