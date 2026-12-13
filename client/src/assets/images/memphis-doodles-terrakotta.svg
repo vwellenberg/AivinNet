@@ -24,251 +24,295 @@
     <path id="scribble" d="M-11-2q1.5-2 3 0t3 0M-1 2q1.5-2 3 0t3 0M6-2q1.5-2 3 0t3 0M-9 3q1-1.5 2 0"/>
   </defs>
   <g opacity="0.55">
-    <use href="#tri" transform="translate(69 425) rotate(-14) scale(4.4)" fill="#31221D"/>
-    <use href="#tri" transform="translate(64 420) rotate(-14) scale(4.4)" fill="#EFB787" stroke="#31221D" stroke-width="0.68" stroke-linejoin="round"/>
-    <use href="#tri" transform="translate(3909 425) rotate(-14) scale(4.4)" fill="#31221D"/>
-    <use href="#tri" transform="translate(3904 420) rotate(-14) scale(4.4)" fill="#EFB787" stroke="#31221D" stroke-width="0.68" stroke-linejoin="round"/>
-    <use href="#squig" transform="translate(295 625) rotate(8) scale(3.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.27"/>
-    <use href="#squig" transform="translate(290 620) rotate(8) scale(3.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.27"/>
-    <use href="#squig" transform="translate(290 620) rotate(8) scale(3.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#FC9E47" stroke-width="3.6"/>
-    <use href="#spiral" transform="translate(89 151) scale(2.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5"/>
-    <use href="#spiral" transform="translate(84 146) scale(2.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5"/>
-    <use href="#spiral" transform="translate(84 146) scale(2.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF6E96" stroke-width="2.6"/>
-    <use href="#slab" transform="translate(310 416) rotate(-17) scale(2.2)" fill="#31221D"/>
-    <use href="#slab" transform="translate(305 411) rotate(-17) scale(2.2)" fill="#F1A6B0" stroke="#31221D" stroke-width="1.36" stroke-linejoin="round"/>
-    <use href="#scribble" transform="translate(305 411) rotate(-17) scale(2.2)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
-    <use href="#ball" transform="translate(298 1295) scale(4.1)" fill="#31221D"/>
-    <use href="#ball" transform="translate(293 1290) scale(4.1)" fill="#EFB787" stroke="#31221D" stroke-width="0.73" stroke-linejoin="round"/>
-    <use href="#pebble" transform="translate(457 1456) rotate(-1) scale(3.7)" fill="#31221D"/>
-    <use href="#pebble" transform="translate(452 1451) rotate(-1) scale(3.7)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.81" stroke-linejoin="round"/>
-    <use href="#zig" transform="translate(556 889) rotate(16) scale(4.2)" fill="#31221D"/>
-    <use href="#zig" transform="translate(551 884) rotate(16) scale(4.2)" fill="#9E3378" stroke="#31221D" stroke-width="0.71" stroke-linejoin="round"/>
-    <use href="#ball" transform="translate(615 445) scale(4)" fill="#31221D"/>
-    <use href="#ball" transform="translate(610 440) scale(4)" fill="#FC9E47" stroke="#31221D" stroke-width="0.75" stroke-linejoin="round"/>
-    <use href="#half" transform="translate(765 75) rotate(-16) scale(3.8)" fill="#31221D"/>
-    <use href="#half" transform="translate(760 70) rotate(-16) scale(3.8)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.79" stroke-linejoin="round"/>
-    <use href="#half" transform="translate(765 1675) rotate(-16) scale(3.8)" fill="#31221D"/>
-    <use href="#half" transform="translate(760 1670) rotate(-16) scale(3.8)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.79" stroke-linejoin="round"/>
-    <use href="#rainbow" transform="translate(792 616) rotate(-18) scale(3.4)" fill="#31221D"/>
-    <use href="#rainbow" transform="translate(787 611) rotate(-18) scale(3.4)" fill="#E28247" stroke="#31221D" stroke-width="0.88" stroke-linejoin="round"/>
-    <use href="#tri" transform="translate(889 856) rotate(-17) scale(3.7)" fill="#31221D"/>
-    <use href="#tri" transform="translate(884 851) rotate(-17) scale(3.7)" fill="#F4D660" stroke="#31221D" stroke-width="0.81" stroke-linejoin="round"/>
-    <use href="#slab" transform="translate(1114 58) rotate(-2) scale(3.4)" fill="#31221D"/>
-    <use href="#slab" transform="translate(1109 53) rotate(-2) scale(3.4)" fill="#EFB787" stroke="#31221D" stroke-width="0.88" stroke-linejoin="round"/>
-    <use href="#scribble" transform="translate(1109 53) rotate(-2) scale(3.4)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
-    <use href="#slab" transform="translate(1114 1658) rotate(-2) scale(3.4)" fill="#31221D"/>
-    <use href="#slab" transform="translate(1109 1653) rotate(-2) scale(3.4)" fill="#EFB787" stroke="#31221D" stroke-width="0.88" stroke-linejoin="round"/>
-    <use href="#scribble" transform="translate(1109 1653) rotate(-2) scale(3.4)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
-    <use href="#plus" transform="translate(1167 983) rotate(-14) scale(4.2)" fill="#31221D"/>
-    <use href="#plus" transform="translate(1162 978) rotate(-14) scale(4.2)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.71" stroke-linejoin="round"/>
-    <use href="#opentri" transform="translate(1199 1407) rotate(-7) scale(3.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.62"/>
-    <use href="#opentri" transform="translate(1194 1402) rotate(-7) scale(3.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.62"/>
-    <use href="#opentri" transform="translate(1194 1402) rotate(-7) scale(3.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#EFB787" stroke-width="2.8"/>
-    <use href="#circle" transform="translate(1386 1113) rotate(11) scale(3.4)" fill="#31221D"/>
-    <use href="#circle" transform="translate(1381 1108) rotate(11) scale(3.4)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.88" stroke-linejoin="round"/>
-    <use href="#dots" transform="translate(1381 1108) rotate(11) scale(3.4)" fill="#31221D"/>
-    <use href="#waveband" transform="translate(1475 204) rotate(-14) scale(3.7)" fill="#31221D"/>
-    <use href="#waveband" transform="translate(1470 199) rotate(-14) scale(3.7)" fill="#E28247" stroke="#31221D" stroke-width="0.81" stroke-linejoin="round"/>
-    <use href="#diamond" transform="translate(1511 1457) rotate(-14) scale(4.1)" fill="#31221D"/>
-    <use href="#diamond" transform="translate(1506 1452) rotate(-14) scale(4.1)" fill="#F4D660" stroke="#31221D" stroke-width="0.73" stroke-linejoin="round"/>
-    <use href="#diamond" transform="translate(1521 544) rotate(-6) scale(4.6)" fill="#31221D"/>
-    <use href="#diamond" transform="translate(1516 539) rotate(-6) scale(4.6)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.65" stroke-linejoin="round"/>
-    <use href="#ring" transform="translate(1839 575) scale(3.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.31"/>
-    <use href="#ring" transform="translate(1834 570) scale(3.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.31"/>
-    <use href="#ring" transform="translate(1834 570) scale(3.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#F4D660" stroke-width="3.6"/>
-    <use href="#tri" transform="translate(1842 1351) rotate(-6) scale(3.7)" fill="#31221D"/>
-    <use href="#tri" transform="translate(1837 1346) rotate(-6) scale(3.7)" fill="#EFB787" stroke="#31221D" stroke-width="0.81" stroke-linejoin="round"/>
-    <use href="#spiral" transform="translate(1900 886) scale(3.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.31"/>
-    <use href="#spiral" transform="translate(1895 881) scale(3.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.31"/>
-    <use href="#spiral" transform="translate(1895 881) scale(3.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#E28247" stroke-width="2.6"/>
-    <use href="#zig" transform="translate(2061 1043) rotate(9) scale(4.3)" fill="#31221D"/>
-    <use href="#zig" transform="translate(2056 1038) rotate(9) scale(4.3)" fill="#CF6E96" stroke="#31221D" stroke-width="0.7" stroke-linejoin="round"/>
-    <use href="#zig" transform="translate(2159 1410) rotate(-5) scale(3.6)" fill="#31221D"/>
-    <use href="#zig" transform="translate(2154 1405) rotate(-5) scale(3.6)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.83" stroke-linejoin="round"/>
-    <use href="#squig" transform="translate(2186 189) rotate(10) scale(4.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.96"/>
-    <use href="#squig" transform="translate(2181 184) rotate(10) scale(4.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.96"/>
-    <use href="#squig" transform="translate(2181 184) rotate(10) scale(4.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#F4D660" stroke-width="3.6"/>
-    <use href="#waveband" transform="translate(2217 540) rotate(16) scale(3.9)" fill="#31221D"/>
-    <use href="#waveband" transform="translate(2212 535) rotate(16) scale(3.9)" fill="#EFB787" stroke="#31221D" stroke-width="0.77" stroke-linejoin="round"/>
-    <use href="#half" transform="translate(2412 922) rotate(7) scale(3.4)" fill="#31221D"/>
-    <use href="#half" transform="translate(2407 917) rotate(7) scale(3.4)" fill="#E28247" stroke="#31221D" stroke-width="0.88" stroke-linejoin="round"/>
-    <use href="#rainbow" transform="translate(2600 1196) rotate(-12) scale(4.4)" fill="#31221D"/>
-    <use href="#rainbow" transform="translate(2595 1191) rotate(-12) scale(4.4)" fill="#CF6E96" stroke="#31221D" stroke-width="0.68" stroke-linejoin="round"/>
-    <use href="#quarter" transform="translate(2690 1513) rotate(5) scale(4.3)" fill="#31221D"/>
-    <use href="#quarter" transform="translate(2685 1508) rotate(5) scale(4.3)" fill="#E28247" stroke="#31221D" stroke-width="0.7" stroke-linejoin="round"/>
-    <use href="#quarter" transform="translate(2690 -87) rotate(5) scale(4.3)" fill="#31221D"/>
-    <use href="#quarter" transform="translate(2685 -92) rotate(5) scale(4.3)" fill="#E28247" stroke="#31221D" stroke-width="0.7" stroke-linejoin="round"/>
-    <use href="#opentri" transform="translate(2773 963) rotate(-18) scale(4.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.26"/>
-    <use href="#opentri" transform="translate(2768 958) rotate(-18) scale(4.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.26"/>
-    <use href="#opentri" transform="translate(2768 958) rotate(-18) scale(4.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF6E96" stroke-width="2.8"/>
-    <use href="#ball" transform="translate(2861 167) scale(4.1)" fill="#31221D"/>
-    <use href="#ball" transform="translate(2856 162) scale(4.1)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.73" stroke-linejoin="round"/>
-    <use href="#spiral" transform="translate(2879 1232) scale(3.7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.22"/>
-    <use href="#spiral" transform="translate(2874 1227) scale(3.7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.22"/>
-    <use href="#spiral" transform="translate(2874 1227) scale(3.7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF3F4C" stroke-width="2.6"/>
-    <use href="#half" transform="translate(3032 556) rotate(-15) scale(4.6)" fill="#31221D"/>
-    <use href="#half" transform="translate(3027 551) rotate(-15) scale(4.6)" fill="#F4D660" stroke="#31221D" stroke-width="0.65" stroke-linejoin="round"/>
-    <use href="#zig" transform="translate(3093 1488) rotate(-3) scale(4.5)" fill="#31221D"/>
-    <use href="#zig" transform="translate(3088 1483) rotate(-3) scale(4.5)" fill="#EFB787" stroke="#31221D" stroke-width="0.67" stroke-linejoin="round"/>
-    <use href="#slab" transform="translate(3312 1229) rotate(-2) scale(4.3)" fill="#31221D"/>
-    <use href="#slab" transform="translate(3307 1224) rotate(-2) scale(4.3)" fill="#FC9E47" stroke="#31221D" stroke-width="0.7" stroke-linejoin="round"/>
-    <use href="#scribble" transform="translate(3307 1224) rotate(-2) scale(4.3)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
-    <use href="#circle" transform="translate(3352 710) rotate(-8) scale(4.3)" fill="#31221D"/>
-    <use href="#circle" transform="translate(3347 705) rotate(-8) scale(4.3)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.7" stroke-linejoin="round"/>
-    <use href="#dots" transform="translate(3347 705) rotate(-8) scale(4.3)" fill="#31221D"/>
-    <use href="#quarter" transform="translate(3455 1501) rotate(-5) scale(3.9)" fill="#31221D"/>
-    <use href="#quarter" transform="translate(3450 1496) rotate(-5) scale(3.9)" fill="#EFB787" stroke="#31221D" stroke-width="0.77" stroke-linejoin="round"/>
-    <use href="#rainbow" transform="translate(3505 965) rotate(-18) scale(4.1)" fill="#31221D"/>
-    <use href="#rainbow" transform="translate(3500 960) rotate(-18) scale(4.1)" fill="#E28247" stroke="#31221D" stroke-width="0.73" stroke-linejoin="round"/>
-    <use href="#ring" transform="translate(3564 515) scale(3.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.36"/>
-    <use href="#ring" transform="translate(3559 510) scale(3.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.36"/>
-    <use href="#ring" transform="translate(3559 510) scale(3.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#9E3378" stroke-width="3.6"/>
-    <use href="#ball" transform="translate(3693 77) scale(4.5)" fill="#31221D"/>
-    <use href="#ball" transform="translate(3688 72) scale(4.5)" fill="#CF6E96" stroke="#31221D" stroke-width="0.67" stroke-linejoin="round"/>
-    <use href="#ball" transform="translate(3693 1677) scale(4.5)" fill="#31221D"/>
-    <use href="#ball" transform="translate(3688 1672) scale(4.5)" fill="#CF6E96" stroke="#31221D" stroke-width="0.67" stroke-linejoin="round"/>
-    <use href="#opentri" transform="translate(3822 1436) rotate(6) scale(3.9)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.34"/>
-    <use href="#opentri" transform="translate(3817 1431) rotate(6) scale(3.9)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.34"/>
-    <use href="#opentri" transform="translate(3817 1431) rotate(6) scale(3.9)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF3F4C" stroke-width="2.8"/>
-    <use href="#opentri" transform="translate(-18 1436) rotate(6) scale(3.9)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.34"/>
-    <use href="#opentri" transform="translate(-23 1431) rotate(6) scale(3.9)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.34"/>
-    <use href="#opentri" transform="translate(-23 1431) rotate(6) scale(3.9)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF3F4C" stroke-width="2.8"/>
-    <use href="#quarter" transform="translate(206 1469) rotate(-4) scale(2.4)" fill="#31221D"/>
-    <use href="#quarter" transform="translate(201 1464) rotate(-4) scale(2.4)" fill="#CF6E96" stroke="#31221D" stroke-width="1.25" stroke-linejoin="round"/>
-    <use href="#ring" transform="translate(331 1004) scale(2.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6.21"/>
-    <use href="#ring" transform="translate(326 999) scale(2.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6.21"/>
-    <use href="#ring" transform="translate(326 999) scale(2.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#FC9E47" stroke-width="3.6"/>
-    <use href="#diamond" transform="translate(488 1142) rotate(-6) scale(2)" fill="#31221D"/>
-    <use href="#diamond" transform="translate(483 1137) rotate(-6) scale(2)" fill="#CF6E96" stroke="#31221D" stroke-width="1.5" stroke-linejoin="round"/>
-    <use href="#pebble" transform="translate(534 211) rotate(-7) scale(2.6)" fill="#31221D"/>
-    <use href="#pebble" transform="translate(529 206) rotate(-7) scale(2.6)" fill="#CF3F4C" stroke="#31221D" stroke-width="1.15" stroke-linejoin="round"/>
-    <use href="#spiral" transform="translate(559 690) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.1"/>
-    <use href="#spiral" transform="translate(554 685) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.1"/>
-    <use href="#spiral" transform="translate(554 685) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#EFB787" stroke-width="2.6"/>
-    <use href="#slab" transform="translate(634 1326) rotate(-17) scale(2.4)" fill="#31221D"/>
-    <use href="#slab" transform="translate(629 1321) rotate(-17) scale(2.4)" fill="#FC9E47" stroke="#31221D" stroke-width="1.25" stroke-linejoin="round"/>
-    <use href="#scribble" transform="translate(629 1321) rotate(-17) scale(2.4)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
-    <use href="#spiral" transform="translate(690 1084) scale(2.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.46"/>
-    <use href="#spiral" transform="translate(685 1079) scale(2.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.46"/>
-    <use href="#spiral" transform="translate(685 1079) scale(2.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#9E3378" stroke-width="2.6"/>
-    <use href="#plus" transform="translate(729 790) rotate(-8) scale(2.1)" fill="#31221D"/>
-    <use href="#plus" transform="translate(724 785) rotate(-8) scale(2.1)" fill="#CF6E96" stroke="#31221D" stroke-width="1.43" stroke-linejoin="round"/>
-    <use href="#circle" transform="translate(910 284) rotate(-12) scale(2.2)" fill="#31221D"/>
-    <use href="#circle" transform="translate(905 279) rotate(-12) scale(2.2)" fill="#E28247" stroke="#31221D" stroke-width="1.36" stroke-linejoin="round"/>
-    <use href="#dots" transform="translate(905 279) rotate(-12) scale(2.2)" fill="#31221D"/>
-    <use href="#quarter" transform="translate(928 1083) rotate(1) scale(2.3)" fill="#31221D"/>
-    <use href="#quarter" transform="translate(923 1078) rotate(1) scale(2.3)" fill="#E28247" stroke="#31221D" stroke-width="1.3" stroke-linejoin="round"/>
-    <use href="#waveband" transform="translate(1193 1193) rotate(-11) scale(2)" fill="#31221D"/>
-    <use href="#waveband" transform="translate(1188 1188) rotate(-11) scale(2)" fill="#F4D660" stroke="#31221D" stroke-width="1.5" stroke-linejoin="round"/>
-    <use href="#squig" transform="translate(1309 436) rotate(-6) scale(2.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6.33"/>
-    <use href="#squig" transform="translate(1304 431) rotate(-6) scale(2.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6.33"/>
-    <use href="#squig" transform="translate(1304 431) rotate(-6) scale(2.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#F1A6B0" stroke-width="3.6"/>
-    <use href="#plus" transform="translate(1351 646) rotate(-16) scale(2.3)" fill="#31221D"/>
-    <use href="#plus" transform="translate(1346 641) rotate(-16) scale(2.3)" fill="#CF3F4C" stroke="#31221D" stroke-width="1.3" stroke-linejoin="round"/>
-    <use href="#half" transform="translate(1360 831) rotate(16) scale(2.2)" fill="#31221D"/>
-    <use href="#half" transform="translate(1355 826) rotate(16) scale(2.2)" fill="#EFB787" stroke="#31221D" stroke-width="1.36" stroke-linejoin="round"/>
-    <use href="#quarter" transform="translate(1644 1204) scale(2.6)" fill="#31221D"/>
-    <use href="#quarter" transform="translate(1639 1199) scale(2.6)" fill="#E28247" stroke="#31221D" stroke-width="1.15" stroke-linejoin="round"/>
-    <use href="#zig" transform="translate(1734 331) rotate(9) scale(2)" fill="#31221D"/>
-    <use href="#zig" transform="translate(1729 326) rotate(9) scale(2)" fill="#CF3F4C" stroke="#31221D" stroke-width="1.5" stroke-linejoin="round"/>
-    <use href="#diamond" transform="translate(1847 1157) rotate(18) scale(2)" fill="#31221D"/>
-    <use href="#diamond" transform="translate(1842 1152) rotate(18) scale(2)" fill="#9E3378" stroke="#31221D" stroke-width="1.5" stroke-linejoin="round"/>
-    <use href="#pebble" transform="translate(1907 1529) rotate(8) scale(2.1)" fill="#31221D"/>
-    <use href="#pebble" transform="translate(1902 1524) rotate(8) scale(2.1)" fill="#9E3378" stroke="#31221D" stroke-width="1.43" stroke-linejoin="round"/>
-    <use href="#opentri" transform="translate(1985 373) rotate(-2) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.3"/>
-    <use href="#opentri" transform="translate(1980 368) rotate(-2) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.3"/>
-    <use href="#opentri" transform="translate(1980 368) rotate(-2) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#9E3378" stroke-width="2.8"/>
-    <use href="#rainbow" transform="translate(2204 774) rotate(18) scale(2.4)" fill="#31221D"/>
-    <use href="#rainbow" transform="translate(2199 769) rotate(18) scale(2.4)" fill="#F1A6B0" stroke="#31221D" stroke-width="1.25" stroke-linejoin="round"/>
-    <use href="#pebble" transform="translate(2338 1118) rotate(-4) scale(2.4)" fill="#31221D"/>
-    <use href="#pebble" transform="translate(2333 1113) rotate(-4) scale(2.4)" fill="#FC9E47" stroke="#31221D" stroke-width="1.25" stroke-linejoin="round"/>
-    <use href="#pebble" transform="translate(2399 336) rotate(4) scale(2.4)" fill="#31221D"/>
-    <use href="#pebble" transform="translate(2394 331) rotate(4) scale(2.4)" fill="#9E3378" stroke="#31221D" stroke-width="1.25" stroke-linejoin="round"/>
-    <use href="#squig" transform="translate(2452 662) rotate(16) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6.1"/>
-    <use href="#squig" transform="translate(2447 657) rotate(16) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6.1"/>
-    <use href="#squig" transform="translate(2447 657) rotate(16) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#9E3378" stroke-width="3.6"/>
-    <use href="#circle" transform="translate(2558 150) rotate(13) scale(2.6)" fill="#31221D"/>
-    <use href="#circle" transform="translate(2553 145) rotate(13) scale(2.6)" fill="#9E3378" stroke="#31221D" stroke-width="1.15" stroke-linejoin="round"/>
-    <use href="#dots" transform="translate(2553 145) rotate(13) scale(2.6)" fill="#31221D"/>
-    <use href="#waveband" transform="translate(2604 884) rotate(12) scale(2.6)" fill="#31221D"/>
-    <use href="#waveband" transform="translate(2599 879) rotate(12) scale(2.6)" fill="#FC9E47" stroke="#31221D" stroke-width="1.15" stroke-linejoin="round"/>
-    <use href="#tri" transform="translate(2706 667) rotate(17) scale(2.2)" fill="#31221D"/>
-    <use href="#tri" transform="translate(2701 662) rotate(17) scale(2.2)" fill="#F1A6B0" stroke="#31221D" stroke-width="1.36" stroke-linejoin="round"/>
-    <use href="#plus" transform="translate(2838 418) rotate(-5) scale(2.2)" fill="#31221D"/>
-    <use href="#plus" transform="translate(2833 413) rotate(-5) scale(2.2)" fill="#CF6E96" stroke="#31221D" stroke-width="1.36" stroke-linejoin="round"/>
-    <use href="#ring" transform="translate(2952 784) scale(2.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6.21"/>
-    <use href="#ring" transform="translate(2947 779) scale(2.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6.21"/>
-    <use href="#ring" transform="translate(2947 779) scale(2.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#E28247" stroke-width="3.6"/>
-    <use href="#rainbow" transform="translate(3095 173) rotate(-17) scale(2)" fill="#31221D"/>
-    <use href="#rainbow" transform="translate(3090 168) rotate(-17) scale(2)" fill="#F1A6B0" stroke="#31221D" stroke-width="1.5" stroke-linejoin="round"/>
-    <use href="#rainbow" transform="translate(3157 808) rotate(-13) scale(2.6)" fill="#31221D"/>
-    <use href="#rainbow" transform="translate(3152 803) rotate(-13) scale(2.6)" fill="#F4D660" stroke="#31221D" stroke-width="1.15" stroke-linejoin="round"/>
-    <use href="#squig" transform="translate(3237 458) rotate(6) scale(2.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6"/>
-    <use href="#squig" transform="translate(3232 453) rotate(6) scale(2.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6"/>
-    <use href="#squig" transform="translate(3232 453) rotate(6) scale(2.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF3F4C" stroke-width="3.6"/>
-    <use href="#half" transform="translate(3563 765) rotate(7) scale(2.4)" fill="#31221D"/>
-    <use href="#half" transform="translate(3558 760) rotate(7) scale(2.4)" fill="#FC9E47" stroke="#31221D" stroke-width="1.25" stroke-linejoin="round"/>
-    <use href="#tri" transform="translate(3655 1249) rotate(15) scale(2)" fill="#31221D"/>
-    <use href="#tri" transform="translate(3650 1244) rotate(15) scale(2)" fill="#9E3378" stroke="#31221D" stroke-width="1.5" stroke-linejoin="round"/>
-    <use href="#waveband" transform="translate(3675 373) rotate(3) scale(2.3)" fill="#31221D"/>
-    <use href="#waveband" transform="translate(3670 368) rotate(3) scale(2.3)" fill="#F4D660" stroke="#31221D" stroke-width="1.3" stroke-linejoin="round"/>
-    <use href="#opentri" transform="translate(3702 1037) rotate(-18) scale(2.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.53"/>
-    <use href="#opentri" transform="translate(3697 1032) rotate(-18) scale(2.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.53"/>
-    <use href="#opentri" transform="translate(3697 1032) rotate(-18) scale(2.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#FC9E47" stroke-width="2.8"/>
-    <use href="#slab" transform="translate(3770 841) rotate(13) scale(2.4)" fill="#31221D"/>
-    <use href="#slab" transform="translate(3765 836) rotate(13) scale(2.4)" fill="#F4D660" stroke="#31221D" stroke-width="1.25" stroke-linejoin="round"/>
-    <use href="#scribble" transform="translate(3765 836) rotate(13) scale(2.4)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
-    <use href="#circle" transform="translate(305 205) rotate(-20) scale(4.2)" fill="#31221D"/>
-    <use href="#circle" transform="translate(300 200) rotate(-20) scale(4.2)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.71" stroke-linejoin="round"/>
-    <use href="#dots" transform="translate(300 200) rotate(-20) scale(4.2)" fill="#31221D"/>
-    <use href="#diamond" transform="translate(326 224) rotate(12) scale(2.4)" fill="#31221D"/>
-    <use href="#diamond" transform="translate(321 219) rotate(12) scale(2.4)" fill="#F4D660" stroke="#31221D" stroke-width="1.25" stroke-linejoin="round"/>
-    <use href="#slab" transform="translate(1075 530) rotate(-14) scale(3.8)" fill="#31221D"/>
-    <use href="#slab" transform="translate(1070 525) rotate(-14) scale(3.8)" fill="#E28247" stroke="#31221D" stroke-width="0.79" stroke-linejoin="round"/>
-    <use href="#scribble" transform="translate(1070 525) rotate(-14) scale(3.8)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
-    <use href="#tri" transform="translate(1085 510) rotate(14) scale(2.4)" fill="#31221D"/>
-    <use href="#tri" transform="translate(1080 505) rotate(14) scale(2.4)" fill="#CF3F4C" stroke="#31221D" stroke-width="1.25" stroke-linejoin="round"/>
-    <use href="#ball" transform="translate(1855 153) scale(4.5)" fill="#31221D"/>
-    <use href="#ball" transform="translate(1850 148) scale(4.5)" fill="#CF6E96" stroke="#31221D" stroke-width="0.67" stroke-linejoin="round"/>
-    <use href="#plus" transform="translate(1836 136) rotate(-11) scale(2.3)" fill="#31221D"/>
-    <use href="#plus" transform="translate(1831 131) rotate(-11) scale(2.3)" fill="#FC9E47" stroke="#31221D" stroke-width="1.3" stroke-linejoin="round"/>
-    <use href="#quarter" transform="translate(2585 429) rotate(9) scale(3.7)" fill="#31221D"/>
-    <use href="#quarter" transform="translate(2580 424) rotate(9) scale(3.7)" fill="#F4D660" stroke="#31221D" stroke-width="0.81" stroke-linejoin="round"/>
-    <use href="#spiral" transform="translate(2606 445) scale(2.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.91"/>
-    <use href="#spiral" transform="translate(2601 440) scale(2.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.91"/>
-    <use href="#spiral" transform="translate(2601 440) scale(2.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#9E3378" stroke-width="2.6"/>
-    <use href="#pebble" transform="translate(3345 258) rotate(14) scale(4.3)" fill="#31221D"/>
-    <use href="#pebble" transform="translate(3340 253) rotate(14) scale(4.3)" fill="#EFB787" stroke="#31221D" stroke-width="0.7" stroke-linejoin="round"/>
-    <use href="#opentri" transform="translate(3365 240) rotate(10) scale(2.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.11"/>
-    <use href="#opentri" transform="translate(3360 235) rotate(10) scale(2.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.11"/>
-    <use href="#opentri" transform="translate(3360 235) rotate(10) scale(2.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF3F4C" stroke-width="2.8"/>
-    <use href="#diamond" transform="translate(107 1095) rotate(-12) scale(4.1)" fill="#31221D"/>
-    <use href="#diamond" transform="translate(102 1090) rotate(-12) scale(4.1)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.73" stroke-linejoin="round"/>
-    <use href="#waveband" transform="translate(128 1113) rotate(12) scale(2.1)" fill="#31221D"/>
-    <use href="#waveband" transform="translate(123 1108) rotate(12) scale(2.1)" fill="#E28247" stroke="#31221D" stroke-width="1.43" stroke-linejoin="round"/>
-    <use href="#half" transform="translate(881 1325) rotate(13) scale(4.5)" fill="#31221D"/>
-    <use href="#half" transform="translate(876 1320) rotate(13) scale(4.5)" fill="#FC9E47" stroke="#31221D" stroke-width="0.67" stroke-linejoin="round"/>
-    <use href="#ball" transform="translate(857 1328) scale(2.2)" fill="#31221D"/>
-    <use href="#ball" transform="translate(852 1323) scale(2.2)" fill="#CF6E96" stroke="#31221D" stroke-width="1.36" stroke-linejoin="round"/>
-    <use href="#plus" transform="translate(1615 965) rotate(-9) scale(4.3)" fill="#31221D"/>
-    <use href="#plus" transform="translate(1610 960) rotate(-9) scale(4.3)" fill="#9E3378" stroke="#31221D" stroke-width="0.7" stroke-linejoin="round"/>
-    <use href="#squig" transform="translate(1640 959) rotate(-10) scale(2.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6.33"/>
-    <use href="#squig" transform="translate(1635 954) rotate(-10) scale(2.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6.33"/>
-    <use href="#squig" transform="translate(1635 954) rotate(-10) scale(2.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#F4D660" stroke-width="3.6"/>
-    <use href="#tri" transform="translate(2425 1592) rotate(12) scale(4.5)" fill="#31221D"/>
-    <use href="#tri" transform="translate(2420 1587) rotate(12) scale(4.5)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.67" stroke-linejoin="round"/>
-    <use href="#tri" transform="translate(2425 -8) rotate(12) scale(4.5)" fill="#31221D"/>
-    <use href="#tri" transform="translate(2420 -13) rotate(12) scale(4.5)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.67" stroke-linejoin="round"/>
-    <use href="#ring" transform="translate(2407 9) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6.1"/>
-    <use href="#ring" transform="translate(2402 4) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6.1"/>
-    <use href="#ring" transform="translate(2402 4) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#EFB787" stroke-width="3.6"/>
-    <use href="#ring" transform="translate(2407 1609) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6.1"/>
-    <use href="#ring" transform="translate(2402 1604) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="6.1"/>
-    <use href="#ring" transform="translate(2402 1604) scale(2.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#EFB787" stroke-width="3.6"/>
-    <use href="#circle" transform="translate(3065 1055) rotate(15) scale(3.9)" fill="#31221D"/>
-    <use href="#circle" transform="translate(3060 1050) rotate(15) scale(3.9)" fill="#CF6E96" stroke="#31221D" stroke-width="0.77" stroke-linejoin="round"/>
-    <use href="#dots" transform="translate(3060 1050) rotate(15) scale(3.9)" fill="#31221D"/>
-    <use href="#zig" transform="translate(3049 1074) rotate(9) scale(2.1)" fill="#31221D"/>
-    <use href="#zig" transform="translate(3044 1069) rotate(9) scale(2.1)" fill="#FC9E47" stroke="#31221D" stroke-width="1.43" stroke-linejoin="round"/>
+    <use href="#ring" transform="translate(60 715) scale(4.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.904"/>
+    <use href="#ring" transform="translate(55 710) scale(4.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.904"/>
+    <use href="#ring" transform="translate(55 710) scale(4.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#E28247" stroke-width="3.6"/>
+    <use href="#ring" transform="translate(3900 715) scale(4.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.904"/>
+    <use href="#ring" transform="translate(3895 710) scale(4.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.904"/>
+    <use href="#ring" transform="translate(3895 710) scale(4.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#E28247" stroke-width="3.6"/>
+    <use href="#spiral" transform="translate(70 122) scale(4.7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.877"/>
+    <use href="#spiral" transform="translate(65 117) scale(4.7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.877"/>
+    <use href="#spiral" transform="translate(65 117) scale(4.7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF6E96" stroke-width="2.6"/>
+    <use href="#spiral" transform="translate(3910 122) scale(4.7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.877"/>
+    <use href="#spiral" transform="translate(3905 117) scale(4.7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.877"/>
+    <use href="#spiral" transform="translate(3905 117) scale(4.7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF6E96" stroke-width="2.6"/>
+    <use href="#zig" transform="translate(259 1500) rotate(1) scale(5.1)" fill="#31221D"/>
+    <use href="#zig" transform="translate(254 1495) rotate(1) scale(5.1)" fill="#E28247" stroke="#31221D" stroke-width="0.588" stroke-linejoin="round"/>
+    <use href="#zig" transform="translate(259 -100) rotate(1) scale(5.1)" fill="#31221D"/>
+    <use href="#zig" transform="translate(254 -105) rotate(1) scale(5.1)" fill="#E28247" stroke="#31221D" stroke-width="0.588" stroke-linejoin="round"/>
+    <use href="#opentri" transform="translate(419 977) rotate(4) scale(4.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.133"/>
+    <use href="#opentri" transform="translate(414 972) rotate(4) scale(4.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.133"/>
+    <use href="#opentri" transform="translate(414 972) rotate(4) scale(4.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF3F4C" stroke-width="2.8"/>
+    <use href="#ring" transform="translate(498 96) scale(4.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.029"/>
+    <use href="#ring" transform="translate(493 91) scale(4.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.029"/>
+    <use href="#ring" transform="translate(493 91) scale(4.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#E28247" stroke-width="3.6"/>
+    <use href="#ring" transform="translate(498 1696) scale(4.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.029"/>
+    <use href="#ring" transform="translate(493 1691) scale(4.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.029"/>
+    <use href="#ring" transform="translate(493 1691) scale(4.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#E28247" stroke-width="3.6"/>
+    <use href="#plus" transform="translate(549 613) rotate(12) scale(4.7)" fill="#31221D"/>
+    <use href="#plus" transform="translate(544 608) rotate(12) scale(4.7)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.638" stroke-linejoin="round"/>
+    <use href="#squig" transform="translate(813 1140) rotate(-17) scale(4.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.029"/>
+    <use href="#squig" transform="translate(808 1135) rotate(-17) scale(4.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.029"/>
+    <use href="#squig" transform="translate(808 1135) rotate(-17) scale(4.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#F4D660" stroke-width="3.6"/>
+    <use href="#slab" transform="translate(969 1036) rotate(-3) scale(4)" fill="#31221D"/>
+    <use href="#slab" transform="translate(964 1031) rotate(-3) scale(4)" fill="#E28247" stroke="#31221D" stroke-width="0.75" stroke-linejoin="round"/>
+    <use href="#scribble" transform="translate(964 1031) rotate(-3) scale(4)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
+    <use href="#tri" transform="translate(1088 139) rotate(-13) scale(5.3)" fill="#31221D"/>
+    <use href="#tri" transform="translate(1083 134) rotate(-13) scale(5.3)" fill="#CF6E96" stroke="#31221D" stroke-width="0.566" stroke-linejoin="round"/>
+    <use href="#quarter" transform="translate(1098 833) rotate(1) scale(4.5)" fill="#31221D"/>
+    <use href="#quarter" transform="translate(1093 828) rotate(1) scale(4.5)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.667" stroke-linejoin="round"/>
+    <use href="#spiral" transform="translate(1264 674) scale(4.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.904"/>
+    <use href="#spiral" transform="translate(1259 669) scale(4.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.904"/>
+    <use href="#spiral" transform="translate(1259 669) scale(4.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF6E96" stroke-width="2.6"/>
+    <use href="#waveband" transform="translate(1309 448) rotate(9) scale(3.6)" fill="#31221D"/>
+    <use href="#waveband" transform="translate(1304 443) rotate(9) scale(3.6)" fill="#F4D660" stroke="#31221D" stroke-width="0.833" stroke-linejoin="round"/>
+    <use href="#waveband" transform="translate(1329 1398) rotate(-8) scale(3.8)" fill="#31221D"/>
+    <use href="#waveband" transform="translate(1324 1393) rotate(-8) scale(3.8)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.789" stroke-linejoin="round"/>
+    <use href="#quarter" transform="translate(1536 853) rotate(10) scale(3.7)" fill="#31221D"/>
+    <use href="#quarter" transform="translate(1531 848) rotate(10) scale(3.7)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.811" stroke-linejoin="round"/>
+    <use href="#rainbow" transform="translate(1562 21) rotate(-6) scale(3.6)" fill="#31221D"/>
+    <use href="#rainbow" transform="translate(1557 16) rotate(-6) scale(3.6)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.833" stroke-linejoin="round"/>
+    <use href="#rainbow" transform="translate(1562 1621) rotate(-6) scale(3.6)" fill="#31221D"/>
+    <use href="#rainbow" transform="translate(1557 1616) rotate(-6) scale(3.6)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.833" stroke-linejoin="round"/>
+    <use href="#pebble" transform="translate(1663 1003) scale(4.9)" fill="#31221D"/>
+    <use href="#pebble" transform="translate(1658 998) scale(4.9)" fill="#EFB787" stroke="#31221D" stroke-width="0.612" stroke-linejoin="round"/>
+    <use href="#half" transform="translate(1836 1094) rotate(-4) scale(3.7)" fill="#31221D"/>
+    <use href="#half" transform="translate(1831 1089) rotate(-4) scale(3.7)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.811" stroke-linejoin="round"/>
+    <use href="#diamond" transform="translate(1855 1549) rotate(13) scale(5)" fill="#31221D"/>
+    <use href="#diamond" transform="translate(1850 1544) rotate(13) scale(5)" fill="#9E3378" stroke="#31221D" stroke-width="0.6" stroke-linejoin="round"/>
+    <use href="#diamond" transform="translate(1855 -51) rotate(13) scale(5)" fill="#31221D"/>
+    <use href="#diamond" transform="translate(1850 -56) rotate(13) scale(5)" fill="#9E3378" stroke="#31221D" stroke-width="0.6" stroke-linejoin="round"/>
+    <use href="#zig" transform="translate(1866 482) rotate(-2) scale(3.9)" fill="#31221D"/>
+    <use href="#zig" transform="translate(1861 477) rotate(-2) scale(3.9)" fill="#E28247" stroke="#31221D" stroke-width="0.769" stroke-linejoin="round"/>
+    <use href="#pebble" transform="translate(2050 1543) rotate(-17) scale(5.2)" fill="#31221D"/>
+    <use href="#pebble" transform="translate(2045 1538) rotate(-17) scale(5.2)" fill="#EFB787" stroke="#31221D" stroke-width="0.577" stroke-linejoin="round"/>
+    <use href="#pebble" transform="translate(2050 -57) rotate(-17) scale(5.2)" fill="#31221D"/>
+    <use href="#pebble" transform="translate(2045 -62) rotate(-17) scale(5.2)" fill="#EFB787" stroke="#31221D" stroke-width="0.577" stroke-linejoin="round"/>
+    <use href="#opentri" transform="translate(2081 142) rotate(-2) scale(5.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.932"/>
+    <use href="#opentri" transform="translate(2076 137) rotate(-2) scale(5.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.932"/>
+    <use href="#opentri" transform="translate(2076 137) rotate(-2) scale(5.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#FC9E47" stroke-width="2.8"/>
+    <use href="#zig" transform="translate(2299 805) rotate(11) scale(4.8)" fill="#31221D"/>
+    <use href="#zig" transform="translate(2294 800) rotate(11) scale(4.8)" fill="#E28247" stroke="#31221D" stroke-width="0.625" stroke-linejoin="round"/>
+    <use href="#waveband" transform="translate(2375 593) rotate(-12) scale(5.5)" fill="#31221D"/>
+    <use href="#waveband" transform="translate(2370 588) rotate(-12) scale(5.5)" fill="#CF6E96" stroke="#31221D" stroke-width="0.545" stroke-linejoin="round"/>
+    <use href="#diamond" transform="translate(2398 305) rotate(-8) scale(4.6)" fill="#31221D"/>
+    <use href="#diamond" transform="translate(2393 300) rotate(-8) scale(4.6)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.652" stroke-linejoin="round"/>
+    <use href="#squig" transform="translate(2477 1302) rotate(9) scale(4.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.904"/>
+    <use href="#squig" transform="translate(2472 1297) rotate(9) scale(4.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.904"/>
+    <use href="#squig" transform="translate(2472 1297) rotate(9) scale(4.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#9E3378" stroke-width="3.6"/>
+    <use href="#quarter" transform="translate(2586 740) rotate(18) scale(3.8)" fill="#31221D"/>
+    <use href="#quarter" transform="translate(2581 735) rotate(18) scale(3.8)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.789" stroke-linejoin="round"/>
+    <use href="#ring" transform="translate(2592 218) scale(5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.8"/>
+    <use href="#ring" transform="translate(2587 213) scale(5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.8"/>
+    <use href="#ring" transform="translate(2587 213) scale(5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#F4D660" stroke-width="3.6"/>
+    <use href="#plus" transform="translate(2658 1378) rotate(7) scale(3.3)" fill="#31221D"/>
+    <use href="#plus" transform="translate(2653 1373) rotate(7) scale(3.3)" fill="#CF6E96" stroke="#31221D" stroke-width="0.909" stroke-linejoin="round"/>
+    <use href="#opentri" transform="translate(2731 1236) rotate(-13) scale(5.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.911"/>
+    <use href="#opentri" transform="translate(2726 1231) rotate(-13) scale(5.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.911"/>
+    <use href="#opentri" transform="translate(2726 1231) rotate(-13) scale(5.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#EFB787" stroke-width="2.8"/>
+    <use href="#diamond" transform="translate(2749 1506) rotate(-4) scale(3.8)" fill="#31221D"/>
+    <use href="#diamond" transform="translate(2744 1501) rotate(-4) scale(3.8)" fill="#EFB787" stroke="#31221D" stroke-width="0.789" stroke-linejoin="round"/>
+    <use href="#half" transform="translate(2769 786) rotate(8) scale(4.5)" fill="#31221D"/>
+    <use href="#half" transform="translate(2764 781) rotate(8) scale(4.5)" fill="#FC9E47" stroke="#31221D" stroke-width="0.667" stroke-linejoin="round"/>
+    <use href="#tri" transform="translate(2875 1072) rotate(17) scale(5)" fill="#31221D"/>
+    <use href="#tri" transform="translate(2870 1067) rotate(17) scale(5)" fill="#CF6E96" stroke="#31221D" stroke-width="0.6" stroke-linejoin="round"/>
+    <use href="#half" transform="translate(3019 461) rotate(14) scale(5.2)" fill="#31221D"/>
+    <use href="#half" transform="translate(3014 456) rotate(14) scale(5.2)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.577" stroke-linejoin="round"/>
+    <use href="#squig" transform="translate(3141 69) rotate(7) scale(5.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.776"/>
+    <use href="#squig" transform="translate(3136 64) rotate(7) scale(5.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.776"/>
+    <use href="#squig" transform="translate(3136 64) rotate(7) scale(5.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#EFB787" stroke-width="3.6"/>
+    <use href="#squig" transform="translate(3141 1669) rotate(7) scale(5.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.776"/>
+    <use href="#squig" transform="translate(3136 1664) rotate(7) scale(5.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.776"/>
+    <use href="#squig" transform="translate(3136 1664) rotate(7) scale(5.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#EFB787" stroke-width="3.6"/>
+    <use href="#squig" transform="translate(3150 1058) rotate(8) scale(4.9)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.824"/>
+    <use href="#squig" transform="translate(3145 1053) rotate(8) scale(4.9)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.824"/>
+    <use href="#squig" transform="translate(3145 1053) rotate(8) scale(4.9)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF6E96" stroke-width="3.6"/>
+    <use href="#waveband" transform="translate(3271 598) rotate(-18) scale(5)" fill="#31221D"/>
+    <use href="#waveband" transform="translate(3266 593) rotate(-18) scale(5)" fill="#FC9E47" stroke="#31221D" stroke-width="0.6" stroke-linejoin="round"/>
+    <use href="#quarter" transform="translate(3404 1441) rotate(3) scale(4.4)" fill="#31221D"/>
+    <use href="#quarter" transform="translate(3399 1436) rotate(3) scale(4.4)" fill="#E28247" stroke="#31221D" stroke-width="0.682" stroke-linejoin="round"/>
+    <use href="#opentri" transform="translate(3529 41) rotate(16) scale(5.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.976"/>
+    <use href="#opentri" transform="translate(3524 36) rotate(16) scale(5.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.976"/>
+    <use href="#opentri" transform="translate(3524 36) rotate(16) scale(5.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF6E96" stroke-width="2.8"/>
+    <use href="#opentri" transform="translate(3529 1641) rotate(16) scale(5.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.976"/>
+    <use href="#opentri" transform="translate(3524 1636) rotate(16) scale(5.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.976"/>
+    <use href="#opentri" transform="translate(3524 1636) rotate(16) scale(5.1)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF6E96" stroke-width="2.8"/>
+    <use href="#squig" transform="translate(3655 237) rotate(12) scale(5.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.732"/>
+    <use href="#squig" transform="translate(3650 232) rotate(12) scale(5.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.732"/>
+    <use href="#squig" transform="translate(3650 232) rotate(12) scale(5.3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF3F4C" stroke-width="3.6"/>
+    <use href="#rainbow" transform="translate(3724 900) rotate(11) scale(5.4)" fill="#31221D"/>
+    <use href="#rainbow" transform="translate(3719 895) rotate(11) scale(5.4)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.556" stroke-linejoin="round"/>
+    <use href="#circle" transform="translate(293 187) rotate(-20) scale(11)" fill="#31221D"/>
+    <use href="#circle" transform="translate(288 182) rotate(-20) scale(11)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.273" stroke-linejoin="round"/>
+    <use href="#dots" transform="translate(288 182) rotate(-20) scale(11)" fill="#31221D"/>
+    <use href="#circle" transform="translate(293 1787) rotate(-20) scale(11)" fill="#31221D"/>
+    <use href="#circle" transform="translate(288 1782) rotate(-20) scale(11)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.273" stroke-linejoin="round"/>
+    <use href="#dots" transform="translate(288 1782) rotate(-20) scale(11)" fill="#31221D"/>
+    <use href="#diamond" transform="translate(355 241) rotate(12) scale(6.4)" fill="#31221D"/>
+    <use href="#diamond" transform="translate(350 236) rotate(12) scale(6.4)" fill="#F4D660" stroke="#31221D" stroke-width="0.469" stroke-linejoin="round"/>
+    <use href="#tri" transform="translate(79 429) rotate(-14) scale(10.4)" fill="#31221D"/>
+    <use href="#tri" transform="translate(74 424) rotate(-14) scale(10.4)" fill="#EFB787" stroke="#31221D" stroke-width="0.288" stroke-linejoin="round"/>
+    <use href="#tri" transform="translate(3919 429) rotate(-14) scale(10.4)" fill="#31221D"/>
+    <use href="#tri" transform="translate(3914 424) rotate(-14) scale(10.4)" fill="#EFB787" stroke="#31221D" stroke-width="0.288" stroke-linejoin="round"/>
+    <use href="#slab" transform="translate(83 486) rotate(-17) scale(6.1)" fill="#31221D"/>
+    <use href="#slab" transform="translate(78 481) rotate(-17) scale(6.1)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.492" stroke-linejoin="round"/>
+    <use href="#scribble" transform="translate(78 481) rotate(-17) scale(6.1)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
+    <use href="#slab" transform="translate(3923 486) rotate(-17) scale(6.1)" fill="#31221D"/>
+    <use href="#slab" transform="translate(3918 481) rotate(-17) scale(6.1)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.492" stroke-linejoin="round"/>
+    <use href="#scribble" transform="translate(3918 481) rotate(-17) scale(6.1)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
+    <use href="#ball" transform="translate(311 625) scale(14.5)" fill="#31221D"/>
+    <use href="#ball" transform="translate(306 620) scale(14.5)" fill="#9E3378" stroke="#31221D" stroke-width="0.207" stroke-linejoin="round"/>
+    <use href="#squig" transform="translate(268 672) rotate(8) scale(6.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.509"/>
+    <use href="#squig" transform="translate(263 667) rotate(8) scale(6.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.509"/>
+    <use href="#squig" transform="translate(263 667) rotate(8) scale(6.6)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#FC9E47" stroke-width="3.6"/>
+    <use href="#quarter" transform="translate(630 359) rotate(12) scale(10.5)" fill="#31221D"/>
+    <use href="#quarter" transform="translate(625 354) rotate(12) scale(10.5)" fill="#FC9E47" stroke="#31221D" stroke-width="0.286" stroke-linejoin="round"/>
+    <use href="#zig" transform="translate(581 383) rotate(-10) scale(6.3)" fill="#31221D"/>
+    <use href="#zig" transform="translate(576 378) rotate(-10) scale(6.3)" fill="#CF6E96" stroke="#31221D" stroke-width="0.476" stroke-linejoin="round"/>
+    <use href="#half" transform="translate(838 76) rotate(-16) scale(10.2)" fill="#31221D"/>
+    <use href="#half" transform="translate(833 71) rotate(-16) scale(10.2)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.294" stroke-linejoin="round"/>
+    <use href="#half" transform="translate(838 1676) rotate(-16) scale(10.2)" fill="#31221D"/>
+    <use href="#half" transform="translate(833 1671) rotate(-16) scale(10.2)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.294" stroke-linejoin="round"/>
+    <use href="#plus" transform="translate(891 113) rotate(-10) scale(5.2)" fill="#31221D"/>
+    <use href="#plus" transform="translate(886 108) rotate(-10) scale(5.2)" fill="#E28247" stroke="#31221D" stroke-width="0.577" stroke-linejoin="round"/>
+    <use href="#plus" transform="translate(891 1713) rotate(-10) scale(5.2)" fill="#31221D"/>
+    <use href="#plus" transform="translate(886 1708) rotate(-10) scale(5.2)" fill="#E28247" stroke="#31221D" stroke-width="0.577" stroke-linejoin="round"/>
+    <use href="#pebble" transform="translate(1037 506) rotate(-14) scale(13.2)" fill="#31221D"/>
+    <use href="#pebble" transform="translate(1032 501) rotate(-14) scale(13.2)" fill="#E28247" stroke="#31221D" stroke-width="0.227" stroke-linejoin="round"/>
+    <use href="#opentri" transform="translate(1103 519) rotate(14) scale(7.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.611"/>
+    <use href="#opentri" transform="translate(1098 514) rotate(14) scale(7.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.611"/>
+    <use href="#opentri" transform="translate(1098 514) rotate(14) scale(7.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF3F4C" stroke-width="2.8"/>
+    <use href="#ring" transform="translate(1051 562) scale(4.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.029"/>
+    <use href="#ring" transform="translate(1046 557) scale(4.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="5.029"/>
+    <use href="#ring" transform="translate(1046 557) scale(4.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#F4D660" stroke-width="3.6"/>
+    <use href="#circle" transform="translate(762 794) rotate(16) scale(13.5)" fill="#31221D"/>
+    <use href="#circle" transform="translate(757 789) rotate(16) scale(13.5)" fill="#CF6E96" stroke="#31221D" stroke-width="0.222" stroke-linejoin="round"/>
+    <use href="#dots" transform="translate(757 789) rotate(16) scale(13.5)" fill="#31221D"/>
+    <use href="#waveband" transform="translate(817 733) rotate(-17) scale(6.6)" fill="#31221D"/>
+    <use href="#waveband" transform="translate(812 728) rotate(-17) scale(6.6)" fill="#F4D660" stroke="#31221D" stroke-width="0.455" stroke-linejoin="round"/>
+    <use href="#slab" transform="translate(1325 172) rotate(-18) scale(8.6)" fill="#31221D"/>
+    <use href="#slab" transform="translate(1320 167) rotate(-18) scale(8.6)" fill="#F4D660" stroke="#31221D" stroke-width="0.349" stroke-linejoin="round"/>
+    <use href="#scribble" transform="translate(1320 167) rotate(-18) scale(8.6)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
+    <use href="#slab" transform="translate(1325 1772) rotate(-18) scale(8.6)" fill="#31221D"/>
+    <use href="#slab" transform="translate(1320 1767) rotate(-18) scale(8.6)" fill="#F4D660" stroke="#31221D" stroke-width="0.349" stroke-linejoin="round"/>
+    <use href="#scribble" transform="translate(1320 1767) rotate(-18) scale(8.6)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
+    <use href="#spiral" transform="translate(1400 176) scale(6.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.538"/>
+    <use href="#spiral" transform="translate(1395 171) scale(6.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.538"/>
+    <use href="#spiral" transform="translate(1395 171) scale(6.4)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#9E3378" stroke-width="2.6"/>
+    <use href="#diamond" transform="translate(1555 583) rotate(-8) scale(11.6)" fill="#31221D"/>
+    <use href="#diamond" transform="translate(1550 578) rotate(-8) scale(11.6)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.259" stroke-linejoin="round"/>
+    <use href="#rainbow" transform="translate(1511 637) rotate(10) scale(6.5)" fill="#31221D"/>
+    <use href="#rainbow" transform="translate(1506 632) rotate(10) scale(6.5)" fill="#EFB787" stroke="#31221D" stroke-width="0.462" stroke-linejoin="round"/>
+    <use href="#ball" transform="translate(1817 199) scale(13.5)" fill="#31221D"/>
+    <use href="#ball" transform="translate(1812 194) scale(13.5)" fill="#CF6E96" stroke="#31221D" stroke-width="0.222" stroke-linejoin="round"/>
+    <use href="#ball" transform="translate(1817 1799) scale(13.5)" fill="#31221D"/>
+    <use href="#ball" transform="translate(1812 1794) scale(13.5)" fill="#CF6E96" stroke="#31221D" stroke-width="0.222" stroke-linejoin="round"/>
+    <use href="#plus" transform="translate(1747 151) rotate(-11) scale(6)" fill="#31221D"/>
+    <use href="#plus" transform="translate(1742 146) rotate(-11) scale(6)" fill="#FC9E47" stroke="#31221D" stroke-width="0.5" stroke-linejoin="round"/>
+    <use href="#tri" transform="translate(1955 831) rotate(14) scale(11)" fill="#31221D"/>
+    <use href="#tri" transform="translate(1950 826) rotate(14) scale(11)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.273" stroke-linejoin="round"/>
+    <use href="#squig" transform="translate(1997 885) rotate(-12) scale(6.8)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.482"/>
+    <use href="#squig" transform="translate(1992 880) rotate(-12) scale(6.8)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.482"/>
+    <use href="#squig" transform="translate(1992 880) rotate(-12) scale(6.8)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#E28247" stroke-width="3.6"/>
+    <use href="#half" transform="translate(2146 437) rotate(17) scale(12.5)" fill="#31221D"/>
+    <use href="#half" transform="translate(2141 432) rotate(17) scale(12.5)" fill="#F4D660" stroke="#31221D" stroke-width="0.24" stroke-linejoin="round"/>
+    <use href="#ring" transform="translate(2208 471) scale(7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.457"/>
+    <use href="#ring" transform="translate(2203 466) scale(7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.457"/>
+    <use href="#ring" transform="translate(2203 466) scale(7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#9E3378" stroke-width="3.6"/>
+    <use href="#quarter" transform="translate(2415 1592) rotate(12) scale(10.5)" fill="#31221D"/>
+    <use href="#quarter" transform="translate(2410 1587) rotate(12) scale(10.5)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.286" stroke-linejoin="round"/>
+    <use href="#quarter" transform="translate(2415 -8) rotate(12) scale(10.5)" fill="#31221D"/>
+    <use href="#quarter" transform="translate(2410 -13) rotate(12) scale(10.5)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.286" stroke-linejoin="round"/>
+    <use href="#zig" transform="translate(2379 41) rotate(4) scale(6.5)" fill="#31221D"/>
+    <use href="#zig" transform="translate(2374 36) rotate(4) scale(6.5)" fill="#EFB787" stroke="#31221D" stroke-width="0.462" stroke-linejoin="round"/>
+    <use href="#zig" transform="translate(2379 1641) rotate(4) scale(6.5)" fill="#31221D"/>
+    <use href="#zig" transform="translate(2374 1636) rotate(4) scale(6.5)" fill="#EFB787" stroke="#31221D" stroke-width="0.462" stroke-linejoin="round"/>
+    <use href="#circle" transform="translate(2645 481) rotate(9) scale(12.8)" fill="#31221D"/>
+    <use href="#circle" transform="translate(2640 476) rotate(9) scale(12.8)" fill="#E28247" stroke="#31221D" stroke-width="0.234" stroke-linejoin="round"/>
+    <use href="#dots" transform="translate(2640 476) rotate(9) scale(12.8)" fill="#31221D"/>
+    <use href="#diamond" transform="translate(2706 553) rotate(8) scale(6.7)" fill="#31221D"/>
+    <use href="#diamond" transform="translate(2701 548) rotate(8) scale(6.7)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.448" stroke-linejoin="round"/>
+    <use href="#pebble" transform="translate(2845 162) scale(10.5)" fill="#31221D"/>
+    <use href="#pebble" transform="translate(2840 157) scale(10.5)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.286" stroke-linejoin="round"/>
+    <use href="#pebble" transform="translate(2845 1762) scale(10.5)" fill="#31221D"/>
+    <use href="#pebble" transform="translate(2840 1757) scale(10.5)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.286" stroke-linejoin="round"/>
+    <use href="#waveband" transform="translate(2797 115) rotate(-13) scale(6.3)" fill="#31221D"/>
+    <use href="#waveband" transform="translate(2792 110) rotate(-13) scale(6.3)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.476" stroke-linejoin="round"/>
+    <use href="#waveband" transform="translate(2797 1715) rotate(-13) scale(6.3)" fill="#31221D"/>
+    <use href="#waveband" transform="translate(2792 1710) rotate(-13) scale(6.3)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.476" stroke-linejoin="round"/>
+    <use href="#slab" transform="translate(3040 808) rotate(14) scale(8.3)" fill="#31221D"/>
+    <use href="#slab" transform="translate(3035 803) rotate(14) scale(8.3)" fill="#FC9E47" stroke="#31221D" stroke-width="0.361" stroke-linejoin="round"/>
+    <use href="#scribble" transform="translate(3035 803) rotate(14) scale(8.3)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
+    <use href="#opentri" transform="translate(2991 779) rotate(-8) scale(6.8)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.682"/>
+    <use href="#opentri" transform="translate(2986 774) rotate(-8) scale(6.8)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.682"/>
+    <use href="#opentri" transform="translate(2986 774) rotate(-8) scale(6.8)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#CF6E96" stroke-width="2.8"/>
+    <use href="#tri" transform="translate(3355 300) rotate(14) scale(12)" fill="#31221D"/>
+    <use href="#tri" transform="translate(3350 295) rotate(14) scale(12)" fill="#EFB787" stroke="#31221D" stroke-width="0.25" stroke-linejoin="round"/>
+    <use href="#spiral" transform="translate(3413 342) scale(7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.457"/>
+    <use href="#spiral" transform="translate(3408 337) scale(7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.457"/>
+    <use href="#spiral" transform="translate(3408 337) scale(7)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#F4D660" stroke-width="2.6"/>
+    <use href="#ball" transform="translate(3615 633) scale(13.5)" fill="#31221D"/>
+    <use href="#ball" transform="translate(3610 628) scale(13.5)" fill="#F4D660" stroke="#31221D" stroke-width="0.222" stroke-linejoin="round"/>
+    <use href="#ball" transform="translate(-225 633) scale(13.5)" fill="#31221D"/>
+    <use href="#ball" transform="translate(-230 628) scale(13.5)" fill="#F4D660" stroke="#31221D" stroke-width="0.222" stroke-linejoin="round"/>
+    <use href="#slab" transform="translate(3545 698) rotate(12) scale(6.5)" fill="#31221D"/>
+    <use href="#slab" transform="translate(3540 693) rotate(12) scale(6.5)" fill="#9E3378" stroke="#31221D" stroke-width="0.462" stroke-linejoin="round"/>
+    <use href="#scribble" transform="translate(3540 693) rotate(12) scale(6.5)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
+    <use href="#diamond" transform="translate(119 1062) rotate(-12) scale(11.5)" fill="#31221D"/>
+    <use href="#diamond" transform="translate(114 1057) rotate(-12) scale(11.5)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.261" stroke-linejoin="round"/>
+    <use href="#diamond" transform="translate(3959 1062) rotate(-12) scale(11.5)" fill="#31221D"/>
+    <use href="#diamond" transform="translate(3954 1057) rotate(-12) scale(11.5)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.261" stroke-linejoin="round"/>
+    <use href="#waveband" transform="translate(171 1102) rotate(12) scale(5.9)" fill="#31221D"/>
+    <use href="#waveband" transform="translate(166 1097) rotate(12) scale(5.9)" fill="#E28247" stroke="#31221D" stroke-width="0.508" stroke-linejoin="round"/>
+    <use href="#pebble" transform="translate(553 1287) rotate(-8) scale(14)" fill="#31221D"/>
+    <use href="#pebble" transform="translate(548 1282) rotate(-8) scale(14)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.214" stroke-linejoin="round"/>
+    <use href="#rainbow" transform="translate(477 1332) rotate(-9) scale(7.6)" fill="#31221D"/>
+    <use href="#rainbow" transform="translate(472 1327) rotate(-9) scale(7.6)" fill="#F4D660" stroke="#31221D" stroke-width="0.395" stroke-linejoin="round"/>
+    <use href="#plus" transform="translate(546 1365) rotate(12) scale(4.6)" fill="#31221D"/>
+    <use href="#plus" transform="translate(541 1360) rotate(12) scale(4.6)" fill="#CF6E96" stroke="#31221D" stroke-width="0.652" stroke-linejoin="round"/>
+    <use href="#half" transform="translate(991 1349) rotate(13) scale(13.5)" fill="#31221D"/>
+    <use href="#half" transform="translate(986 1344) rotate(13) scale(13.5)" fill="#E28247" stroke="#31221D" stroke-width="0.222" stroke-linejoin="round"/>
+    <use href="#half" transform="translate(991 -251) rotate(13) scale(13.5)" fill="#31221D"/>
+    <use href="#half" transform="translate(986 -256) rotate(13) scale(13.5)" fill="#E28247" stroke="#31221D" stroke-width="0.222" stroke-linejoin="round"/>
+    <use href="#ball" transform="translate(910 1344) scale(6.8)" fill="#31221D"/>
+    <use href="#ball" transform="translate(905 1339) scale(6.8)" fill="#CF6E96" stroke="#31221D" stroke-width="0.441" stroke-linejoin="round"/>
+    <use href="#tri" transform="translate(1341 1039) rotate(-14) scale(11)" fill="#31221D"/>
+    <use href="#tri" transform="translate(1336 1034) rotate(-14) scale(11)" fill="#F4D660" stroke="#31221D" stroke-width="0.273" stroke-linejoin="round"/>
+    <use href="#zig" transform="translate(1393 1099) rotate(-12) scale(5.8)" fill="#31221D"/>
+    <use href="#zig" transform="translate(1388 1094) rotate(-12) scale(5.8)" fill="#9E3378" stroke="#31221D" stroke-width="0.517" stroke-linejoin="round"/>
+    <use href="#plus" transform="translate(1645 1353) rotate(-9) scale(10.8)" fill="#31221D"/>
+    <use href="#plus" transform="translate(1640 1348) rotate(-9) scale(10.8)" fill="#9E3378" stroke="#31221D" stroke-width="0.278" stroke-linejoin="round"/>
+    <use href="#squig" transform="translate(1687 1325) rotate(-10) scale(6.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.523"/>
+    <use href="#squig" transform="translate(1682 1320) rotate(-10) scale(6.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.523"/>
+    <use href="#squig" transform="translate(1682 1320) rotate(-10) scale(6.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#FC9E47" stroke-width="3.6"/>
+    <use href="#quarter" transform="translate(2129 1191) rotate(7) scale(10.6)" fill="#31221D"/>
+    <use href="#quarter" transform="translate(2124 1186) rotate(7) scale(10.6)" fill="#F1A6B0" stroke="#31221D" stroke-width="0.283" stroke-linejoin="round"/>
+    <use href="#opentri" transform="translate(2070 1241) rotate(-17) scale(6.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.723"/>
+    <use href="#opentri" transform="translate(2065 1236) rotate(-17) scale(6.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="3.723"/>
+    <use href="#opentri" transform="translate(2065 1236) rotate(-17) scale(6.5)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#FC9E47" stroke-width="2.8"/>
+    <use href="#diamond" transform="translate(2590 1013) rotate(-14) scale(11.9)" fill="#31221D"/>
+    <use href="#diamond" transform="translate(2585 1008) rotate(-14) scale(11.9)" fill="#CF6E96" stroke="#31221D" stroke-width="0.252" stroke-linejoin="round"/>
+    <use href="#ring" transform="translate(2647 980) scale(6.8)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.482"/>
+    <use href="#ring" transform="translate(2642 975) scale(6.8)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#31221D" stroke-width="4.482"/>
+    <use href="#ring" transform="translate(2642 975) scale(6.8)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#F4D660" stroke-width="3.6"/>
+    <use href="#circle" transform="translate(3037 1313) rotate(15) scale(12.5)" fill="#31221D"/>
+    <use href="#circle" transform="translate(3032 1308) rotate(15) scale(12.5)" fill="#FC9E47" stroke="#31221D" stroke-width="0.24" stroke-linejoin="round"/>
+    <use href="#dots" transform="translate(3032 1308) rotate(15) scale(12.5)" fill="#31221D"/>
+    <use href="#zig" transform="translate(2985 1379) rotate(9) scale(6.1)" fill="#31221D"/>
+    <use href="#zig" transform="translate(2980 1374) rotate(9) scale(6.1)" fill="#EFB787" stroke="#31221D" stroke-width="0.492" stroke-linejoin="round"/>
+    <use href="#half" transform="translate(3429 1078) rotate(-16) scale(12.3)" fill="#31221D"/>
+    <use href="#half" transform="translate(3424 1073) rotate(-16) scale(12.3)" fill="#E28247" stroke="#31221D" stroke-width="0.244" stroke-linejoin="round"/>
+    <use href="#plus" transform="translate(3505 1085) rotate(14) scale(6.3)" fill="#31221D"/>
+    <use href="#plus" transform="translate(3500 1080) rotate(14) scale(6.3)" fill="#CF3F4C" stroke="#31221D" stroke-width="0.476" stroke-linejoin="round"/>
+    <use href="#slab" transform="translate(3753 1414) rotate(13) scale(8.7)" fill="#31221D"/>
+    <use href="#slab" transform="translate(3748 1409) rotate(13) scale(8.7)" fill="#CF6E96" stroke="#31221D" stroke-width="0.345" stroke-linejoin="round"/>
+    <use href="#scribble" transform="translate(3748 1409) rotate(13) scale(8.7)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
+    <use href="#slab" transform="translate(-87 1414) rotate(13) scale(8.7)" fill="#31221D"/>
+    <use href="#slab" transform="translate(-92 1409) rotate(13) scale(8.7)" fill="#CF6E96" stroke="#31221D" stroke-width="0.345" stroke-linejoin="round"/>
+    <use href="#scribble" transform="translate(-92 1409) rotate(13) scale(8.7)" fill="none" stroke="#31221D" stroke-width="1" stroke-linecap="round"/>
+    <use href="#ball" transform="translate(3825 1385) scale(6.8)" fill="#31221D"/>
+    <use href="#ball" transform="translate(3820 1380) scale(6.8)" fill="#FC9E47" stroke="#31221D" stroke-width="0.441" stroke-linejoin="round"/>
+    <use href="#ball" transform="translate(-15 1385) scale(6.8)" fill="#31221D"/>
+    <use href="#ball" transform="translate(-20 1380) scale(6.8)" fill="#FC9E47" stroke="#31221D" stroke-width="0.441" stroke-linejoin="round"/>
   </g>
 </svg>
