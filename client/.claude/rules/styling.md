@@ -627,10 +627,17 @@ Handy. Damit entfallen Deckfläche, `margin-left`-Ausgleich und `--row-fill`.
 ## ⚠️ Statische Füllung heißt NICHT statischer Rahmen
 
 Teal, Gelb, Coral und Blush sind in beiden Themes dieselbe Farbe, darum bleibt die **Schrift**
-darauf Ink. Der **Rahmen** ist aber eine Linie wie jede andere und läuft über `$mem-frame`
-(`--mem-line`, im Dark Mode grau). Der Kachel-Stempel („1 to go“) schloss aus der statischen
-Füllung auf einen statischen Rahmen und war der eine schwarze Ring auf einer Kachel, deren Cover,
-Platten und Play-Scheibe alle grau gerahmt sind (2026-11-29). Zensus: `cardStamp.test.ts`.
+darauf Ink. Platten, Etiketten und Stempel wie „1 to go“ behalten den **Rahmen** aus
+`$mem-frame` (`--mem-line`, im Dark Mode grau). Der Kachel-Stempel schloss aus der statischen
+Füllung auf einen statischen Rahmen und war der eine schwarze Ring auf einer Kachel, deren Cover
+und Platten alle grau gerahmt sind (2026-11-29). Zensus: `cardStamp.test.ts`.
+
+**Ausnahme seit 2026-12-12:** Bedienelemente auf heller Füllung tragen in beiden Themes
+Tinte als Rahmen (`$mem-fill-frame` bzw. `$candy-fill-border`). Das gilt für `btn-primary`,
+`btn-pill` mit Akzentfüllung und `mem-transport-aux-on`/`btn-toggle-on`. Mit `$fill: $mem-panel`
+oder `$mem-soft` bleibt die Pille bei `$candy-border`. Wie `btn-action` in Ruhe braucht sie im
+Dunkeln die graue Kante, damit sich die dunkle Fläche vom fast schwarzen Grund abhebt.
+Boring setzt `--mem-fill-line: transparent`. Zensus: `darkModeQuiet.test.ts`.
 
 ## ⚠️ Ein Wort-Etikett ist ein Sticker: `mem-tag`
 
@@ -2662,7 +2669,8 @@ Eindruck kommt deshalb vor allem vom **Weiß, das wegging**:
   die Kontrastfläche `--mem-hover` (ein Zustand) und der **Tastatur-Fokusring**: Der las bis
   dahin `$mem-line` und wäre mit grau geworden — er nimmt jetzt `$mem-focus`
   (`var(--mem-focus, $mem-line)`), das nur der Dunkelmodus auf Paper setzt.
-- **Schatten leise:** `--mem-shadow` 0,14 statt 0,42.
+- **Schatten:** Seit 2026-12-12 ist `--mem-shadow` auch im Dunkelmodus Tinte (`$mem-ink`),
+  weil Papier mit 14 % Deckkraft neben der grauen Kante wie ein dickerer Rand aussah.
 - **Was AUF der Continue-Karte sitzt** (Up-next-Zeilen, Fortschrittsspur) war statisches Weiß in
   beiden Themes. Es liest `--card-inlay-fill`/`-text` und wird im Memphis-Dunkel Grund + Paper;
   die Karte selbst behält Tönung und Ink. Über Custom Properties, nicht als Regel auf der Zeile:

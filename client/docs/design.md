@@ -36,7 +36,8 @@
 
 ## Rahmen, Radien, Schatten
 
-- **Jeder Rahmen ist eine Linie:** `$candy-border` bzw. `$mem-frame` — im Dark Mode **grau**.
+- **Rahmen** über `$candy-border` bzw. `$mem-frame` sind im Dark Mode **grau**. Bedienelemente
+  auf heller Füllung haben in beiden Themes einen **Tinten-Rahmen** (`$candy-fill-border`).
 - ⚠️ **Statische Füllung heißt nicht statischer Rahmen.** Ein Sticker auf Teal/Gelb (z. B. der
   Kachel-Stempel „1 to go“) hat Ink-**Schrift**, aber einen `$mem-frame`-**Rahmen**.
 - Radien: `$candy-radius` (Karten, Panels, Dialoge) · `$candy-radius-sm` (Buttons, Inputs,
@@ -44,7 +45,7 @@
   (Pillen, runde Scheiben).
 - **Wort-Etiketten** („NEW“, „REMASTERED“, das „M“) sind Sticker: `mem-tag` — Akzentfüllung,
   Ink-Schrift, 2-px-Ring in `$mem-frame`, Etikett-Ecken, harter Schatten. Keine Haarlinie, keine Pille.
-- **Ein Schatten:** hart, ohne Blur, nach rechts unten, Farbe `--mem-shadow` — über
+- **Ein Schatten:** hart, ohne Blur, nach rechts unten, in beiden Themes Tinte (`--mem-shadow`) — über
   `candy-shadow()` / `mem-shadow()` / `candy-raised()`. Ruhe 3 px, Hover 4 px.
 - Kacheln pressen nicht (`$press: false`), sonst hüpft die Karte beim Klick auf ihren Play-Button.
 - Den Schatten trägt die **Rolle**, nicht die Button-Basis. Ein Vorfahr mit `overflow`, der bündig
@@ -159,9 +160,10 @@ Vollbild über allem (Ebene 80), Regeln: [`.claude/rules/rewind-story.md`](../.c
   **Spielautomaten-Walze** im Papierfenster.
 - Maß: `1em` = ein 24stel der Bühnenbreite, von der Höhe gedeckelt; breite Fenster zeigen die
   Bühne als Hochkant-Karte zwischen zwei Pfeilen.
-- Der **Kopf des Berichts** (die Jahres-Platte mit der Tür zur Story) trägt dieselben
-  Memphis-Formen: rechts im ganzen freien Platz, von der Platte angeschnitten; am Handy nur zwei
-  in der Ecke über der Zahl, die Knöpfe darunter in voller Breite.
+- Der **Kopf des Berichts** trägt rechts ein Kassetten-Etikett mit vier warmen Streifen.
+  Die runde Play-Scheibe öffnet die Story und bleibt auch ohne Streifen sichtbar. Ohne Story
+  steht dort „Side A“ mit dem Jahr. Am Handy liegt das Etikett als Band zwischen den Zahlen
+  und den Knöpfen in voller Breite.
 
 ## Layout
 
