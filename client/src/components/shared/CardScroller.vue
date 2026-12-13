@@ -40,7 +40,7 @@
             ref="grid"
             class="recentitems"
             :class="{ 'has-prev': swipes && edges.canPrev.value, 'has-next': swipes && edges.canNext.value }"
-            @scroll.passive="edges.sync"
+            @scroll.passive="onRowScroll"
         >
             <component
                 :is="getComponent(i.type)"
@@ -140,6 +140,15 @@ const columns = computed(() => (swipes.value ? Infinity : measuredColumns.value)
 // The edge where the row goes on fades out, as on /stats.
 const edges = useScrollEdges(grid)
 
+// Turning a phone sideways can replace the swipe row with a grid. By the
+// time the resize arrives the browser may already have clamped scrollLeft
+// to zero, so remember the position while the row is still scrollable.
+let swipeLeft = 0
+function onRowScroll() {
+    if (swipes.value && grid.value) swipeLeft = grid.value.scrollLeft
+    edges.sync()
+}
+
 const itemlist = computed(() => {
     if (!props.items.length) {
         const items = Array.from(Array(measuredColumns.value)).fill({
@@ -166,7 +175,15 @@ const itemlist = computed(() => {
  */
 const renderable = computed(() => itemlist.value.filter(i => getComponent(i.type) !== undefined))
 const visible = computed(() => renderable.value.slice(0, columns.value))
-watch([() => visible.value.length, swipes], () => edges.sync(), { flush: 'post' })
+watch(
+    [() => visible.value.length, swipes],
+    ([, swipe], [, wasSwipe]) => {
+        // Restore only after Vue has put all the cards back in the row.
+        if (swipe && !wasSwipe && grid.value) grid.value.scrollLeft = swipeLeft
+        edges.sync()
+    },
+    { flush: 'post' }
+)
 // By what a card shows, never by the item object: a refetch hands out new
 // objects for the same cards, and keyed by object every card was rebuilt
 // (utils/cardKeys.ts).

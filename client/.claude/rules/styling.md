@@ -1013,6 +1013,9 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   `PHONE_SWIPE_CARDS` (12) Karten je Reihe (`homeFetchCount` in `stores/content-width.ts`). Alle
   anderen Seiten mit `CardScroller` bleiben bei Spalten und Abfrage wie bisher. Zensus:
   `shared/__tests__/cardScrollerSwipe.test.ts`, `stores/__tests__/homeFetchCount.test.ts`.
+  Beim Drehen über die 660-px-Grenze wird aus der Wischreihe ein Raster. Der Browser setzt
+  dabei `scrollLeft` auf null und kann dafür ein Scroll-Event senden. `CardScroller` merkt
+  sich die Position deshalb nur im Wischmodus und stellt sie nach dem Rendern aller Karten wieder her.
   ⚠️ **Eine Wischreihe ist ein Scroller und clippt an ihrer Padding-Box** — alles, was über
   eine Karte hinausragt, braucht dort Polster. Die Stempel („3 · to go“) hängen
   `$card-stamp-overhang` über dem Cover und waren am Handy oben abgeschnitten (gemessen: 6 px,
