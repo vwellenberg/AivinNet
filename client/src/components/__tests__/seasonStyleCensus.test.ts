@@ -485,17 +485,66 @@ describe('no endless season animation carries a filter', () => {
 
     it('finds the endless rules, the snow among them (parser guard)', () => {
         expect(endless.length).toBeGreaterThan(8)
-        expect(endless.some((body) => body.includes('season-snow') && body.includes('data:image/svg+xml'))).toBe(true)
+        expect(endless.some((body) => body.includes('season-snow'))).toBe(true)
     })
 
     it('has none with a filter or a backdrop-filter', () => {
         expect(endless.filter((body) => /(^|[\s;-])filter:/.test(body))).toEqual([])
     })
 
-    it('keeps the dark rim of the flake, drawn in the image: white alone vanishes on the paper', () => {
-        const flake = endless.find((body) => body.includes('data:image/svg+xml')) ?? ''
+    it('keeps the dark rim of the star flake, drawn in the image: white alone vanishes on the paper', () => {
+        const flake = bodies.find((body) => body.includes('data:image/svg+xml') && body.includes('--flake-box')) ?? ''
         expect(flake).toContain('stroke="%23000" stroke-opacity=')
         expect(flake).toContain('viewBox="-4 -4 26 26"')
+    })
+})
+
+// "Schnee hinter die Platten, rund wie die Klümpchen" (user, 2026-12-13): the falling snow is a ball
+// with the ink ring (the clumps' vocabulary), falls on its own ground layer inside #acontent, and the
+// star flake is a setting. Buttons keep the Memphis sprinkle at Christmas.
+describe('the falling snow: round, behind the plates, star by setting', () => {
+    const source = read(PARTICLES)
+    const flake = blockAfter(source, '\n.season-flake {')
+    const star = blockAfter(source, '.season-particles.is-star .season-flake {')
+
+    it('reads the rules (parser guard)', () => {
+        expect(flake.length).toBeGreaterThan(50)
+        expect(star.length).toBeGreaterThan(50)
+    })
+
+    it('the round flake wears the ink ring and the shaded white ball, like the clumps, and no filter', () => {
+        expect(flake).toMatch(/border:\s*\$mem-ring-w solid \$mem-line/)
+        expect(flake).toMatch(/border-radius:\s*50%/)
+        expect(flake).toContain('radial-gradient(circle at 34% 30%, #ffffff 52%, #9fc1e6 53%)')
+        expect(flake).toMatch(/--flake-d:\s*calc\(var\(--season-size\) \* 0\.65\)/)
+        expect(flake).toContain('animation: season-snow')
+        expect(flake).not.toMatch(/(^|[\s;-])filter:/)
+        // The star artwork is not the default look any more.
+        expect(flake).not.toContain('data:image/svg+xml')
+    })
+
+    it('the star flake applies only under the setting class, and drops the ring', () => {
+        expect(star).toContain('data:image/svg+xml')
+        expect(star).toMatch(/border:\s*none/)
+        expect(star).toMatch(/border-radius:\s*0/)
+        expect(source).not.toMatch(/\n\.season-particles\.is-star\s*\{/)
+        expect(source.match(/data:image\/svg\+xml/g)).toHaveLength(1)
+    })
+
+    it('the ground layer sits behind the page content inside #acontent, which holds it', () => {
+        const layer = blockAfter(source, '.season-particles.is-snowfield {')
+        expect(layer).toMatch(/position:\s*absolute/)
+        expect(layer).toMatch(/z-index:\s*-1/)
+        const grid = blockAfter(read('src/assets/scss/Global/app-grid.scss'), '\n#acontent {')
+        expect(grid).toMatch(/position:\s*relative/)
+        // z-index 0 makes #acontent the stacking context the -1 layer paints inside.
+        expect(grid).toMatch(/z-index:\s*0/)
+    })
+
+    it('the buttons keep the Memphis sprinkle: the seasons sheet defines no --shape-sprinkle', () => {
+        const sheet = read(SEASONS).replace(/\/\/[^\n]*/g, '')
+        expect(sheet).not.toContain('--shape-sprinkle')
+        expect(sheet).not.toMatch(/html\.season-christmas\s*\{[^}]*--shape-/)
     })
 })
 

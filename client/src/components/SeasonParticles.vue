@@ -2,7 +2,7 @@
     <div
         v-if="season && !lessMotion"
         class="season-particles"
-        :class="{ 'is-paused': visibility === 'hidden' }"
+        :class="{ 'is-paused': visibility === 'hidden', 'is-snowfield': ground, 'is-star': ground && starFlakes }"
         :style="layerVars"
         aria-hidden="true"
     >
@@ -13,7 +13,7 @@
             the layer: the particles paint over it, so the rising field never hides the snow, the sleigh or the penguins.
         -->
         <span
-            v-if="season === 'christmas'"
+            v-if="season === 'christmas' && !ground"
             ref="fall"
             class="season-drift-fall"
             :style="{ '--season-fall-dur': `${SEASON_FALL_S}s` }"
@@ -25,7 +25,7 @@
             />
         </span>
         <span
-            v-for="(p, i) in particles"
+            v-for="(p, i) in shown"
             :key="i"
             class="season-particle"
             :class="[`season-${p.kind}`, { 'is-ground': p.ground, 'is-hanger': hangs(p) }]"
@@ -61,7 +61,14 @@ import type { Season } from "@/utils/seasons";
 import { SCROLL_SETTLE_MS, watchSeasonScroll, type SeasonScrollWatch } from "@/utils/seasonScrolled";
 
 // `navigation` counts the page changes (App.vue): a change re-keys the snow drift, so it starts over.
-const props = withDefaults(defineProps<{ season: Season | null; navigation?: number }>(), { navigation: 0 });
+// `layer` picks what this instance draws: 'over' is everything but the falling snow, fixed over the page;
+// 'ground' is ONLY the falling snow, inside #acontent behind the plates (App.vue mounts both). `starFlakes`
+// draws the ground layer's flakes as stars instead of snowballs (Settings → Appearance → Snowflakes).
+const props = withDefaults(
+    defineProps<{ season: Season | null; navigation?: number; layer?: "over" | "ground"; starFlakes?: boolean }>(),
+    { navigation: 0, layer: "over", starFlakes: false },
+);
+const ground = computed(() => props.layer === "ground");
 
 // Counts the page scrolls that have settled: each one clears the drift too (see the template).
 const restart = ref(0);
@@ -98,6 +105,8 @@ function measureBar(): void {
 }
 
 onMounted(() => {
+    // The ground layer has no drift on the bar, so it has nothing to measure.
+    if (ground.value) return;
     bar.value = document.querySelector<HTMLElement>(".b-bar");
     measureBar();
 });
@@ -137,6 +146,8 @@ const layerVars = computed<Record<string, string>>(() => {
 
 // Rolled once per season: a re-roll on every render would make the layout jump.
 const particles = computed(() => particlesFor(props.season));
+// The two layers split the particles by kind: the flakes fall on the ground layer, everything else stays over the page.
+const shown = computed(() => particles.value.filter((p) => (p.kind === "flake") === ground.value));
 
 function varsOf(p: Particle): Record<string, string> {
     const { from, to } = crossing(p);
@@ -200,7 +211,7 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
 // Mounted once in App.vue, shown only while a season is active
 // (utils/seasons.ts) and never under "reduce motion" (the component above).
 //
-// One fixed layer, above the page and below the bottom bar (z-index 50), the
+// One fixed layer (`layer="over"`), above the page and below the bottom bar (z-index 50), the
 // modal (60) and the menus (1000). Pointer events are off, so nothing here can
 // block a click. Every value comes in through a custom property, so the
 // durations are not written as literals here (motionScale.test.ts).
@@ -212,6 +223,14 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
     z-index: 40;
     overflow: hidden;
     pointer-events: none;
+}
+
+// The ground layer: inside #acontent, `z-index: -1` paints over #acontent's own background (the grid paper)
+// and under all of its page content (#acontent is a stacking context, z-index 0). Clipped to #acontent, so
+// the snow never reaches the sidebars or the bars. #acontent is `position: relative` (app-grid.scss).
+.season-particles.is-snowfield {
+    position: absolute;
+    z-index: -1;
 }
 
 .season-particle {
@@ -245,24 +264,40 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
     animation-play-state: paused;
 }
 
-// Snow: a white snowflake falling from above the top edge, swaying as it goes.
+// Snow: a snowball falling from above the top edge, swaying as it goes. It falls on the GROUND layer
+// (`.is-snowfield`: App.vue mounts it inside #acontent, behind every plate and tile), so it shows over the
+// grid paper only, never over text or covers.
 //
-// White alone vanishes on the light paper, so a soft dark rim keeps it on both modes. The
-// rim is three wider, faint strokes IN the image, never `filter: drop-shadow`: a filter on
-// an animated layer is an own blur pass per flake on every frame. 36 of them were 10 % of
-// an RX 9070 XT at 166 fps, against 0.7 % without (measured 2026-12-03). The image is
-// rastered once, and the compositor only moves it.
+// Same vocabulary as the snow caps' clumps (_seasons.scss): the ink ring and the shaded white ball, so
+// white snow stays visible on the light paper. The ring and the shading are plain borders and gradients,
+// never `filter: drop-shadow`: a filter on an animated layer is an own blur pass per flake on every
+// frame. 36 of them were 10 % of an RX 9070 XT at 166 fps, against 0.7 % without (measured 2026-12-03).
+// The compositor only moves it (`transform`).
 .season-flake {
-    // The artwork is 18 units of a 26-unit box: 4 on each side are the rim's room, so the
-    // box is that much bigger than the flake and pulled back by it.
-    --flake-box: calc(var(--season-size) * 26 / 18);
+    // Smaller than the old star box: a ball with a ring reads bigger than a thin asterisk.
+    --flake-d: calc(var(--season-size) * 0.65);
     top: 0;
+    box-sizing: border-box;
+    width: var(--flake-d);
+    height: var(--flake-d);
+    border: $mem-ring-w solid $mem-line;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 30%, #ffffff 52%, #9fc1e6 53%);
+    animation: season-snow var(--season-dur) linear var(--season-delay) infinite backwards;
+}
+
+// The star variant (setting "Snowflakes"): today's white asterisk with a soft dark rim, drawn in the image.
+// The artwork is 18 units of a 26-unit box: 4 on each side are the rim's room, so the box is that much
+// bigger than the flake and pulled back by it.
+.season-particles.is-star .season-flake {
+    --flake-box: calc(var(--season-size) * 26 / 18);
     width: var(--flake-box);
     height: var(--flake-box);
     margin: calc(var(--season-size) * -4 / 18);
+    border: none;
+    border-radius: 0;
     background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 26 26"><g fill="none" stroke-linecap="round"><path stroke="%23000" stroke-opacity="0.04" stroke-width="7" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/><path stroke="%23000" stroke-opacity="0.07" stroke-width="5" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/><path stroke="%23000" stroke-opacity="0.13" stroke-width="3.2" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/><path stroke="%23FFFFFF" stroke-width="1.6" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/></g></svg>') center / contain no-repeat;
     opacity: 0.9;
-    animation: season-snow var(--season-dur) linear var(--season-delay) infinite backwards;
 }
 
 @keyframes season-snow {

@@ -4,7 +4,7 @@
     <QuickPlay />
     <ShortcutsHelp />
     <Notification />
-    <!-- Snow and Halloween shapes over the page (components/SeasonParticles.vue). -->
+    <!-- Halloween shapes, crossers and the snow drift over the page (components/SeasonParticles.vue); the falling snow is the ground layer inside #acontent. -->
     <SeasonParticles :season="season" :navigation="navigations" />
     <!-- Christmas: snow on the top edge of plates and buttons (components/SeasonSnowCaps.vue). -->
     <SeasonSnowCaps v-if="season === 'christmas'" />
@@ -29,6 +29,8 @@
         <LeftSidebar v-if="!isMobile" />
         <NavBar />
         <div id="acontent" ref="contentEl">
+            <!-- The falling snow: behind every plate and tile, over the grid paper only (z-index -1 in #acontent). -->
+            <SeasonParticles layer="ground" :season="season" :star-flakes="settings.use_star_snowflakes" />
             <div id="contentresizer" ref="appcontent"></div>
             <!-- `meta.remount`: routes that SHARE a component but must not share
                  an instance (Albums / Artists) get their own key, so switching

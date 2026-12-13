@@ -183,6 +183,15 @@ describe('the store: the switch and the stored scheme', () => {
         expect(settings.use_seasonal_schemes).toBe(true)
     })
 
+    it('the star snowflakes setting is off by default, and the toggle flips it', () => {
+        const settings = useSettings()
+        expect(settings.use_star_snowflakes).toBe(false)
+        settings.toggleStarSnowflakes()
+        expect(settings.use_star_snowflakes).toBe(true)
+        settings.toggleStarSnowflakes()
+        expect(settings.use_star_snowflakes).toBe(false)
+    })
+
     it('the toggle disables the overlay: no season is active once it is off', () => {
         const settings = useSettings()
         const halloween = at(2026, OCT, 31)

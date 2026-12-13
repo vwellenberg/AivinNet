@@ -442,6 +442,7 @@ form .btn-pill[type="submit"] {
 // liegt, außer dem Messpunkt. Damit gilt es für jede Seite, auch für die
 // nächste, die jemand hinzufügt. `#acontent` überlebt den Routenwechsel, also
 // setzt der Router die Klasse (src/router/index.ts, `afterEach`).
-#acontent.page-enter > *:not(#contentresizer) {
+// Not the snow's ground layer (`.season-particles`): it is the ground, and the snow falls on through a page change.
+#acontent.page-enter > *:not(#contentresizer):not(.season-particles) {
   animation: mem-page-enter $motion-move $motion-curve-settle;
 }
