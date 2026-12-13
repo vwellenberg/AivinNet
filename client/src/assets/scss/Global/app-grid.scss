@@ -115,6 +115,10 @@ $app-grid-gap: 8px;
     background-color: $candy-white;
     border-bottom: $candy-border;
 
+    @include desktopPage {
+        @include mem-dark-bar-edge(bottom);
+    }
+
     // On phones only the pill in NavBar.vue paints a surface. App.vue
     // toggles data-away at scroll thresholds, never once per pixel.
     @include allPhones {
@@ -149,6 +153,7 @@ $app-grid-gap: 8px;
 .b-bar {
     grid-area: bottombar;
     border-top: $g-border;
+    @include mem-dark-bar-edge(top);
     // Solid white player bar with the candy border on top.
     background-color: $candy-white;
     position: relative;
@@ -159,6 +164,7 @@ $app-grid-gap: 8px;
     // gaps around the card belong to the page, taps included.
     @include phoneStack {
         border-top: none;
+        box-shadow: none;
         background-color: transparent;
         pointer-events: none;
 

@@ -79,6 +79,32 @@ function handleFav() {
     > .player-card {
         display: contents;
     }
+    // Only the raised controls. In particular, keep the overlay and
+    // sliders out of the transport's offset and hover treatment.
+    .hotkeys > button,
+    .bar-unmute,
+    .np-fav,
+    .right-group > button:not(.devices-btn),
+    .volume-control .speaker-icon {
+        @include mem-dark-bar-control;
+    }
+
+    // The cover's frame belongs to the image, its shadow to the link.
+    .np-image,
+    .mode-badge {
+        @include mem-dark-bar-control;
+        body.theme-dark:not(.theme-stream) &:active { box-shadow: none; }
+    }
+
+    :where(body.theme-dark:not(.theme-stream)) & {
+        .np-image img { border-color: #000; }
+
+        input[type='range'] {
+            border-color: #000;
+            box-shadow: 0 0 0 $mem-hairline-w $mem-line;
+        }
+    }
+
     // The centre is a TRACK that gives way first: never narrower than its own
     // content (clock · five transport buttons · clock, ~382px), never wider
     // than 30rem. Grid sizes the 1fr sides to their content before it grows the
@@ -146,6 +172,7 @@ function handleFav() {
             border: $candy-border;
             border-radius: $candy-radius;
             @include candy-shadow(3px, 3px);
+            @include mem-dark-plate;
         }
 
         .left-group {
@@ -164,6 +191,7 @@ function handleFav() {
             padding: 6px calc(#{$small} + 7px) 9px calc(#{$small} + 4px);
             background-color: $candy-white;
             border-top: $candy-border;
+            @include mem-dark-bar-edge(top);
 
             &::before {
                 @include mem-halftone($reach: null);
@@ -227,6 +255,20 @@ function handleFav() {
         @include shortNarrowestBar {
             .left-group .bar-controls .devices-btn {
                 display: none;
+            }
+        }
+
+        // Four 6px gaps between the five navigation keys. Reclaim exactly
+        // 24px from the two outer insets and two group gaps so that the seek
+        // bar and the 44px targets keep their full width.
+        @include allPhones {
+            :where(body.theme-dark:not(.theme-stream)) & {
+                padding-inline: $small;
+                gap: $bar-gap-phone;
+
+                .side-nav-container {
+                    gap: 2 * $candy-border-w;
+                }
             }
         }
 
