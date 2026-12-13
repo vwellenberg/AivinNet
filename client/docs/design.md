@@ -161,7 +161,8 @@ Vollbild über allem (Ebene 80), Regeln: [`.claude/rules/rewind-story.md`](../.c
 - Maß: `1em` = ein 24stel der Bühnenbreite, von der Höhe gedeckelt; breite Fenster zeigen die
   Bühne als Hochkant-Karte zwischen zwei Pfeilen.
 - Der **Kopf des Berichts** trägt rechts ein Kassetten-Etikett mit vier warmen Streifen.
-  Die runde Play-Scheibe öffnet die Story und bleibt auch ohne Streifen sichtbar. Ohne Story
+  Die statischen Memphis-Farben halten den Druck auch in kühlen Farbschemata warm.
+  Play-Dreieck und Beschriftung bilden einen Knopf, der auch ohne Streifen bleibt. Ohne Story
   steht dort „Side A“ mit dem Jahr. Am Handy liegt das Etikett als Band zwischen den Zahlen
   und den Knöpfen in voller Breite.
 

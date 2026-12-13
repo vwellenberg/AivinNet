@@ -47,25 +47,21 @@
                         <div v-else class="rewind-sub">No music in {{ data.year }}.</div>
                     </div>
 
-                    <!-- The year as a cassette label (user, 2026-12-12, variant "B"):
-                         four stripes run off the plate, and the round disc on them is
-                         the door to the story, the biggest thing on the plate (variant
-                         "L1": "Play ist das Wichtigste"). The stripes are decoration,
-                         gone in a look without motifs (--shape-motif); the button stays.
-                         A year without a story keeps the disc as a label. -->
+                    <!-- Only the printed stripes disappear in a look without motifs. -->
                     <div class="rewind-hero-art">
                         <div class="rewind-hero-stripes" aria-hidden="true">
-                            <i v-for="c in STRIPES" :key="c" :style="{ backgroundColor: `var(--mem-${c})` }"></i>
+                            <i v-for="stripe in 4" :key="stripe"></i>
                         </div>
                         <div class="rewind-hero-disc">
                             <button v-if="slides" type="button" class="rewind-play" aria-label="Play the story" @click="openStory">
-                                <PlaySvg aria-hidden="true" />
+                                <!-- Crop the transport icon's padding to size the triangle itself. -->
+                                <PlaySvg viewBox="6 5 14 14" aria-hidden="true" />
+                                <span class="rewind-play-caption" aria-hidden="true">Play the story</span>
                             </button>
                             <div v-else class="rewind-side" aria-hidden="true">
                                 <small>Side A</small>
                                 {{ data.year }}
                             </div>
-                            <span v-if="slides" class="rewind-play-caption" aria-hidden="true">Play the story</span>
                         </div>
                     </div>
 
@@ -250,12 +246,6 @@ const momentCount = computed(() => {
     if (!d) return 0
     return [d.summer_track, d.first_track, d.busiest_day, d.new_artists].filter(Boolean).length
 })
-
-// The cassette label's stripes: warm colours only. The play disc is the play
-// colour (teal, blue in some schemes) on a cool plate, and with a teal stripe
-// under it, it went under (user, 2026-12-12: "so viel Blau, und der Play-Button
-// selbst ist ja auch blau").
-const STRIPES = ['yellow', 'coral', 'pink', 'kraft']
 
 function momentStyle(i: number) {
     const span = 12 / Math.max(momentCount.value, 1)
@@ -583,7 +573,7 @@ watch(
     .rewind-hero-art {
         grid-area: 1 / 2 / 3 / 3;
         position: relative;
-        // The disc and the stripes are sized against the art's smaller side.
+        // The illustration and stripes are sized against the art's smaller side.
         container-type: size;
         min-height: 13rem;
         // Out to the plate's inner edge on the right, top and bottom, so the
@@ -612,47 +602,79 @@ watch(
             border: $candy-border-w solid $mem-ink;
             box-shadow: mem-shadow(3px, 3px);
         }
+
+        // Printed ink stays warm: schemes can turn even yellow and coral
+        // into mint and blue, losing the play colour against the stripes.
+        i:nth-child(1) { background-color: map-get($mem-palette-static, "yellow"); }
+        i:nth-child(2) { background-color: map-get($mem-palette-static, "coral"); }
+        i:nth-child(3) { background-color: map-get($mem-palette-static, "pink"); }
+        i:nth-child(4) { background-color: map-get($mem-palette-static, "kraft"); }
     }
 
-    // The play disc on the stripes, with its caption under it.
     .rewind-hero-disc {
         position: absolute;
-        left: 38%;
-        top: 46%;
-        width: min(56cqmin, 11rem);
-        aspect-ratio: 1;
+        left: max(38%, 5rem);
+        top: 50%;
+        width: max-content;
         transform: translate(-50%, -50%);
     }
 
-    // The door to the story (`openStory`): the primary role, round, the glyph
-    // kept clear of the sprinkle (`$veil: glyph`).
     .rewind-play {
-        @include btn-primary($w: 100%, $h: 100%, $radius: 50%, $pad: 0, $glyph: 44%, $veil: glyph);
-        position: absolute;
-        inset: 0;
+        // Like the story's cassette, the illustration itself is the button.
+        background: none;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-width: 44px;
+        min-height: 44px;
+        color: var(--look-play-fill, #{$mem-teal});
+        transition: transform $motion-press $motion-curve;
+        @include focus-ring;
         @include mem-motif-pop;
+
+        svg {
+            width: min(60cqmin, 9rem);
+            height: min(60cqmin, 9rem);
+            overflow: visible;
+            filter: drop-shadow(mem-shadow(4px, 4px));
+
+            path {
+                stroke: $mem-ink;
+                stroke-width: $candy-border-w;
+                vector-effect: non-scaling-stroke;
+                stroke-linejoin: round;
+            }
+        }
+
+        @media (hover: hover) {
+            &:hover {
+                color: var(--mem-hover);
+                transform: scale(1.06);
+            }
+        }
+
+        &:active {
+            transform: scale(0.98);
+        }
     }
 
-    // The words under the disc, for the eye (the button carries its own name).
     .rewind-play-caption {
-        position: absolute;
-        left: 50%;
-        top: 100%;
         @include mem-sticker($fill: $mem-paper);
-        // Wider than the disc it hangs from (the sticker caps itself at its box).
-        max-width: none;
-        transform: translate(-50%, -35%) rotate(4deg);
+        // The sticker's arrival owns transform. Flex keeps it centred throughout.
+        rotate: 4deg;
         white-space: nowrap;
         font-size: 0.95rem;
         font-weight: 800;
         color: $mem-ink;
-        pointer-events: none;
     }
 
     // A year without a story: the disc is the label, "Side A" and the year.
     .rewind-side {
-        position: absolute;
-        inset: 0;
+        width: min(56cqmin, 11rem);
+        aspect-ratio: 1;
         display: grid;
         place-content: center;
         text-align: center;
@@ -673,7 +695,7 @@ watch(
         }
     }
 
-    // One after the other, after the plate has risen: stripes, then the disc.
+    // One after the other, after the plate has risen: stripes, then the button.
     .rewind-hero-stripes {
         animation-delay: #{$motion-stagger * 3};
     }
@@ -683,8 +705,7 @@ watch(
     }
 
     // A phone: one column — the numbers, then the art as a band across the
-    // plate with the disc in the middle of it, then the buttons. The disc is
-    // the biggest thing on the plate here too.
+    // plate, then the buttons.
     @container rewind-page (max-width: 34rem) {
         .rewind-hero.has-art {
             grid-template-columns: minmax(0, 1fr);
@@ -706,8 +727,6 @@ watch(
 
         .rewind-hero-disc {
             left: 50%;
-            top: 44%;
-            width: 56cqmin;
         }
 
         // Full-width buttons, one under the other.

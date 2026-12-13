@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
-// The play disc disappeared against cool stripes, and clipping the whole
+// The play triangle disappeared against cool stripes, and clipping the whole
 // plate cut off the arriving sticker. jsdom can't show either regression.
 const source = readFileSync('src/views/Rewind/main.vue', 'utf-8').replace(/<!--[\s\S]*?-->/g, '')
 const styles = source.split('<style')[1].replace(/\/\/[^\n]*/g, '')
@@ -20,18 +20,18 @@ function rules(selector: string, scss = styles) {
 }
 
 describe('Rewind cassette label', () => {
-    it('keeps the play colour family out of the stripes', () => {
-        const list = source.match(/const STRIPES\s*=\s*\[([^\]]*)\]/)
-        expect(list, 'STRIPES').not.toBeNull()
-        const colours = Array.from(list![1].matchAll(/['"](\w+)['"]/g), match => match[1])
-        expect(colours.length).toBeGreaterThan(0)
-        for (const colour of colours) expect(['teal', 'blue', 'sea', 'lavender']).not.toContain(colour)
+    it('prints four warm Memphis colours even in a cool scheme', () => {
+        expect(source).toMatch(/<i v-for="stripe in 4" :key="stripe"><\/i>/)
+        const stripes = rules('.rewind-hero-stripes')
+        const fills = [...stripes.matchAll(/i:nth-child\((\d+)\)\s*\{\s*background-color: map-get\(\$mem-palette-static, "(\w+)"\);/g)]
+        expect(fills.map(m => m.slice(1))).toEqual([['1', 'yellow'], ['2', 'coral'], ['3', 'pink'], ['4', 'kraft']])
+        expect(stripes).not.toMatch(/var\(--mem-|\$mem-(teal|blue|sea|lavender)/)
     })
 
     it('only hides the stripes in a look without motifs', () => {
         expect(rules('.rewind-hero-stripes')).toMatch(/display:\s*var\(--shape-motif,\s*grid\)/)
         const play = rules('.rewind-play')
-        expect(play).toContain('@include btn-primary')
+        expect(play).not.toContain('@include btn-primary')
         expect(play).not.toContain('--shape-motif')
         expect(rules('.rewind-hero-disc')).not.toContain('--shape-motif')
         expect(rules('.rewind-hero-art')).not.toContain('--shape-motif')
@@ -41,17 +41,27 @@ describe('Rewind cassette label', () => {
         expect(rules('.rewind-hero-art')).toMatch(/overflow:\s*hidden/)
         const plate = rules('.rewind-hero.has-art')
         expect(plate).toMatch(/display:\s*grid/)
-        expect(plate).not.toMatch(/overflow:\s*(hidden|clip)/)
+        for (const body of [plate, rules('.rewind-plate'), rules('.rewind-hero')]) {
+            expect(body).not.toMatch(/overflow(?:-[xy])?:\s*(hidden|clip)/)
+        }
     })
 
-    it('names the button once and opens the story from the disc', () => {
-        const button = source.match(/<button\b[^>]*\sclass="rewind-play"[^>]*>/)
+    it('opens the story from both the triangle and its caption under one name', () => {
+        const button = source.match(/<button\b([^>]*\sclass="rewind-play"[^>]*)>([\s\S]*?)<\/button>/)
         expect(button, 'play button').not.toBeNull()
-        expect(button![0]).toContain('aria-label="Play the story"')
-        expect(button![0]).toContain('@click="openStory"')
-        const caption = source.match(/<span\b[^>]*\sclass="rewind-play-caption"[^>]*>/)
-        expect(caption, 'play caption').not.toBeNull()
-        expect(caption![0]).toContain('aria-hidden="true"')
+        expect(button![1]).toContain('type="button"')
+        expect(button![1]).toContain('aria-label="Play the story"')
+        expect(button![1]).toContain('@click="openStory"')
+        expect(button![2]).toMatch(/<PlaySvg\b[^>]*aria-hidden="true"[^>]*\/>\s*<span class="rewind-play-caption" aria-hidden="true">Play the story<\/span>/)
+        expect(rules('.rewind-play-caption')).not.toMatch(/transform:|pointer-events:\s*none/)
+    })
+
+    it('keeps focus and pointer feedback on the illustrated button', () => {
+        const play = rules('.rewind-play')
+        expect(play).toContain('@include focus-ring;')
+        expect(play).toContain('color: var(--look-play-fill, #{$mem-teal});')
+        expect(play).toMatch(/@media \(hover: hover\)\s*\{\s*&:hover\s*\{\s*color: var\(--mem-hover\);/)
+        expect(play).toContain('vector-effect: non-scaling-stroke;')
     })
 
     it('returns the art to the single column on a phone', () => {
