@@ -316,6 +316,7 @@ $candy-radius-pill: var(--shape-radius-pill, 999px);
 //   --look-sticker-fill · -inset    heading stickers: fill and side padding
 //   --look-title-tint · -text       nav colour of a page title sticker
 //   --look-playing-fill             the now-playing track row
+//   --look-playing-veil             local covers over the playing row's texture
 //   --look-filled-text · -muted     text on the filled rows (playing, context)
 //   --look-context-fill             the row owning an open context menu
 //   --look-on-fill · -on-glyph      toggles that are on (shuffle, repeat, …)
@@ -1786,17 +1787,15 @@ $mem-bacterio-size: calc(38px * 52 / 46) calc(38px * 44 / 46);
 //
 // The fill also wears the sprinkle — the same texture `mem-transport-aux-on`
 // puts on shuffle/repeat when they are ON, so "this one is active" is one
-// vocabulary instead of a per-widget invention. It is MASKED to the top and
-// bottom edges: run across the whole row and it lands right in the text band,
-// where it costs the muted columns (album, date, duration) their legibility
-// first. Texture at the edges, text in a clean band.
+// vocabulary instead of a per-widget invention. Lyrics need a continuous clear
+// band. SongItem covers its individual labels instead, leaving the gaps textured.
 //
 // Both pseudo-elements belong to this state (texture + marker) — a host that
 // needs its own decoration has to find another mechanism. The now-removed
 // queue row drew its drop marker as an inset box-shadow for exactly this
 // reason; that is the pattern to copy, not `::before`.
 // ---------------------------------------------------------------------------
-@mixin mem-now-playing-row($radius: $candy-radius-sm) {
+@mixin mem-now-playing-row($radius: $candy-radius-sm, $edges-only: true) {
   // The pseudo-elements carry the corners themselves (`inherit` below) instead
   // of the row clipping: `overflow: hidden` here clipped EVERYTHING that leaves
   // the row, and the playing row was the one row whose rating picker opened
@@ -1804,6 +1803,9 @@ $mem-bacterio-size: calc(38px * 52 / 46) calc(38px * 44 / 46);
   // (user, 2026-11-15). Popups hang off rows; the row must not clip.
   position: relative;
   @include candy-box(var(--look-playing-fill, #{$mem-yellow}), $radius);
+  @if not $edges-only {
+    --row-fill: var(--look-playing-veil, #{$mem-yellow});
+  }
 
   // The row's own content sits ABOVE the texture: a positioned pseudo-element
   // paints over static in-flow children, so without this the sprinkle would
@@ -1825,22 +1827,11 @@ $mem-bacterio-size: calc(38px * 52 / 46) calc(38px * 44 / 46);
     pointer-events: none;
     opacity: 0.34;
     @include mem-sprinkle(42px);
-    // 13px of texture, faded out by 21px — measured against the 4.5rem song row
-    // and the 4rem queue row, so both keep a clean band around their two lines.
-    $band: 13px;
-    $fade: 21px;
-    -webkit-mask-image: linear-gradient(
-      180deg,
-      #000 0 #{$band},
-      transparent #{$fade} calc(100% - #{$fade}),
-      #000 calc(100% - #{$band})
-    );
-    mask-image: linear-gradient(
-      180deg,
-      #000 0 #{$band},
-      transparent #{$fade} calc(100% - #{$fade}),
-      #000 calc(100% - #{$band})
-    );
+    @if $edges-only {
+      $edges: linear-gradient(180deg, #000 0 13px, transparent 21px calc(100% - 21px), #000 calc(100% - 13px));
+      -webkit-mask-image: $edges;
+      mask-image: $edges;
+    }
   }
 
   &::after {

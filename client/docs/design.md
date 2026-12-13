@@ -71,6 +71,9 @@
   der Glyph, Textur als Ring außen).
 - Inhaltslisten, in denen jede Zeile drückbar ist: **keine** Schraffur (`$hatch: false` an
   Platte, Hover **und** Aktiv).
+- Die **laufende Songzeile** trägt als Zustandsmarke Streusel auch zwischen den Beschriftungen.
+  Titel, Interpret, Album, weitere Werte und Bedienelemente bleiben jeweils frei. Bei Lyrics
+  bleibt die gesamte Textzeile frei.
 - Strichfarbe folgt der Fläche: `$on: surface` (theme-abhängig) vs. `$on: accent` (immer Ink).
   `$mem-soft` ist **kein** Akzent.
 - Beim Hover **rutscht** die Textur (`$mem-hatch-stir`), statt nur zu tauschen.

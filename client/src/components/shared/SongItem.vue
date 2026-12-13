@@ -385,9 +385,42 @@ const isFavoritesPage = route.path.startsWith('/favorites')
 }
 
 .songlist-item.current {
-    // Fill, frame and the zigzag marker on the leading edge all come from the
-    // one mixin the queue row uses too — see mem-now-playing-row in _candy.scss.
-    @include mem-now-playing-row;
+    @include mem-now-playing-row($edges-only: false);
+
+    // Each line clears only its own text, even when the other line is long.
+    // TrackAlbum already sizes the link to its text.
+    > .tracktitle .song-title > .with-flag,
+    > .tracktitle .song-title > .isSmallArtists,
+    > .song-date-added,
+    > .song-plays {
+        width: fit-content;
+        max-width: 100%;
+    }
+
+    > .song-plays {
+        justify-self: end;
+        // Dimming the whole cell would also dim the veil below its digits.
+        opacity: 1;
+        color: color-mix(in srgb, currentColor 60%, transparent);
+    }
+
+    > .tracktitle .song-title > .with-flag,
+    > .tracktitle .song-title > .isSmallArtists,
+    > .song-album,
+    > .song-date-added,
+    > .song-plays,
+    > .index,
+    > .options-and-duration {
+        @include mem-text-veil;
+
+        &::before {
+            inset: -4px -8px;
+        }
+    }
+
+    > .index::before {
+        inset: 10px 0;
+    }
 }
 
 .songlist-item.contexton {
@@ -398,6 +431,7 @@ const isFavoritesPage = route.path.startsWith('/favorites')
     //
     // A static accent, so the pinned ink text below reads in the dark theme too.
     @include candy-row-hover(var(--look-context-fill, #{$mem-blush}));
+    --row-fill: var(--look-context-fill, #{$mem-blush});
     background-color: var(--look-context-fill, #{$mem-blush}) !important;
     color: var(--look-filled-text, #{$mem-ink});
 }

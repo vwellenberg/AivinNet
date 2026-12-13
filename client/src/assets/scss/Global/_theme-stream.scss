@@ -92,6 +92,8 @@ body.theme-dark.theme-stream {
     --look-title-tint-text: #ffffff;
     --look-sticker-inset: 0;
     --look-playing-fill: rgba(255, 255, 255, 0.08);
+    // No sprinkle here. A second coat of the translucent fill would show.
+    --look-playing-veil: transparent;
     --look-filled-text: #ffffff;
     --look-filled-muted: #b3b3b3;
     --look-context-fill: #333333;
