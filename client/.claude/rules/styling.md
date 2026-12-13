@@ -564,7 +564,7 @@ Handy. Damit entfallen Deckfläche, `margin-left`-Ausgleich und `--row-fill`.
   Erste Anwenderin: die Continue-Karte (Textblock und „Up next"-Überschrift), am Desktop **und**
   am Handy — eine Punktebene für jede Breite, keine eigene Maske mehr.
   Zweite: die Textseite der Detail-Köpfe (Album, Artist, Playlist, Smart-Playlist, 2026-11-20) —
-  Entitäts-Pastell wie die Continue-Karte, Punkte, Schleier auf `.dh-text` (so breit wie die
+  Entitäts-Pastell, Punkte, Schleier auf `.dh-text` (so breit wie die
   längste Zeile, nicht wie die Spalte). Text dort ist **statische Tinte, auch im Dunkelmodus**:
   Papier auf dem Dämmerungs-Pastell maß 2,4–2,8:1, Tinte ~5,7:1; das Grau von Typ und Meta 3:1.
   Boring setzt die Fläche durchsichtig und gibt Text und Grau per `--look-detail-text`/`-muted` zurück.
@@ -611,7 +611,7 @@ Handy. Damit entfallen Deckfläche, `margin-left`-Ausgleich und `--row-fill`.
   Grid-Zeile (siehe „Die Chrome am Handy“). Zensus: `halftoneEdges.test.ts`.
 - ⚠️ **Die Punktfarbe antwortet auf die Fläche darunter, wie die Schraffur** (`$on` in
   `mem-halftone`): Auf Grund und Panels liest sie `--mem-halftone-dot` (Ink hell, im Dunkelmodus
-  leises Paper bei 22 %), auf einer Akzent-Pastellfläche (Continue-Karte) bleibt sie statisches
+  leises Paper bei 22 %), auf einer Akzent-Pastellfläche (RadioDial) bleibt sie statisches
   Ink. Bis 2026-10-17 war sie überall Ink, also waren die Punkte im Dunkelmodus nur *zufällig*
   unsichtbar. Am selben Tag einmal auf `transparent` gestellt und mit dem dunkleren Dunkelmodus
   zurückgeholt (Nutzer: „doch Punkte").
@@ -2730,9 +2730,14 @@ Eindruck kommt deshalb vor allem vom **Weiß, das wegging**:
   (`var(--mem-focus, $mem-line)`), das nur der Dunkelmodus auf Paper setzt.
 - **Schatten:** Seit 2026-12-12 ist `--mem-shadow` auch im Dunkelmodus Tinte (`$mem-ink`),
   weil Papier mit 14 % Deckkraft neben der grauen Kante wie ein dickerer Rand aussah.
+  Auf dem fast schwarzen Raster verschwindet Tinte allerdings. Für Cover-Kacheln und Continue
+  zeichnet `candy-tile-shadow` deshalb im Memphis-Dunkel einen schwarzen Versatz mit 1 px
+  heller Abschlusskante. `mem-shadow()` bleibt einlagig, weil auch CSS `drop-shadow()` es nutzt.
 - **Was AUF der Continue-Karte sitzt** (Up-next-Zeilen, Fortschrittsspur) war statisches Weiß in
   beiden Themes. Es liest `--card-inlay-fill`/`-text` und wird im Memphis-Dunkel Grund + Paper;
-  die Karte selbst behält Tönung und Ink. Über Custom Properties, nicht als Regel auf der Zeile:
+  die Karte selbst trägt helle Schrift. Das für dunkle Schrift berechnete Pastell wäre zu hell.
+  Deshalb mischt sie 24 % Entitätsfarbe ins dunkle Panel und nutzt die Panel-Punkte.
+  Die Farben laufen über Custom Properties, denn
   der Hover der Zeile setzt `--row-fill` und `color` selbst und muss weiter gewinnen.
 - **Abspiel- und Lautstärkeleiste:** der Grund der Leiste liest `--mem-track`/`-strong`
   (hell: blush-soft/blush wie bisher, dunkel: Blush tief über dem Grund). Ein Look überschreibt

@@ -64,7 +64,7 @@ defineProps<{
     // behind four letters was noise on both counts.
     border: $candy-border;
     border-radius: $candy-radius-sm;
-    box-shadow: mem-shadow(3px, 3px);
+    @include candy-tile-shadow(3px);
     overflow: hidden;
     // Motion only — the paint is a cut (styling.md), together with the plate.
     transition: box-shadow $motion-shadow ease-out;
