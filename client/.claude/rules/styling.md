@@ -2124,7 +2124,9 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
   (`getAnimations()`, steht im versteckten Tab still wie das Wachsen), sonst die Zeit seit dem Anlegen.
 - **Der fallende Schnee ist rund, mit Tintenring, und fällt HINTER den Platten** (Nutzer, 2026-12-13, nach
   einer Vorschau). Eine Flocke ist ein Schneeball wie die Klümpchen (`$mem-ring-w` in `$mem-line`, die
-  schattierte weiße Kugel, `border-radius: 50%`), nur kleiner (0,65 × `--season-size`). Er hat eine eigene
+  schattierte weiße Kugel, `border-radius: 50%`), nur kleiner (0,65 × `--season-size`). **Im hellen Modus
+  schlicht weiß, ohne Ring und Schattierung** (Nutzer, am selben Tag: der Ring las sich dort grau), den
+  Ring trägt nur der Dunkelmodus (`body:not(.theme-dark)`-Regel in `SeasonParticles.vue`). Er hat eine eigene
   Ebene **in** `#acontent` (`SeasonParticles layer="ground"`, `.is-snowfield`, `position: absolute`,
   `z-index: -1`): `#acontent` hat `z-index: 0` und damit einen eigenen Stapel, die −1 malt über dessen
   Gitterpapier und unter allem Seiteninhalt. Grund: Schnee über Text und Covern war Rauschen, Schnee

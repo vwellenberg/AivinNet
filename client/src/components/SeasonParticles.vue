@@ -286,6 +286,12 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
     animation: season-snow var(--season-dur) linear var(--season-delay) infinite backwards;
 }
 
+// Light mode: plain white snow, no ring and no shade (user, 2026-12-13). The ring stays the dark mode's.
+body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {
+    border: none;
+    background: #ffffff;
+}
+
 // The star variant (setting "Snowflakes"): today's white asterisk with a soft dark rim, drawn in the image.
 // The artwork is 18 units of a 26-unit box: 4 on each side are the rim's room, so the box is that much
 // bigger than the flake and pulled back by it.
