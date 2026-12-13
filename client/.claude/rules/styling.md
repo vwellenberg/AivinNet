@@ -88,7 +88,7 @@ Accounts, das der Zensus beim ersten Lauf fand (Glyph per `height: 75%` von Hand
 
 `glyphLabel.test.ts` prüft nur `<button>` mit `btn-pill` oder `btn-primary` im Template.
 Die übrigen Mixin-Wirte und Wort-Knöpfe mit `btn-action` (Home-Aktionen, „Surprise me“ in
-`NotFound.vue`) sind noch umzustellen und gehören ins Folge-Issue.
+`NotFound.vue`) sind noch umzustellen und gehören ins Folge-Issue #1021.
 
 ## ⚠️ Icons nie über `fill` einfärben — immer über `color`
 
