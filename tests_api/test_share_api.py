@@ -114,6 +114,20 @@ def test_revoke_takes_the_link_away_from_the_list_and_the_recipient(share):
     assert data(share, token).status_code == 404
 
 
+def test_a_dead_link_keeps_no_budget(share):
+    import aivinnet.api.share as share_api
+
+    a_years_worth()
+    token = create(share)["token"]
+    data(share, token)
+    assert token in share_api._budgets
+
+    share.delete(f"/logger/rewind/share/{token}")
+    data(share, token)
+
+    assert token not in share_api._budgets
+
+
 def test_another_users_token_cannot_be_revoked_and_stays_in_its_list(share):
     a_years_worth()
     token = create(share)["token"]
@@ -199,6 +213,21 @@ def test_audio_of_a_named_track_is_sent_with_range(share, tmp_path):
     part = share.get(f"/share/{token}/audio/{th(FNM, 1)}", headers={"Range": "bytes=10-19"})
     assert part.status_code == 206
     assert part.data == track_file.read_bytes()[10:20]
+
+
+def test_audio_names_no_file(share, tmp_path):
+    """The file name is part of the path: inline, no name, in the header either."""
+    a_years_worth()
+    track_file = tmp_path / "private rip name.mp3"
+    track_file.write_bytes(b"x" * 64)
+    TRACKS[(FNM, 1)].filepath = track_file.as_posix()
+    token = create(share)["token"]
+
+    res = share.get(f"/share/{token}/audio/{th(FNM, 1)}")
+
+    assert res.status_code == 200
+    assert res.headers["Content-Disposition"] == "inline"
+    assert "rip" not in str(res.headers)
 
 
 def test_audio_of_an_unnamed_track_is_not_found(share, tmp_path):

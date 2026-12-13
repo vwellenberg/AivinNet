@@ -71,6 +71,8 @@ def _live_link(token: str) -> dict[str, Any] | None:
     """The link if it exists, is not revoked and has not expired; None otherwise."""
     link = ShareLinkTable.by_token(token)
     if link is None or link["revoked"] or link["expires"] <= _now():
+        # A dead link keeps no budget: the map holds live tokens only.
+        _budgets.pop(token, None)
         return None
     return link
 
@@ -158,14 +160,17 @@ def share_audio(path: ShareAudioPath):
     audio_type = guess_mime_type(filepath)
     offset = flac_audio_offset(filepath) if audio_type == "audio/flac" else 0
     if offset:
-        return _send_from_offset(filepath, offset, audio_type)
-    return send_from_directory(
-        Path(filepath).parent,
-        Path(filepath).name,
-        mimetype=audio_type,
-        conditional=True,
-        as_attachment=True,
-    )
+        response = _send_from_offset(filepath, offset, audio_type)
+    else:
+        response = send_from_directory(
+            Path(filepath).parent,
+            Path(filepath).name,
+            mimetype=audio_type,
+            conditional=True,
+        )
+    # Inline and without a name: the file name is part of the path, and no path leaves the server.
+    response.headers["Content-Disposition"] = "inline"
+    return response
 
 
 def _image_routes() -> dict[str, tuple[str, str | None]]:

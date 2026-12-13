@@ -8,7 +8,7 @@
             <button v-if="!url" type="button" class="btn-pill share-link-main" :disabled="busy" @click="create">Share link</button>
 
             <template v-else>
-                <input class="share-link-field" type="text" readonly :value="url" aria-label="Share link" @focus="selectField" />
+                <input ref="field" class="share-link-field" type="text" readonly :value="url" aria-label="Share link" @focus="selectField" />
                 <button type="button" class="btn-action share-link-icon" :aria-label="copied ? 'Copied' : 'Copy link'" @click="copy">
                     <CheckSvg v-if="copied" />
                     <CopySvg v-else />
@@ -47,6 +47,7 @@ const busy = ref(false)
 const copied = ref(false)
 const links = ref<ActiveShareLink[]>([])
 const revoking = ref('')
+const field = ref<HTMLInputElement | null>(null)
 // The share sheet exists only where the browser has one.
 const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
@@ -85,9 +86,22 @@ async function create() {
     }
 }
 
+/**
+ * The clipboard API exists only in a secure context (https, localhost). Over plain http
+ * (the app at its LAN address) the field's own selection is copied instead.
+ */
+async function writeClipboard(text: string) {
+    if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text)
+    const el = field.value
+    if (!el) throw new Error('no field')
+    el.focus()
+    el.select()
+    if (!document.execCommand('copy')) throw new Error('copy refused')
+}
+
 async function copy() {
     try {
-        await navigator.clipboard.writeText(url.value)
+        await writeClipboard(url.value)
         copied.value = true
         clearTimeout(copiedTimer)
         copiedTimer = setTimeout(() => (copied.value = false), 2000)

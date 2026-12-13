@@ -53,7 +53,7 @@
                                 Share image
                             </button>
                             <ShareVideo :payload="data" />
-                            <ShareLink v-if="slides" :payload="data" manage />
+                            <ShareLink v-if="slides" :key="`${data.year}:${storyCloses}`" :payload="data" manage />
                         </div>
                     </template>
                     <div v-else class="rewind-sub">No music in {{ data.year }}.</div>
@@ -336,10 +336,15 @@ function closeStory() {
 
 // The report's end watcher rests while the story is up and looks again once it
 // is closed.
+// The share link starts over per year and after the story (its end slide may have made a link):
+// it is keyed by both, so a year switch never shows the last year's link, and its list is fresh.
+const storyCloses = ref(0)
+
 watch(storyOpen, async open => {
     if (open) return stopWatching()
     // Closed by any way (the ✕, the browser's back button): the next close starts fresh.
     openedHere = false
+    storyCloses.value++
     await nextTick()
     watchEnd()
 })

@@ -72,6 +72,23 @@ describe('ShareLink', () => {
         expect(iconButton(w, 'Copied')).toBeDefined()
     })
 
+    it('over plain http (no clipboard API) Copy copies the field itself', async () => {
+        const execCommand = vi.fn(() => true)
+        Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true })
+        vi.mocked(createShareLink).mockResolvedValue(ok({ token: 'tok_1', url: '/share/tok_1', expires: 1 }))
+        const w = mount(ShareLink, { props: { payload: payload() }, attachTo: document.body })
+        await idle(w).trigger('click')
+        await flushPromises()
+        await iconButton(w, 'Copy link')!.trigger('click')
+        await flushPromises()
+        expect(execCommand).toHaveBeenCalledWith('copy')
+        expect(document.activeElement).toBe(field(w).element)
+        expect(iconButton(w, 'Copied')).toBeDefined()
+        expect(showGenericError).not.toHaveBeenCalled()
+        w.unmount()
+        delete (document as unknown as Record<string, unknown>).execCommand
+    })
+
     it('a failed copy is a message, not a crash', async () => {
         Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(async () => Promise.reject(new Error('denied'))) }, configurable: true })
         vi.mocked(createShareLink).mockResolvedValue(ok({ token: 'tok_1', url: '/share/tok_1', expires: 1 }))

@@ -12,6 +12,11 @@ vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ replac
 vi.mock('@/router', () => ({ Routes: { artist: 'ArtistView', album: 'AlbumView', Rewind: 'RewindView' } }))
 vi.mock('@/requests/stats', () => ({ getRewind: vi.fn(), markRewindSeen: vi.fn() }))
 vi.mock('@/utils/updatePageTitle', () => ({ default: vi.fn() }))
+vi.mock('@/requests/rewindShare', () => ({
+    createShareLink: vi.fn(),
+    listShareLinks: vi.fn(async () => ({ status: 200, data: { links: [] } })),
+    revokeShareLink: vi.fn(),
+}))
 vi.mock('@/composables/useStorySound', () => ({ default: () => ({ available: { value: true }, on: { value: false }, beat: false, start() {}, off() {}, follow() {}, level: () => 0, close() {} }) }))
 // Which slides a year gets is rewindSlides' business (its own tests); here a
 // payload with a story has one. The story itself is a stand-in that only says
@@ -38,6 +43,7 @@ vi.mock('@/utils/rewindStoryImage', () => ({
 
 import RewindView from '@/views/Rewind/main.vue'
 import { getRewind, markRewindSeen } from '@/requests/stats'
+import { listShareLinks } from '@/requests/rewindShare'
 import { canShareImage, renderStory, saveBlob, shareImage } from '@/utils/rewindStoryImage'
 import StoryStandIn from '@/components/RewindStory/RewindStory.vue'
 
@@ -351,6 +357,30 @@ describe('Rewind', () => {
             w.findComponent(StoryStandIn).vm.$emit('close')
 
             expect(replace).toHaveBeenCalledWith({ name: 'RewindView', params: {} })
+        })
+
+        it('the share link starts over for another year and after the story (no last year\'s link, a fresh list)', async () => {
+            route.params = { year: '2026' }
+            vi.mocked(getRewind).mockResolvedValue({ status: 200, data: withStory } as any)
+            vi.mocked(listShareLinks).mockClear()
+
+            const w = page()
+            await settle()
+            expect(listShareLinks).toHaveBeenCalledTimes(1)
+
+            // Another year: the payload is swapped in place, the link must not stay.
+            vi.mocked(getRewind).mockResolvedValue({ status: 200, data: { ...withStory, year: 2025 } } as any)
+            route.params = { year: '2025' }
+            await settle()
+            expect(listShareLinks).toHaveBeenCalledTimes(2)
+
+            // The story's end slide can make a link: after closing, the list asks again.
+            route.query = { story: '1' }
+            await settle()
+            w.findComponent(StoryStandIn).vm.$emit('close')
+            route.query = {}
+            await settle()
+            expect(listShareLinks).toHaveBeenCalledTimes(3)
         })
 
         it('the report has a door: "Play the story" opens it, and closing steps back to the report', async () => {
