@@ -128,11 +128,13 @@ body.theme-dark {
     --mem-hatch-hover: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="46" height="46"><g stroke="%2317171A" stroke-opacity="0.34" stroke-width="2.6" stroke-linecap="round"><line x1="7" y1="9" x2="14" y2="13"/><line x1="30" y1="6" x2="36" y2="2"/><line x1="38" y1="26" x2="43" y2="31"/><line x1="14" y1="34" x2="20" y2="31"/><line x1="26" y1="42" x2="33" y2="40"/><line x1="3" y1="24" x2="8" y2="21"/></g></svg>');
     --mem-bacterio-hover: #{mem-bacterio-sprite("%2317171A", 0.34)};
     --mem-veil: #{rgba($mem-dark-ground, 0.92)};
-    // Ink is invisible on the indigo ground — the offset becomes a soft paper
-    // edge instead, matching the paper borders of this theme.
-    // Quiet (0.14, was 0.42): a bright offset under every plate was the other
-    // half of "the white" on the dark screen.
-    --mem-shadow: rgba(244, 242, 237, 0.14);
+    // Ink, as in the light theme (user, 2026-12-12: "warum ist der Schatten
+    // nicht schwarz? … lass auf schwarz gehen für dark mode"). It was a soft
+    // paper edge (0.14, before that 0.42 and "too white"): grey beside the grey
+    // frames, it read as a thicker border, not as a shadow. Ink shows wherever
+    // the surface under it is lighter than the ground (accent plates, light
+    // buttons, covers) and goes quiet on the near-black ground itself.
+    --mem-shadow: #{$mem-ink};
     --mem-scrollbar-thumb: rgba(255, 255, 255, 0.45);
     --mem-scrollbar-thumb-hover: rgba(255, 255, 255, 0.65);
     // Paper strokes on the near-black panel. `--mem-hatch-accent` is NOT

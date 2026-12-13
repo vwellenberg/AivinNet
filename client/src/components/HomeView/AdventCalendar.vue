@@ -396,7 +396,7 @@ $advent-cream: #fff8e6;
     }
 
     .advent-door {
-        @include btn-pill($h: 3rem, $radius: $candy-radius-sm, $fill: $advent-fir);
+        @include btn-pill($h: 3rem, $radius: $candy-radius-sm, $fill: $advent-fir, $frame: line);
         position: relative;
         display: block;
         width: 100%;

@@ -358,8 +358,8 @@ describe('Rewind', () => {
 
             const w = page()
             await settle()
-            const door = w.findAll('.rewind-actions button').find(b => b.text() === 'Play the story')!
-            expect(door.classes()).toContain('btn-primary')
+            const door = w.get('button.rewind-play')
+            expect(door.attributes('aria-label')).toBe('Play the story')
             await door.trigger('click')
             expect(push).toHaveBeenCalledWith({ name: 'RewindView', params: { year: '2026' }, query: { story: '1' } })
 
@@ -376,7 +376,7 @@ describe('Rewind', () => {
 
             const w = page()
             await settle()
-            await w.findAll('.rewind-actions button').find(b => b.text() === 'Play the story')!.trigger('click')
+            await w.get('button.rewind-play[aria-label="Play the story"]').trigger('click')
             route.query = { story: '1' }
             await settle()
             // The browser's back button: the story goes, no close event.
@@ -395,8 +395,8 @@ describe('Rewind', () => {
 
             const w = page()
             await settle()
-            const texts = w.findAll('.rewind-actions button').map(b => b.text())
-            expect(texts).not.toContain('Play the story')
+            expect(w.find('.rewind-play').exists()).toBe(false)
+            expect(w.find('.rewind-side').exists()).toBe(true)
             expect(w.find('.rewind-actions .btn-primary').text()).toBe('Save as image')
         })
 

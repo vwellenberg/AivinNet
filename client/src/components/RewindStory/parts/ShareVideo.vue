@@ -5,7 +5,10 @@
          its bar inside and the number in fixed-width digits, and Cancel/Save are icon buttons beside it —
          the box no longer jumps while it counts or when it is done (user, 2026-12-12). -->
     <div v-if="available && story" class="share-video">
-        <button v-if="state === 'idle'" type="button" class="btn-pill share-video-main" @click="start">Share video</button>
+        <button v-if="state === 'idle'" type="button" class="btn-pill btn-glyph-label share-video-main" @click="start">
+            <VideoSvg aria-hidden="true" />
+            <span class="text">Share video</span>
+        </button>
 
         <template v-else-if="state === 'making'">
             <div
@@ -23,11 +26,15 @@
         </template>
 
         <template v-else-if="state === 'done'">
-            <button v-if="canShareFile" type="button" class="btn-primary share-video-main" @click="share">
+            <button v-if="canShareFile" type="button" class="btn-primary btn-glyph-label share-video-main" @click="share">
+                <ShareSvg aria-hidden="true" />
                 <span class="text">Share</span>
             </button>
-            <button v-if="canShareFile" type="button" class="btn-action share-video-icon" aria-label="Save" @click="save"><DownloadSvg /></button>
-            <button v-else type="button" class="btn-pill share-video-main" @click="save">Save</button>
+            <button v-if="canShareFile" type="button" class="btn-action share-video-icon" aria-label="Save" @click="save"><SaveSvg /></button>
+            <button v-else type="button" class="btn-pill btn-glyph-label share-video-main" @click="save">
+                <SaveSvg aria-hidden="true" />
+                <span class="text">Save</span>
+            </button>
         </template>
 
         <template v-else>
@@ -41,7 +48,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
 import CloseSvg from '@/assets/icons/close.svg'
-import DownloadSvg from '@/assets/icons/download.svg'
+import SaveSvg from '@/assets/icons/save.svg'
+import ShareSvg from '@/assets/icons/share.svg'
+import VideoSvg from '@/assets/icons/video.svg'
 
 import { useToast } from '@/stores/notification'
 import useSettings from '@/stores/settings'
@@ -141,10 +150,14 @@ onBeforeUnmount(() => {
     gap: $small;
     align-items: center;
 
-    // One width for the button, the progress pill and the first button after it; with an icon
-    // button beside it, it still fits one row of a phone's report (about 288 px).
+    // The host gives the width (a cell of the report's button grid, the story's end column), and
+    // the button, the progress pill and the first button after it fill it, an icon button beside
+    // them in the same row: so it is as wide as the buttons around it, and the box does not jump
+    // between states. No minimum of its own and no basis: with 13rem, or with its text as the
+    // basis, the pill plus Cancel did not fit a cell of the report, and Cancel wrapped under it.
     .share-video-main {
-        min-width: 13rem;
+        flex: 1 1 0;
+        min-width: 0;
     }
 
     .share-video-icon {
@@ -162,7 +175,7 @@ onBeforeUnmount(() => {
         display: grid;
         place-items: center;
         height: 2.75rem;
-        padding: 0 1rem;
+        padding: 0 0.75rem;
         overflow: hidden;
         background-color: var(--mem-veil);
         border: $candy-border;
@@ -188,7 +201,9 @@ onBeforeUnmount(() => {
         font-variant-numeric: tabular-nums;
     }
 
+    // A line of its own, under "Try again" (the button has no basis to push it there).
     .share-video-error {
+        flex-basis: 100%;
         margin: 0;
         font-weight: 700;
     }

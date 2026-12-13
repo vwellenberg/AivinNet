@@ -53,6 +53,7 @@ Ordner-Platte, jeweils mit Begründung.
 | Wort-Button, Chip, Filter, Tab (Muster: Such-Tabs) | `btn-pill` (Chips: `$radius: $candy-radius-pill`) |
 | Icon-Button auf einer Fläche, Header-Aktion | `btn-action` (Wort darauf: `$hatch: label`) |
 | Haupt-CTA (Play, Speichern im Hauptfluss) | `btn-primary` |
+| Icon **und** Wort in einem dieser Wort-Buttons | die Rolle + `btn-glyph-label` (siehe unten) |
 | blanker Glyph ohne Ruhefläche | `btn-quiet` |
 | blanker Glyph, der beim Hover eine **gerahmte** Platte bekommt (✕ der Home-Karten) | `btn-action($rest: bare)` |
 | „An"-Zustand eines Toggles | `btn-toggle-on` |
@@ -67,6 +68,27 @@ Ausgewählt/gedrückt (`aria-pressed`, aktiver Tab) heißt `var(--look-selected-
 statischer Akzent, ohne den Sprite-Tausch steht im Dark-Theme ein leerer Ring. Und vor dem PR
 einmal ansehen: hell **und** dunkel, Desktop **und** Handy, Computed `box-shadow` ≠ `none`.
 `~/uitest/chipshot.js` zeigt, wie man das für eine Reihe Chips misst.
+
+### Glyph neben einem Wort: `btn-glyph-label` (2026-12-12)
+
+Ein Wort-Button mit Icon (`btn-primary`, `btn-pill`, `btn-pill--wrap`, `btn-action` mit Wort)
+trägt **zusätzlich** `btn-glyph-label` — als Klasse im Template oder als Mixin
+(`@include btn-glyph-label`, bei `btn-primary` auch `$glyph: $glyph-label`). Markup: Glyph zuerst,
+Wort in `<span class="text">`. Der Modifikator setzt nur die Glyph-Größe, `$glyph-label` = 20 px
+(= `$glyph-lone`, Strich 2 px wie der Ring); Fläche, Rahmen, Schatten, Schraffur und Hover bleiben
+bei der Rolle — bis auf die Maske des Hauptbuttons: Glyph **und** Wort sind breiter als die
+Ellipse, die seine Streusel freihält (70 % von `closest-side`, für ein kurzes Wort gebaut), bei
+„Play the story“ reichten sie bis ans ▶. Der Modifikator setzt dort `--btn-primary-veil` auf den
+Ring der Pillen (`$btn-primary-label-veil`: Textur nur im Rand, im 20-px-Polster). Ohne ihn zeichnet `btn-primary` sein Glyph mit den 28 px des kurzen Header-„Play“
+und `btn-pill` mit den 24 px der SVG-Datei — zwei Größen in einer Reihe, und keine Datei sieht
+für sich falsch aus. Erste Wirte: die Knöpfe im Kopf des Rewind-Berichts, „Share video“
+(`ShareVideo.vue`), Signal Finds Play/Another (per Mixin) und „New user“ unter Settings →
+Accounts, das der Zensus beim ersten Lauf fand (Glyph per `height: 75%` von Hand, ~28 px). Speichern heißt `save.svg`
+(Diskette), Teilen `share.svg`, Video `video.svg`.
+
+`glyphLabel.test.ts` prüft nur `<button>` mit `btn-pill` oder `btn-primary` im Template.
+Die übrigen Mixin-Wirte und Wort-Knöpfe mit `btn-action` (Home-Aktionen, „Surprise me“ in
+`NotFound.vue`) sind noch umzustellen und gehören ins Folge-Issue #1021.
 
 ## ⚠️ Icons nie über `fill` einfärben — immer über `color`
 
@@ -89,7 +111,8 @@ chart, settings, album, artist, delete, plus, queue, more, expand, arrow\*, volu
 download, pencil, reload, devices, headphones, a, square, check.filled, check.circle.fill,
 heart\*, note, sowie seit der Settings-Runde paintbrush, phone, info, users, profile, cover, backup und
 seit den Home-Zeilen-Icons cassette, history, sparkle, artist.plus, gem, heart.dashed, progress,
-calendar.day, tray, layers, moon.outline, sun.outline — `utils/homeRowIcons.ts`)
+calendar.day, tray, layers, moon.outline, sun.outline — `utils/homeRowIcons.ts` — und seit dem
+Rewind-Kopf save, share, video)
 **ein** Satz:
 
 - **24×24-Box, ~18 px optisches Glyph** (Ink von 3 bis 21), **2,4 px** Strich, runde Kappen und
@@ -608,10 +631,19 @@ Handy. Damit entfallen Deckfläche, `margin-left`-Ausgleich und `--row-fill`.
 ## ⚠️ Statische Füllung heißt NICHT statischer Rahmen
 
 Teal, Gelb, Coral und Blush sind in beiden Themes dieselbe Farbe, darum bleibt die **Schrift**
-darauf Ink. Der **Rahmen** ist aber eine Linie wie jede andere und läuft über `$mem-frame`
-(`--mem-line`, im Dark Mode grau). Der Kachel-Stempel („1 to go“) schloss aus der statischen
-Füllung auf einen statischen Rahmen und war der eine schwarze Ring auf einer Kachel, deren Cover,
-Platten und Play-Scheibe alle grau gerahmt sind (2026-11-29). Zensus: `cardStamp.test.ts`.
+darauf Ink. Platten, Etiketten und Stempel wie „1 to go“ behalten den **Rahmen** aus
+`$mem-frame` (`--mem-line`, im Dark Mode grau). Der Kachel-Stempel schloss aus der statischen
+Füllung auf einen statischen Rahmen und war der eine schwarze Ring auf einer Kachel, deren Cover
+und Platten alle grau gerahmt sind (2026-11-29). Zensus: `cardStamp.test.ts`.
+
+**Ausnahme seit 2026-12-12:** Bedienelemente auf heller Füllung tragen in beiden Themes
+Tinte als Rahmen (`$mem-fill-frame` bzw. `$candy-fill-border`). Das gilt für `btn-primary`,
+`btn-pill` mit Akzentfüllung und `mem-transport-aux-on`/`btn-toggle-on`. Bei `btn-pill` wählt
+`$frame: auto` für `$mem-panel` und `$mem-soft` die Theme-Linie (`$candy-border`), für Akzente
+Tinte. Die Füllung direkt ans Mixin geben. In `ConfirmModal.vue` ließ die nachträgliche
+Panel-Füllung von Cancel den Tintenrahmen auf dunklem Grund verschwinden. Für eigene dunkle
+Füllungen erzwingt `$frame: line` die Theme-Linie, etwa beim Tannengrün der Adventstüren.
+Boring setzt `--mem-fill-line: transparent`. Zensus: `darkModeQuiet.test.ts`.
 
 ## ⚠️ Ein Wort-Etikett ist ein Sticker: `mem-tag`
 
@@ -2655,7 +2687,8 @@ Eindruck kommt deshalb vor allem vom **Weiß, das wegging**:
   die Kontrastfläche `--mem-hover` (ein Zustand) und der **Tastatur-Fokusring**: Der las bis
   dahin `$mem-line` und wäre mit grau geworden — er nimmt jetzt `$mem-focus`
   (`var(--mem-focus, $mem-line)`), das nur der Dunkelmodus auf Paper setzt.
-- **Schatten leise:** `--mem-shadow` 0,14 statt 0,42.
+- **Schatten:** Seit 2026-12-12 ist `--mem-shadow` auch im Dunkelmodus Tinte (`$mem-ink`),
+  weil Papier mit 14 % Deckkraft neben der grauen Kante wie ein dickerer Rand aussah.
 - **Was AUF der Continue-Karte sitzt** (Up-next-Zeilen, Fortschrittsspur) war statisches Weiß in
   beiden Themes. Es liest `--card-inlay-fill`/`-text` und wird im Memphis-Dunkel Grund + Paper;
   die Karte selbst behält Tönung und Ink. Über Custom Properties, nicht als Regel auf der Zeile:
