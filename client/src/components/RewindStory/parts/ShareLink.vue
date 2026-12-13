@@ -1,7 +1,8 @@
 <template>
     <!-- The owner's share link for one year of the story (client/.claude/rules/rewind-story.md, section Teilen-Link).
-         One row of one height in every state: the idle pill is the width of the field and the icon
-         buttons beside it, so nothing jumps when the link appears (user, 2026-12-12). -->
+         No box of its own: the row is one cell among the buttons around it, the same size in every
+         state, so nothing jumps when the link appears (user, 2026-12-12); the list of active links
+         takes a line of its own under them. -->
     <div class="share-link">
         <div class="share-link-row">
             <button v-if="!url" type="button" class="btn-pill share-link-main" :disabled="busy" @click="create">Share link</button>
@@ -130,34 +131,39 @@ onMounted(() => {
 
 <style lang="scss">
 .share-link {
-    display: grid;
-    gap: $small;
-    justify-items: start;
-    max-width: 100%;
-    min-width: 0;
+    // Its two parts sit in the parent's layout: the row as one cell of the button row (the report's
+    // flex row, the end slide's grid), the list on a line of its own under the buttons. In a list
+    // of its own, the list stretched the row's height, and the buttons beside it slid down.
+    display: contents;
 
+    // One cell: as wide as the video's pill (13rem) where cells take their content's width,
+    // the cell's width where a grid hands one out, in both states.
     .share-link-row {
         display: flex;
         gap: $small;
         align-items: center;
-        min-width: 0;
+        min-width: 13rem;
+        max-width: 100%;
     }
 
     .share-link-main {
-        min-width: 13rem;
+        flex: 1 1 auto;
     }
 
-    // It takes the room the row has left and shrinks on a phone, so the two icon buttons stay on the row.
+    // It takes the room the icons leave, never more: its own width would widen the cell.
     .share-link-field {
-        flex: 1 1 13rem;
+        flex: 1 1 0;
+        width: 0;
         min-width: 0;
         height: 2.75rem;
         padding: 0 $small;
         font: inherit;
         font-weight: 700;
-        color: inherit;
         text-overflow: ellipsis;
-        background-color: var(--mem-panel);
+        // Static paper and ink: it sits on a pastel (the report's year, a story slide) in both
+        // modes, and the dark panel left the ink link invisible there.
+        color: $mem-ink;
+        background-color: $mem-panel-static;
         border: $candy-border;
         border-radius: $candy-radius-sm;
     }
@@ -173,6 +179,8 @@ onMounted(() => {
 
     .share-link-list {
         display: grid;
+        flex: 1 0 100%;
+        grid-column: 1 / -1;
         gap: $small;
         width: 100%;
         margin: 0;
@@ -183,7 +191,6 @@ onMounted(() => {
             display: flex;
             gap: $small;
             align-items: center;
-            justify-content: space-between;
             font-weight: 700;
         }
     }

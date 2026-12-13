@@ -203,5 +203,9 @@ Konto. Die Seite ist ein **eigener Vite-Einstieg** (`client/share.html` + `src/s
   URL, Kopieren und — wo es das gibt — das Teilen-Blatt, eine Zeile in fester Höhe. Mit `manage`
   (nur im Bericht) die aktiven Links des Jahres mit „expires“ und „Revoke“. Requests in
   `src/requests/rewindShare.ts`, im Vertrags-Test.
-- **Das Layout bleibt in einer Zeile.** Das Feld schrumpft; zwei Icon-Knöpfe (44 px) bleiben
-  daneben. Wer die Pille im Bericht umsortiert, prüft die Breite auf dem Telefon.
+- **Eine Zelle, in jedem Zustand gleich groß.** `.share-link` ist `display: contents`: Die Zeile
+  ist eine Zelle der Knopfreihe (13 rem, wo die Zellen ihren Inhalt messen; die Spalte, wo ein
+  Grid sie vorgibt), das Feld schrumpft (`flex-basis: 0`, eigene Breite 0), die Icon-Knöpfe
+  (44 px) bleiben daneben. Die Liste der aktiven Links nimmt eine eigene Zeile unter den
+  Knöpfen (`flex-basis: 100%` bzw. `grid-column: 1 / -1`). Als eigener Kasten zog sie die Zeile
+  in die Höhe, und die Knöpfe daneben rutschten nach unten (gemessen am Bericht, Desktop).
