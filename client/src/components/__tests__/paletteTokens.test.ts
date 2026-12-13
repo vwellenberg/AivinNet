@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, statSync } from "fs";
-import { join } from "path";
+import { posix } from "path";
 import { describe, expect, it } from "vitest";
 
 // ---------------------------------------------------------------------------
@@ -24,7 +24,7 @@ import { describe, expect, it } from "vitest";
 function sources(dir: string, ext: RegExp): string[] {
   const out: string[] = [];
   for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
+    const path = posix.join(dir, name);
     if (statSync(path).isDirectory()) {
       if (name !== "__tests__") out.push(...sources(path, ext));
     } else if (ext.test(name)) out.push(path);
