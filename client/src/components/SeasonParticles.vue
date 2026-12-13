@@ -2,7 +2,7 @@
     <div
         v-if="season && !lessMotion"
         class="season-particles"
-        :class="{ 'is-paused': visibility === 'hidden', 'is-snowfield': ground, 'is-star': ground && starFlakes }"
+        :class="{ 'is-paused': visibility === 'hidden', 'is-snowfield': ground, 'is-star': starFlakes }"
         :style="layerVars"
         aria-hidden="true"
     >
@@ -61,9 +61,7 @@ import type { Season } from "@/utils/seasons";
 import { SCROLL_SETTLE_MS, watchSeasonScroll, type SeasonScrollWatch } from "@/utils/seasonScrolled";
 
 // `navigation` counts the page changes (App.vue): a change re-keys the snow drift, so it starts over.
-// `layer` picks what this instance draws: 'over' is everything but the falling snow, fixed over the page;
-// 'ground' is ONLY the falling snow, inside #acontent behind the plates (App.vue mounts both). `starFlakes`
-// draws the ground layer's flakes as stars instead of snowballs (Settings → Appearance → Snowflakes).
+// App.vue mounts both layers. The flake shape setting applies to both.
 const props = withDefaults(
     defineProps<{ season: Season | null; navigation?: number; layer?: "over" | "ground"; starFlakes?: boolean }>(),
     { navigation: 0, layer: "over", starFlakes: false },
@@ -146,8 +144,16 @@ const layerVars = computed<Record<string, string>>(() => {
 
 // Rolled once per season: a re-roll on every render would make the layout jump.
 const particles = computed(() => particlesFor(props.season));
-// The two layers split the particles by kind: the flakes fall on the ground layer, everything else stays over the page.
-const shown = computed(() => particles.value.filter((p) => (p.kind === "flake") === ground.value));
+// Split by count, not chance: the two instances roll their positions independently.
+const FRONT_FLAKES = 6;
+const shown = computed(() => {
+    let flakes = 0;
+    return particles.value.filter((p) => {
+        if (p.kind !== "flake") return !ground.value;
+        const inFront = flakes++ < FRONT_FLAKES;
+        return ground.value ? !inFront : inFront;
+    });
+});
 
 function varsOf(p: Particle): Record<string, string> {
     const { from, to } = crossing(p);
@@ -264,9 +270,10 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
     animation-play-state: paused;
 }
 
-// Snow: a snowball falling from above the top edge, swaying as it goes. It falls on the GROUND layer
-// (`.is-snowfield`: App.vue mounts it inside #acontent, behind every plate and tile), so it shows over the
-// grid paper only, never over text or covers.
+// Snow: both layers share the same sway and fall.
+.season-particles:not(.is-snowfield) .season-flake {
+    opacity: 0.75;
+}
 //
 // Same vocabulary as the snow caps' clumps (_seasons.scss): the ink ring and the shaded white ball, so
 // white snow stays visible on the light paper. The ring and the shading are plain borders and gradients,

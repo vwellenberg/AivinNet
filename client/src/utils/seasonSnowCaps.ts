@@ -22,6 +22,7 @@ export type CapLayer = 'chrome' | 'content'
 
 export interface CapHost {
     selector: string
+    tile?: boolean
     /** The cap's height in px: the humps' tiles, as the drift draws them. */
     height: number
     /** Which fixed layer draws the cap: `chrome` above the player bar, `content` under it. */
@@ -50,9 +51,9 @@ export const CAP_HOSTS: readonly CapHost[] = [
     { selector: '.nav-home, .theme-toggle', height: 7, layer: 'chrome' }, // top-bar buttons
     { selector: '#ginner', height: 9, layer: 'chrome' }, // the search pill
     // content: the page's own plates, drawn under the player bar
-    { selector: '.continue-card, .browseitem', height: 12, layer: 'content' },
+    { selector: '.continue-card, .browseitem', height: 6, layer: 'content', tile: true },
     { selector: '.btitle, .rinfo b', height: 8, layer: 'content' }, // sticker headings
-    { selector: '.card-art', height: 11, layer: 'content' }, // card covers
+    { selector: '.card-art', height: 6, layer: 'content', tile: true }, // card covers
 ]
 
 /** The snow-shade rim above the white humps, in px. */
@@ -147,9 +148,11 @@ export function floatsWithPage(el: Element, win: Window): boolean {
     return position === 'absolute' || position === 'fixed'
 }
 
+type PlacedCap = CapBox & { capHeight: number; drift?: number }
+
 /** The caps of one layer: each matching host that carries a visible top border and has room for its cap. */
-export function collectCaps(doc: Document, layer: CapLayer): Map<Element, CapBox & { capHeight: number }> {
-    const out = new Map<Element, CapBox & { capHeight: number }>()
+export function collectCaps(doc: Document, layer: CapLayer): Map<Element, PlacedCap> {
+    const out = new Map<Element, PlacedCap>()
     const win = doc.defaultView
     if (!win) return out
     const viewport: Rect = { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight }
@@ -157,7 +160,7 @@ export function collectCaps(doc: Document, layer: CapLayer): Map<Element, CapBox
     for (const host of CAP_HOSTS) {
         if (host.layer !== layer) continue
         // forEach, not for...of: a NodeList is not iterable under this project's TS lib (no DOM.Iterable).
-        doc.querySelectorAll(host.selector).forEach((el) => {
+        doc.querySelectorAll(host.selector).forEach((el, index) => {
             // Off screen first, before any style is read: a grid page holds many covers, and this runs every second.
             const r = el.getBoundingClientRect()
             if (r.bottom < viewport.top || r.top > viewport.bottom || r.right < viewport.left || r.left > viewport.right)
@@ -172,7 +175,8 @@ export function collectCaps(doc: Document, layer: CapLayer): Map<Element, CapBox
                 host.height,
                 clip,
             )
-            if (box) out.set(el, { ...box, capHeight: host.height })
+            // Index before clipping so scrolling never renumbers the visible drifts.
+            if (box) out.set(el, { ...box, capHeight: host.height, drift: host.tile ? index % 7 : undefined })
         })
     }
     return out

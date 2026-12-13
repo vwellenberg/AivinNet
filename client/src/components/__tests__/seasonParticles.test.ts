@@ -77,11 +77,14 @@ describe('SeasonParticles: drawn only while a season is active', () => {
         expect(wrapper.findAll('.season-particle.season-bat')).toHaveLength(0)
     })
 
-    it('the over layer draws no flake: the snow falls behind the plates, the rest stays over the page', () => {
-        const wrapper = mount(SeasonParticles, { props: { season: 'christmas' } })
+    it('keeps most snow behind the tiles and draws a few flakes in front without adding more', () => {
+        const back = mount(SeasonParticles, { props: { season: 'christmas', layer: 'ground' } })
+        const wrapper = mount(SeasonParticles, { props: { season: 'christmas', starFlakes: true } })
         expect(wrapper.find('.season-particles').exists()).toBe(true)
         expect(wrapper.find('.season-particles').classes()).not.toContain('is-snowfield')
-        expect(wrapper.findAll('.season-particle.season-flake')).toHaveLength(0)
+        expect(wrapper.find('.season-particles').classes()).toContain('is-star')
+        expect(wrapper.findAll('.season-particle.season-flake')).toHaveLength(6)
+        expect(back.findAll('.season-particle.season-flake')).toHaveLength(30)
         // The crossers and the drift are still here.
         expect(wrapper.findAll('.season-particle.season-sleigh')).toHaveLength(1)
         expect(wrapper.find('.season-drift-fall').exists()).toBe(true)

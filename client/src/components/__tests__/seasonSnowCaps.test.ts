@@ -120,13 +120,13 @@ describe('SeasonSnowCaps: the caps appear after the page has settled', () => {
         expect(contentCaps()).toHaveLength(1)
         expect(chromeCaps()).toHaveLength(1)
 
-        // The content plate: inset 6 px from its 10 px corners, 2 px into its frame (100 + 2 - 12 - 2).
+        // The tile leaves 6 px above the frame and overlaps it by 2 px.
         const content = contentCaps()[0] as HTMLElement
         expect(content.style.left).toBe('16px')
-        expect(content.style.top).toBe('88px')
+        expect(content.style.top).toBe('94px')
         expect(content.style.width).toBe('88px')
-        expect(content.style.height).toBe('14px')
-        expect(content.style.getPropertyValue('--cap-h')).toBe('12px')
+        expect(content.style.height).toBe('8px')
+        expect(content.style.getPropertyValue('--cap-h')).toBe('6px')
 
         // The chrome plate: outside the scroller, so no clip: 300 + 2 - 8 - 2 = 292.
         const chrome = chromeCaps()[0] as HTMLElement
@@ -136,6 +136,24 @@ describe('SeasonSnowCaps: the caps appear after the page has settled', () => {
         expect(chrome.style.getPropertyValue('--cap-h')).toBe('8px')
 
         expect((wrapper.element as HTMLElement).style.getPropertyValue('--season-cap-dur')).toBe('210s')
+    })
+
+    it('varies neighbouring tiles and keeps their profiles when the first leaves the viewport', () => {
+        const { card, scroller } = fixture()
+        for (const x of [130, 250]) {
+            const next = card.cloneNode() as HTMLElement
+            next.getBoundingClientRect = () => rect(x, 100, x + 100, 144)
+            scroller.appendChild(next)
+        }
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        const profiles = () => Array.from(contentCaps(), (cap) => cap.getAttribute('data-drift'))
+        const before = profiles()
+        expect(new Set(before).size).toBe(3)
+        expect(chromeCaps()[0].hasAttribute('data-drift')).toBe(false)
+        card.getBoundingClientRect = () => rect(-110, 100, -10, 144)
+        vi.advanceTimersByTime(CAP_RESYNC_MS)
+        expect(profiles()).toEqual(before.slice(1))
     })
 })
 
