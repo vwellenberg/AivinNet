@@ -72,9 +72,9 @@ describe('RewindLink', () => {
         expect(getRewind).toHaveBeenCalledWith(2025)
         // 48,210 minutes and 20 seconds round to 48210, without separators.
         const tape = w.getComponent(StoryTape)
-        expect(tape.props()).toMatchObject({ year: 2025, sub: 'C-48210 min', side: 'A' })
+        expect(tape.props()).toMatchObject({ year: 2025, sub: 'C-48210', side: 'A' })
         expect(tape.text()).toContain('Rewind 2025')
-        expect(tape.text()).toContain('C-48210 min')
+        expect(tape.text()).toContain('C-48210')
     })
 
     it('lists the highlights beside the tape: plays and days, top artist, top track', async () => {

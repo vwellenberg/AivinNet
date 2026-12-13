@@ -14,9 +14,9 @@
             :aria-label="`Your ${year} Rewind`"
             :aria-describedby="teaser ? `${uid}-length ${uid}-notes` : `${uid}-notes`"
         >
-            <StoryTape :year="year" :sub="lengthLabel" :spinning="false" aria-hidden="true" />
+            <StoryTape :year="year" :sub="tapeName" :spinning="false" aria-hidden="true" />
             <!-- The drawing is decorative. Keep its length in the link description. -->
-            <span v-if="teaser" :id="`${uid}-length`" hidden>{{ lengthLabel }}</span>
+            <span v-if="teaser" :id="`${uid}-length`" hidden>{{ tapeName }} min</span>
             <span class="tape-copy">
                 <span class="tape-title">Your year in music</span>
                 <span :id="`${uid}-notes`" class="tape-notes">
@@ -55,7 +55,8 @@ const teaser = ref<RewindPayload | null>(null)
 
 // A tape is named by its length in minutes, with no separators: C-90, C-12014.
 // Rounded like the Rewind's own big number (`minutes()` in utils/rewind).
-const lengthLabel = computed(() => (teaser.value ? `C-${Math.round(teaser.value.seconds / 60)} min` : ''))
+// Printed like the story's C-90; the description adds the unit for a screen reader.
+const tapeName = computed(() => (teaser.value ? `C-${Math.round(teaser.value.seconds / 60)}` : ''))
 
 watch(
     () => props.year,

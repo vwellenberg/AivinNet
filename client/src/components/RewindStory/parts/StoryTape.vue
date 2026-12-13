@@ -8,7 +8,7 @@
         <path d="M22 58H298" class="rs-tape-rule" />
         <rect x="30" y="24" width="28" height="27" rx="6" class="rs-tape-ink" />
         <text x="44" y="46" font-size="22" text-anchor="middle" class="rs-tape-side">{{ side }}</text>
-        <text x="70" y="46" :font-size="sub.length > 8 ? 18 : 23" letter-spacing="-.6" class="rs-tape-text">Rewind {{ year }}</text>
+        <text x="70" y="46" font-size="23" letter-spacing="-.6" class="rs-tape-text">Rewind {{ year }}</text>
         <text x="290" y="45" font-size="14" text-anchor="end" class="rs-tape-text">{{ sub }}</text>
         <rect x="22" y="60" width="276" height="12" class="rs-tape-band is-1" />
         <rect x="22" y="72" width="276" height="12" class="rs-tape-band is-2" />
