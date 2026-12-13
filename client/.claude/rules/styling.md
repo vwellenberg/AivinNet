@@ -545,8 +545,13 @@ Ein **Motiv** hat eine Kante: eine ganze Form (Kreis, Dreieck, Welle, Zickzack, 
 eine), groß in die obere rechte Ecke gesetzt, Ton in Ton (`mem-alpha($mem-ink, 0.13)`) und von
 der Kachel angeschnitten. Sie endet **über** dem Text — die Zahl hat höchstens zwei Zeilen, ihre
 Oberkante liegt gemessen 85 px unter der Kachel-Außenkante, die tiefste Stelle eines Motivs
-(Spitze des Dreiecks, Welle 76 px) bei 77 px: mindestens 8 px Luft, hell und dunkel, Desktop und
-Handy. Damit entfallen Deckfläche, `margin-left`-Ausgleich und `--row-fill`.
+(Spitze des Dreiecks, Welle 76 px) bei 77 px: mindestens 8 px Luft, hell und dunkel, im Standardlayout.
+Damit entfallen Deckfläche, `margin-left`-Ausgleich und `--row-fill`.
+
+Auf der mobilen Stats-Seite reserviert `views/Stats/main.vue` den Platz über dem Text per
+Padding. Die schmaleren Bibliothekskacheln brauchen Platz für umbrochene Beschriftungen.
+Bei automatischer Höhe auch das Seitenverhältnis lösen, sonst bestimmt die Spaltenbreite
+wieder die Höhe. Die gemeinsame Statistikreihe auf anderen Seiten behält ihre Maße.
 
 - **Form statt Textur, wo ein Teil des Inhalts groß ist.** Die Halbton-Punkte bleiben auf der
   Continue-Karte und den Leisten, wo sie ganze Flächen füllen und der Text auf eigenen Deckflächen
