@@ -212,6 +212,67 @@ html.season-christmas .fairy-lights {
     animation: season-cap-grow var(--season-cap-dur) ease-out both;
 }
 
+// Tiles leave stretches of the frame exposed. Two overlapping banks and a small
+// detached patch share one silhouette. Inset the snow to leave a thin frame.
+.season-cap[data-drift] {
+    --bank: 27% 100% at 32% 100%;
+    --shoulder: 17% 65% at 58% 100%;
+    --patch: 6% 45% at 87% 100%;
+    color: $mem-line;
+    opacity: 0.78;
+
+    &,
+    &::before {
+        background:
+            radial-gradient(ellipse var(--bank), currentColor 88%, transparent),
+            radial-gradient(ellipse var(--shoulder), currentColor 84%, transparent),
+            radial-gradient(ellipse var(--patch), currentColor 78%, transparent);
+    }
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: $mem-ring-w $mem-ring-w 1px;
+        color: white;
+    }
+
+    &[data-drift='1'] {
+        --bank: 20% 85% at 74% 100%;
+        --shoulder: 15% 50% at 52% 100%;
+        --patch: 10% 55% at 18% 100%;
+    }
+
+    &[data-drift='2'] {
+        --bank: 21% 95% at 47% 100%;
+        --shoulder: 12% 65% at 26% 100%;
+        --patch: 9% 50% at 80% 100%;
+    }
+
+    &[data-drift='3'] {
+        --bank: 16% 80% at 20% 100%;
+        --shoulder: 22% 55% at 67% 100%;
+        --patch: 5% 40% at 39% 100%;
+    }
+
+    &[data-drift='4'] {
+        --bank: 28% 100% at 64% 100%;
+        --shoulder: 16% 70% at 38% 100%;
+        --patch: 5% 45% at 11% 100%;
+    }
+
+    &[data-drift='5'] {
+        --bank: 19% 85% at 37% 100%;
+        --shoulder: 10% 55% at 15% 100%;
+        --patch: 13% 60% at 76% 100%;
+    }
+
+    &[data-drift='6'] {
+        --bank: 18% 95% at 79% 100%;
+        --shoulder: 21% 65% at 55% 100%;
+        --patch: 7% 50% at 25% 100%;
+    }
+}
+
 .season-cap-layer.is-paused .season-cap {
     animation-play-state: paused;
 }

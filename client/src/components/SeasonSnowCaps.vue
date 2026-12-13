@@ -196,6 +196,8 @@ function sync(layer: CapLayer): void {
             root.appendChild(span);
             own.set(host, span);
         }
+        if (box.drift === undefined) span.removeAttribute("data-drift");
+        else if (span.dataset.drift !== String(box.drift)) span.dataset.drift = String(box.drift);
         // Read once here, not on every scroll event: whether the host rides the phone's floating top bar.
         span.toggleAttribute("data-floats", floatsWithPage(host, window));
         setPx(span, "left", box.left);

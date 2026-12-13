@@ -2205,9 +2205,9 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
   Ring trägt nur der Dunkelmodus (`body:not(.theme-dark)`-Regel in `SeasonParticles.vue`). Er hat eine eigene
   Ebene **in** `#acontent` (`SeasonParticles layer="ground"`, `.is-snowfield`, `position: absolute`,
   `z-index: -1`): `#acontent` hat `z-index: 0` und damit einen eigenen Stapel, die −1 malt über dessen
-  Gitterpapier und unter allem Seiteninhalt. Grund: Schnee über Text und Covern war Rauschen, Schnee
-  soll nur auf dem Grund liegen. Alles andere (Crosser, Drift an der Leiste) bleibt als `layer="over"`
-  über der Seite. Die Ebene gehört nicht in den Seitenwechsel (`:not(.season-particles)` in
+  Gitterpapier und unter allem Seiteninhalt. Dort fallen 30 von 36 Flocken. Sechs fallen mit den
+  Crossern auf `layer="over"` vor den Kacheln. Beide Instanzen würfeln unabhängig, deshalb nach
+  Anzahl aufteilen und die Stern-Einstellung an beide reichen. Die Ebene gehört nicht in den Seitenwechsel (`:not(.season-particles)` in
   `_button-classes.scss`). Die Sternflocke (alte Asterisk-Zeichnung) ist eine Einstellung
   (`use_star_snowflakes`, Settings → Appearance → Snowflakes, Klasse `.is-star`). **Knöpfe tragen zu
   Weihnachten keinen Schnee mehr**: `--shape-sprinkle` wird nicht überschrieben, es gilt der normale
