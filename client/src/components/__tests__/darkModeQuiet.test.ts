@@ -93,6 +93,13 @@ describe('dark mode: darker and quieter', () => {
         expect(read('src/components/BottomBar/Volume.vue')).toContain("const TRACK = 'var(--look-track, var(--mem-track-strong))'")
     })
 
+    it('Continue uses a dark tinted panel behind paper text for both entity types', () => {
+        const card = read('src/components/HomeView/ContinueCard.vue')
+        expect(card).toContain('@each $name in album, playlist')
+        expect(card).toContain('--row-fill: var(--look-continue-fill, var(--card-dark-fill,')
+        expect(card).toMatch(/body\.theme-dark:not\(\.theme-stream\) & \{\s*--card-dark-fill: color-mix\(in srgb, #\{\$accent\} 24%, #\{\$mem-panel\}\);/)
+    })
+
     it('what sits on the Continue card reads the inlay tokens, ground and paper in Memphis dark', () => {
         const card = read('src/components/HomeView/ContinueCard.vue')
         expect(card).toMatch(/\.next-row \{\s*@include mem-row-plate\(\$hatch: true\);\s*--row-fill: var\(--card-inlay-fill, #\{\$mem-panel-static\}\);\s*color: var\(--card-inlay-text, #\{\$mem-ink\}\);/)

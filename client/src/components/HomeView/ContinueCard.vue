@@ -392,7 +392,7 @@ $continue-pad: 0.75rem;
   // From the frame's outer edge: from the padding box, the tint repeated into
   // the (invisible) right frame as a 3px strip of cover colour.
   background-origin: border-box;
-  @include candy-shadow(4px, 4px);
+  @include candy-tile-shadow(4px);
   // The panel's own text: `$mem-ink` stays dark in dark mode (panelText.test.ts).
   color: $mem-text;
 
@@ -408,7 +408,7 @@ $continue-pad: 0.75rem;
   // after it, each dot growing from nothing (`mem-dots-wave`): a whole surface
   // in motion behind the text, reported as restless (user, 2026-11-13).
   &::before {
-    @include mem-halftone($reach: null, $on: accent);
+    @include mem-halftone($reach: null);
   }
 
   > * {
@@ -418,14 +418,20 @@ $continue-pad: 0.75rem;
 
   @each $name in album, playlist {
     &.ent-#{$name} {
-      --row-fill: var(--look-continue-fill, #{mem-pastel(map-get($mem-entities, $name))});
+      $accent: map-get($mem-entities, $name);
+      --row-fill: var(--look-continue-fill, var(--card-dark-fill, #{mem-pastel($accent)}));
+
+      // Paper text and the dot veil share this tinted panel in Memphis dark.
+      body.theme-dark:not(.theme-stream) & {
+        --card-dark-fill: color-mix(in srgb, #{$accent} 24%, #{$mem-panel});
+      }
     }
   }
 
   // What sits ON the card — the Up next rows and the progress track — was a
   // static white plate in both themes, the brightest thing on a dark screen
   // (user, 2026-10-17: "why not white text on black there?"). In Memphis dark
-  // they take the ground and paper text; the card keeps its tint and ink text.
+  // they take the ground and paper text; the card keeps its own tinted panel.
   // Read through custom properties, not set on the rows: the rows' hover sets
   // `--row-fill` and `color` itself and must keep winning.
   --card-inlay-fill: var(--look-card-inlay-fill, #{$mem-panel-static});

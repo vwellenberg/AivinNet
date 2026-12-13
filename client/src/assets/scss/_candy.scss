@@ -410,9 +410,20 @@ $range-track-default: calc(#{$range-h-default} - #{$candy-border-w * 2});
 // spread, always down-right, so every raised surface is lit from the same
 // corner. Carried by cards, buttons and floating chrome (modals, menus,
 // toasts). The colour is theme-aware (--mem-shadow, Global/index.scss): ink on
-// paper, a soft paper offset on the indigo dark ground where ink would vanish.
+// both light and dark Memphis surfaces.
 @mixin candy-shadow($x: 4px, $y: 4px, $state: rest) {
   box-shadow: mem-shadow($x, $y, $state);
+}
+
+// Near-black grids swallow ink. Give the black step a one-pixel trailing
+// edge only on tiles. Keep mem-shadow single-layer for SVG drop-shadow().
+@mixin candy-tile-shadow($offset) {
+  @include candy-shadow($offset, $offset);
+
+  :where(body.theme-dark:not(.theme-stream)) & {
+    $edge: $offset + 1px;
+    box-shadow: $offset $offset 0 #000, $edge $edge 0 mem-alpha($mem-dark-line, 0.18);
+  }
 }
 
 // The standard bordered surface.

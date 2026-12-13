@@ -40,7 +40,7 @@ describe('halftone at the ends', () => {
         // The general rule for text on dots (user, 2026-10-16, mockup C): no
         // fixed line, no box per label — a soft veil of the surface's fill.
         const src = read('src/components/HomeView/ContinueCard.vue')
-        expect(src).toMatch(/&::before \{\s*@include mem-halftone\(\$reach: null, \$on: accent\);/)
+        expect(src).toMatch(/&::before \{\s*@include mem-halftone\(\$reach: null\);/)
         expect(src).toMatch(/\.info \{[^}]*@include mem-dots-veil;/)
         expect(src).toMatch(/\.kicker \{[^}]*@include mem-dots-veil;/)
         // The labels on the dots no longer take a cover each (the row plates
@@ -125,10 +125,10 @@ describe('halftone at the ends', () => {
             'src/components/nav/NavBar.vue': 'surface', // the top bar: a panel on desktop, the strip on the ground on a phone
             'src/components/BottomBar/BottomBar.vue': 'surface', // the phone navigation plate, white
             'src/components/LeftSidebar/index.vue': 'surface', // the sidebar plate, a panel
-            'src/components/HomeView/ContinueCard.vue': 'accent', // a pastel, light in both themes
+            'src/components/HomeView/ContinueCard.vue': 'surface', // tinted panel in dark mode
             'src/components/HomeView/WeeklyRecap.vue': 'surface', // the recap plate, a panel
             'src/components/HomeView/RadioDial.vue': 'accent', // the radio housing, a lavender pastel that stays light in both themes
-            'src/assets/scss/Global/detail-head.scss': 'accent', // the text side of a detail head, the entity pastel like the Continue card
+            'src/assets/scss/Global/detail-head.scss': 'accent', // the text side of a detail head, the entity pastel
         }
         const walk = (dir: string): string[] =>
             readdirSync(dir).flatMap((e) => {
