@@ -115,19 +115,21 @@ describe('the Memphis ground doodle', () => {
         expect(clusterCopies).toBeGreaterThan(0)
     })
 
-    it('mixes two sizes and keeps five or six shapes in the visible phone window', () => {
-        expect(PLACEMENTS.length).toBeGreaterThan(60)
-        const small = placements.filter((p) => p[3] >= 2 && p[3] <= 2.6)
-        const large = placements.filter((p) => p[3] >= 3.3 && p[3] <= 4.6)
-        expect(small.length + large.length).toBe(placements.length)
-        for (const size of [small, large]) expect(size.length).toBeGreaterThanOrEqual(placements.length * 0.2)
-        const phone = placements.filter(([, x, y]) => x < 390 && y >= 80 && y <= 700)
-        expect([5, 6]).toContain(phone.length)
+    it('layers large silhouettes with smaller accents, including in the fixed phone crop', () => {
+        const diameter = (p: Placement) => radius(p) * 2
+        const large = placements.filter((p) => diameter(p) >= 180)
+        expect(large.length).toBeGreaterThanOrEqual(20)
+        expect(placements.filter((p) => diameter(p) < 120).length).toBeGreaterThanOrEqual(20)
+        expect(placements.length).toBeGreaterThanOrEqual(85)
+        expect(CLUSTERS.flat().length).toBeGreaterThanOrEqual(placements.length / 2)
+
+        // Count complete groups by their centres, clear of the header and player.
+        const phone = CLUSTERS.filter((group) => group.every(([, x, y]) => x < 390 && y >= 80 && y <= 700))
+        expect(phone.length).toBeGreaterThanOrEqual(2)
+        expect(phone.some(([base]) => diameter(base) >= 240)).toBe(true)
     })
 
     it('allows overlap only inside clusters, even across seams', () => {
-        expect(CLUSTERS.length).toBeGreaterThanOrEqual(8)
-        expect(CLUSTERS.length).toBeLessThanOrEqual(10)
         for (const group of CLUSTERS) {
             expect([2, 3]).toContain(group.length)
             expect(LINES[group[0][0]]).toBeUndefined()
