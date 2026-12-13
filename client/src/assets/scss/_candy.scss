@@ -426,6 +426,26 @@ $range-track-default: calc(#{$range-h-default} - #{$candy-border-w * 2});
   }
 }
 
+// A black frame and its offset form one silhouette on dark panels.
+// Trace both with the same opaque hairline so overlapping corners stay even.
+// The active sidebar arrow is a square rotated 45 degrees. Its local X
+// axis already points down-right, so its offset is the diagonal.
+@mixin mem-dark-plate($offset: 3px, $point: false) {
+  :where(body.theme-dark:not(.theme-stream)) & {
+    $x: $offset;
+    $y: $offset;
+    @if $point {
+      $x: $offset * 1.4142;
+      $y: 0;
+      border-top-color: #000;
+      border-right-color: #000;
+    } @else {
+      border-color: #000;
+    }
+    box-shadow: $x $y 0 #000, $x $y 0 $mem-hairline-w $mem-line, 0 0 0 $mem-hairline-w $mem-line;
+  }
+}
+
 // The standard bordered surface.
 @mixin candy-box($bg: $mem-panel, $radius: $candy-radius) {
   background-color: $bg;

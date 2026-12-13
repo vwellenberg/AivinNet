@@ -316,6 +316,7 @@ onMounted(() => {
     // A sticker, like every other section caption: it stood free on the doodle
     // ground, where the shape behind it decided how well it read.
     @include mem-sticker;
+    @include mem-dark-plate;
     font-size: 1.15rem;
     font-weight: 700;
     margin-bottom: 1rem;
@@ -346,6 +347,10 @@ onMounted(() => {
     @include mem-bacterio($on: surface);
     // Hard offset shadow: the tile sits above the grid ground (memphis).
     @include candy-raised(3px, 3px, $press: false);
+    @include mem-dark-plate;
+    @media (hover: hover) {
+      &:hover { @include mem-dark-plate(4px); }
+    }
     color: $candy-text;
     // Paint is a cut (styling.md: no colour in a transition — fill and text
     // flip in opposite directions and a fade greys both out mid-way). Only
@@ -381,6 +386,7 @@ onMounted(() => {
       padding: 0.3rem 0.6rem;
       @include candy-box(var(--row-fill), $candy-radius-sm);
       box-shadow: mem-shadow(3px, 3px);
+      @include mem-dark-plate;
     }
 
     .name {

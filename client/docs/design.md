@@ -52,6 +52,9 @@
   Ink-Schrift, 2-px-Ring in `$mem-frame`, Etikett-Ecken, harter Schatten. Keine Haarlinie, keine Pille.
 - **Ein Schatten:** hart, ohne Blur, nach rechts unten, in beiden Themes Tinte (`--mem-shadow`) — über
   `candy-shadow()` / `mem-shadow()` / `candy-raised()`. Ruhe 3 px, Hover 4 px.
+- Im dunklen Memphis-Look haben Continue, Browse und die Platten der Desktop-Sidebar einen
+  schwarzen Rahmen und Schatten mit gemeinsamer 1-px-Außenkontur (`mem-dark-plate`). So bleibt
+  der Versatz auch auf dem fast schwarzen Raster und der Seitenleiste sichtbar.
 - Kacheln pressen nicht (`$press: false`), sonst hüpft die Karte beim Klick auf ihren Play-Button.
 - Den Schatten trägt die **Rolle**, nicht die Button-Basis. Ein Vorfahr mit `overflow`, der bündig
   am Inhalt endet, schneidet ihn spurlos ab.
