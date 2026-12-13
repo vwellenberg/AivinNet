@@ -57,6 +57,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
     bleibt, unter Text `mem-hatch-clear`.
   - Text auf dem Memphis-Grund braucht eine Platte (`--mem-veil`). `$red` ist Tinte, als
     Textfarbe im Dark-Theme unsichtbar. Dunkelmodus: Tönungen gehen mit runter.
+  - Der Grund (Doodle) zeigt die Rewind-Formen und wird von `scripts/memphis-doodles.mjs`
+    erzeugt, nie von Hand. Ein Handy sieht davon nur die oberen linken 390×844 px.
   - Bedienelemente auf heller Füllung tragen einen Tinten-Rahmen (`$candy-fill-border`).
     Auch im Dunkelmodus ist der Schatten Tinte.
   - „Weniger Bewegung“ nur über `:root:not(.motion-full)` bzw. `utils/motion.ts` (Schalter „Animations: Always on“).
