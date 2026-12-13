@@ -2130,6 +2130,18 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
   `DRIFT_SETTLE_S`): unter `CRUMBLE_MIN_GROWTH` (25 %, rund 35 s) fällt nichts, die Kappe staucht sich nur
   weg, danach mehr, bis zur vollen Zahl. Das Wachstum liest die Uhr der Animation selbst
   (`getAnimations()`, steht im versteckten Tab still wie das Wachsen), sonst die Zeit seit dem Anlegen.
+- **Der fallende Schnee ist rund, mit Tintenring, und fällt HINTER den Platten** (Nutzer, 2026-12-13, nach
+  einer Vorschau). Eine Flocke ist ein Schneeball wie die Klümpchen (`$mem-ring-w` in `$mem-line`, die
+  schattierte weiße Kugel, `border-radius: 50%`), nur kleiner (0,65 × `--season-size`). Er hat eine eigene
+  Ebene **in** `#acontent` (`SeasonParticles layer="ground"`, `.is-snowfield`, `position: absolute`,
+  `z-index: -1`): `#acontent` hat `z-index: 0` und damit einen eigenen Stapel, die −1 malt über dessen
+  Gitterpapier und unter allem Seiteninhalt. Grund: Schnee über Text und Covern war Rauschen, Schnee
+  soll nur auf dem Grund liegen. Alles andere (Crosser, Drift an der Leiste) bleibt als `layer="over"`
+  über der Seite. Die Ebene gehört nicht in den Seitenwechsel (`:not(.season-particles)` in
+  `_button-classes.scss`). Die Sternflocke (alte Asterisk-Zeichnung) ist eine Einstellung
+  (`use_star_snowflakes`, Settings → Appearance → Snowflakes, Klasse `.is-star`). **Knöpfe tragen zu
+  Weihnachten keinen Schnee mehr**: `--shape-sprinkle` wird nicht überschrieben, es gilt der normale
+  Memphis-Sprinkle.
 - ⚠️ **Die Saison-Stylesheets sind alle GLOBAL, ein Klassenname gehört genau einem.** Die Klümpchen hießen
   zuerst `.season-flake`, wie die fallenden Schneeflocken in `SeasonParticles.vue`: Die Flocken bekamen
   Ring, Größe und Animation der Klümpchen, deren Custom Properties sie nicht setzen, also `animation: none`

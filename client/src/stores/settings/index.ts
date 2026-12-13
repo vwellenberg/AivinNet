@@ -124,8 +124,10 @@ export default defineStore('settings', {
          */
         use_page_gradient: true,
         // Seasonal overlay on the Memphis look (#543): pumpkin and violet on
-        // 24–31 October (plus 1 November when it is a Sunday), snow sprinkles from the first Sunday of Advent to 30 December. Read in utils/seasons.ts.
+        // 24–31 October (plus 1 November when it is a Sunday), falling snow from the first Sunday of Advent to 30 December. Read in utils/seasons.ts.
         use_seasonal_schemes: true,
+        // Christmas: the falling snow as star-shaped flakes instead of round snowballs (SeasonParticles.vue).
+        use_star_snowflakes: false,
         // Now Playing Lauflicht intensity. Defaults to the subtler level.
         np_lauflicht_level: <'off' | 'subtle' | 'normal'>'subtle',
         use_sidebar: false,
@@ -226,6 +228,9 @@ export default defineStore('settings', {
         },
         toggleSeasonalSchemes() {
             this.use_seasonal_schemes = !this.use_seasonal_schemes
+        },
+        toggleStarSnowflakes() {
+            this.use_star_snowflakes = !this.use_star_snowflakes
         },
         // now playing 👇
         setNpLauflichtLevel(level: 'off' | 'subtle' | 'normal') {

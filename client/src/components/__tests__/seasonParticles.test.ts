@@ -70,11 +70,50 @@ describe('SeasonParticles: drawn only while a season is active', () => {
         expect(wrapper.findAll('.season-particle')).toHaveLength(0)
     })
 
-    it('draws the snow at Christmas', () => {
-        const wrapper = mount(SeasonParticles, { props: { season: 'christmas' } })
-        expect(wrapper.find('.season-particles').exists()).toBe(true)
+    it('draws the snow at Christmas, on the ground layer', () => {
+        const wrapper = mount(SeasonParticles, { props: { season: 'christmas', layer: 'ground' } })
+        expect(wrapper.find('.season-particles.is-snowfield').exists()).toBe(true)
         expect(wrapper.findAll('.season-particle.season-flake').length).toBeGreaterThan(0)
         expect(wrapper.findAll('.season-particle.season-bat')).toHaveLength(0)
+    })
+
+    it('the over layer draws no flake: the snow falls behind the plates, the rest stays over the page', () => {
+        const wrapper = mount(SeasonParticles, { props: { season: 'christmas' } })
+        expect(wrapper.find('.season-particles').exists()).toBe(true)
+        expect(wrapper.find('.season-particles').classes()).not.toContain('is-snowfield')
+        expect(wrapper.findAll('.season-particle.season-flake')).toHaveLength(0)
+        // The crossers and the drift are still here.
+        expect(wrapper.findAll('.season-particle.season-sleigh')).toHaveLength(1)
+        expect(wrapper.find('.season-drift-fall').exists()).toBe(true)
+    })
+
+    it('the ground layer draws only flakes: no crosser, no drift, and no scroll watcher', () => {
+        scrollWatch.stop = undefined
+        const wrapper = mount(SeasonParticles, { props: { season: 'christmas', layer: 'ground' } })
+        const particles = wrapper.findAll('.season-particle')
+        expect(particles.length).toBeGreaterThan(0)
+        expect(particles.every((p) => p.classes().includes('season-flake'))).toBe(true)
+        expect(wrapper.find('.season-drift-fall').exists()).toBe(false)
+        expect(scrollWatch.stop).toBeUndefined()
+    })
+
+    it('the ground layer draws round snow by default and star snow only under the setting', () => {
+        const round = mount(SeasonParticles, { props: { season: 'christmas', layer: 'ground' } })
+        expect(round.find('.season-particles').classes()).not.toContain('is-star')
+        const star = mount(SeasonParticles, { props: { season: 'christmas', layer: 'ground', starFlakes: true } })
+        expect(star.find('.season-particles').classes()).toContain('is-star')
+    })
+
+    it('the ground layer draws nothing under reduced motion or with no season', () => {
+        expect(mount(SeasonParticles, { props: { season: null, layer: 'ground' } }).find('.season-particles').exists()).toBe(false)
+        stubMatchMedia(true)
+        expect(mount(SeasonParticles, { props: { season: 'christmas', layer: 'ground' } }).find('.season-particles').exists()).toBe(false)
+    })
+
+    it('the ground layer pauses with a hidden tab', () => {
+        setVisibility('hidden')
+        const wrapper = mount(SeasonParticles, { props: { season: 'christmas', layer: 'ground' } })
+        expect(wrapper.find('.season-particles').classes()).toContain('is-paused')
     })
 
     it('draws the rockets at New Year\'s Eve: each on the ground lane, with its head and its sparks', () => {

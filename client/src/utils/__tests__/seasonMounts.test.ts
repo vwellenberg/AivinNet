@@ -21,6 +21,19 @@ describe('App.vue mounts the season drivers for every season', () => {
         expect(template).toContain('<SeasonParticles')
     })
 
+    it('mounts the snow ground layer first inside #acontent, before the router view, with the star setting', () => {
+        const acontent = template.indexOf('<div id="acontent"')
+        const ground = template.indexOf('<SeasonParticles layer="ground"')
+        expect(acontent).toBeGreaterThan(0)
+        expect(ground).toBeGreaterThan(acontent)
+        // Before the resizer and the router view, and closed in the same container.
+        expect(ground).toBeLessThan(template.indexOf('<div id="contentresizer"'))
+        expect(ground).toBeLessThan(template.indexOf('<RouterView'))
+        expect(template.slice(ground, template.indexOf('/>', ground))).toMatch(/:season="season"[^>]*:star-flakes="settings\.use_star_snowflakes"/)
+        // The over instance is the one outside the grid.
+        expect(template.indexOf('<SeasonParticles :season')).toBeLessThan(template.indexOf('<section'))
+    })
+
     it('mounts the tile emoji for any active season, passing it through', () => {
         expect(template).toMatch(/<SeasonTileEmojis\s+v-if="season"\s+:season="season"\s*\/>/)
     })

@@ -33,6 +33,10 @@ describe('the page ground holds still', () => {
         'mem-marker-in': "the active nav entry's zigzag layer slides in from under its frame (mem-row-marker)",
     }
 
+    it('leaves the snow ground layer out of the page entrance: the snow falls on through a page change', () => {
+        expect(CSS).toMatch(/#acontent\.page-enter > [^{]*:not\(\.season-particles\)/)
+    })
+
     it('has no drift keyframes and no animation on #acontent itself', () => {
         expect(CSS).not.toMatch(/mem-ground-drift/)
         const code = CSS.replace(/\/\/[^\n]*/g, '')
@@ -47,7 +51,7 @@ describe('the page ground holds still', () => {
         expect(outside).not.toMatch(/background-position/)
         // Only the CHILDREN of #acontent animate on a page change.
         expect(CSS).not.toMatch(/#acontent\.page-enter\s*\{/)
-        expect(CSS).toMatch(/#acontent\.page-enter > \*:not\(#contentresizer\) \{\s*animation: mem-page-enter/)
+        expect(CSS).toMatch(/#acontent\.page-enter > \*:not\(#contentresizer\):not\(\.season-particles\) \{\s*animation: mem-page-enter/)
     })
 
     it('the router still sets the class that plays the entrance', () => {

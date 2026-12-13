@@ -1,7 +1,7 @@
 /**
  * SEASONAL SCHEMES (#543). On a few dates the Memphis look changes its
  * colours: pumpkin and violet in the week up to Halloween (24–31 October, and
- * 1 November when that is a Sunday), snow sprinkles from the first Sunday of
+ * 1 November when that is a Sunday), falling snow from the first Sunday of
  * Advent to 30 December, and midnight blue and gold on New Year's Eve and Day (#674).
  *
  * The date only paints OVER the user's choice. The stored colour scheme
@@ -24,8 +24,8 @@ export function setSeasonPreview(season: Season | null): void {
 }
 
 /**
- * The palette a season paints. Christmas also swaps the sprinkle
- * (Global/_seasons.scss, `html.season-christmas`).
+ * The palette a season paints. Christmas also lets it snow
+ * (components/SeasonParticles.vue, SeasonSnowCaps.vue).
  */
 const SEASON_PALETTE: Partial<Record<Season, Palette>> = { halloween: 'halloween', christmas: 'christmas', newyear: 'newyear' }
 
