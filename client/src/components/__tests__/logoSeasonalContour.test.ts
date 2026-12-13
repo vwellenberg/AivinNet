@@ -28,8 +28,14 @@ describe('seasonal logo contour', () => {
         expect(APP).toMatch(/\n\s*<LogoRimFilter \/>\n/)
     })
 
-    it.each(Object.entries(FILES))('%s logo uses it, and no drop-shadows', (_, source) => {
+    it.each(Object.entries(FILES))('%s logo uses the SVG rim without stacked shadows', (_, source) => {
         expect(source).toMatch(/filter: url\(#logo-rim\);/)
-        expect(source).not.toMatch(/drop-shadow\(/)
+        expect(source).not.toMatch(/drop-shadow\([^;]*drop-shadow\(/)
+    })
+
+    it('casts one shadow from each phone control, outside the rotating logo', () => {
+        expect(FILES.desktop).not.toMatch(/drop-shadow\(/)
+        expect(FILES.phone.match(/drop-shadow\(/g)).toHaveLength(1)
+        expect(FILES.phone).toMatch(/\.mobile-nav-logo-btn,\s*\.avatar > \.img \{\s*filter: drop-shadow\(mem-shadow\(3px, 3px\)\);/)
     })
 })

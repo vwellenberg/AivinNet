@@ -1064,7 +1064,10 @@ Bis 2026-12-04 kosteten Pille, Punktestreifen und Leiste dauerhaft 265 von 844 p
   blendet rechts über 34 px aus, das Glyph-Kästchen ist aber nur 28 px breit: Sie deckte fast nichts,
   und die Streusel liefen bis ans Icon. Eine Deckung, die breiter ausblendet, als ihr Kasten ist,
   ist keine.
-- Die Lichterkette hängt am unteren Rand der Pille und blendet mit ihr aus.
+- Die Lichterkette sitzt mobil direkt in `.right`. Der Abstand zur äußeren `.topnav`
+  ändert sich im Querformat. Die Fassungen überbrücken den Schatten der Pille.
+  Logo und Profilbild tragen ihren Schatten am Button, damit die Logo-Kontur erhalten
+  bleibt und sich der Schatten beim Antippen nicht mitdreht. Tests in
   `phoneChrome.test.ts`, `seasonStyleCensus.test.ts`.
 
 ## ⚠️ Der Inhalt läuft HINTER der Player-Bar — jeder Scroller reserviert sie

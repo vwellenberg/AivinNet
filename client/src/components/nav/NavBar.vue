@@ -7,13 +7,14 @@
         }"
     >
         <!-- Christmas: fairy lights along the bar's lower edge (Global/_seasons.scss). -->
-        <FairyLights />
+        <FairyLights v-if="!isMobile" />
         <div class="left">
             <Logo v-if="!isMobile" class="nav-logo" />
             <!-- New Year's Eve: the clock to midnight, beside the logo on desktop (#674). -->
             <NewYearCountdown v-if="season === 'newyear' && !isMobile" />
         </div>
         <div v-if="settings.is_alt_layout || !settings.use_sidebar || !xl" class="right">
+            <FairyLights v-if="isMobile" />
             <span v-if="isMobile && !onSearchRoute" class="mobile-nav-title">
                 <!-- Phones show the app icon nowhere else, so it stands in every view. -->
                 <button
@@ -269,6 +270,12 @@ const mobileTitle = computed(() => {
             .avatar,
             .theme-toggle {
                 margin-left: 0;
+            }
+
+            // Shadow the silhouettes, leaving the logo's rim and spin on the image.
+            .mobile-nav-logo-btn,
+            .avatar > .img {
+                filter: drop-shadow(mem-shadow(3px, 3px));
             }
 
             .theme-toggle {

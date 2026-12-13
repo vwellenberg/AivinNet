@@ -404,21 +404,21 @@ describe('Christmas: the fairy lights', () => {
 
     it('is decoration: hidden from assistive tech, and takes no pointer', () => {
         expect(lightsSrc).toMatch(/class="fairy-lights"\s+aria-hidden="true"/)
-        expect(blockAfter(seasons, '.topnav > .fairy-lights {')).toContain('pointer-events: none')
+        expect(blockAfter(seasons, '.topnav .fairy-lights {')).toContain('pointer-events: none')
         expect(blockAfter(seasons, 'html.season-christmas .fairy-lights')).toContain('display: block')
     })
 
-    // On every width they hang from the top bar's lower edge — on a phone the
-    // dotted strip's, below the pill (user, 2026-12-04: a round on the player
-    // card was taken back once the bar had its strip again).
-    it('hangs from the top bar everywhere, and nowhere else', () => {
-        expect(navbar).toContain('<FairyLights />')
+    it('anchors to the pill on phones and the full bar on desktop', () => {
+        expect(navbar).toContain('<FairyLights v-if="!isMobile" />')
+        expect(navbar).toMatch(/class="right">\s*<FairyLights v-if="isMobile" \/>/)
+        expect(seasons).toContain('.topnav > .right > .fairy-lights')
+        expect(seasons).toContain('translate: -50% 100%;')
         expect(bottombar).not.toContain('FairyLights')
         expect(seasons).not.toContain('.player-card > .fairy-lights')
     })
 
     it('sits absolutely in the bar, so it takes no room and shifts no layout', () => {
-        const lights = blockAfter(seasons, '.topnav > .fairy-lights {')
+        const lights = blockAfter(seasons, '.topnav .fairy-lights {')
         expect(lights).toContain('position: absolute')
         expect(lights).toContain('height: 0')
     })
