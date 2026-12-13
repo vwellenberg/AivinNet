@@ -10,6 +10,7 @@
             class="m-content rounded"
             :class="{
                 settings: modal.component == modal.options.settings,
+                'track-editor': modal.component == modal.options.editTrackTags,
                 authlogin: modal.component == modal.options.login,
             }"
             :style="{
@@ -317,6 +318,10 @@ function deleteSmartPlaylist() {
             max-height: calc(100% - 2rem);
             padding: 2rem 1rem;
         }
+    }
+
+    .m-content.track-editor {
+        overflow-y: auto;
     }
 
     .m-content.settings {

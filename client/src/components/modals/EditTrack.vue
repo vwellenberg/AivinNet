@@ -1,5 +1,31 @@
 <template>
-    <form id="edit-track-modal" autocomplete="off" @submit.prevent="save">
+    <form v-if="searching" id="track-lookup" autocomplete="off" @submit.prevent="search">
+        <p>{{ fileName }} <span v-if="track.duration">· {{ formatSeconds(track.duration) }}</span></p>
+        <label for="lookup-title">Title</label>
+        <input id="lookup-title" v-model="queryTitle" type="search" maxlength="500" required :disabled="busy" />
+        <label for="lookup-artist">Artist (optional)</label>
+        <input id="lookup-artist" v-model="queryArtist" type="search" maxlength="500" :disabled="busy" />
+        <button type="submit" class="btn-pill" :disabled="busy || !queryTitle.trim()">
+            {{ busy ? 'Searching…' : 'Search MusicBrainz' }}
+        </button>
+        <p v-if="error" role="alert">{{ error }}</p>
+        <p v-else-if="matches" role="status">
+            {{ matches.length ? 'Choose a match to review its tags.' : 'No matches. Try a different title or leave the artist blank.' }}
+        </p>
+        <div v-if="matches?.length" class="results">
+            <button v-for="(match, i) in matches" :key="i" type="button" class="match" @click="choose(match)">
+                <strong>{{ [match.title, match.artists.join(', ')].filter(Boolean).join(' — ') }}</strong>
+                <span>{{ [match.album, match.date, match.track && 'Track ' + match.track,
+                    match.duration && formatSeconds(match.duration)].filter(Boolean).join(' · ') }}</span>
+            </button>
+        </div>
+    </form>
+    <form v-else id="edit-track-modal" autocomplete="off" @submit.prevent="save">
+        <template v-if="findMetadata">
+            <button type="button" class="btn-pill" :disabled="saving" @click="showSearch">Back to results</button>
+            <p class="original">Original · {{ [track.title, origArtists.join(', '), track.album,
+                origAlbumArtists.join(', '), track.track && 'Track ' + track.track].filter(Boolean).join(' · ') }}</p>
+        </template>
         <label for="et-title">Title</label>
         <input id="et-title" v-model="title" type="text" class="et-input rounded-sm" spellcheck="false" />
 
@@ -35,23 +61,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { Track } from '@/interfaces'
+import { fetchRecordingCandidates, RecordingCandidate } from '@/requests/metadata'
 import { editTrackTags, EditTrackTagsPayload } from '@/requests/track'
+import formatSeconds from '@/utils/useFormatSeconds'
 import { NotifType, Notification } from '@/stores/notification'
 import useTracklist from '@/stores/queue/tracklist'
 
 import ChipInput from './ChipInput.vue'
 
-const props = defineProps<{ track: Track }>()
+const props = defineProps<{ track: Track; findMetadata?: boolean }>()
 
 const emit = defineEmits<{
     (e: 'setTitle', title: string): void
     (e: 'hideModal'): void
 }>()
 
-emit('setTitle', 'Edit tags')
+const searching = ref(props.findMetadata)
+emit('setTitle', searching.value ? 'Find metadata online' : 'Edit tags')
 
 const origArtists = (props.track.artists ?? []).map(a => a.name)
 const origAlbumArtists = (props.track.albumartists ?? []).map(a => a.name)
@@ -64,21 +93,65 @@ const trackNo = ref<number | undefined>(props.track.track)
 
 const saving = ref(false)
 
-/** On by default, like the album dialog's box: a renamed title is what the file should say too. */
-const renameFile = ref(true)
+// Online suggestions change tags only unless the user opts into renaming.
+const renameFile = ref(!props.findMetadata)
 const fileName = computed(() => (props.track.filepath ?? '').split('/').pop() ?? '')
-const fileSuffix = computed(() => {
-    const dot = fileName.value.lastIndexOf('.')
-    return dot > 0 ? fileName.value.slice(dot) : ''
-})
 
 const numberChanged = () =>
     typeof trackNo.value === 'number' && !Number.isNaN(trackNo.value) && trackNo.value !== props.track.track
 const nameChanges = computed(() => title.value.trim() !== props.track.title || numberChanged())
 
-onMounted(() => {
-    document.getElementById('et-title')?.focus()
+const queryTitle = ref(title.value)
+const queryArtist = ref(origArtists.find(name => !/^unknown( artist)?$/i.test(name.trim())) ?? '')
+const matches = ref<RecordingCandidate[] | null>(null)
+const error = ref('')
+const busy = ref(false)
+
+watch([queryTitle, queryArtist], () => {
+    matches.value = null
+    error.value = ''
 })
+
+async function search() {
+    if (busy.value || !queryTitle.value.trim()) return
+    busy.value = true
+    matches.value = null
+    error.value = ''
+    try {
+        const response = await fetchRecordingCandidates(queryTitle.value.trim(), queryArtist.value.trim())
+        if (response.result) matches.value = response.result.candidates
+        else error.value = response.error || 'MusicBrainz lookup failed. Please try again.'
+    } catch {
+        error.value = 'MusicBrainz lookup failed. Please try again.'
+    } finally {
+        busy.value = false
+    }
+}
+
+function focusTitle() {
+    document.getElementById(searching.value ? 'lookup-title' : 'et-title')?.focus()
+}
+onMounted(focusTitle)
+
+function showSearch() {
+    searching.value = true
+    emit('setTitle', 'Find metadata online')
+    nextTick(focusTitle)
+}
+
+function choose(match: RecordingCandidate) {
+    // Missing credits or a non-numeric track number keep the original tags,
+    // even after going back and picking a different pressing.
+    title.value = match.title
+    album.value = match.album || props.track.album || ''
+    artists.value = [...(match.artists.length ? match.artists : origArtists)]
+    albumartists.value = [...(match.albumartists.length ? match.albumartists : origAlbumArtists)]
+    trackNo.value = match.track ?? props.track.track
+    renameFile.value = false
+    searching.value = false
+    emit('setTitle', 'Review tags')
+    nextTick(focusTitle)
+}
 
 function sameArray(a: string[], b: string[]) {
     return a.length === b.length && a.every((v, i) => v === b[i])
@@ -159,9 +232,53 @@ function save() {
 </script>
 
 <style lang="scss" scoped>
+#track-lookup {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: $smaller;
+
+    p {
+        margin: $small 0;
+        overflow-wrap: anywhere;
+    }
+
+    .results {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: $small;
+        padding: $smaller;
+    }
+
+    .match {
+        @include mem-row-plate($hatch: false);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: $smaller;
+        cursor: pointer;
+        min-height: 2.75rem;
+        padding: $small $medium;
+        text-align: left;
+        overflow-wrap: anywhere;
+
+        &:hover {
+            @include mem-row-plate-hover($hatch: false);
+        }
+
+        span {
+            font-size: 0.85rem;
+        }
+    }
+}
+
 #edit-track-modal {
     display: flex;
     flex-direction: column;
+
+    .original {
+        margin: $small 0;
+        color: $candy-text-muted;
+        overflow-wrap: anywhere;
+    }
 
     label {
         margin: $small 0 $smaller;

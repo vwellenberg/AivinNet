@@ -1029,6 +1029,18 @@
       "type": "json"
     }
   },
+  "POST /metadata/track/candidates": {
+    "body": {
+      "allowed": [
+        "artist",
+        "title"
+      ],
+      "required": [
+        "title"
+      ],
+      "type": "json"
+    }
+  },
   "POST /musicbrainz/fetch-cover": {
     "body": {
       "allowed": [

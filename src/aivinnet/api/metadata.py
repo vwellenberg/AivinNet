@@ -26,13 +26,13 @@ import os
 import threading
 
 from flask_openapi3 import APIBlueprint, Tag
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from aivinnet.api.apischemas import AlbumHashSchema
 from aivinnet.api.auth import admin_required
 from aivinnet.config import UserConfig
 from aivinnet.lib import filename_meta, filename_pattern, library_audit, library_lock, mbjobs
-from aivinnet.lib.mbrelease import fetch_release_tracks, search_releases
+from aivinnet.lib.mbrelease import fetch_release_tracks, search_recordings, search_releases
 from aivinnet.lib.track_edit import ReferenceBatch, TrackEditError, TrackNotFoundError, edit_track_tags_by_filepath
 from aivinnet.lib.track_match import LocalTrack, align, order_local, track_numbers_are_useless
 from aivinnet.lib.track_rename import rename_files
@@ -44,7 +44,7 @@ log = logging.getLogger(__name__)
 
 bp_tag = Tag(
     name="Metadata",
-    description="Fetch track metadata for an album from MusicBrainz and apply it",
+    description="Find MusicBrainz metadata for a track or album and apply album changes",
 )
 api = APIBlueprint("metadata", __name__, url_prefix="/metadata", abp_tags=[bp_tag])
 
@@ -71,6 +71,21 @@ def _local_tracks(albumhash: str) -> list[LocalTrack]:
         for t in TrackStore.get_tracks_by_albumhash(albumhash, including_duplicates=True)
     ]
     return order_local(tracks)
+
+
+class TrackCandidatesBody(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    title: str = Field(min_length=1, max_length=500)
+    artist: str = Field(default="", max_length=500)
+
+
+@api.post("/track/candidates")
+@admin_required()
+def track_candidates(body: TrackCandidatesBody):
+    """Find suggestions only. The single-file tag editor handles confirmed changes."""
+    job_id = mbjobs.create()
+    mbjobs.spawn(job_id, lambda: {"candidates": search_recordings(body.title, body.artist)}, writes=False)
+    return {"job": job_id}
 
 
 class AlbumCandidatesBody(AlbumHashSchema):

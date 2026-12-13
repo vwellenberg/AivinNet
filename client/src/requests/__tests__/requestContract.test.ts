@@ -220,6 +220,7 @@ const CALLS: Record<string, unknown[]> = {
     'lyrics/checkExists': ['/music/a.flac', 't1'],
     'metadata/pollJob': ['job1'],
     'metadata/fetchReleaseCandidates': ['alb1'],
+    'metadata/fetchRecordingCandidates': ['Come Together', 'The Beatles'],
     'metadata/fetchPreview': ['alb1', 'musicbrainz', 'mb1'],
     'metadata/applyChanges': [[{ filepath: '/music/a.flac', changes: { title: 'B' } }]],
     'metadata/getAuditAlbums': [],

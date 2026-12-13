@@ -524,6 +524,15 @@ fliegen wie früher. Shares deshalb selbst als Wurzel eintragen.
 Wer einen neuen Lösch- oder Aufräumpfad über die Bibliothek baut: erst „war die Quelle
 erreichbar?", dann löschen. Fehlende Antwort ist kein leeres Ergebnis.
 
+## Einzelne Songs über MusicBrainz suchen
+
+Die Aufnahme kann auf mehreren Alben mit unterschiedlichen Tracknummern erscheinen.
+Die [Recording-Suche](https://musicbrainz.org/doc/MusicBrainz_API/Search#Recording)
+liefert unter `releases[].media[].track[]` die gedruckte Nummer (`number`, auch „A2“).
+`media[].position` ist die Disc. Nur numerische Tracknummern übernehmen und fehlende
+Felder beim Wechsel des Treffers aus dem Original laden. Der Tag-Editor schreibt erst
+nach Bestätigung über den bestehenden Einzeldatei-Pfad.
+
 ## MusicBrainz-Abgleich: über die Laufzeit, nie über den Titel
 
 Titel und Tracknummern sind bei solchen Alben ja gerade das Kaputte. Was trägt:
