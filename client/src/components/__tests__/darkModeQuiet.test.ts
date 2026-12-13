@@ -47,6 +47,27 @@ describe('dark mode: darker and quieter', () => {
         expect(block('body.theme-dark')).not.toMatch(/--mem-shadow: rgba\(244, 242, 237/)
     })
 
+    it('keeps the black frame and shadow visible on Browse and the dark sidebar', () => {
+        const candy = read('src/assets/scss/_candy.scss')
+        const plate = candy.match(/@mixin mem-dark-plate\([^)]*\) \{[\s\S]*?\n\}/)?.[0]
+        expect(plate).toBeDefined()
+        expect(plate).toContain(':where(body.theme-dark:not(.theme-stream))')
+        expect(plate).toContain('border-color: #000')
+        expect(plate).toContain('box-shadow: $x $y 0 #000, $x $y 0 $mem-hairline-w $mem-line')
+        expect(read('src/components/HomeView/ContinueCard.vue')).toContain('@include mem-dark-plate(4px)')
+
+        const browse = read('src/components/HomeView/Browse.vue')
+        const nav = read('src/components/LeftSidebar/NavButtons.vue')
+        const library = read('src/components/LeftSidebar/index.vue')
+        expect(browse).toMatch(/\.btitle \{[^}]*@include mem-dark-plate/)
+        expect(browse).toMatch(/\.browseitem \{[\s\S]*?@include candy-raised\([^;]+;\s*@include mem-dark-plate/)
+        expect(nav).toMatch(/@include mem-row-plate\([^;]+;\s*@media [^{]+\{\s*@include mem-dark-plate/)
+        expect(nav).toMatch(/&::after \{[\s\S]*?@include mem-dark-plate\(\$point: true\)/)
+        expect(library).toMatch(/\.sidebar-newplaylist \{[^}]*@include mem-dark-plate/)
+        expect(library).toMatch(/\.sidebar-folder \{[^}]*@include mem-dark-plate/)
+        expect(library).toMatch(/\.sidebar-playlist-item \{[^}]*@include mem-row-plate\([^;]+;\s*@include mem-dark-plate/)
+    })
+
     // …and a control on a light fill keeps the ink frame of the light theme;
     // the grey `--mem-line` stays for dark surfaces, which need an edge on the
     // near-black ground.

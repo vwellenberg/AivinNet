@@ -909,13 +909,16 @@ $sidebar-label-opacity: 0.85;
     // already had, so the resting distance from frame to first row is
     // unchanged at 30px; the scrollbar now rides the frame instead of floating
     // 14px inside it.
-    // No top inset: the nav and the LIBRARY heading sit above the scroller and
-    // the heading's own bottom padding is the gap to the first row.
+    // The heading leaves the gap. Reserve one pixel inside the scrollport
+    // for the dark contour or the first library row loses its upper edge.
     // No RIGHT inset either: the scrollbar takes that strip. Windows reserves a
     // real 10px track for it, and with the inset kept on top of it the rows
     // came out 10px narrower than the nav plates above them (measured: nav to
     // x=223, rows to x=213). `.sidebar-library` sets its width instead.
     padding: 0 0 1.875rem $sidebar-inset;
+    :where(body.theme-dark:not(.theme-stream)) & {
+      padding-top: $mem-hairline-w;
+    }
 
     // ⚠️ Follow the frame's curve. Now that the scrollport reaches the border,
     // both its contents AND its scrollbar are square against a rounded panel —
@@ -1077,6 +1080,7 @@ $sidebar-label-opacity: 0.85;
     border: $candy-border;
     border-radius: 8px;
     box-shadow: mem-shadow(3px, 3px);
+    @include mem-dark-plate;
     padding: 3px 10px;
   }
 
@@ -1095,6 +1099,10 @@ $sidebar-label-opacity: 0.85;
   // it, accent hatch, as on the phone.
   .sidebar-newplaylist {
     @include btn-action($size: $control-dense, $glyph: $control-dense-glyph, $radius: 50%);
+    @include mem-dark-plate;
+    @media (hover: hover) {
+      &:hover { @include mem-dark-plate(4px); }
+    }
     @include mem-hatch(28px, $on: accent);
     background-color: var(--look-tint, #{mem-pastel($mem-pink)});
     color: var(--look-tint-text, #{$candy-black});
@@ -1148,6 +1156,7 @@ $sidebar-label-opacity: 0.85;
   // may be flat BECAUSE they sit on a plate, and the group is visible as a group.
   .sidebar-folder {
     @include mem-row-plate($sidebar-row-radius);
+    @include mem-dark-plate;
     // The children sit flush against the frame, so the box has to clip them —
     // this is also what keeps the head's fill inside the rounded corners.
     overflow: hidden;
@@ -1341,6 +1350,7 @@ $sidebar-label-opacity: 0.85;
         // lower specificity than the transparent rest above.
         &:hover {
           @include mem-row-plate-hover;
+          @include mem-dark-plate(4px);
           background-color: var(--row-fill);
         }
 
@@ -1355,7 +1365,9 @@ $sidebar-label-opacity: 0.85;
         &.active {
           @include mem-row-plate-active;
           box-shadow: mem-shadow(3px, 3px);
+          @include mem-dark-plate;
         }
+        :where(body.theme-dark:not(.theme-stream)) &:active { box-shadow: none; }
       }
     }
 
@@ -1375,6 +1387,7 @@ $sidebar-label-opacity: 0.85;
     // hatch. The padding still subtracts the border width so the row height does
     // not follow $candy-border-w.
     @include mem-row-plate($sidebar-row-radius);
+    @include mem-dark-plate;
     // ONE row anatomy in this sidebar: same 44px height and same weight as the
     // navigation above. The earlier split (500, shorter rows) was a deliberate
     // "structure vs. data" distinction and it read as two half-finished lists
@@ -1385,12 +1398,17 @@ $sidebar-label-opacity: 0.85;
     font-size: $sidebar-row-font;
     font-weight: 700;
 
-    &:hover { @include mem-row-plate-hover; }
+    &:hover {
+      @include mem-row-plate-hover;
+      @include mem-dark-plate(4px);
+    }
     &.active {
       // Static blush + the accent hatch; frame and offset are already on the
       // plate, so selecting a playlist changes colour only.
       @include mem-row-plate-active;
+      @include mem-dark-plate;
     }
+    :where(body.theme-dark:not(.theme-stream)) &:active { box-shadow: none; }
 
     // The label carries the smooth fill and is only as wide as its own text —
     // the space between it and the pin stays texture. The thumbnail needs no

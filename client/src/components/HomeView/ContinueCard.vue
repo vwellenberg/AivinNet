@@ -392,7 +392,8 @@ $continue-pad: 0.75rem;
   // From the frame's outer edge: from the padding box, the tint repeated into
   // the (invisible) right frame as a 3px strip of cover colour.
   background-origin: border-box;
-  @include candy-tile-shadow(4px);
+  @include candy-shadow(4px, 4px);
+  @include mem-dark-plate(4px);
   // The panel's own text: `$mem-ink` stays dark in dark mode (panelText.test.ts).
   color: $mem-text;
 

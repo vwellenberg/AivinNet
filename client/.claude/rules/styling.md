@@ -2736,9 +2736,11 @@ Eindruck kommt deshalb vor allem vom **Weiß, das wegging**:
   (`var(--mem-focus, $mem-line)`), das nur der Dunkelmodus auf Paper setzt.
 - **Schatten:** Seit 2026-12-12 ist `--mem-shadow` auch im Dunkelmodus Tinte (`$mem-ink`),
   weil Papier mit 14 % Deckkraft neben der grauen Kante wie ein dickerer Rand aussah.
-  Auf dem fast schwarzen Raster verschwindet Tinte allerdings. Für Cover-Kacheln und Continue
-  zeichnet `candy-tile-shadow` deshalb im Memphis-Dunkel einen schwarzen Versatz mit 1 px
-  heller Abschlusskante. `mem-shadow()` bleibt einlagig, weil auch CSS `drop-shadow()` es nutzt.
+  Tinte verschwindet auf Raster und Panel (Weihnachtsschema in der Sidebar 1,01:1).
+  Cover-Kacheln tragen deshalb `candy-tile-shadow` mit heller Abschlusskante. Bei Continue,
+  Browse und den Platten der Desktop-Sidebar zeichnet `mem-dark-plate` Rahmen und Versatz
+  gemeinsam schwarz und um beide eine feine Kontur in `$mem-line`. Dafür auch oben im
+  Scroller 1 px reservieren. `mem-shadow()` bleibt für CSS `drop-shadow()` einlagig.
 - **Was AUF der Continue-Karte sitzt** (Up-next-Zeilen, Fortschrittsspur) war statisches Weiß in
   beiden Themes. Es liest `--card-inlay-fill`/`-text` und wird im Memphis-Dunkel Grund + Paper;
   die Karte selbst trägt helle Schrift. Das für dunkle Schrift berechnete Pastell wäre zu hell.
