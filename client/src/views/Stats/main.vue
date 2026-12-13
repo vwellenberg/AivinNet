@@ -1,5 +1,5 @@
 <template>
-    <div class="content-page" style="height: 100%; overflow: auto" :style="{ background: brandGradient(BRAND_RED) }">
+    <div class="content-page stats-page" style="height: 100%; overflow: auto" :style="{ background: brandGradient(BRAND_RED) }">
         <Charts />
         <br><br>
         <!-- A SECTION heading, not the page title: it separates the weekly
@@ -55,3 +55,85 @@ const latestRewind = computed(() => rewind.value?.years[rewind.value.years.lengt
 
 updatePageTitle('Stats')
 </script>
+
+<style lang="scss">
+// Only this page. Search, albums and artists also use the scrolling Stats row.
+@include allPhones {
+    .stats-page {
+        .statshead {
+            gap: $medium;
+        }
+
+        .statitem {
+            height: auto;
+            aspect-ratio: auto;
+
+            // Reserve the cover and motif above the text even when the caption wraps.
+            .itemcontent {
+                padding: 3.75rem $medium $medium;
+                justify-content: flex-start;
+                gap: 0.25rem;
+
+                .count {
+                    font-size: 1.2rem;
+                    line-height: 1.15;
+                }
+            }
+
+            .statmotif {
+                width: 5rem;
+                height: 3rem;
+            }
+
+            .staticon,
+            .statchevron {
+                top: $small;
+            }
+
+            .staticon {
+                left: $medium;
+            }
+
+            .statimage {
+                width: 44px;
+                height: 44px;
+            }
+        }
+
+        .statshead .statitem {
+            width: 10rem;
+
+            &.toptrack,
+            &.topalbum {
+                width: 14rem;
+                aspect-ratio: auto;
+            }
+        }
+
+        .library-tiles .library-row {
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.75rem), 1fr));
+            gap: $medium;
+
+            .statitem .itemcontent {
+                padding-top: 3rem;
+            }
+        }
+
+        .records {
+            .records-plate,
+            .record {
+                padding: $small;
+            }
+
+            .records-list {
+                grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
+                grid-auto-rows: auto;
+            }
+
+            .record-value {
+                font-size: 1.1rem;
+            }
+        }
+    }
+}
+</style>

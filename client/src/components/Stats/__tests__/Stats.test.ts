@@ -1,4 +1,5 @@
 import { flushPromises, shallowMount } from '@vue/test-utils'
+import { readFileSync } from 'node:fs'
 import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -211,3 +212,16 @@ describe('the tile of what is new (#539)', () => {
     })
 })
 
+it('fits two library and record tiles on a 320px phone without fixing the summary height', () => {
+    const page = readFileSync('src/views/Stats/main.vue', 'utf8')
+    const phone = page.split('@include allPhones')[1]
+    expect(page).toContain('class="content-page stats-page"')
+    expect(phone).toMatch(/\.stats-page\s*\{[^]*?\.statitem\s*\{\s*height: auto;/)
+
+    // Two gutters, one gap and, for records, the padded 3px frame on both sides.
+    for (const [grid, inset] of [['library-row', 0], ['records-list', 22]] as const) {
+        const rule = phone.split('.' + grid + ' {')[1].split('}')[0]
+        const minimum = rule.match(/minmax\(min\(100%, ([\d.]+)rem\), 1fr\)/)
+        expect(Number(minimum?.[1]) * 16 * 2 + 32 + 12 + inset).toBeLessThanOrEqual(320)
+    }
+})
