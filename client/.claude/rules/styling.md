@@ -607,13 +607,9 @@ wieder die Höhe. Die gemeinsame Statistikreihe auf anderen Seiten behält ihre 
   Fehler, denn die Messung lieferte einfach „zweizeilig“. Wer ein Layout per Höhe misst, prüft,
   ob eine `min-height` den Inhalt überdeckt. Gemessen am echten `StatItem` pro Frame (Space
   Grotesk, Figtree): Wortposition über den ganzen Zählvorgang konstant.
-- **Am Handy punktet die Top-Bar UM die Pille herum, nicht in ihr** (Nutzer, 2026-10-15): Die Bar
-  ist dort der Streifen, die Pille ist ihre Gruppe `.right`, weiß und darüber gemalt. Die Punkte
-  sind das eigene `::before` der Bar ohne Maske, mit `background-repeat: round` (ganze Kacheln;
-  seit 2026-12-04 nur ein Krümelrand von 4 px um die Pille, siehe „Die Chrome am Handy“). ⚠️ Die Pille selbst kann die Punkte nicht
-  hinter sich legen: Ein `z-index: -1` im eigenen Stapelkontext landet **über** ihrer Fläche. Bis
-  2026-12-04 malte deshalb das Grid den Streifen (`grid-area: nav`), seitdem schwebt die Bar ohne
-  Grid-Zeile (siehe „Die Chrome am Handy“). Zensus: `halftoneEdges.test.ts`.
+- **Am Handy schwebt nur die Pille** (2026-12-13). Die Punkte am Rand gehören zum
+  Desktop. Auf dem Handy blendet `NavBar.vue` das `::before` der Leiste aus, denn ein
+  transparenter Hintergrund allein lässt die Punkte stehen (`halftoneEdges.test.ts`).
 - ⚠️ **Die Punktfarbe antwortet auf die Fläche darunter, wie die Schraffur** (`$on` in
   `mem-halftone`): Auf Grund und Panels liest sie `--mem-halftone-dot` (Ink hell, im Dunkelmodus
   leises Paper bei 22 %), auf einer Akzent-Pastellfläche (RadioDial) bleibt sie statisches
@@ -1038,14 +1034,14 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
 
 Bis 2026-12-04 kosteten Pille, Punktestreifen und Leiste dauerhaft 265 von 844 px. Jetzt (Nutzer):
 
-- **Oben die Leiste wie zuvor, aber sie gleitet weg.** `#acontent` beginnt an der Bildschirmkante,
-  ohne Rahmen. `.topnav` ist absolut darüber: der deckende Punktestreifen mit Unterkante und der
-  weißen Pille (73 px, `$phone-topbar-h`; der Punkterand ist nur 4 px oben/unten und 6 px seitlich, vom Nutzer gegen 12 und 8 px gewählt), und gleitet weg: `App.vue` folgt dem
-  Scrollstand nicht pixelweise, sondern über Schwellen: Abwärts ab 40 px (nach 8 px Lauf) setzt es
+- **Oben blendet die Pille beim Scrollen aus und ein.** Die transparente `.topnav` liegt
+  absolut über dem Inhalt. Nur `.right` trägt Rahmen und Schatten. Die 73 px
+  (`$phone-topbar-h`) halten Platz für die Pille samt Schatten frei.
+  `App.vue` nutzt Schwellen. Abwärts ab 40 px (nach 8 px Lauf) setzt es
   `data-away` an der Bar, ein kurzes Hochwischen (24 px Lauf) überall auf der Seite oder die
   obersten 12 px nehmen es weg, ein neuer Scroller oder eine neue Seite auch (`utils/phoneTopBar.ts`,
-  Nutzer 2026-12-04). Eine CSS-Transition schiebt sie
-  auf ihrer eigenen Ebene (`will-change`) ganz hinaus, samt Lichterkette. ⚠️ **Pixelweise wurde es
+  Nutzer 2026-12-04). Die Leiste blendet über `opacity` aus. Dabei gibt `pointer-events: none`
+  die Inhalte darunter frei. Tastaturfokus holt die Leiste zurück. ⚠️ **Pixelweise wurde es
   nie flüssig** (Nutzer, 2026-12-04): Als Custom Property an `#app-grid` erbte jedes Element der App
   den Wert, jedes Scroll-Ereignis berechnete ~2700 Elemente neu (664 ms pro Frame bei 4× gedrosselter
   CPU). Als eigener Transform der Bar war es 10× billiger und lief trotzdem dem Scrollen des
@@ -1068,8 +1064,7 @@ Bis 2026-12-04 kosteten Pille, Punktestreifen und Leiste dauerhaft 265 von 844 p
   blendet rechts über 34 px aus, das Glyph-Kästchen ist aber nur 28 px breit: Sie deckte fast nichts,
   und die Streusel liefen bis ans Icon. Eine Deckung, die breiter ausblendet, als ihr Kasten ist,
   ist keine.
-- Die Lichterkette hängt an der Unterkante des Streifens oben, wie am Desktop, und scrollt mit ihm
-  weg. Eine Runde lang stand sie auf der Player-Karte, solange oben keine Kante war. Zensus:
+- Die Lichterkette hängt am unteren Rand der Pille und blendet mit ihr aus.
   `phoneChrome.test.ts`, `seasonStyleCensus.test.ts`.
 
 ## ⚠️ Der Inhalt läuft HINTER der Player-Bar — jeder Scroller reserviert sie
@@ -2174,7 +2169,7 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
 - **Eine Randbreite ist keine Kante.** Die Kind-Zeilen eines Sidebar-Ordners tragen einen reservierten,
   **durchsichtigen** 3-px-Rahmen (damit der Hover sie nicht höher macht); eine Kappe schwebte mitten in
   der Ordnerplatte. Geprüft wird Breite, Stil **und** Farbe (`hasVisibleTopEdge`).
-- **Die Top-Bar am Handy schwebt und gleitet weg** (`.topnav` `absolute`, `data-away`). Deko auf ihr
+- **Die Top-Bar am Handy schwebt und blendet aus** (`.topnav` `absolute`, `data-away`). Deko auf ihr
   muss mit dem Seiten-Scroll fallen, sonst hängt sie in der Luft, wo die Bar war (`floatsWithPage`).
 - **Wachsen ist ein Transform, Fallen sind die Einzel-Eigenschaften.** Die Kappe wächst per `scaleY` (Compositor,
   null Paints gemessen); beim Fallen staucht sie sich über `scale`, `translate` und `opacity` weg, weil die

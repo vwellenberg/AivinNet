@@ -5,8 +5,7 @@ import { describe, expect, it } from 'vitest'
 // THE TOP BAR WEARS ITS DOTS AT THE ENDS (user, 2026-10-12). THE CONTINUE CARD IS
 // DOTTED ALL OVER AND ITS TEXT DIMS THEM (`mem-dots-veil`, user 2026-10-16), ON THE
 // DESKTOP AND ON PHONES.
-// THE BOTTOM BAR WEARS THEM ONLY ON A PHONE'S NAVIGATION PLATE, printed like the
-// top strip (user, 2026-12-04, phoneChrome.test.ts); elsewhere its ground stays plain.
+// THE BOTTOM BAR WEARS THEM ONLY ON A PHONE'S NAVIGATION PLATE.
 //
 // The dots stand at the two ends of the plate and the middle stays white. The
 // mask lives in ONE place, the `$edges` shape of `mem-halftone`; each host only
@@ -26,8 +25,7 @@ describe('halftone at the ends', () => {
     it.each(HOSTS)('%s asks the mixin for its edges and writes no mask of its own', (path, width) => {
         const src = read(path)
         expect(src).toMatch(new RegExp('mem-halftone\\([^)]*\\$edges:\\s*' + width))
-        // Only the phone's take-back (`none`, below) may name a mask.
-        expect(src).not.toMatch(/mask-image:(?!\s*none;)/)
+        expect(src).not.toMatch(/mask-image:/)
     })
 
     it('the bottom bar wears dots only on the phone navigation plate', () => {
@@ -59,17 +57,9 @@ describe('halftone at the ends', () => {
         expect(veil).toMatch(/filter: blur\(/)
     })
 
-    // The phone's top bar is the strip, and its pill is `.right` (phoneChrome.test.ts):
-    // the bar's own dots cover the strip edge to edge, and the pill paints over them.
-    it('on phones the dots cover the whole strip, in whole tiles', () => {
+    it('removes the dotted backdrop around the phone pill', () => {
         const nav = read('src/components/nav/NavBar.vue')
-        const phone = nav.match(/mem-halftone\([^)]*\);\s*[^}]*@include allPhones\s*\{([^}]*)\}/)
-        expect(phone, 'the phone strip').not.toBeNull()
-        // No mask: the desktop's dotted ends become the whole strip.
-        expect(phone![1]).toMatch(/-webkit-mask-image: none;\s*mask-image: none;/)
-        // Whole tiles, the same at both edges.
-        expect(phone![1]).toMatch(/background-repeat: round;/)
-        expect(phone![1]).not.toMatch(/display:\s*none/)
+        expect(nav).toMatch(/mem-halftone\([^)]*\);\s*@include allPhones\s*\{\s*display: none;/)
     })
 
     it('the continue card has one dot layer for every width, no mask of its own', () => {
@@ -122,7 +112,7 @@ describe('halftone at the ends', () => {
     // invisible ink dots.
     it('every dotted surface is named, with the fill it sits on', () => {
         const SITS_ON: Record<string, 'surface' | 'accent'> = {
-            'src/components/nav/NavBar.vue': 'surface', // the top bar: a panel on desktop, the strip on the ground on a phone
+            'src/components/nav/NavBar.vue': 'surface', // desktop top bar
             'src/components/BottomBar/BottomBar.vue': 'surface', // the phone navigation plate, white
             'src/components/LeftSidebar/index.vue': 'surface', // the sidebar plate, a panel
             'src/components/HomeView/ContinueCard.vue': 'surface', // tinted panel in dark mode

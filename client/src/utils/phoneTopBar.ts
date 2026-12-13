@@ -1,7 +1,7 @@
 /**
  * The phone's top bar (app-grid.scss, `.topnav` under allPhones) floats over the
- * page. Scrolled down past a line it slides away in one CSS transition; a
- * short swipe up anywhere, or the top of the page, slides it in again (user,
+ * page. Scrolled down past a line it fades out in one CSS transition; a
+ * short swipe up anywhere, or the top of the page, fades it in again (user,
  * 2026-12-04).
  *
  * History: it first followed the scroll pixel by pixel. That kept a script and
