@@ -176,14 +176,8 @@ const mobileTitle = computed(() => {
     // and the dots fade out over the next 15%.
     &::before {
         @include mem-halftone($reach: null, $edges: 10%);
-        // A phone's bar is the strip AROUND the pill, dotted edge to edge, and
-        // the pill stays white (it is `.right`, painted above the dots). Whole
-        // tiles, stretched a hair; around the pill only a crumb rim shows
-        // ($phone-topbar-h).
         @include allPhones {
-            -webkit-mask-image: none;
-            mask-image: none;
-            background-repeat: round;
+            display: none;
         }
     }
     > * {
@@ -263,6 +257,7 @@ const mobileTitle = computed(() => {
             border-radius: $candy-radius-pill;
             background-color: $candy-white;
             border: $candy-border;
+            @include candy-shadow(3px, 3px);
 
             @include shortViewport {
                 padding: 3px 6px;

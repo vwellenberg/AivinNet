@@ -99,6 +99,12 @@ html.season-christmas.season-scrolled .season-tile-emoji {
     inset: auto 0 0 0;
     height: 0;
     pointer-events: none;
+
+    @include allPhones {
+        // Hang from the pill, clear of its rounded ends.
+        inset: auto 6% 6px;
+        z-index: 2;
+    }
 }
 
 html.season-christmas .fairy-lights {
@@ -111,9 +117,7 @@ html.season-christmas .fairy-lights {
         --bulb-rim: #{$mem-hairline-w * 2};
         position: absolute;
         // Hung from the bar's lower edge, and no longer than this: on desktop the page's
-        // plates start a few px below the bar. On a phone the bar is the dotted strip
-        // and the pill sits inside it, so they hang below the strip's edge, clear of
-        // the controls, and scroll away with the bar.
+        // plates start a few px below the bar.
         bottom: 0;
         // Kept off the ends: the screen edge on a phone.
         left: calc(8% + var(--light-i) * 7.6%);

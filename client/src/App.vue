@@ -344,7 +344,7 @@ import { defineComponent } from "vue";
 // don't bubble, so we listen in the capture phase to catch inner scroll
 // containers too. The `is-scrolling` class is removed shortly after scrolling
 // stops, so the bar auto-hides again.
-// The phone's top bar travels with the page (utils/phoneTopBar.ts).
+// The phone's top bar fades on scroll (utils/phoneTopBar.ts).
 let pageScroller: HTMLElement | null = null;
 const topBar = createTopBarWriter(() => document.querySelector<HTMLElement>(".topnav"));
 function updateTopBar(scrollTop: number) {
