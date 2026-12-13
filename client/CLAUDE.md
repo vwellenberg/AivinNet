@@ -293,6 +293,10 @@ Kurzfassung: Vue 3 + Pinia + Vite, **Hash-Routing** (Deeplinks brauchen `#`), Wi
   daneben — zwei Vites im Baum, und das fremde scheiterte am Sass 1.56
   (`sass.initAsyncCompiler is not a function`, 47 Testdateien luden nicht). Die nächste Vite-Major
   heißt `resolutions` mit anheben.
+- **Yarn-Auflösungen für ESLint und SVGO** in `package.json` beim Upgrade der beiden prüfen.
+  ESLint 8 zieht über `file-entry-cache` und `flat-cache` 3 noch `rimraf` 3 mit `glob` 7 nach.
+  `flat-cache` 4 entfernt diese Kette. SVGO 3 und sein `css-select` verlangen beide `css-what` 6,
+  daher gilt die Auflösung auf 8.1 für beide. Vor dem Entfernen alle Versionen in `yarn.lock` prüfen.
 - **Node:** Vite 8 verlangt `^20.19 || >=22.12`, Vitest 5 `^22.12 || ^24 || >=26`. CI, Dockerfile
   und Release-Build nehmen Node 22 (aktuelles 22.x). Der Server-Node muss ebenfalls passen, sonst
   bricht `yarn build` ab.
