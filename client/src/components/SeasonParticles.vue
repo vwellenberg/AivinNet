@@ -303,10 +303,11 @@ body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {
 // The artwork is 18 units of a 26-unit box: 4 on each side are the rim's room, so the box is that much
 // bigger than the flake and pulled back by it.
 .season-particles.is-star .season-flake {
-    --flake-box: calc(var(--season-size) * 26 / 18);
+    --star-size: calc(var(--season-size) * 0.8);
+    --flake-box: calc(var(--star-size) * 26 / 18);
     width: var(--flake-box);
     height: var(--flake-box);
-    margin: calc(var(--season-size) * -4 / 18);
+    margin: calc(var(--star-size) * -4 / 18);
     border: none;
     border-radius: 0;
     background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 26 26"><g fill="none" stroke-linecap="round"><path stroke="%23000" stroke-opacity="0.04" stroke-width="7" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/><path stroke="%23000" stroke-opacity="0.07" stroke-width="5" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/><path stroke="%23000" stroke-opacity="0.13" stroke-width="3.2" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/><path stroke="%23FFFFFF" stroke-width="1.6" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/></g></svg>') center / contain no-repeat;

@@ -26,7 +26,7 @@
 //  - a page change takes the caps of the page content at once; the new page's grow after the
 //    settle delay. The menu, the sidebar, the top bar and the player bar keep theirs.
 //
-// Either way a leaving cap CRUMBLES: it squashes away while a handful of snow clumps hop up from
+// A click sheds just the nearest cap. In each case a handful of snow clumps hop up from
 // it and tumble down (`crumble`, the numbers from utils/seasonSnowCaps.ts::crumbleClumps). The
 // clumps are a batch of their own beside the cap, so the cap's span can go at once on a page
 // change while its snow is still falling over the new page. Snow must gather first: a cap that has
@@ -254,6 +254,27 @@ function onScroll(event: Event): void {
     }, CAP_SCROLL_SETTLE_MS);
 }
 
+// Capture click before a control can stop propagation or navigate. Keyboard activation also
+// produces a click, while a swipe that scrolls instead of activating a button does not.
+function onClick(event: MouseEvent): void {
+    for (const host of event.composedPath()) {
+        if (!(host instanceof Element)) continue;
+        for (const layer of LAYERS) {
+            const span = spans[layer].get(host);
+            if (!span) continue;
+            if (span.classList.contains("is-falling")) return;
+            const falling: Record<CapLayer, HTMLSpanElement[]> = { chrome: [], content: [] };
+            falling[layer].push(span);
+            crumble(falling);
+            // The clumps live independently. Forget the cap before a route change can drop
+            // it again. The next sync starts fresh snow if the control is still there.
+            span.remove();
+            spans[layer].delete(host);
+            return;
+        }
+    }
+}
+
 /** A page change: the caps of the page content go at once, the new page's grow after the settle delay. */
 function onPageChange(): void {
     const leaving = (host: Element) => !host.isConnected || isInPageContent(host);
@@ -298,6 +319,7 @@ function stop(): void {
 }
 
 useEventListener(document, "scroll", onScroll, { capture: true, passive: true });
+useEventListener(document, "click", onClick, { capture: true, passive: true });
 useEventListener(window, "resize", () => scrollTimer === undefined && syncAll(), { passive: true });
 
 // "Reduce motion" switched while the page is open: the layers go (their spans with them), and
