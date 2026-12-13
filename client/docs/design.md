@@ -182,7 +182,8 @@ Vollbild über allem (Ebene 80), Regeln: [`.claude/rules/rewind-story.md`](../.c
 - **Handy:** Der Inhalt beginnt an der Bildschirmkante, ohne Rahmen. Die Top-Bar (weiße Pille in einem
   schmalen Punkterand, 73 px) liegt darüber, gleitet beim Scrollen weg und beim kurzen Hochwischen zurück (Suche: angeheftet). Unten hochkant: Player-Karte
   mit Progress als Fußlinie (nur Anzeige), darunter die Navigationsplatte mit 44-px-Tasten, gepunktet
-  wie der Streifen oben.
+  wie der Streifen oben. Die Wischreihen auf Home behalten beim Zurückdrehen ins Hochformat
+  ihre horizontale Position.
 - App-Höhe nie aus `vh`/`dvh`/`svh`/`lvh`.
 - Der Inhalt läuft hinter der Player-Bar: jeder Scroller reserviert sie (`player-bar-reserve`,
   inkl. `scroll-padding`).

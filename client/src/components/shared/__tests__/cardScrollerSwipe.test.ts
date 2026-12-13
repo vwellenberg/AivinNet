@@ -1,5 +1,5 @@
 import { readFileSync } from 'fs'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
@@ -50,6 +50,34 @@ describe('CardScroller swipe rows', () => {
 
         expect(wrapper.findAll('.card')).toHaveLength(8)
         expect(wrapper.classes()).toContain('is-swipe')
+    })
+
+    it('returns to the same part of a swipe row after a landscape grid replaces it', async () => {
+        setWidth(390)
+        const wrapper = mountRow({ swipe: true }, 12)
+        const row = wrapper.get('.recentitems')
+        const track = row.element as HTMLElement
+        Object.defineProperties(track, {
+            clientWidth: { value: 390 },
+            scrollWidth: { value: 1928 },
+        })
+        track.scrollLeft = 940
+        await row.trigger('scroll')
+
+        setWidth(844)
+        await flushPromises()
+        expect(wrapper.findAll('.card')).toHaveLength(3)
+        // A grid has no horizontal scroll range. The browser clamps the
+        // offset and can send a scroll event for that change.
+        track.scrollLeft = 0
+        await row.trigger('scroll')
+
+        setWidth(390)
+        await flushPromises()
+        expect(wrapper.findAll('.card')).toHaveLength(12)
+        expect(track.scrollLeft).toBe(940)
+        expect(row.classes()).toContain('has-prev')
+        wrapper.unmount()
     })
 
     it('still renders only the columns without the swipe prop', () => {
