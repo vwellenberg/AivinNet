@@ -531,6 +531,9 @@ describe('the falling snow: round, behind the plates, star by setting', () => {
     })
 
     it('the star flake applies only under the setting class, and drops the ring', () => {
+        expect(star).toContain('--star-size: calc(var(--season-size) * 0.8)')
+        expect(star).toContain('calc(var(--star-size) * 26 / 18)')
+        expect(star).toContain('calc(var(--star-size) * -4 / 18)')
         expect(star).toContain('data:image/svg+xml')
         expect(star).toMatch(/border:\s*none/)
         expect(star).toMatch(/border-radius:\s*0/)

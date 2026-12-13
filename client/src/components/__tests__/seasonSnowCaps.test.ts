@@ -157,6 +157,49 @@ describe('SeasonSnowCaps: the caps appear after the page has settled', () => {
     })
 })
 
+describe('SeasonSnowCaps: activating a snow-covered control', () => {
+    it('sheds only the clicked button, even when its icon stops propagation, then regrows', () => {
+        const { nav } = fixture()
+        const bar = document.createElement('div')
+        bar.className = 'b-bar'
+        const button = document.createElement('button')
+        button.style.cssText = nav.style.cssText
+        button.getBoundingClientRect = () => rect(160, 300, 240, 344)
+        const icon = document.createElement('i')
+        icon.addEventListener('click', (event) => event.stopPropagation())
+        button.appendChild(icon)
+        bar.appendChild(button)
+        document.body.appendChild(bar)
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        gather()
+        const [other, old] = Array.from(chromeCaps())
+        expect(old).toBeDefined()
+        icon.click()
+        const count = chromeClumps().length
+        expect(count).toBeGreaterThan(0)
+        expect(contentClumps()).toHaveLength(0)
+        button.click()
+        expect(chromeClumps()).toHaveLength(count)
+        vi.advanceTimersByTime(CAP_RESYNC_MS)
+        expect(chromeCaps()).toHaveLength(2)
+        expect(chromeCaps()[0]).toBe(other)
+        expect(chromeCaps()[1]).not.toBe(old)
+    })
+
+    it('handles a keyboard-style click before navigation without shedding the same cap twice', () => {
+        const { card } = fixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        gather()
+        card.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }))
+        const count = contentClumps().length
+        expect(count).toBeGreaterThan(0)
+        routes.onChange!()
+        expect(contentClumps()).toHaveLength(count)
+    })
+})
+
 describe('SeasonSnowCaps: a page scroll makes the content caps fall, then grow again', () => {
     it('falls the content caps, keeps the chrome cap, and rebuilds the content cap once the page is still', async () => {
         const { scroller } = fixture()

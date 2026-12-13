@@ -2161,6 +2161,9 @@ Der Weihnachtsschnee liegt auf den Oberkanten von Platten und Knöpfen (`SeasonS
 aus den gemessenen Rechtecken platziert, denn ein Wirt mit `overflow: hidden` schneidet alles über
 seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
 
+- **Klick auf einen verschneiten Knopf:** `click` in der Capture-Phase erreicht auch Tastaturaktivierung
+  und läuft vor `@click.stop`. Der erste Wirt im `composedPath()` verliert seine Kappe sofort, damit
+  ein anschließender Seitenwechsel denselben Schnee kein zweites Mal fallen lässt.
 - **Die Ebene sagt nur, wovor gemalt wird** (Chrome z 51 über der Player-Leiste, Inhalt z 41 darunter).
   **Wann eine Kappe fällt, folgt aus dem Ort ihres Wirts:** wenn ein Scroller um ihn scrollt (Seite,
   Kartenreihe, die Playlist-Liste links), und ein Seitenwechsel nimmt nur die Kappen des Seiteninhalts.
