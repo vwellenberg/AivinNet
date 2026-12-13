@@ -199,6 +199,36 @@ $control-dense-glyph: 1rem;
 // computed stroke-width x rendered width / viewBox width).
 $glyph-lone: 1.25rem;
 
+// A glyph BESIDE a word in a label button (Rewind's "Save as image",
+// "Share image", "Share video"; Signal Find's Play / Another): the same
+// 20px, so its stroke is the ring width like a lone glyph's, and every button in
+// a row draws its glyph at one size — the primary's 28px default is for the
+// header's short "Play", and beside a pill's 24px intrinsic size it read as two
+// sets. One pattern: the role, plus `btn-glyph-label` (class or mixin), the glyph
+// first and the word in `.text` (2026-12-12).
+$glyph-label: $glyph-lone;
+
+// On a primary, glyph AND word are wider than the ellipse its sprinkle keeps
+// clear (70% of closest-side, sized for one short word): on "Play the story"
+// the sprinkles reached the ▶ (measured, 2026-12-12), and around a glyph it
+// stays free (styling.md). The ring the pills wear instead: texture in a band
+// along the edges, inside the 20px padding, nothing over glyph and word. Read
+// only by `btn-primary`'s masked layer, so harmless on the other roles.
+$btn-primary-label-veil: linear-gradient(to right, #000 0.75rem, transparent calc(0.75rem + 6px), transparent calc(100% - 0.75rem - 6px), #000 calc(100% - 0.75rem)),
+  linear-gradient(#000 0.15rem, transparent 0.45rem, transparent calc(100% - 0.45rem), #000 calc(100% - 0.15rem)),
+  linear-gradient($mem-hatch-veil-rest, $mem-hatch-veil-rest);
+
+@mixin btn-glyph-label($glyph: $glyph-label) {
+  --btn-primary-veil: #{$btn-primary-label-veil};
+
+  svg {
+    width: $glyph;
+    height: $glyph;
+    // The word may wrap or truncate; the glyph keeps its size.
+    flex-shrink: 0;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // The keyboard focus ring. `Global/basic.scss` gives it to every <button>; this
 // mixin exists because a control that WEARS a button role is not always a
@@ -373,7 +403,8 @@ $btn-primary-glyph-veil: radial-gradient(closest-side, $mem-hatch-veil-rest 58%,
   justify-content: center;
   gap: 0.4rem;
   background-color: var(--look-play-fill, #{$mem-teal});
-  border: $candy-border;
+  // Ink in both themes: a light fill (`$mem-fill-frame`, _candy.scss).
+  border: $candy-fill-border;
   border-radius: $radius;
   // Static ink is correct here: the teal underneath is identical in both themes.
   color: var(--look-play-glyph, #{$mem-ink});
@@ -675,8 +706,10 @@ $btn-primary-glyph-veil: radial-gradient(closest-side, $mem-hatch-veil-rest 58%,
 // ---------------------------------------------------------------------------
 // pill — a labelled text button: modals, settings, dialogs. This is the look
 // the global base was actually trying to give everything.
+// $frame: auto uses ink on accents and the theme line on panel and soft.
+// Pass line for a custom dark fill that also needs the theme line.
 // ---------------------------------------------------------------------------
-@mixin btn-pill($h: 2.75rem, $radius: $candy-radius-sm, $fill: $candy-pink) {
+@mixin btn-pill($h: 2.75rem, $radius: $candy-radius-sm, $fill: $candy-pink, $frame: auto) {
   @include btn-pop;
   height: $h;
   padding: 0 $medium;
@@ -703,7 +736,10 @@ $btn-primary-glyph-veil: radial-gradient(closest-side, $mem-hatch-veil-rest 58%,
   // ink sprite vanished on it (measured on the search tabs). A pill
   // whose height comes from its padding gets a thinner ring, so the strokes
   // stay inside that padding.
-  border: $candy-border;
+  // The frame follows the fill like the ring does: ink around a static accent
+  // in both themes (`$mem-fill-frame`), the theme's line around panel and soft,
+  // which go dark with the theme and need the grey edge on the dark ground.
+  border: if($frame == line or $fill == $mem-panel or $fill == $mem-soft, $candy-border, $candy-fill-border);
   border-radius: $radius;
   color: $mem-ink;
   font-size: 0.9rem;

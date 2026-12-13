@@ -259,6 +259,23 @@ einen Schleifendurchlauf.
   und der Klick läuft ins Leere (gemessen mit 1,5 s verzögerten API-Antworten: die Track-Zeile
   der Playlist-Seite statt der von `/favorites`). `menu-label-fit.js` öffnet deshalb vor jedem
   Ziel `about:blank`. Nachstellen: `page.route()`, das `xhr`/`fetch` verzögert.
+  Dasselbe gilt für Einstellungen im localStorage (Theme, `use_sidebar`): Die App liest sie beim
+  Start. Nach dem Setzen also über `about:blank` neu laden, sonst misst man die alte Einstellung.
+
+- **⚠️ Ob eine Seite scrollt, prüft nur echte Eingabe, nie `scrollTop`.** Ein Skript, das
+  `scrollTop` an „dem Scroller" setzt, sucht sich dafür ein Element mit
+  `scrollHeight > clientHeight`. Hat die Seite **gar keinen** Scroller (`#acontent` schneidet ab,
+  jede `content-page` braucht `height: 100%; overflow: auto` selbst, `pageScrolls.test.ts`),
+  findet es keinen, scrollt nichts und meldet trotzdem Screenshots. So kam die Genre-Übersicht
+  ohne Scroller durch zwei volle Messrunden (#994), bis der Nutzer „nicht scrollbar" meldete
+  (#1011). Stattdessen: Desktop `page.mouse.wheel(0, 1500)`, Handy Touch-Punkte (unten), danach
+  `scrollTop` des erwarteten Scrollers lesen. Gegenprobe auf Live vor dem Fix: 0 px; nach dem
+  Fix: 405 px, wie Home.
+- **⚠️ `Input.synthesizeScrollGesture` (CDP) scrollt hier headless gar nichts**, auch Home nicht.
+  Eine Wischgeste geht über `Input.dispatchTouchEvent`: `touchStart` mit einem Punkt,
+  zwölfmal `touchMove` je 35 px mit 16 ms Pause, `touchEnd` mit leerer Liste (Kontext mit
+  `hasTouch: true`). Erst die Geste an einer Seite prüfen, die sicher scrollt; meldet die 0 px,
+  ist das Messwerkzeug kaputt, nicht die Seite.
 
 - **⚠️ Eine angehaltene `btn-pop`-Animation macht jeden plattierten Knopf 8 px zu schmal.** Der
   erste Keyframe ist `scale(0.82)`, und die Rolle setzt `animation-fill-mode: backwards` — läuft

@@ -283,7 +283,7 @@ Kurzfassung: Vue 3 + Pinia + Vite, **Hash-Routing** (Deeplinks brauchen `#`), Wi
   Handy vier Zeilen für elf Chips, die halbe Bildschirmhöhe vor dem ersten Inhalt.
 - `SearchInput :on_nav="true"` in `NavBar.vue` beibehalten — nie durch Router-Link ersetzen.
 - **Das Logo ist bewusst rahmenlos** (`Logo.vue`): der Planet steht ohne Kachel, seine Kante
-  hat einen 2-px-Ring (`$mem-ring-w`) in `$mem-line` — beim Planeten ein echter Kreis (`.logo-round`, `outline`), bei den Feiertags-Logos eine `drop-shadow`-Kontur; 3 px wirkten als Ring zu schwer. Der gestrichelte Orbit (`.logo-orbit`) erscheint nur
+  hat einen 2-px-Ring (`$mem-ring-w`) in `$mem-line` — beim Planeten ein echter Kreis (`.logo-round`, `outline`), bei den Feiertags-Logos (Körper + Kappe/Stiel/Hut) der SVG-Filter `url(#logo-rim)` aus `LogoRimFilter.vue`, der die Silhouette gleichmäßig ausweitet. ⚠️ Keine `drop-shadow`-Stapel: vier ergeben ein eckiges Quadrat, acht mit Bruchteil-Offsets verrutschen in Chrome zu einem Halbmond. 3 px wirkten als Ring zu schwer. Der gestrichelte Orbit (`.logo-orbit`) erscheint nur
   beim Hover. Wer ihm wieder eine Fläche gibt, holt sich das Problem aus #318 zurück: Ink als
   *Fläche* ist sonst nirgends in der App, und im Dark-Theme liegt sie auf der Panel-Farbe
   (#17171A auf #141416) — die Kachel verschwindet, nur der Rahmen bleibt.
@@ -293,6 +293,10 @@ Kurzfassung: Vue 3 + Pinia + Vite, **Hash-Routing** (Deeplinks brauchen `#`), Wi
   daneben — zwei Vites im Baum, und das fremde scheiterte am Sass 1.56
   (`sass.initAsyncCompiler is not a function`, 47 Testdateien luden nicht). Die nächste Vite-Major
   heißt `resolutions` mit anheben.
+- **Yarn-Auflösungen für ESLint und SVGO** in `package.json` beim Upgrade der beiden prüfen.
+  ESLint 8 zieht über `file-entry-cache` und `flat-cache` 3 noch `rimraf` 3 mit `glob` 7 nach.
+  `flat-cache` 4 entfernt diese Kette. SVGO 3 und sein `css-select` verlangen beide `css-what` 6,
+  daher gilt die Auflösung auf 8.1 für beide. Vor dem Entfernen alle Versionen in `yarn.lock` prüfen.
 - **Node:** Vite 8 verlangt `^20.19 || >=22.12`, Vitest 5 `^22.12 || ^24 || >=26`. CI, Dockerfile
   und Release-Build nehmen Node 22 (aktuelles 22.x). Der Server-Node muss ebenfalls passen, sonst
   bricht `yarn build` ab.

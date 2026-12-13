@@ -41,7 +41,8 @@
 
 ## Rahmen, Radien, Schatten
 
-- **Jeder Rahmen ist eine Linie:** `$candy-border` bzw. `$mem-frame` — im Dark Mode **grau**.
+- **Rahmen** über `$candy-border` bzw. `$mem-frame` sind im Dark Mode **grau**. Bedienelemente
+  auf heller Füllung haben in beiden Themes einen **Tinten-Rahmen** (`$candy-fill-border`).
 - ⚠️ **Statische Füllung heißt nicht statischer Rahmen.** Ein Sticker auf Teal/Gelb (z. B. der
   Kachel-Stempel „1 to go“) hat Ink-**Schrift**, aber einen `$mem-frame`-**Rahmen**.
 - Radien: `$candy-radius` (Karten, Panels, Dialoge) · `$candy-radius-sm` (Buttons, Inputs,
@@ -49,7 +50,7 @@
   (Pillen, runde Scheiben).
 - **Wort-Etiketten** („NEW“, „REMASTERED“, das „M“) sind Sticker: `mem-tag` — Akzentfüllung,
   Ink-Schrift, 2-px-Ring in `$mem-frame`, Etikett-Ecken, harter Schatten. Keine Haarlinie, keine Pille.
-- **Ein Schatten:** hart, ohne Blur, nach rechts unten, Farbe `--mem-shadow` — über
+- **Ein Schatten:** hart, ohne Blur, nach rechts unten, in beiden Themes Tinte (`--mem-shadow`) — über
   `candy-shadow()` / `mem-shadow()` / `candy-raised()`. Ruhe 3 px, Hover 4 px.
 - Kacheln pressen nicht (`$press: false`), sonst hüpft die Karte beim Klick auf ihren Play-Button.
 - Den Schatten trägt die **Rolle**, nicht die Button-Basis. Ein Vorfahr mit `overflow`, der bündig
@@ -80,6 +81,10 @@
   bringt Schatten, Press, Schraffur, Hover und 44-px-Ziel mit.
 - `btn-primary` ist **die** Hauptaktion (Teal), eine pro Bildschirmbereich.
 - Glyph-Größe kommt aus der Rolle (`$glyph`), nie aus einer `svg { width }`-Regel am Aufrufer.
+- **Knöpfe, die als Reihe zusammenstehen, sind gleich groß** (gleiche Zellen, nicht je so breit wie
+  ihr Wort; am Handy volle Breite untereinander).
+- **Glyph neben einem Wort** (Wort-Button mit Icon): Rolle + `btn-glyph-label`, Glyph zuerst, Wort
+  in `.text`, Glyph 20 px (`$glyph-label`) — in jeder Rolle gleich groß.
 - **Icons:** 24×24-Satz in `currentColor`, offene Formen als 2,4-px-Striche. Einfärben über
   `color`, nie `fill`. `opacity` auf einem Glyph ist ein Zustand (z. B. Shuffle aus), keine Deko.
 - **Hover nur auf Zeigergeräten** (`@media (hover: hover)`, an der Quelle); `:hover` latcht auf
@@ -160,6 +165,11 @@ Vollbild über allem (Ebene 80), Regeln: [`.claude/rules/rewind-story.md`](../.c
   **Spielautomaten-Walze** im Papierfenster.
 - Maß: `1em` = ein 24stel der Bühnenbreite, von der Höhe gedeckelt; breite Fenster zeigen die
   Bühne als Hochkant-Karte zwischen zwei Pfeilen.
+- Der **Kopf des Berichts** trägt rechts ein Kassetten-Etikett mit vier warmen Streifen.
+  Die statischen Memphis-Farben halten den Druck auch in kühlen Farbschemata warm.
+  Play-Dreieck und Beschriftung bilden einen Knopf, der auch ohne Streifen bleibt. Ohne Story
+  steht dort „Side A“ mit dem Jahr. Am Handy liegt das Etikett als Band zwischen den Zahlen
+  und den Knöpfen in voller Breite.
 
 ## Layout
 

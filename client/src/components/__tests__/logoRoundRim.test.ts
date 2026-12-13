@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 // planet's contour came out thicker on the diagonals than at the sides. The
 // plain planet therefore wears a real outline on a round box (`.logo-round`),
 // on desktop (Logo.vue) and on the phone (NavBar.vue). Seasonal logos are
-// pixel shapes and keep the drop-shadows.
+// not plain discs and take the eight-way contour (logoSeasonalContour.test.ts).
 const FILES = {
     desktop: readFileSync('src/components/Logo.vue', 'utf8'),
     phone: readFileSync('src/components/nav/NavBar.vue', 'utf8'),

@@ -65,6 +65,8 @@ $app-grid-gap: 8px;
     overflow: hidden;
     margin-right: $margright;
     z-index: 0;
+    // The containing block of the falling snow's ground layer (SeasonParticles.vue, `z-index: -1`).
+    position: relative;
     // THE memphis ground: grid paper. Pages/scrollers above are transparent
     // so this single grid shows through everywhere (no nested grids — they
     // would drift out of alignment).

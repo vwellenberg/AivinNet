@@ -55,10 +55,20 @@ const palette: Setting = {
  */
 const seasonal: Setting = {
     title: 'Seasonal colours',
-    desc: "Memphis only: pumpkin and violet from 24 to 31 October (and the Sunday after, when Halloween is a Saturday), snow sprinkles from the first Sunday of Advent to 30 December, midnight and gold on New Year's Eve and Day. Off keeps your colour scheme every day.",
+    desc: "Memphis only: pumpkin and violet from 24 to 31 October (and the Sunday after, when Halloween is a Saturday), falling snow from the first Sunday of Advent to 30 December, midnight and gold on New Year's Eve and Day. Off keeps your colour scheme every day.",
     type: SettingType.binary,
     state: () => settings().use_seasonal_schemes,
     action: () => settings().toggleSeasonalSchemes(),
+    inactive: () => !lookHasPalettes(settings().look),
+}
+
+/** Christmas only: the falling snow as star-shaped flakes instead of the round snowballs. */
+const starSnowflakes: Setting = {
+    title: 'Snowflakes',
+    desc: 'Christmas only: the falling snow as star-shaped flakes instead of round snowballs.',
+    type: SettingType.binary,
+    state: () => settings().use_star_snowflakes,
+    action: () => settings().toggleStarSnowflakes(),
     inactive: () => !lookHasPalettes(settings().look),
 }
 
@@ -209,6 +219,7 @@ export default [
     look,
     palette,
     seasonal,
+    starSnowflakes,
     seasonPreviewRow,
     motion,
 ]

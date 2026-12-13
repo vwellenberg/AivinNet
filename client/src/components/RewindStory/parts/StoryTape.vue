@@ -18,7 +18,7 @@
         <rect x="136" y="84" width="48" height="32" rx="5" class="rs-tape-head" />
         <g v-for="x in [108, 212]" :key="x" :transform="`translate(${x} 100)`">
             <circle r="21" class="rs-tape-hub" />
-            <g class="rs-tape-reel rs-loop">
+            <g class="rs-tape-reel" :class="{ 'rs-loop': spinning }">
                 <circle r="21" fill="none" />
                 <path d="M0-15V-8M13-7.5l-6 3.5M13 7.5l-6-3.5M0 15V8M-13 7.5l6-3.5M-13-7.5l6 3.5" class="rs-tape-spokes" />
             </g>
@@ -38,11 +38,16 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(defineProps<{ year: number; side?: 'A' | 'B'; sub?: string; rewinding?: boolean }>(), { side: 'A', sub: '', rewinding: false })
+withDefaults(defineProps<{ year: number; side?: 'A' | 'B'; sub?: string; spinning?: boolean; rewinding?: boolean }>(), {
+    side: 'A',
+    sub: '',
+    spinning: true,
+    rewinding: false,
+})
 </script>
 
 <style lang="scss">
-.rewind-story .rs-tape {
+.rs-tape {
     display: block;
     width: 100%;
     max-width: 20em;
@@ -154,6 +159,9 @@ withDefaults(defineProps<{ year: number; side?: 'A' | 'B'; sub?: string; rewindi
     .rs-tape-reel {
         transform-box: fill-box;
         transform-origin: center;
+    }
+
+    .rs-tape-reel.rs-loop {
         animation: rs-reel 5s linear infinite;
     }
 

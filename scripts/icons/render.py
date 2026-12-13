@@ -92,6 +92,79 @@ def with_moon(
     return big.resize((px, px), Image.LANCZOS)
 
 
+# The seasonal logos (utils/seasonLogo.ts): pixel art like the old planet, a
+# round body plus a part on top (the bauble's cap and hook, the pumpkin's stem,
+# the party hat). Their pixel originals stay in seasonal/*-pixel.png. Rendered:
+# the body cut by a round anti-aliased circle, pixel interior kept, the part on
+# top kept as pixel cells. Per logo: grid size and the body circle (centre x, y
+# and radius, in cells), and the colours of the part on top.
+SEASONAL = {
+    "christmas": (36, (18.0, 20.5, 14.0), {(196, 140, 30), (246, 196, 64)}),
+    "halloween": (32, (16.0, 16.0, 14.0), {(70, 130, 40), (40, 90, 28)}),
+    "newyear": (
+        32,
+        (16.0, 16.0, 14.0),
+        {(26, 30, 58), (242, 178, 51), (206, 212, 222), (246, 248, 252), (196, 128, 36), (255, 214, 102)},
+    ),
+}
+
+
+def seasonal(name: str, size: int = 256) -> Image.Image:
+    grid, (cx, cy, r), top_colours = SEASONAL[name]
+    src = Image.open(Path(__file__).parent / "seasonal" / f"{name}-pixel.png").convert("RGBA")
+    step = src.size[0] / grid
+    cells = [[src.getpixel((int((x + 0.5) * step), int((y + 0.5) * step))) for x in range(grid)] for y in range(grid)]
+
+    def outside(x: int, y: int) -> bool:
+        return ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2) ** 0.5 > r
+
+    # The part on top: groups (8-neighbour) of its colours that reach outside the
+    # body circle. The bauble's gold band is the same gold but lies inside, so it
+    # stays body and gets the round edge.
+    top: set[tuple[int, int]] = set()
+    seen: set[tuple[int, int]] = set()
+    for y in range(grid):
+        for x in range(grid):
+            if (x, y) in seen or cells[y][x][3] == 0 or cells[y][x][:3] not in top_colours:
+                continue
+            group, todo = [], [(x, y)]
+            seen.add((x, y))
+            while todo:
+                gx, gy = todo.pop()
+                group.append((gx, gy))
+                for nx in (gx - 1, gx, gx + 1):
+                    for ny in (gy - 1, gy, gy + 1):
+                        if 0 <= nx < grid and 0 <= ny < grid and (nx, ny) not in seen:
+                            c = cells[ny][nx]
+                            if c[3] and c[:3] in top_colours:
+                                seen.add((nx, ny))
+                                todo.append((nx, ny))
+            if any(outside(gx, gy) for gx, gy in group):
+                top.update(group)
+
+    # Body: every cell inside the circle takes the nearest body cell's colour,
+    # so the round edge never shows a gap where the stair steps were.
+    body = {(x, y): cells[y][x] for y in range(grid) for x in range(grid) if cells[y][x][3] and (x, y) not in top}
+    ss = 4
+    big = size * ss
+    unit = big / grid
+    canvas = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
+    for y in range(grid):
+        for x in range(grid):
+            if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2) ** 0.5 > r + 1.5:
+                continue
+            colour = body.get((x, y)) or min(body.items(), key=lambda kv: (kv[0][0] - x) ** 2 + (kv[0][1] - y) ** 2)[1]
+            draw.rectangle([x * unit, y * unit, (x + 1) * unit - 1, (y + 1) * unit - 1], fill=colour)
+    mask = Image.new("L", (big, big), 0)
+    ImageDraw.Draw(mask).ellipse([(cx - r) * unit, (cy - r) * unit, (cx + r) * unit - 1, (cy + r) * unit - 1], fill=255)
+    canvas.putalpha(mask)
+    for x, y in top:
+        draw = ImageDraw.Draw(canvas)
+        draw.rectangle([x * unit, y * unit, (x + 1) * unit - 1, (y + 1) * unit - 1], fill=cells[y][x])
+    return canvas.resize((size, size), Image.LANCZOS)
+
+
 def save(img: Image.Image, rel: str, **kw) -> None:
     path = ROOT / rel
     img.save(path, **kw)
@@ -135,6 +208,10 @@ def main() -> None:
     save(with_moon(36, 576, (1, 4, 30), (30, 2), False), f"{res}/drawable-nodpi/login_planet.png")
     # Night: the rim turns paper on the dark ground, like $mem-line in the web's dark theme.
     save(with_moon(36, 576, (1, 4, 30), (30, 2), False, PAPER), f"{res}/drawable-night-nodpi/login_planet.png")
+
+    # Seasonal logos, same canvas proportions as their pixel originals.
+    for name in SEASONAL:
+        save(seasonal(name), f"client/src/assets/icons/logos/logo-{name}.png")
 
 
 if __name__ == "__main__":
