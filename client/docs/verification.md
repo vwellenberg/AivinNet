@@ -64,6 +64,8 @@ pyjwt.encode({"sub": {"id": 1}, "iat": …, "nbf": …, "exp": …,
 | `pressforce.js` | **greift der Press unter Touch?** Erzwingt `:active` bzw. `:hover` per CDP (`CSS.forcePseudoState`) im Touch-Profil und liest den Transform — siehe die Falle unten |
 | `latchshots.js` | fotografiert den gelatchten Zustand (Hover per CDP erzwungen) von Player-Leiste und Top-Bar am Handy, hell und dunkel |
 | `auxvariants.js` | **Layout-Varianten vergleichen, ohne eine zu bauen**: schiebt der laufenden App nacheinander CSS-Overrides unter und schießt zu jeder Variante Bild **und** Maße — siehe unten |
+| `bgshot.js` | **der Memphis-Grund** über alle Farbschemata und Saisons, hell und dunkel, Desktop und Handy (`VARIANTS=memphis:light,christmas:dark`, `VIEWS=d,p`, `ROUTES=home=/`). Mit `DOODLES=<ordner>` bekommt die laufende App per `page.route` ein Kandidaten-SVG statt des gebauten — Entwürfe ohne Build |
+| `tileshot.js` | die **ganze Doodle-Kachel** verkleinert auf Papier und Raster, mit den Fenstern, die Handy, Laptop und 1920er-Bildschirm davon sehen (`SVG=`, `OUT=`, `SCALE=`, `DARK=1`) |
 | `previewproxy.js` + `run*.sh` | Branch-`dist` über einen Proxy servieren und messen |
 | `queueseams.js`, `verify3.js` | E2E für Queue-Seams und Group-Sync |
 | `shuffleverify.js`, `endlessverify.js`, `groupshuffle.js` | E2E für die Zufallswiedergabe: wiederholt sie einen Song, stoppt sie auf der letzten Zeile, würfelt die Gruppe? |

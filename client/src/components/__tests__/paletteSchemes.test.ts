@@ -253,7 +253,7 @@ describe('colour schemes: the stylesheet and the doodles', () => {
         // A key the SVG does not contain is a typo; a colour the map forgets
         // stays Memphis in that scheme without a word. A colour a scheme keeps
         // on purpose is listed as mapping to itself (Lagune keeps the
-        // artwork's own indigos and teals).
+        // artwork's own teal and lavender).
         const mapped = new Set(Object.keys(p.doodles).map((k) => k.toUpperCase()))
         expect([...mapped].sort(), name).toEqual([...ARTWORK].filter((c) => c !== '#FFFFFF').sort())
     })

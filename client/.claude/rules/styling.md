@@ -780,6 +780,42 @@ Sidebar-Zwilling), und ein `margin-top` auf *jeder* Zeile addiert sich an der Ob
 das Platten-Padding (8 px oben gegen 4 px unten). Beides war auf dem nackten Grund
 unsichtbar — wer eine Fläche einzieht, liest die Innenabstände und die Leerzustände neu.
 
+## ⚠️ Der Grund zeichnet die Formen der Rewind-Story — erzeugt, nie von Hand
+
+Bis 2026-12 war das Doodle eine handgezeichnete Collage nach 90er-Vorlagen: Pastellflächen,
+gestreifte Balken, Terrazzo, Bücher, Eiswaffeln, alles bei 62 % Deckkraft. Der Nutzer fand die
+Formen der Rewind-Story „cleaner, peppiger“ und die Eiswaffel komisch. Jetzt schreibt
+`scripts/memphis-doodles.mjs` die Kachel aus 16 Arten. Zehn kommen direkt aus
+`RewindStory/shapePaths.ts`, sechs gehören nur dem Grund (`GROUND_PATH`).
+
+- **Rand und Schatten kommen aus dem Code, nicht aus Kopien.** 3 px Rand (wie jede Platte) und
+  5 px Schatten, beides in Bildschirm-Pixeln, egal wie groß die Form ist; der Schatten fällt
+  **im Bildschirm** nach rechts unten und dreht sich nicht mit der Form. In der alten Datei
+  war jeder Schatten eine handkopierte Form darunter, und mehrere waren dabei verloren gegangen.
+- **Rund 100 Formen in zwei Größen.** Nur innerhalb der `CLUSTERS` überlappen sie sich.
+  Sonst bleiben zwischen den Radien mindestens 40 px frei, zwischen den Mitten gleicher
+  Arten 360 px, gleicher Farben 220 px (Teal und Grün zählen als eine). Das prüft
+  `memphisDoodles.test.ts` auch über die Naht hinweg.
+- **Einmal gemeinsam ausbleichen.** `FADE` (0,55, vom Nutzer gegen 0,75 gewählt) sitzt auf einer SVG-Gruppe um alle Formen.
+  So scheint der Grund des Farbschemas durch. Bei Deckkraft pro Form schiene auch die
+  hintere Form durch die vordere.
+- ⚠️ **Ein Handy sieht nur die obere linke Ecke der Kachel.** Der Grund hängt an `#acontent`
+  und scrollt nie (siehe `mem-grid`), also zeigt ein 390×844-Handy **immer** dieselben
+  390×844 px der 3840×1600-Kachel, ein 1440er-Laptop rund 1185×750. Was dort nicht steht, sieht
+  am Handy nie jemand. Die Komposition muss deshalb in ineinander liegenden Fenstern aufgehen;
+  im Handy-Fenster stehen vier Einzelformen und ein Paar (Kreis mit Raute).
+- **Zwei Teals, die in Memphis gleich aussehen, sind Absicht.** Die Saisons trennen sie:
+  Weihnachten Beere und Tannengrün, Halloween Limette und Kürbis. Mit nur einem Teal hätte
+  Weihnachten kein Grün.
+- **Im Dunkelmodus verschwindet der Tintenrand** (Tinte auf fast Schwarz, darüber der Schleier
+  aus `--mem-doodle-veil`): Die Formen lesen sich als gedämpfte Flächen, mit `FADE` darüber nur
+  noch zu erahnen (sichtbar bleiben rund 15 %). Gewollt, siehe `darkModeQuiet.test.ts`; wer die
+  Formen im Dunkeln stärker will, senkt den Schleier, nicht `FADE` (das gilt für hell mit).
+- **Entwürfe ohne Build prüfen:** `~/uitest/bgshot.js` mit `DOODLES=<ordner>` liefert der
+  laufenden App per `page.route` das Kandidaten-SVG statt des gebauten aus (Schema aus dem
+  Dateinamen), `~/uitest/tileshot.js` zeigt die ganze Kachel mit den Fenstern von Handy, Laptop
+  und 1920er-Bildschirm.
+
 ## ⚠️ Die Sidebar-Zeile IST ein Button (#378)
 
 Navigation und Bibliothek tragen dieselbe **Platte**: `mem-row-plate` / `-hover` / `-active` in
@@ -1287,8 +1323,11 @@ Die dritte Achse neben Look und Modus, gespeichert **pro Gerät** wie der Look
 - **Doodle:** `scripts/palette-doodles.mjs` schreibt `memphis-doodles-<schema>.svg` aus der
   Memphis-Datei und der Farbtabelle (ein Durchgang, also A→B und B→C ohne A→C). `mem-grid`
   liest `var(--shape-doodles, var(--mem-doodles, url(memphis)))` — ein Look ersetzt das Bild,
-  ein Schema färbt es nur um. **Nach jeder Änderung an Doodle oder Tabelle das Skript laufen
-  lassen**; der Test schlägt an, solange die Dateien davon abweichen.
+  ein Schema färbt es nur um. **Nach jeder Änderung an Doodle oder Tabelle
+  `node scripts/memphis-doodles.mjs` laufen lassen** (schreibt die Memphis-Datei und über
+  `palette-doodles.mjs` alle Schemata); der Test schlägt an, solange die Dateien davon abweichen.
+  Die Tabelle nennt **genau** die Farben der Zeichnung (`paletteSchemes.test.ts`): Eine neue Farbe
+  im Doodle braucht eine Zeile in jedem Schema, eine weggefallene fliegt aus jedem raus.
 
 ⚠️ **Ähnlichere Farben kosten Abstand — die Regeln gelten für jedes Schema.**
 `paletteSchemes.test.ts` misst, was für Memphis gemessen wurde: Nav-**Nachbarn** ΔE ≥ 20,
@@ -2156,7 +2195,9 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
   (`getAnimations()`, steht im versteckten Tab still wie das Wachsen), sonst die Zeit seit dem Anlegen.
 - **Der fallende Schnee ist rund, mit Tintenring, und fällt HINTER den Platten** (Nutzer, 2026-12-13, nach
   einer Vorschau). Eine Flocke ist ein Schneeball wie die Klümpchen (`$mem-ring-w` in `$mem-line`, die
-  schattierte weiße Kugel, `border-radius: 50%`), nur kleiner (0,65 × `--season-size`). Er hat eine eigene
+  schattierte weiße Kugel, `border-radius: 50%`), nur kleiner (0,65 × `--season-size`). **Im hellen Modus
+  schlicht weiß, ohne Ring und Schattierung** (Nutzer, am selben Tag: der Ring las sich dort grau), den
+  Ring trägt nur der Dunkelmodus (`body:not(.theme-dark)`-Regel in `SeasonParticles.vue`). Er hat eine eigene
   Ebene **in** `#acontent` (`SeasonParticles layer="ground"`, `.is-snowfield`, `position: absolute`,
   `z-index: -1`): `#acontent` hat `z-index: 0` und damit einen eigenen Stapel, die −1 malt über dessen
   Gitterpapier und unter allem Seiteninhalt. Grund: Schnee über Text und Covern war Rauschen, Schnee

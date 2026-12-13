@@ -523,6 +523,13 @@ describe('the falling snow: round, behind the plates, star by setting', () => {
         expect(flake).not.toContain('data:image/svg+xml')
     })
 
+    it('in light mode the round flake is plain white without the ring; the star keeps its own look', () => {
+        const light = blockAfter(source, 'body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {')
+        expect(light).toMatch(/border:\s*none/)
+        expect(light).toMatch(/background:\s*#ffffff/)
+        expect(light).not.toMatch(/(^|[\s;-])filter:/)
+    })
+
     it('the star flake applies only under the setting class, and drops the ring', () => {
         expect(star).toContain('data:image/svg+xml')
         expect(star).toMatch(/border:\s*none/)
