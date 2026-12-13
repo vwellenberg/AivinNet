@@ -49,7 +49,7 @@ describe("glyph + word in a label button", () => {
   it("finds the Rewind report's actions and the video button", () => {
     // Guard over the scan: a regex that matches nothing passes forever.
     const found = labelled.map(b => b.label);
-    expect(found).toEqual(expect.arrayContaining(["Save as image", "Share image", "Share video"]));
+    expect(found).toEqual(expect.arrayContaining(["Save as image", "Share image", "Share video", "Share link"]));
   });
 
   it("every one wears btn-glyph-label", () => {
@@ -69,8 +69,8 @@ describe("glyph + word in a label button", () => {
 // The glyphs the pattern brought: drawn on the chrome grid (styling.md), every
 // path stroked in currentColor, so the role's colour reaches them and the
 // context menu's `path:not([stroke])` fill rule passes them by.
-describe("the save, share and video glyphs", () => {
-  for (const name of ["save", "share", "video"]) {
+describe("the save, share, video and link glyphs", () => {
+  for (const name of ["save", "share", "video", "link"]) {
     it(`${name}.svg strokes every path in currentColor at 2.4`, () => {
       const svg = readFileSync(`src/assets/icons/${name}.svg`, "utf-8");
       expect(svg).toMatch(/viewBox="0 0 24 24"/);

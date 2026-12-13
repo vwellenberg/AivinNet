@@ -5,7 +5,10 @@
          takes a line of its own under them. -->
     <div class="share-link">
         <div class="share-link-row">
-            <button v-if="!url" type="button" class="btn-pill share-link-main" :disabled="busy" @click="create">Share link</button>
+            <button v-if="!url" type="button" class="btn-pill btn-glyph-label share-link-main" :disabled="busy" @click="create">
+                <LinkSvg aria-hidden="true" />
+                <span class="text">Share link</span>
+            </button>
 
             <template v-else>
                 <input ref="field" class="share-link-field" type="text" readonly :value="url" aria-label="Share link" @focus="selectField" />
@@ -33,6 +36,7 @@ import { onMounted, ref } from 'vue'
 
 import CheckSvg from '@/assets/icons/check.filled.svg'
 import CopySvg from '@/assets/icons/copy.svg'
+import LinkSvg from '@/assets/icons/link.svg'
 import ShareSvg from '@/assets/icons/share.svg'
 
 import { useToast } from '@/stores/notification'
