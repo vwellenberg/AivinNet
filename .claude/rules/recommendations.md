@@ -456,6 +456,7 @@ wird jede neue Quelle eingetragen:
 |---|---|---|
 | `lrclib.net` | Titel + Artist im Klartext | Lyrics-Seite ohne lokale Lyrics (Neuinstallation: aus; Settings → Plugins). Bis 2026-10-28 Musixmatch |
 | `musicbrainz.org` / `coverartarchive.org` | Albumtitel + Album-Artist im Klartext | **nur auf Anforderung**: Cover holen, und seit #221 Titel/Nummern holen |
+| `musicbrainz.org` | Songtitel und optional Interpret aus den Suchfeldern | Songmenü → Find metadata online → Search MusicBrainz |
 | Deezer / Last.fm | Artist-Namen | nur mit `enableOnlineMetadata` (ab Werk **aus**) |
 
 `smcloud.mungaist.com` steht seit dem Rückbau der Mixes nicht mehr in dieser Liste. Im Code gibt

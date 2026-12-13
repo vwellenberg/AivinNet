@@ -80,6 +80,44 @@ def stub_album(monkeypatch, module, tracks: list[FakeTrack]):
     monkeypatch.setattr(module.TrackStore, "get_tracks_by_albumhash", staticmethod(lambda _hash, **_kw: list(tracks)))
 
 
+class TestTrackCandidates:
+    def test_short_busy_response_retries_once_then_reports_an_outage(self, metadata_api, monkeypatch):
+        from types import SimpleNamespace
+
+        from aivinnet.lib import mbrelease
+
+        api, _ = metadata_api
+        calls = []
+        delays = []
+
+        def busy(*args, **kwargs):
+            calls.append(kwargs["params"]["query"])
+            return SimpleNamespace(status_code=503, headers={"Retry-After": "1"})
+
+        monkeypatch.setattr(mbrelease, "time", SimpleNamespace(sleep=delays.append))
+        monkeypatch.setattr(mbrelease, "mb_throttle", lambda: None)
+        monkeypatch.setattr(mbrelease.requests, "get", busy)
+        res = api.post("/metadata/track/candidates", json={"title": "Song", "artist": "Artist"})
+        done = await_job(api, res.json["job"])
+        assert done["state"] == "error"
+        assert "503" in done["error"]
+        assert calls == ['recording:"Song" AND artist:"Artist"'] * 2
+        assert delays == [1]
+
+    def test_returns_a_lookup_job_without_needing_a_library_album(self, metadata_api, monkeypatch):
+        api, module = metadata_api
+        queries = []
+        monkeypatch.setattr(module, "search_recordings", lambda *args: queries.append(args) or [{"title": "Song"}])
+        res = api.post("/metadata/track/candidates", json={"title": " Song "})
+        assert res.status_code == 200
+        assert await_job(api, res.json["job"])["result"] == {"candidates": [{"title": "Song"}]}
+        assert queries == [("Song", "")]
+
+    def test_empty_title_rejected_before_starting_a_job(self, metadata_api):
+        api, _ = metadata_api
+        assert api.post("/metadata/track/candidates", json={"title": "   "}).status_code == 422
+
+
 class TestCandidates:
     def test_the_search_happens_off_the_request(self, metadata_api, monkeypatch):
         api, module = metadata_api

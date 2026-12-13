@@ -49,6 +49,7 @@ GUARDED_ROUTES = [
     ("POST", "/musicbrainz/fetch-missing-covers", {"limit": 1}),
     ("PUT", f"/track/{TRACK_HASH}/tags", {"title": "renamed"}),
     ("POST", "/metadata/album/candidates", {"albumhash": ALBUM_HASH}),
+    ("POST", "/metadata/track/candidates", {"title": "Still in the Groove"}),
     ("POST", "/metadata/album/preview", {"albumhash": ALBUM_HASH, "mbid": "0f1e2d3c"}),
     ("POST", "/metadata/album/apply", {"changes": [{"filepath": "/music/x.mp3", "track": 3}]}),
     # The job slot is guarded too: a preview holds the absolute file paths of

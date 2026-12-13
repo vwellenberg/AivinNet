@@ -42,6 +42,7 @@ const ADMIN_ONLY_REQUESTS = [
     'editTrackTags',
     // metadata repair: reads the library's file paths, writes its tags
     'fetchReleaseCandidates',
+    'fetchRecordingCandidates',
     'fetchPreview',
     'applyChanges',
     // server configuration

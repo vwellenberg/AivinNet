@@ -172,6 +172,20 @@ async function run<T>(
     return pollJob<T>(job, options)
 }
 
+export interface RecordingCandidate {
+    title: string
+    artists: string[]
+    album: string
+    albumartists: string[]
+    track: number | null
+    duration: number
+    date: string
+}
+
+export function fetchRecordingCandidates(title: string, artist: string) {
+    return run<{ candidates: RecordingCandidate[] }>('/metadata/track/candidates', { title, artist })
+}
+
 export function fetchReleaseCandidates(albumhash: string) {
     return run<{ candidates: ReleaseCandidate[] }>('/metadata/album/candidates', { albumhash })
 }
