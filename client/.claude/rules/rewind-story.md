@@ -24,7 +24,7 @@ und wie sie aussehen.
 | `composables/useStoryPlayback.ts` | rein: Bild, Schritt, Uhr, Pausen, Balken im Kopf — ohne DOM und Timer |
 | `components/RewindStory/RewindStory.vue` | der Rahmen: Dialog, Kopf, Zahlenblatt, Tippen/Wischen/Halten, Tasten, Fokus |
 | `components/RewindStory/slides/*.vue` | ein Bild je Datei; **zeichnet nur** und meldet `next`/`start`/`again`/`close`, oder `step` mit dem Schritt, den es selbst wählt (Jahres-Umschalter der Zeitmaschine) |
-| `components/RewindStory/parts/*.vue` | Bausteine: Formen, Kassette, Balken, Konfetti |
+| `components/RewindStory/parts/*.vue` | Bausteine: Formen, Kassette, Balken, Konfetti. ⚠️ Die Kassette (`StoryTape.vue`) zeichnet auch die Rewind-Karte auf /stats (`Stats/RewindLink.vue`, ruhend per `spinning: false`) — eine Änderung dort mitprüfen |
 | `views/Rewind/main.vue` | lädt wie immer, öffnet die Story bei `?story=1`; die Tür „Play the story“ öffnet sie per `push`, Schließen geht dann `back()`, sonst **ersetzt** es die Adresse |
 
 - **Eine Schwelle steht nur in `rewindSlides.ts`.** Ein Bild, das selbst entscheidet, ob es etwas

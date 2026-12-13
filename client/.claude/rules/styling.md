@@ -1162,19 +1162,11 @@ Drei Regeln, alle getestet (`shapeTokens.test.ts`):
   Notizlinien, halbtransparente Ringe und Papierfugen zwischen den Streifen — einzeln
   „Details“, zusammen ein Kupferstich zwischen lauter 3-px-Platten. Jetzt: 3 px für Platte und
   Aufdruck, `$mem-ring-w` für Ringe, gar kein `$mem-hairline`, kein `mem-alpha()` auf Linien.
-  Zwei Fallen, an denen ein richtiger Wert trotzdem dünn gerendert wird: **`transform: scale()`
-  skaliert den Rahmen mit** (das kleine Bandpaket bei 0,42 trug 0,8 px; jetzt wächst es über
-  seine Breite, animiert per `@property`), und **eine schmale Fläche zwischen zwei Ringen liest
-  sich selbst als Linie** (ein Bandpaket knapp breiter als seine Nabe). Eine Form als `border`
-  in `perspective()` verschiebt außerdem ihre Kanten (die Oberkante eines Trapezes saß ~11 px
-  tiefer als gedacht); eine gestreckte Form zeichnet man als SVG-Pfad mit
-  `vector-effect: non-scaling-stroke`, dann bleibt der Strich 3 px.
-  Und dieselbe Runde endete mit **weniger Teilen**, nicht nur dünneren: Schrauben, Sticker, zwei
-  der drei Streifen und am Ende der ganze Steg unten mit Löchern und Band flogen raus
-  („schlichteres Design“, „nicht dieses Eckige“, „unten das Gedöns kann raus“). Jedes Teil
-  bringt eigene Kanten mit, und zwölf richtig starke Kanten auf engem Raum lesen sich trotzdem
-  unruhig. Erkannt wird die Kassette auch so: Gehäuse, Etikett, Fenster mit zwei Spulen. Zensus:
-  `Stats/__tests__/RewindLink.test.ts` („the strokes“, „stays plain“).
+  `transform: scale()` skaliert den Rahmen mit. Bei gestreckten Formen hält ein SVG-Pfad mit
+  `vector-effect: non-scaling-stroke` die Stärke konstant.
+  Seit 2026-12-13 auf Nutzerwunsch auch auf Stats: `RewindStory/parts/StoryTape.vue` mit drei
+  Streifen und Steg. Die frühere schlichte CSS-Kassette entfällt. `Stats/__tests__/RewindLink.test.ts`
+  prüft die gemeinsame Komponente und ihre ruhenden Spulen.
 - **Schatten-Versätze: 3 px (Ruhe) und 4 px (gehoben).** Modal und Now-Playing-Panel schweben
   bewusst höher. 2 px war Drift an drei Elementen gegen über tausend; `.shadow-sm` gibt es nicht
   mehr, die Nutzer tragen `.shadow-md`.
@@ -2081,7 +2073,7 @@ Real passiert bei #240 — der ganze Staffel-Effekt aus #279 wäre still gestorb
   für eine Geste die vorhandenen `spin`-Keyframes nimmt, bekommt unter „weniger Bewegung“ die
   Spinner-Ausnahme mit, und die Drehung läuft endlos weiter. Die Spulen der Rewind-Kassette
   (`Stats/RewindLink.vue`) drehen deshalb unter eigenem Namen (`tape-rewind`), genau drei Runden
-  lang, so lange, wie das Band zum Umspulen braucht. Ein Zensus prüft Name und Anzahl.
+  lang bei Hover oder Tastaturfokus. Ein Zensus prüft Name und Anzahl.
 - Das Vokabular (Dauern, Kurven, Staffelung) steht in `_motion.scss` — und wird **benutzt, nicht
   nur definiert** (#173). Die Skala existierte monatelang, während daneben die Zahlen weiter von
   Hand geschrieben wurden (66 → 72 Stellen, jede neue Animation brachte eigene Werte mit).
