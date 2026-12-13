@@ -315,3 +315,20 @@ def test_the_recipient_needs_no_login(open_app):
 )
 def test_the_owner_needs_a_login(open_app, method, path):
     assert getattr(open_app, method)(path).status_code == 401
+
+
+def test_a_share_link_reads_the_rewind_clock_at_call_time(share, monkeypatch):
+    """
+    On New Year's Eve the running year opens; the share link must agree with the
+    report. It took the clock as a name at import, so a clock set on the Rewind
+    module afterwards (the New Year's Eve preview does exactly that) did not reach it.
+    """
+    import aivinnet.api.scrobble as scrobble_api
+
+    this = datetime.now().year
+    a_years_worth(this)
+    monkeypatch.setattr(scrobble_api, "_today", lambda: datetime(this, 12, 31).date())
+
+    made = create(share, this)
+
+    assert made["url"] == f"/share/{made['token']}"

@@ -21,8 +21,11 @@ from flask import send_from_directory
 from flask_openapi3 import APIBlueprint, Tag
 from pydantic import BaseModel, Field
 
+# The Rewind's own functions are read through the module at call time: one clock for
+# the report and the share link (a binding taken at import would keep the clock of then).
+import aivinnet.api.scrobble as scrobble_api
 from aivinnet.api.imgserver import ImageQuery, send_file_or_fallback, thumbnail_fallback
-from aivinnet.api.scrobble import RewindQuery, _asked_year, _build_rewind, _today
+from aivinnet.api.scrobble import RewindQuery
 from aivinnet.api.stream import _send_from_offset
 from aivinnet.db.userdata import ScrobbleTable, ShareLinkTable
 from aivinnet.lib.rewind_share import SHARE_DAYS, budget_ok, freeze, new_token
@@ -86,12 +89,12 @@ def create_share(query: RewindQuery):
     payload as it is now: later plays do not change a shared story.
     """
     userid = get_current_userid()
-    today = _today()
-    year, years, closed = _asked_year(userid, today, ScrobbleTable.listening_marker(userid), query.year)
+    today = scrobble_api._today()
+    year, years, closed = scrobble_api._asked_year(userid, today, ScrobbleTable.listening_marker(userid), query.year)
     if closed:
         return closed, 404
 
-    payload = _build_rewind(userid, year, years)
+    payload = scrobble_api._build_rewind(userid, year, years)
     if payload["story"] is None:
         return {"error": f"Rewind {year} has no story to share"}, 404
 
