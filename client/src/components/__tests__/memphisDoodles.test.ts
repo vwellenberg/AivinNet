@@ -2,8 +2,12 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { DOTS, PATH, SCRIBBLE, SOLO } from '@/components/RewindStory/shapePaths'
-import { COLOURS, H, INK, MIN_GAP, OUTLINE, PLACEMENTS, SHADOW, W, memphisDoodle, type Placement, reach as reachOf } from '../../../scripts/memphis-doodles.mjs'
+import { DOTS, PATH, SCRIBBLE } from '@/components/RewindStory/shapePaths'
+import {
+    CLEARANCE, CLUSTERS, COLOURS, FADE, GROUND_PATH, H, INK, LINES,
+    MIN_COLOUR_DISTANCE, MIN_KIND_DISTANCE, OUTLINE, PLACEMENTS, RADIUS,
+    SHADOW, W, memphisDoodle, type Placement, reach,
+} from '../../../scripts/memphis-doodles.mjs'
 
 // ---------------------------------------------------------------------------
 // THE GROUND DRAWS THE REWIND STORY'S SHAPES (2026-12-12).
@@ -14,91 +18,134 @@ import { COLOURS, H, INK, MIN_GAP, OUTLINE, PLACEMENTS, SHADOW, W, memphisDoodle
 // ground is now generated from the story's own path data, so the two cannot
 // drift apart, and outline, shadow and the copies across the tile's edges come
 // from code instead of hand-copies.
+//
+// 2026-12-13: the user asked for more shapes and more variety, a few
+// overlapping groups, and a quieter ground. Fade the composite only once.
 // ---------------------------------------------------------------------------
 
 const SVG = readFileSync('src/assets/images/memphis-doodles.svg', 'utf-8')
+const doc = new globalThis.DOMParser().parseFromString(SVG, 'image/svg+xml')
+const uses = Array.from(doc.querySelectorAll('use'))
+const placements = [...PLACEMENTS, ...CLUSTERS.flat()]
+const paths = { ...PATH, ...GROUND_PATH }
 
-const placements: Placement[] = PLACEMENTS
+function distance(a: Placement, b: Placement) {
+    const dx = Math.abs(a[1] - b[1])
+    const dy = Math.abs(a[2] - b[2])
+    return Math.hypot(Math.min(dx, W - dx), Math.min(dy, H - dy))
+}
+
+const radius = (p: Placement) => RADIUS[p[0]] * p[3]
+const hue = (p: Placement) => (p[4] === 'green' ? 'teal' : p[4])
 
 describe('the Memphis ground doodle', () => {
     it('is exactly what scripts/memphis-doodles.mjs writes', () => {
-        // Hand-edited, or a placement changed without running the script.
         expect(SVG === memphisDoodle()).toBe(true)
     })
 
-    it("draws the story's shapes with the story's path data", () => {
-        const defs = Object.fromEntries([...SVG.matchAll(/<path id="(\w+)" d="([^"]+)"\/>/g)].map((m) => [m[1], m[2]]))
-        const story: Record<string, string> = { ...PATH, dots: DOTS, scribble: SCRIBBLE }
-        expect(Object.keys(defs).length).toBeGreaterThan(5)
-        for (const [id, d] of Object.entries(defs)) expect(d, id).toBe(story[id])
-        // And nothing else: no pattern, gradient, image or free-drawn path.
-        expect(SVG).not.toMatch(/<(pattern|linearGradient|radialGradient|image|polygon|circle|rect|line)\b/)
-        expect([...SVG.matchAll(/<path\b/g)].length).toBe(Object.keys(defs).length)
+    it('contains only the story paths, six ground paths and the two decorations', () => {
+        expect(doc.documentElement.localName).toBe('svg')
+        const defs = Array.from(doc.querySelectorAll('defs > path'))
+        expect(defs).toHaveLength(18)
+        expect(Object.fromEntries(defs.map((p) => [p.id, p.getAttribute('d')]))).toEqual({ ...paths, dots: DOTS, scribble: SCRIBBLE })
+        expect(doc.querySelectorAll('path')).toHaveLength(defs.length)
+        const tags = Array.from(doc.querySelectorAll('*'), (el) => el.localName)
+        expect(new Set(tags)).toEqual(new Set(['svg', 'defs', 'path', 'g', 'use']))
     })
 
-    it('uses every story shape, in the flat role colours', () => {
-        expect(new Set(placements.map((p) => p[0]))).toEqual(new Set(Object.keys(PATH)))
-        for (const p of placements) expect(Object.keys(COLOURS), String(p)).toContain(p[4])
-        const used = new Set([...SVG.matchAll(/#([0-9A-F]{6})\b/gi)].map((m) => '#' + m[1].toUpperCase()))
+    it('uses all sixteen shapes and only the eight role colours and ink', () => {
+        expect(Object.keys(paths)).toHaveLength(16)
+        expect(Object.keys(COLOURS)).toHaveLength(8)
+        expect(new Set(placements.map((p) => p[0]))).toEqual(new Set(Object.keys(paths)))
+        expect(LINES).toEqual({ squig: 3.6, ring: 3.6, spiral: 2.6, opentri: 2.8 })
+        const used = new Set([...SVG.matchAll(/#[0-9A-F]{6}\b/gi)].map((m) => m[0].toUpperCase()))
         expect(used).toEqual(new Set([INK, ...Object.values(COLOURS)]))
     })
 
-    it('gives every shape an outline and a hard shadow down-right, of one weight', () => {
-        // Per placement and copy: the shadow is the same shape SHADOW px
-        // further right and down, in ink; the body (or the coloured line of a
-        // squiggle and a ring) sits on an ink outline.
-        const uses = [...SVG.matchAll(/<use href="#(\w+)" transform="translate\(([-\d.]+) ([-\d.]+)\)[^"]*" ([^>]*)\/>/g)].map((m) => ({
-            kind: m[1],
-            x: Number(m[2]),
-            y: Number(m[3]),
-            attrs: m[4],
-        }))
-        // A body is a use painted in a role colour (dots and scribble are ink).
-        const bodies = uses.filter((u) => Object.values(COLOURS).some((c) => u.attrs.includes(`"${c}"`)))
-        expect(bodies.length).toBeGreaterThanOrEqual(placements.length)
-        const at = (b: (typeof uses)[number], d: number) => uses.filter((u) => u.kind === b.kind && u.x === b.x + d && u.y === b.y + d && u.attrs.includes(`"${INK}"`))
-        for (const b of bodies) {
-            const where = `${b.kind} at ${b.x},${b.y}`
-            expect(at(b, SHADOW), where).toHaveLength(1)
-            // A filled body carries its outline as a stroke; a line lies on an ink line.
-            if (SOLO.has(b.kind as never)) expect(at(b, 0), where).toHaveLength(1)
-            else expect(b.attrs, where).toContain(`stroke="${INK}"`)
-        }
-        // The outline is OUTLINE px whatever the scale: stroke-width × scale.
-        const strokes = [...SVG.matchAll(/scale\(([\d.]+)\)" fill="#[0-9A-F]{6}" stroke="#2B2733" stroke-width="([\d.]+)"/g)]
-        expect(strokes.length).toBeGreaterThan(placements.length / 2)
-        for (const m of strokes) expect(Number(m[1]) * Number(m[2])).toBeCloseTo(OUTLINE, 1)
+    it('fades all layers together so overlapping shapes stay opaque to each other', () => {
+        expect(FADE).toBeGreaterThanOrEqual(0.4)
+        expect(FADE).toBeLessThanOrEqual(0.9)
+        expect(SVG.match(/opacity/g)).toHaveLength(1)
+        expect(doc.querySelectorAll('g')).toHaveLength(1)
+        const group = doc.querySelector('svg > g')
+        expect(group?.getAttribute('opacity')).toBe(String(FADE))
+        expect(uses.every((el) => el.parentElement === group)).toBe(true)
+        expect(uses.length).toBeGreaterThan(2 * placements.length)
     })
 
-    it('tiles without a seam: a shape crossing an edge comes back on the opposite one', () => {
-        for (const [kind, x, y, scale] of placements) {
-            const reach = reachOf(scale)
-            const copies = [
-                ...(x - reach < 0 ? [[x + W, y]] : []),
-                ...(x + reach > W ? [[x - W, y]] : []),
-                ...(y - reach < 0 ? [[x, y + H]] : []),
-                ...(y + reach > H ? [[x, y - H]] : []),
-            ]
-            for (const [cx, cy] of copies) expect(SVG, `${kind} at ${x},${y}`).toContain(`href="#${kind}" transform="translate(${cx} ${cy})`)
+    it('paints every layer in order with a fixed pixel outline and shadow, including seam copies', () => {
+        // Consume every use once. Test all nine neighbouring positions, including corners.
+        let index = 0
+        let clusterCopies = 0
+        for (const p of placements) {
+            const [kind, x, y, scale, colour, turn] = p
+            const r = reach(scale)
+            expect(r).toBeGreaterThanOrEqual((18 + 3.6 / 2) * scale + OUTLINE + SHADOW)
+            for (const cx of [x, x + W, x - W]) {
+                for (const cy of [y, y + H, y - H]) {
+                    if (cx <= -r || cx >= W + r || cy <= -r || cy >= H + r) continue
+                    if ((x !== cx || y !== cy) && !PLACEMENTS.includes(p)) clusterCopies++
+                    const where = `${kind} at ${cx},${cy}`
+                    const layer = (id: string, offset: number, fill: string, stroke?: string) => {
+                        const el = uses[index++]
+                        const rotation = turn ? ` rotate(${turn})` : ''
+                        expect(el.getAttribute('href'), where).toBe('#' + id)
+                        expect(el.getAttribute('transform'), where).toBe(`translate(${cx + offset} ${cy + offset})${rotation} scale(${scale})`)
+                        expect(el.getAttribute('fill'), where).toBe(fill)
+                        expect(el.getAttribute('stroke'), where).toBe(stroke ?? null)
+                        return Number(el.getAttribute('stroke-width'))
+                    }
+                    const width = LINES[kind]
+                    if (width !== undefined) {
+                        const shadow = layer(kind, SHADOW, 'none', INK)
+                        const under = layer(kind, 0, 'none', INK)
+                        expect(shadow).toBe(under)
+                        expect(layer(kind, 0, 'none', COLOURS[colour])).toBe(width)
+                        expect(((under - width) * scale) / 2, where).toBeCloseTo(OUTLINE, 1)
+                    } else {
+                        layer(kind, SHADOW, INK)
+                        expect(layer(kind, 0, COLOURS[colour], INK) * scale, where).toBeCloseTo(OUTLINE, 1)
+                        if (kind === 'circle') layer('dots', 0, INK)
+                        if (kind === 'slab') layer('scribble', 0, 'none', INK)
+                    }
+                }
+            }
         }
+        expect(index).toBe(uses.length)
+        expect(clusterCopies).toBeGreaterThan(0)
     })
 
-    it('is spread evenly: no crowding, no twins side by side', () => {
-        // Distances across the tile's edges count too: the tile repeats.
-        const gap = (a: Placement, b: Placement) => {
-            const dx = Math.abs(a[1] - b[1])
-            const dy = Math.abs(a[2] - b[2])
-            return Math.hypot(Math.min(dx, W - dx), Math.min(dy, H - dy))
+    it('mixes two sizes and keeps five or six shapes in the visible phone window', () => {
+        expect(PLACEMENTS.length).toBeGreaterThan(60)
+        const small = placements.filter((p) => p[3] >= 2 && p[3] <= 2.6)
+        const large = placements.filter((p) => p[3] >= 3.3 && p[3] <= 4.6)
+        expect(small.length + large.length).toBe(placements.length)
+        for (const size of [small, large]) expect(size.length).toBeGreaterThanOrEqual(placements.length * 0.2)
+        const phone = placements.filter(([, x, y]) => x < 390 && y >= 80 && y <= 700)
+        expect([5, 6]).toContain(phone.length)
+    })
+
+    it('allows overlap only inside clusters, even across seams', () => {
+        expect(CLUSTERS.length).toBeGreaterThanOrEqual(8)
+        expect(CLUSTERS.length).toBeLessThanOrEqual(10)
+        for (const group of CLUSTERS) {
+            expect([2, 3]).toContain(group.length)
+            expect(LINES[group[0][0]]).toBeUndefined()
         }
-        // Teal and green are one colour in Memphis (the seasons split them).
-        const hue = (p: Placement) => (p[4] === 'green' ? 'teal' : p[4])
-        expect(placements.length).toBeGreaterThan(30)
         placements.forEach((a, i) =>
             placements.slice(i + 1).forEach((b) => {
                 const pair = `${a.slice(0, 3)} / ${b.slice(0, 3)}`
-                expect(gap(a, b), pair).toBeGreaterThanOrEqual(MIN_GAP)
-                if (a[0] === b[0]) expect(gap(a, b), `same shape ${pair}`).toBeGreaterThanOrEqual(2 * MIN_GAP)
-                if (hue(a) === hue(b)) expect(gap(a, b), `same colour ${pair}`).toBeGreaterThanOrEqual(1.5 * MIN_GAP)
+                const d = distance(a, b)
+                const gap = d - radius(a) - radius(b)
+                if (CLUSTERS.some((group) => group.includes(a) && group.includes(b))) {
+                    expect(gap, pair).toBeLessThan(0)
+                    expect(a[0], pair).not.toBe(b[0])
+                    expect(hue(a), pair).not.toBe(hue(b))
+                } else {
+                    expect(gap, pair).toBeGreaterThanOrEqual(CLEARANCE)
+                    if (a[0] === b[0]) expect(d, pair).toBeGreaterThanOrEqual(MIN_KIND_DISTANCE)
+                    if (hue(a) === hue(b)) expect(d, pair).toBeGreaterThanOrEqual(MIN_COLOUR_DISTANCE)
+                }
             }),
         )
     })
