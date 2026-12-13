@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { posix } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // ---------------------------------------------------------------------------
@@ -22,7 +22,7 @@ const RULES = readFileSync('src/assets/scss/Global/cover-placeholders.scss', 'ut
 
 function sources(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
-        const path = join(dir, name)
+        const path = posix.join(dir, name)
         if (statSync(path).isDirectory()) return name === '__tests__' ? [] : sources(path)
         return /\.(vue|scss)$/.test(name) ? [path] : []
     })
