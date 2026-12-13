@@ -93,18 +93,18 @@ html.season-christmas.season-scrolled .season-tile-emoji {
 // end frame, which is fully lit (opacity 1): static lights, with no rule of their own.
 // ----------------------------------------------------------------------------
 
-.topnav > .fairy-lights {
+.topnav .fairy-lights {
     display: none;
     position: absolute;
     inset: auto 0 0 0;
     height: 0;
     pointer-events: none;
+}
 
-    @include allPhones {
-        // Hang from the pill, clear of its rounded ends.
-        inset: auto 6% 6px;
-        z-index: 2;
-    }
+// The pill is positioned relative. Its padding edge is inside the frame.
+// Start the glass below the shadow and bridge it with the socket.
+.topnav > .right > .fairy-lights {
+    inset: auto 6% (-$candy-border-w - 3px);
 }
 
 html.season-christmas .fairy-lights {
@@ -127,6 +127,10 @@ html.season-christmas .fairy-lights {
         background: $mem-line;
         translate: -50% 75%;
 
+        @include allPhones {
+            translate: -50% 100%;
+        }
+
         &::before,
         &::after {
             content: '';
@@ -140,6 +144,10 @@ html.season-christmas .fairy-lights {
             height: $mem-hairline-w * 3;
             background: $mem-line;
             translate: -50% 0;
+
+            @include allPhones {
+                height: $mem-hairline-w * 5;
+            }
         }
 
         &::after {
