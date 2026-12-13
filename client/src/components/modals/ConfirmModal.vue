@@ -2,7 +2,7 @@
     <div class="confirm-modal">
         <div class="t-center" style="padding: 0 4rem">{{ text }}</div>
         <div class="buttons">
-            <button class="cancel btn-pill" @click="cancelAction">Cancel</button>
+            <button class="cancel" @click="cancelAction">Cancel</button>
             <button class="confirm btn-pill" @click="confirmAction">Delete</button>
         </div>
     </div>
@@ -30,7 +30,7 @@ defineProps<{
     }
 
     .cancel {
-        background-color: $candy-white;
+        @include btn-pill($fill: $mem-panel);
         // Panel-var fill (dark in dark) -> adaptive label, not the ink
         // default from the button base.
         color: $candy-text;

@@ -36,27 +36,55 @@
             </section>
 
             <template v-if="data">
-                <section class="rewind-plate rewind-hero">
-                    <h2 class="section-title">Rewind {{ data.year }}</h2>
-                    <template v-if="data.plays">
-                        <div class="rewind-big">{{ minutes(data.seconds) }}</div>
-                        <div class="rewind-label">minutes of music</div>
-                        <div class="rewind-sub">{{ data.plays.toLocaleString('en') }} plays on {{ data.days }} days</div>
-                        <div class="rewind-actions">
-                            <button v-if="slides" type="button" class="btn-primary" @click="openStory">
-                                <span class="text">Play the story</span>
-                            </button>
-                            <button type="button" :class="slides ? 'btn-pill' : 'btn-primary'" :disabled="rendering" @click="saveImage(false)">
-                                <span class="text">Save as image</span>
-                            </button>
-                            <button v-if="canShare" type="button" class="btn-pill" :disabled="rendering" @click="saveImage(true)">
-                                Share image
-                            </button>
-                            <ShareVideo :payload="data" />
-                            <ShareLink v-if="slides" :key="`${data.year}:${storyCloses}`" :payload="data" manage />
+                <section class="rewind-plate rewind-hero has-art">
+                    <div class="rewind-hero-body">
+                        <h2 class="section-title">Rewind {{ data.year }}</h2>
+                        <template v-if="data.plays">
+                            <div class="rewind-big">{{ minutes(data.seconds) }}</div>
+                            <div class="rewind-label">minutes of music</div>
+                            <div class="rewind-sub">{{ data.plays.toLocaleString('en') }} plays on {{ data.days }} days</div>
+                        </template>
+                        <div v-else class="rewind-sub">No music in {{ data.year }}.</div>
+                    </div>
+
+                    <!-- Only the printed stripes disappear in a look without motifs. -->
+                    <div class="rewind-hero-art">
+                        <div class="rewind-hero-stripes" aria-hidden="true">
+                            <i v-for="stripe in 4" :key="stripe"></i>
                         </div>
-                    </template>
-                    <div v-else class="rewind-sub">No music in {{ data.year }}.</div>
+                        <div class="rewind-hero-disc">
+                            <button v-if="slides" type="button" class="rewind-play" aria-label="Play the story" @click="openStory">
+                                <!-- Crop the transport icon's padding to size the triangle itself. -->
+                                <PlaySvg viewBox="6 5 14 14" aria-hidden="true" />
+                                <span class="rewind-play-caption" aria-hidden="true">Play the story</span>
+                            </button>
+                            <div v-else class="rewind-side" aria-hidden="true">
+                                <small>Side A</small>
+                                {{ data.year }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- One size for every button, a glyph beside each word (the label
+                         roles' pattern, `btn-glyph-label` in Global/_buttons.scss). -->
+                    <div v-if="data.plays" class="rewind-actions">
+                        <button
+                            type="button"
+                            class="btn-glyph-label"
+                            :class="slides ? 'btn-pill' : 'btn-primary'"
+                            :disabled="rendering"
+                            @click="saveImage(false)"
+                        >
+                            <SaveSvg aria-hidden="true" />
+                            <span class="text">Save as image</span>
+                        </button>
+                        <button v-if="canShare" type="button" class="btn-pill btn-glyph-label" :disabled="rendering" @click="saveImage(true)">
+                            <ShareSvg aria-hidden="true" />
+                            <span class="text">Share image</span>
+                        </button>
+                        <ShareVideo :payload="data" />
+                        <ShareLink v-if="slides" :key="`${data.year}:${storyCloses}`" :payload="data" manage />
+                    </div>
                 </section>
 
                 <template v-if="data.plays">
@@ -167,6 +195,10 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+
+import PlaySvg from '@/assets/icons/play.svg'
+import SaveSvg from '@/assets/icons/save.svg'
+import ShareSvg from '@/assets/icons/share.svg'
 
 import { paths } from '@/config'
 import { getRewind, markRewindSeen } from '@/requests/stats'
@@ -449,11 +481,22 @@ watch(
         margin-top: $medium;
     }
 
+    // One size for every button (user, 2026-12-12: "buttongrößen sind
+    // unterschiedlich, das ist komisch"): equal cells, not each button as wide
+    // as its word. Two columns beside the art, one where the plate is narrower,
+    // full width on a phone (below).
     .rewind-actions {
-        display: flex;
-        flex-wrap: wrap;
+        @include btn-pop-stagger;
+        display: grid;
+        // 16rem: the video's progress pill ("Making video… 100 %") and its
+        // Cancel button share one cell's row.
+        grid-template-columns: repeat(2, 16rem);
         gap: $small;
         margin-top: $medium;
+
+        @container rewind-page (max-width: 49rem) {
+            grid-template-columns: 16rem;
+        }
     }
 
     .rewind-years {
@@ -511,10 +554,208 @@ watch(
         }
     }
 
-    // The year itself: one accent plate, ink on a pastel in both modes.
+    // The year itself: one accent plate, ink on a pastel in both modes. The
+    // words on the left with the buttons under them, the cassette label in the
+    // rest of the width, cropped by the plate (2026-12-12: "Kachel oben
+    // schicker", a flat plate with half its width empty). The words take what
+    // they need and the art all that is left, so no hole opens between them.
     .rewind-hero {
         background-color: mem-pastel($mem-lavender);
         color: $mem-ink;
+    }
+
+    // The year's plate (the "not yet" and "failed" plates have no art).
+    .rewind-hero.has-art {
+        position: relative;
+        display: grid;
+        grid-template-columns: auto minmax(13rem, 1fr);
+        grid-template-rows: auto 1fr;
+    }
+
+    .rewind-hero-body {
+        grid-area: 1 / 1;
+    }
+
+    .rewind-hero.has-art > .rewind-actions {
+        grid-area: 2 / 1;
+        align-self: end;
+    }
+
+    .rewind-hero-art {
+        grid-area: 1 / 2 / 3 / 3;
+        position: relative;
+        // The illustration and stripes are sized against the art's smaller side.
+        container-type: size;
+        min-height: 13rem;
+        // Out to the plate's inner edge on the right, top and bottom, so the
+        // stripes run off the plate. The art clips, not the plate: a clipping
+        // plate cut off the sticker's arrival (it slaps in from above).
+        margin: -1.25rem -1.25rem -1.25rem $medium;
+        overflow: hidden;
+        border-radius: 0 calc(#{$candy-radius} - #{$candy-border-w}) calc(#{$candy-radius} - #{$candy-border-w}) 0;
+    }
+
+    // Four stripes across the art, like a cassette label's. An illustration:
+    // ink frames in both themes, like the story's shapes.
+    .rewind-hero-stripes {
+        position: absolute;
+        inset: -45% -35% -45% 4%;
+        display: var(--shape-motif, grid);
+        align-content: center;
+        gap: 7cqmin;
+        transform: rotate(-22deg);
+        @include mem-motif-pop;
+        transform-origin: center;
+
+        i {
+            display: block;
+            height: 15cqmin;
+            border: $candy-border-w solid $mem-ink;
+            box-shadow: mem-shadow(3px, 3px);
+        }
+
+        // Printed ink stays warm: schemes can turn even yellow and coral
+        // into mint and blue, losing the play colour against the stripes.
+        i:nth-child(1) { background-color: map-get($mem-palette-static, "yellow"); }
+        i:nth-child(2) { background-color: map-get($mem-palette-static, "coral"); }
+        i:nth-child(3) { background-color: map-get($mem-palette-static, "pink"); }
+        i:nth-child(4) { background-color: map-get($mem-palette-static, "kraft"); }
+    }
+
+    .rewind-hero-disc {
+        position: absolute;
+        left: max(38%, 5rem);
+        top: 50%;
+        width: max-content;
+        transform: translate(-50%, -50%);
+    }
+
+    .rewind-play {
+        // Like the story's cassette, the illustration itself is the button.
+        background: none;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-width: 44px;
+        min-height: 44px;
+        color: var(--look-play-fill, #{$mem-teal});
+        transition: transform $motion-press $motion-curve;
+        @include focus-ring;
+        @include mem-motif-pop;
+
+        svg {
+            width: min(60cqmin, 9rem);
+            height: min(60cqmin, 9rem);
+            overflow: visible;
+            filter: drop-shadow(mem-shadow(4px, 4px));
+
+            path {
+                stroke: $mem-ink;
+                stroke-width: $candy-border-w;
+                vector-effect: non-scaling-stroke;
+                stroke-linejoin: round;
+            }
+        }
+
+        @media (hover: hover) {
+            &:hover {
+                color: var(--mem-hover);
+                transform: scale(1.06);
+            }
+        }
+
+        &:active {
+            transform: scale(0.98);
+        }
+    }
+
+    .rewind-play-caption {
+        @include mem-sticker($fill: $mem-paper);
+        // The sticker's arrival owns transform. Flex keeps it centred throughout.
+        rotate: 4deg;
+        white-space: nowrap;
+        font-size: 0.95rem;
+        font-weight: 800;
+        color: $mem-ink;
+    }
+
+    // A year without a story: the disc is the label, "Side A" and the year.
+    .rewind-side {
+        width: min(56cqmin, 11rem);
+        aspect-ratio: 1;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        border-radius: 50%;
+        background-color: $mem-paper;
+        border: $candy-border-w solid $mem-ink;
+        box-shadow: mem-shadow(4px, 4px);
+        color: $mem-ink;
+        font-size: 2.2rem;
+        font-weight: 900;
+        line-height: 1;
+        transform: rotate(-8deg);
+
+        small {
+            font-size: 0.4em;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+    }
+
+    // One after the other, after the plate has risen: stripes, then the button.
+    .rewind-hero-stripes {
+        animation-delay: #{$motion-stagger * 3};
+    }
+
+    .rewind-play {
+        animation-delay: #{$motion-stagger * 5};
+    }
+
+    // A phone: one column — the numbers, then the art as a band across the
+    // plate, then the buttons.
+    @container rewind-page (max-width: 34rem) {
+        .rewind-hero.has-art {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: none;
+        }
+
+        .rewind-hero-body,
+        .rewind-hero-art,
+        .rewind-hero.has-art > .rewind-actions {
+            grid-area: auto;
+        }
+
+        .rewind-hero-art {
+            height: 11.5rem;
+            min-height: 0;
+            margin: $medium -1.25rem 0;
+            border-radius: 0;
+        }
+
+        .rewind-hero-disc {
+            left: 50%;
+        }
+
+        // Full-width buttons, one under the other.
+        .rewind-hero.has-art > .rewind-actions {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    // The number the year is about, at poster size where the page has room,
+    // on a marker stroke. A table box: as wide as the number, still on its own
+    // line. A look can take the stroke away (`--look-hero-marker`).
+    .rewind-hero .rewind-big {
+        display: table;
+        padding-right: 0.1em;
+        font-size: clamp(3.5rem, 7cqw, 5rem);
+        letter-spacing: -0.02em;
+        $marker: var(--look-hero-marker, #{$mem-yellow});
+        background-image: linear-gradient(transparent 56%, #{$marker} 56%, #{$marker} 92%, transparent 92%);
     }
 
     .rewind-big {

@@ -75,6 +75,15 @@ und wie sie aussehen.
   hellsten aus.
 - **Formen** (`parts/StoryShapes.vue`) sind Deko: `aria-hidden`, und ohne Motiv im Look
   (`--shape-motif: none`) weg.
+- **Der Kopf des Berichts** ist ein Grid aus Jahreszahlen, Aktionen und Kassetten-Etikett.
+  Die vier gedruckten Streifen nehmen warme Werte aus `$mem-palette-static`. Lagune färbt
+  die Rollen sonst kühl um und das Play-Dreieck geht unter. Nur die Streifen fallen ohne
+  Motiv weg. Dreieck und Sticker öffnen gemeinsam die Story (`button.rewind-play`,
+  `aria-label="Play the story"`), ohne Story steht dort `.rewind-side` („Side A“ und Jahr).
+  Nur `.rewind-hero-art` clippt, sonst schneidet die Platte den Sticker im Anflug ab.
+  Am Handy (`rewind-page` ≤ 34rem) liegt die Kunst als Band zwischen Zahlen und Knöpfen.
+  ⚠️ `grid-area: auto` zurücksetzen — ein absolut positioniertes Grid-Kind nimmt sonst seine
+  Grid-Area als Bezugsrahmen. Zensus: `rewindHero.test.ts`.
 - ⚠️ **Ebenen über dem ganzen Bild behalten ihre eigene Box.** Die Rahmen-Regel, die die Teile
   eines Bildes über die Formen hebt, nimmt `.rs-shapes` und `.rs-confetti` aus und steht in
   `:where()`. Bis PR 4 war sie ein nacktes `> *`: gleiche Spezifität wie der Baustein, später im

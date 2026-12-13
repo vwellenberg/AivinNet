@@ -13,9 +13,9 @@
         </div>
         <div class="ahead">
             <div class="h2">All users</div>
-            <button class="adduser btn-pill" @click="showAddUser = true">
-                <PlusSvg />
-                New user
+            <button class="adduser btn-pill btn-glyph-label" @click="showAddUser = true">
+                <PlusSvg aria-hidden="true" />
+                <span class="text">New user</span>
             </button>
         </div>
         <TransitionGroup name="list">
@@ -266,10 +266,6 @@ onMounted(async () => {
    animations can be calculated correctly. */
     .list-leave-active {
         position: absolute;
-    }
-
-    .adduser svg {
-        height: 75%;
     }
 
     .asettings {
