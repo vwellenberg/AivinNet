@@ -61,6 +61,10 @@ Die beiden naheliegenderen Anker fallen aus: `process.cwd()` ist in Testdateien 
 `import.meta.url` hinterlässt Vitests Transform in einer Form, die `fileURLToPath()` mit
 `ERR_INVALID_ARG_TYPE` ablehnt.
 
+Wer relative Dateipfade mit einer Liste wie `src/components/…` vergleicht, baut sie mit
+`posix.join` aus `node:path`. Das normale `join` setzt unter Windows Backslashes ein.
+Dadurch erkannten `coverPlaceholders` und `paletteTokens` ihre Ausnahmen nicht.
+
 **Und die eigentliche Lehre:** Ein Test, der Quelltext parst, schlägt beim Brechen seines
 Parsers nicht fehl, sondern wird **still grün**. Er braucht deshalb Wächter über seine eigenen
 Eingaben — „die Komponentenliste ist nicht leer", „die Selektorliste enthält einen bekannten
