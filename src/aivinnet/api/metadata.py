@@ -31,7 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from aivinnet.api.apischemas import AlbumHashSchema
 from aivinnet.api.auth import admin_required
 from aivinnet.config import UserConfig
-from aivinnet.lib import filename_meta, filename_pattern, library_audit, library_lock, mbjobs
+from aivinnet.lib import filename_meta, filename_pattern, library_audit, library_lock, mbjobs, song_duplicates
 from aivinnet.lib.mbrelease import fetch_release_tracks, search_recordings, search_releases
 from aivinnet.lib.track_edit import ReferenceBatch, TrackEditError, TrackNotFoundError, edit_track_tags_by_filepath
 from aivinnet.lib.track_match import LocalTrack, align, order_local, track_numbers_are_useless
@@ -576,6 +576,23 @@ def audit_albums():
     ignored = UserConfig().libraryAuditIgnored
     findings = library_audit.find_suspicious_albums(TrackStore.get_flat_list(), ignored)
     return {"albums": [f.todict() for f in findings], "ignored": len(ignored)}
+
+
+class SongDuplicateQuery(BaseModel):
+    page: int = Field(default=1, ge=1)
+
+
+@api.get("/song-duplicates")
+@admin_required()
+def audit_song_duplicates(query: SongDuplicateQuery):
+    """Report likely duplicates by indexed song identity and show their server paths."""
+    groups = song_duplicates.find_groups(group.tracks for group in list(TrackStore.trackhashmap.values()))
+    first = (query.page - 1) * song_duplicates.PAGE_SIZE
+    return {
+        "groups": groups[first : first + song_duplicates.PAGE_SIZE],
+        "total": len(groups),
+        "page_size": song_duplicates.PAGE_SIZE,
+    }
 
 
 class AuditIgnoreBody(BaseModel):

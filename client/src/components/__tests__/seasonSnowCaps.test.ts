@@ -120,20 +120,20 @@ describe('SeasonSnowCaps: the caps appear after the page has settled', () => {
         expect(contentCaps()).toHaveLength(1)
         expect(chromeCaps()).toHaveLength(1)
 
-        // The tile leaves 6 px above the frame and overlaps it by 2 px.
+        // The tile leaves 4 px above the frame and overlaps it by 2 px.
         const content = contentCaps()[0] as HTMLElement
         expect(content.style.left).toBe('16px')
-        expect(content.style.top).toBe('94px')
+        expect(content.style.top).toBe('96px')
         expect(content.style.width).toBe('88px')
-        expect(content.style.height).toBe('8px')
-        expect(content.style.getPropertyValue('--cap-h')).toBe('6px')
+        expect(content.style.height).toBe('6px')
+        expect(content.style.getPropertyValue('--cap-h')).toBe('4px')
 
-        // The chrome plate: outside the scroller, so no clip: 300 + 2 - 8 - 2 = 292.
+        // The chrome plate: outside the scroller, so no clip: 300 + 2 - 5 - 2 = 295.
         const chrome = chromeCaps()[0] as HTMLElement
         expect(chrome.style.left).toBe('26px')
-        expect(chrome.style.top).toBe('292px')
+        expect(chrome.style.top).toBe('295px')
         expect(chrome.style.width).toBe('108px')
-        expect(chrome.style.getPropertyValue('--cap-h')).toBe('8px')
+        expect(chrome.style.getPropertyValue('--cap-h')).toBe('5px')
 
         expect((wrapper.element as HTMLElement).style.getPropertyValue('--season-cap-dur')).toBe('210s')
     })

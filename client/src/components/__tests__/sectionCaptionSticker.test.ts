@@ -41,6 +41,7 @@ const NOT_ON_THE_GROUND: Record<string, string> = {
   // own TopResults) went with the panel rewrite — see #416.
   "components/SettingsView/About.vue": "inside the settings modal",
   "components/modals/RootDirsPrompt.vue": "inside a modal",
+  "components/modals/SongDuplicates.vue": "on the file group's candy panel inside the modal",
   "views/PairView.vue": "on the pairing plate",
   // The overlay's heading sits on its candy panel (candy-white), not on the ground.
   "components/ShortcutsHelp.vue": "on the candy panel of the shortcut overlay",

@@ -244,11 +244,13 @@ describe('Christmas: the shooting star streaks with a gold trail, and the snow d
         expect(settle).toContain('translate3d(0, 0, 0)')
     })
 
-    it('is a strip on the bar\'s top edge: 0.75rem of humps plus 2 px, no body layer', () => {
+    it('is a strip on the bar\'s top edge: half a rem of humps plus 2 px, no body layer', () => {
         const drift = blockAfter(seasonParticles, '.season-drift {')
         expect(drift).toMatch(/top:\s*auto;/)
         expect(drift).toMatch(/bottom:\s*0;/)
-        expect(drift).toContain('height: calc(0.75rem + 2px);')
+        expect(drift).toContain('--season-drift-height: 0.5rem;')
+        expect(drift).toContain('height: calc(var(--season-drift-height) + 2px);')
+        expect(drift.match(/var\(--season-drift-height\) repeat-x/g)).toHaveLength(4)
         expect(drift).not.toContain('linear-gradient(#ffffff, #ffffff)')
     })
 
@@ -342,9 +344,7 @@ describe('Christmas: the snow caps on plates and buttons', () => {
         expect(flake).toContain('position: fixed')
         expect(flake).toContain('pointer-events: none')
         expect(flake).toContain(driftRim)
-        // White on the white plates they fall over: the line's ring is what keeps them visible there.
-        expect(flake).toMatch(/border:\s*\$mem-ring-w solid \$mem-line;/)
-        expect(flake).not.toMatch(/filter:/)
+        expect(flake).not.toMatch(/\b(?:border|outline|box-shadow|filter)\s*:/)
         // Once: a clump that looped would stay on the page forever.
         expect(flake).toMatch(/animation:\s*season-clump-tumble var\(--clump-dur\) var\(--clump-delay\) both;/)
         expect(flake).not.toContain('infinite')

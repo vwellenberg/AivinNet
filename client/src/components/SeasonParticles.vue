@@ -609,9 +609,8 @@ body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {
 }
 
 // The drift is a strip on the bar's top edge: a row of soft humps, two rows in different
-// widths, offset, so it reads as snow and not as teeth. Its box is 0.75rem of humps plus
-// the 2 px that sit behind the bar: the humps' tiles sit at the top of the box, 0.75rem
-// tall, with their centre at the bottom of each tile, so they point upwards.
+// widths, offset. Its box is the height of the humps plus the 2 px that overlap the bar.
+// The humps are centred at the bottom of each tile so they point upwards.
 // The faint rim is the same humps, 2 px higher, drawn UNDER the white ones, in the snow
 // shade (#9fc1e6): it keeps the white edge visible on light paper. The white humps sit 2 px
 // down and the rim at the top of the box, because a background is clipped at the box: a rim
@@ -623,15 +622,16 @@ body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {
     bottom: 0;
     left: 0;
     right: 0;
-    height: calc(0.75rem + 2px);
+    --season-drift-height: 0.5rem;
+    height: calc(var(--season-drift-height) + 2px);
     // Explicit radii, not the nearest-side keyword: with the centre ON the bottom
     // edge the nearest side is 0 px away, the ellipse has no height and nothing is painted
     // (the first cut of this drift drew nothing at all).
     background:
-        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 0 2px / 3.2rem 0.75rem repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 1.3rem 2px / 5.1rem 0.75rem repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) 0 0 / 3.2rem 0.75rem repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) 1.3rem 0 / 5.1rem 0.75rem repeat-x;
+        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 0 2px / 3.2rem var(--season-drift-height) repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 1.3rem 2px / 5.1rem var(--season-drift-height) repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) 0 0 / 3.2rem var(--season-drift-height) repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) 1.3rem 0 / 5.1rem var(--season-drift-height) repeat-x;
     // Starts below the bar (its own height down), so at 0 s it is hidden behind the bar.
     transform: translate3d(0, 100%, 0);
     animation: season-drift-settle var(--season-drift-dur) ease-out both;

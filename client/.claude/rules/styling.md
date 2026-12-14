@@ -2188,10 +2188,8 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
   Kappenmittelpunkt weg trudeln, ausblenden, eine Animation pro Klümpchen (`season-clump-tumble`, nur
   `transform`/`opacity`, einmal). Beim Scrollen **und** beim Seitenwechsel, dort rieseln sie über die neue
   Seite, denn der Stapel liegt neben der Kappe und überlebt ihr Element. Ein Fall startet höchstens
-  `CLUMPS_PER_FALL_MAX` (160) Klümpchen, eine Kachelseite hätte sonst Hunderte. ⚠️ **Weiße Klümpchen fallen
-  über die weißen Platten, von denen sie kommen**, und waren genau dort unsichtbar (erste Vorschau): Sie
-  tragen deshalb den Ring der Zeichnung (`$mem-ring-w` in `$mem-line`) und sind unrund mit einem
-  Schneeschatten auf einer Seite, denn eine runde weiße Kugel dreht sich, ohne dass man es sieht.
+  `CLUMPS_PER_FALL_MAX` (160) Klümpchen. Die Klümpchen bleiben randlos und sind auf hellen Platten durch
+  die blaue Schattierung sichtbar. `CAP_HOSTS` begrenzt die Füllhöhe der Schneehauben auf 4–6 px.
   ⚠️ Der Spinner-Zensus (`motionPolicy.test.ts`) liest jedes `animation:` bis zum nächsten `;` und meldete das
   Wort „spin“ in einem **Kommentar** als Drehung.
 - **Erst sammeln, dann rieseln** (Nutzer, 2026-12-11). Eine Kappe wächst nach jedem Scrollen und auf jeder
