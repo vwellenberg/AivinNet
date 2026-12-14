@@ -2,32 +2,16 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { DOTS, PATH, SCRIBBLE } from '@/components/RewindStory/shapePaths'
 import {
     CLEARANCE, CLUSTERS, COLOURS, FADE, GROUND_PATH, H, INK, LINES,
     MIN_COLOUR_DISTANCE, MIN_KIND_DISTANCE, OUTLINE, PLACEMENTS, RADIUS,
     SHADOW, W, memphisDoodle, type Placement, reach,
 } from '../../../scripts/memphis-doodles.mjs'
 
-// ---------------------------------------------------------------------------
-// THE GROUND DRAWS THE REWIND STORY'S SHAPES (2026-12-12).
-//
-// The page ground was a hand-drawn collage after 90s reference art: pastel
-// slabs, striped beams, terrazzo, ice-cream cones. The user liked the shapes of
-// the Rewind story better ("cleaner, peppier") and found the cone odd. The
-// ground is now generated from the story's own path data, so the two cannot
-// drift apart, and outline, shadow and the copies across the tile's edges come
-// from code instead of hand-copies.
-//
-// 2026-12-13: the user asked for more shapes and more variety, a few
-// overlapping groups, and a quieter ground. Fade the composite only once.
-// ---------------------------------------------------------------------------
-
 const SVG = readFileSync('src/assets/images/memphis-doodles.svg', 'utf-8')
 const doc = new globalThis.DOMParser().parseFromString(SVG, 'image/svg+xml')
 const uses = Array.from(doc.querySelectorAll('use'))
 const placements = [...PLACEMENTS, ...CLUSTERS.flat()]
-const paths = { ...PATH, ...GROUND_PATH }
 
 function distance(a: Placement, b: Placement) {
     const dx = Math.abs(a[1] - b[1])
@@ -43,21 +27,29 @@ describe('the Memphis ground doodle', () => {
         expect(SVG === memphisDoodle()).toBe(true)
     })
 
-    it('contains only the story paths, six ground paths and the two decorations', () => {
+    it('uses the four Memphis patterns and no dotted discs', () => {
         expect(doc.documentElement.localName).toBe('svg')
         const defs = Array.from(doc.querySelectorAll('defs > path'))
-        expect(defs).toHaveLength(18)
-        expect(Object.fromEntries(defs.map((p) => [p.id, p.getAttribute('d')]))).toEqual({ ...paths, dots: DOTS, scribble: SCRIBBLE })
-        expect(doc.querySelectorAll('path')).toHaveLength(defs.length)
+        expect(Object.fromEntries(defs.map((p) => [p.id, p.getAttribute('d')]))).toEqual(GROUND_PATH)
         const tags = Array.from(doc.querySelectorAll('*'), (el) => el.localName)
-        expect(new Set(tags)).toEqual(new Set(['svg', 'defs', 'path', 'g', 'use']))
+        expect(new Set(tags)).toEqual(new Set(['svg', 'defs', 'path', 'pattern', 'g', 'use']))
+        expect(doc.querySelector('#open')?.getAttribute('fill-rule')).toBe('evenodd')
+        expect(doc.querySelector('#dots, #circle, #ball, circle')).toBeNull()
+        const patterns = ['stripes', 'marks', 'tiles', 'chips']
+        expect(doc.querySelectorAll('path')).toHaveLength(defs.length + patterns.length)
+        expect(new Set(placements.map((p) => p[6]).filter(Boolean))).toEqual(new Set(patterns))
+        for (const id of patterns) {
+            const pattern = doc.querySelector('pattern#' + id)
+            expect(pattern?.getAttribute('patternUnits')).toBe('userSpaceOnUse')
+            expect(pattern?.querySelector('path')).toBeTruthy()
+        }
     })
 
-    it('uses all sixteen shapes and only the eight role colours and ink', () => {
-        expect(Object.keys(paths)).toHaveLength(16)
+    it('uses all fourteen shapes and only the eight role colours and ink', () => {
+        expect(Object.keys(GROUND_PATH)).toHaveLength(14)
         expect(Object.keys(COLOURS)).toHaveLength(8)
-        expect(new Set(placements.map((p) => p[0]))).toEqual(new Set(Object.keys(paths)))
-        expect(LINES).toEqual({ squig: 3.6, ring: 3.6, spiral: 2.6, opentri: 2.8 })
+        expect(new Set(placements.map((p) => p[0]))).toEqual(new Set(Object.keys(GROUND_PATH)))
+        expect(LINES).toEqual({ wave: 22, curl: 26, stairline: 21 })
         const used = new Set([...SVG.matchAll(/#[0-9A-F]{6}\b/gi)].map((m) => m[0].toUpperCase()))
         expect(used).toEqual(new Set([INK, ...Object.values(COLOURS)]))
     })
@@ -78,9 +70,9 @@ describe('the Memphis ground doodle', () => {
         let index = 0
         let clusterCopies = 0
         for (const p of placements) {
-            const [kind, x, y, scale, colour, turn] = p
+            const [kind, x, y, scale, colour, turn, pattern] = p
             const r = reach(scale)
-            expect(r).toBeGreaterThanOrEqual((18 + 3.6 / 2) * scale + OUTLINE + SHADOW)
+            expect(r).toBeGreaterThanOrEqual(Math.hypot(134, 32) * scale + OUTLINE + SHADOW)
             for (const cx of [x, x + W, x - W]) {
                 for (const cy of [y, y + H, y - H]) {
                     if (cx <= -r || cx >= W + r || cy <= -r || cy >= H + r) continue
@@ -97,6 +89,7 @@ describe('the Memphis ground doodle', () => {
                     }
                     const width = LINES[kind]
                     if (width !== undefined) {
+                        expect(pattern, where).toBeUndefined()
                         const shadow = layer(kind, SHADOW, 'none', INK)
                         const under = layer(kind, 0, 'none', INK)
                         expect(shadow).toBe(under)
@@ -105,8 +98,9 @@ describe('the Memphis ground doodle', () => {
                     } else {
                         layer(kind, SHADOW, INK)
                         expect(layer(kind, 0, COLOURS[colour], INK) * scale, where).toBeCloseTo(OUTLINE, 1)
-                        if (kind === 'circle') layer('dots', 0, INK)
-                        if (kind === 'slab') layer('scribble', 0, 'none', INK)
+                        if (pattern) {
+                            expect(layer(kind, 0, 'url(#' + pattern + ')', INK) * scale, where).toBeCloseTo(OUTLINE, 1)
+                        }
                     }
                 }
             }
@@ -115,23 +109,23 @@ describe('the Memphis ground doodle', () => {
         expect(clusterCopies).toBeGreaterThan(0)
     })
 
-    it('layers large silhouettes with smaller accents, including in the fixed phone crop', () => {
-        const diameter = (p: Placement) => radius(p) * 2
-        const large = placements.filter((p) => diameter(p) >= 180)
-        expect(large.length).toBeGreaterThanOrEqual(20)
-        expect(placements.filter((p) => diameter(p) < 120).length).toBeGreaterThanOrEqual(20)
-        expect(placements.length).toBeGreaterThanOrEqual(85)
-        expect(CLUSTERS.flat().length).toBeGreaterThanOrEqual(placements.length / 2)
-
-        // Count complete groups by their centres, clear of the header and player.
-        const phone = CLUSTERS.filter((group) => group.every(([, x, y]) => x < 390 && y >= 80 && y <= 700))
-        expect(phone.length).toBeGreaterThanOrEqual(2)
-        expect(phone.some(([base]) => diameter(base) >= 240)).toBe(true)
+    it('keeps large, mostly separate shapes and the selected phone composition', () => {
+        expect(placements.length).toBeGreaterThanOrEqual(80)
+        expect(placements.filter((p) => radius(p) >= 90).length).toBeGreaterThanOrEqual(20)
+        expect(CLUSTERS.flat().length).toBeLessThan(placements.length / 3)
+        const phone = ([, x, y]: Placement) => x < 390 && y < 700
+        expect(PLACEMENTS.filter(phone).map((p) => [p[0], p[6]])).toEqual([
+            ['beam', 'stripes'], ['arch', undefined], ['arc', undefined],
+        ])
+        expect(CLUSTERS.filter((group) => group.some(phone))).toEqual([[
+            ['wedge', 72, 440, 1.17, 'pink', -15, 'marks'],
+            ['zig', 243, 533, 1, 'lavender', 10],
+        ]])
     })
 
     it('allows overlap only inside clusters, even across seams', () => {
         for (const group of CLUSTERS) {
-            expect([2, 3]).toContain(group.length)
+            expect(group).toHaveLength(2)
             expect(LINES[group[0][0]]).toBeUndefined()
         }
         placements.forEach((a, i) =>

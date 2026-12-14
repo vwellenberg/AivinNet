@@ -33,10 +33,10 @@
 - **Dunkelmodus:** Grund dunkel reicht nicht, auch Tönungen, Stat-Kacheln und Doodles gehen runter.
 - **Text auf dem Grund braucht eine Platte** (`--mem-veil`); Überschriften sind **Sticker**
   (`mem-sticker`), keine bloße Textfarbe.
-- **Der Grund zeigt 16 Arten**, zehn aus der Rewind-Story (`shapePaths.ts`) und sechs eigene.
-  Große Flächen und kleinere Akzente auf der 3840×1600-Kachel. Von 98 Formen liegen 58 in
-  28 überlappenden Gruppen, drei davon im Handy-Ausschnitt. Flache Rollenfarbe, 3-px-Tintenrand,
-  harter Schatten 5 px nach rechts unten, keine Illustrationen, kein Muster.
+- **Der Grund zeigt 14 Motive** mit Streifen, kurzen Strichen, Karos und Splittern als
+  Akzenten. Auf der 3840×1600-Kachel stehen 65 Formen einzeln und 24 in überlappenden
+  Paaren. Am Handy überlappt nur der Zickzack das gemusterte Dreieck. 3 px Tintenrand
+  und harter Schatten 5 px nach rechts unten.
   Die gemeinsame Deckkraft (55 %, Wahl des Nutzers) lässt den Grund durchscheinen. Bei einzeln ausgeblichenen Formen wäre auch
   die hintere durch die vordere sichtbar. Erzeugt von `scripts/memphis-doodles.mjs`, nie von Hand.
 
