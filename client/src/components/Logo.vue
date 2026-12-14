@@ -7,12 +7,14 @@
     @pointerleave="onLeave"
   >
     <div ref="planet" class="logo-orbit-wrapper">
-      <img
-        :src="logoSrc"
-        alt="AivinNet"
-        class="logo-img"
-        :class="[{ 'logo-round': logoIsRound }, spin && `logo-spin-${spin}`]"
-      />
+      <span class="logo-artwork">
+        <img
+          :src="logoSrc"
+          alt="AivinNet"
+          class="logo-img"
+          :class="[{ 'logo-round': logoIsRound }, spin && `logo-spin-${spin}`]"
+        />
+      </span>
       <span class="logo-orbit" aria-hidden="true">
         <i class="logo-orbit-spin"><i class="logo-moon"></i></i>
       </span>
@@ -81,19 +83,21 @@ function onLeave(e: PointerEvent) {
 .logo-orbit-wrapper {
   position: relative;
   // One chrome footprint, like every other control in the top bar it heads.
-  // Its LOOK stays deliberately outside the roles (no plate, no shadow, the
-  // orbit below) — only the box follows.
+  // The planet keeps its own silhouette and the orbit below.
   width: $bar-control;
   height: $bar-control;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  // No candy-box/candy-raised here on purpose: an offset shadow needs a surface
-  // to fall off, and there is none. The tilt below is the whole transition — on
-  // the one curve in the system that anticipates, reserved for character
-  // moments like this.
+  // The tilt uses the anticipatory curve shared by character animations.
   transition: transform $motion-move $motion-curve-back;
+
+  .logo-artwork {
+    display: flex;
+    width: 100%;
+    height: 100%;
+  }
 
   .logo-img {
     width: 100%;
@@ -196,8 +200,7 @@ function onLeave(e: PointerEvent) {
   }
 }
 
-// Pressed: squeezed rather than pushed into its own shadow, because there is no
-// shadow to push into — plus the tilt, so the press does not undo the flick.
+// Keep the hover tilt while squeezing the planet on press.
 .aivinnet-logo:active .logo-orbit-wrapper {
   transform: scale(0.9) rotate(-8deg);
 }

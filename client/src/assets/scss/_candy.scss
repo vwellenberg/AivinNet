@@ -364,6 +364,14 @@ $candy-radius-pill: var(--shape-radius-pill, 999px);
   @return var(#{$token}, #{$x} #{$y} 0 var(--mem-shadow));
 }
 
+// A single offset follows the artwork's alpha, including seasonal shapes.
+@mixin mem-icon-shadow {
+  filter: drop-shadow(mem-shadow(3px, 3px));
+  :where(body.theme-dark:not(.theme-stream)) & {
+    --mem-shadow: #000;
+  }
+}
+
 @function mem-press($x: 3px, $y: 3px) {
   @return var(--shape-press, translate(#{$x}, #{$y}));
 }
