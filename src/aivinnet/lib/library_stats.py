@@ -133,7 +133,8 @@ def explored(files: Iterable[LibraryFile], heard: Set[str]) -> dict[str, Any]:
         is_heard = file.trackhash in heard
         if is_heard:
             heard_tracks.add(file.trackhash)
-        album_heard[file.albumhash] = album_heard.get(file.albumhash, False) or is_heard
+        if file.albumhash:
+            album_heard[file.albumhash] = album_heard.get(file.albumhash, False) or is_heard
 
     albums_heard = sum(1 for is_album_heard in album_heard.values() if is_album_heard)
 

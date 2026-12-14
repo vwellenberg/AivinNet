@@ -206,3 +206,9 @@ def test_window_pages_and_reads_minus_one_as_everything():
     assert window(items, 8, 5) == [8, 9]
     assert window(items, 0, -1) == items
     assert window(items, 50, 3) == []
+
+
+def test_genre_with_only_loose_tracks():
+    rock = build_index([_file("song", album="")]).genres["rock"]
+    assert rock.trackcount == 1
+    assert rock.summary()["albumcount"] == 0

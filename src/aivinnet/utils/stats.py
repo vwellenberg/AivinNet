@@ -255,6 +255,8 @@ def get_track_group_stats(tracks: list[Track], is_album: bool = False):
     albums_map = {}
 
     for track in tracks:
+        if not track.albumhash:
+            continue
         if track.albumhash not in albums_map:
             albums_map[track.albumhash] = {
                 "playcount": 0,
@@ -271,7 +273,7 @@ def get_track_group_stats(tracks: list[Track], is_album: bool = False):
         albums = list(albums_map.values())
         albums.sort(key=lambda x: x["playduration"], reverse=True)
 
-        top_album = albums[0] if albums[0]["playduration"] else None
+        top_album = albums[0] if albums and albums[0]["playduration"] else None
         top_album_stat = (
             StatItem(
                 "topalbum",

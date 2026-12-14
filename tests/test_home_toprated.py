@@ -104,3 +104,8 @@ def test_a_track_heard_lately_is_not_in_the_row():
     got = rank({"t4": 5, "t5": 5}, plays)
 
     assert [t for t, _, _ in got] == ["t5"]
+
+
+def test_loose_tracks_do_not_share_an_album_limit():
+    result = rank_top_rated({"one": 5, "two": 4}, [], lambda _: TrackFacts("", ("artist",)), NOW, max_per_album=1)
+    assert [t for t, _, _ in result] == ["one", "two"]

@@ -226,7 +226,8 @@ def build_story(
     artist_tracks: dict[str, set[str]] = {}
     years: Counter[int] = Counter()
     for trackhash, fact in known.items():
-        album_tracks.setdefault(fact.albumhash, set()).add(trackhash)
+        if fact.albumhash:
+            album_tracks.setdefault(fact.albumhash, set()).add(trackhash)
         for artist in {a for a in fact.track_artists or fact.artists if not skip(a)}:
             artist_tracks.setdefault(artist, set()).add(trackhash)
         year = tag_year(fact.release)
@@ -379,14 +380,15 @@ def build_previous(
         count += 1
         days.add(datetime.fromtimestamp(play.timestamp, tz).date().isoformat())
         track_time[play.trackhash] += play.duration
-        album_time[fact.albumhash] += play.duration
+        if fact.albumhash:
+            album_time[fact.albumhash] += play.duration
         for artist in {a for a in fact.track_artists or fact.artists if not skip(a)}:
             artist_time[artist] += play.duration
 
     if count < PREVIOUS_MIN_PLAYS:
         return None
 
-    album = _ranked(album_time)[0]
+    album = _ranked(album_time)[0] if album_time else ""
     of_album = {t: s for t, s in track_time.items() if (f := facts[t]) is not None and f.albumhash == album}
     return {
         "seconds": sum(track_time.values()),

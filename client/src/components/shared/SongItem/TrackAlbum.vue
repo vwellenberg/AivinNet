@@ -1,17 +1,18 @@
 <template>
     <router-link
-        v-if="!hide_album"
+        v-if="!hide_album && albumhash"
         v-tooltip
         class="song-album"
         :to="{
             name: 'AlbumView',
             params: {
-                albumhash: albumhash || 'Unknown',
+                albumhash,
             },
         }"
     >
         <span class="ellip">{{ album }}</span>
     </router-link>
+    <span v-else-if="!hide_album" class="song-album" aria-label="No album">—</span>
 </template>
 
 <script setup lang="ts">
@@ -31,10 +32,12 @@ defineProps<{
     // Renders on the page ground -> theme-aware muted (ink-muted on paper,
     // lavender-white on indigo). Filled rows re-pin ink-muted in SongItem.vue.
     color: $mem-content-muted;
-    cursor: pointer !important;
+    &:any-link {
+        cursor: pointer !important;
 
-    &:hover {
-        text-decoration: underline;
+        &:hover {
+            text-decoration: underline;
+        }
     }
 }
 </style>

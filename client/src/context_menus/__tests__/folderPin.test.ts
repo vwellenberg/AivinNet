@@ -1,6 +1,10 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const settings = { root_dirs: ['/music'], loose_track_dirs: [] as string[], setLooseTrackDir: vi.fn() }
+vi.mock('@/stores/settings', () => ({ default: () => settings }))
+vi.mock('@/settings/utils', () => ({ loggedInUserIsAdmin: () => true }))
+
 const getPinnedFolders = vi.fn()
 const toggleFolderPin = vi.fn()
 
@@ -58,4 +62,19 @@ describe('folder menu: pin to library', () => {
 
         expect(getPinnedFolders).toHaveBeenCalledTimes(1)
     })
+})
+
+it('lets admins mark a collection and undo it, but never offers to unmark a root', async () => {
+    getPinnedFolders.mockResolvedValue([])
+    const option = async (path: string) => (await folderContextItems(path)).find(o => /loose tracks/i.test(o.label ?? ''))
+    expect(await option('/music/')).toBeUndefined()
+    const mark = await option('/music/Collection')
+    expect(mark?.label).toBe('Mark as loose tracks folder')
+    mark!.action!()
+    expect(settings.setLooseTrackDir).toHaveBeenCalledWith('/music/Collection/', true)
+    settings.loose_track_dirs = ['/music/Collection/']
+    const undo = await option('/music/Collection/')
+    expect(undo?.label).toBe('Unmark loose tracks folder')
+    undo!.action!()
+    expect(settings.setLooseTrackDir).toHaveBeenLastCalledWith('/music/Collection/', false)
 })

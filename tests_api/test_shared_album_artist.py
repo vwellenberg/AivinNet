@@ -17,14 +17,15 @@ from aivinnet.utils.hashing import create_hash
 FRAME = bytes([0xFF, 0xFB, 0x90, 0xC4]) + bytes(413)  # one silent MPEG-1 Layer III frame
 
 
-def _write(path: Path, title: str, artist: str, album: str, albumartist: str | None = None) -> None:
+def _write(path: Path, title: str, artist: str, album: str | None, albumartist: str | None = None) -> None:
     from mutagen.id3 import ID3, TALB, TIT2, TPE1, TPE2
 
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(FRAME * 39)
     id3 = ID3()
     id3.add(TIT2(encoding=3, text=title))
-    id3.add(TALB(encoding=3, text=album))
+    if album is not None:
+        id3.add(TALB(encoding=3, text=album))
     id3.add(TPE1(encoding=3, text=artist))
     if albumartist is not None:
         id3.add(TPE2(encoding=3, text=albumartist))
@@ -236,3 +237,41 @@ def test_a_track_edit_adopts_the_album_artist_of_its_siblings(library):
             select(TrackTable.albumartists).where(TrackTable.filepath == guest.as_posix())
         ).scalar_one()
     assert albumartists == "Seal"
+
+
+@pytest.mark.parametrize("merge", [False, True])
+def test_loose_songs_retain_identity_without_creating_albums(library, monkeypatch, merge):
+    from aivinnet.config import UserConfig
+    from aivinnet.lib.recipes.homerows import track_facts
+    from aivinnet.store.albums import AlbumStore
+    from aivinnet.store.artists import ArtistStore
+    from aivinnet.store.tracks import TrackStore
+    from aivinnet.utils.stats import get_track_group_stats
+
+    config = UserConfig()
+    monkeypatch.setattr(config, "mergeAlbums", merge)
+    folder = library / "Collection"
+    _write(library / "root.mp3", "Root song", "One", None)
+    _write(folder / "loose.mp3", "Loose song", "Two", None)
+    _write(folder / "tagged.mp3", "Real song", "Two", "Collection")
+    _write(folder / "Score" / "theme.mp3", "Theme", "Three", None)
+    _scan()
+    before = {t.title: t.trackhash for t in TrackStore.get_flat_list()}
+    root = TrackStore.trackhashmap[before["Root song"]].tracks[0]
+    assert (root.album, root.albumhash) == ("", "")
+    assert track_facts(root.trackhash).albumhash == ""
+    assert get_track_group_stats([root])
+    assert ArtistStore.artistmap[create_hash("One")].artist.albumcount == 0
+
+    monkeypatch.setattr(config, "looseTrackDirs", [folder.as_posix() + "/"])
+    _scan()
+    tracks = {t.title: t for t in TrackStore.get_flat_list()}
+    assert {title: t.trackhash for title, t in tracks.items()} == before
+    assert (tracks["Loose song"].album, tracks["Loose song"].albumhash) == ("", "")
+    assert tracks["Real song"].album == "Collection"
+    assert tracks["Theme"].album == "Score"
+    assert {a.title: a.trackcount for a in AlbumStore.get_flat_list()} == {"Collection": 1, "Score": 1}
+    monkeypatch.setattr(config, "looseTrackDirs", [])
+    _scan()
+    restored = TrackStore.trackhashmap[before["Loose song"]].tracks[0]
+    assert restored.album == "Collection"

@@ -88,9 +88,14 @@ def _retired_identities(old_track: Track, new_track: Track, filepath: str) -> li
     """
     moves: list[tuple[str, str, str]] = []
 
-    if new_track.albumhash != old_track.albumhash and not any(
-        t.filepath != filepath
-        for t in TrackStore.get_tracks_by_albumhash(old_track.albumhash, including_duplicates=True)
+    if (
+        old_track.albumhash
+        and new_track.albumhash
+        and new_track.albumhash != old_track.albumhash
+        and not any(
+            t.filepath != filepath
+            for t in TrackStore.get_tracks_by_albumhash(old_track.albumhash, including_duplicates=True)
+        )
     ):
         moves.append(("album", old_track.albumhash, new_track.albumhash))
 
@@ -448,7 +453,7 @@ def _edit(old_track: Track, fields: dict, batch: ReferenceBatch | None = None) -
         }
         _store_track(filepath, new_track, carry_references=new_trackhash == old_trackhash or repoint)
         # Reconcile the in-memory album/artist maps for both old and new identities.
-        for albumhash in {old_albumhash, new_track.albumhash}:
+        for albumhash in {old_albumhash, new_track.albumhash} - {""}:
             _reconcile_album(albumhash)
         for artisthash in old_artist_hashes | _identity_artist_hashes(new_track):
             _reconcile_artist(artisthash)

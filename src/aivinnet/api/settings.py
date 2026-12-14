@@ -195,6 +195,25 @@ def _writable_config_keys() -> set[str]:
     return {f.name for f in fields(UserConfig) if not f.name.startswith("_")} - PROTECTED_CONFIG_KEYS
 
 
+def _change_loose_folder(config: UserConfig, change: Any) -> list[str] | None:
+    """One exact directory per operation, so another admin's changes survive."""
+    if not isinstance(change, dict) or not isinstance(change.get("enabled"), bool):
+        return None
+    raw = change.get("path")
+    if not isinstance(raw, str) or not raw or "\0" in raw:
+        return None
+    folder = Path(raw)
+    if not folder.is_absolute() or ".." in folder.parts:
+        return None
+    path = folder.as_posix().rstrip("/") + "/"
+    if not change["enabled"]:
+        return [d for d in config.looseTrackDirs if d != path]
+    roots = (Path.home() if root == "$home" else Path(root) for root in config.rootDirs)
+    if not any(root in folder.parents for root in roots):
+        return None
+    return sorted({*config.looseTrackDirs, path})
+
+
 @api.put("/update")
 @admin_required()
 def update_config(body: UpdateConfigBody):
@@ -206,6 +225,15 @@ def update_config(body: UpdateConfigBody):
         return {"msg": f"'{body.key}' is not a writable setting"}, 400
 
     config = UserConfig()
+    if body.key == "looseTrackDirs":
+        folders = _change_loose_folder(config, body.value)
+        if folders is None:
+            return {"msg": "Expected a library subfolder and an enabled flag"}, 400
+        if folders != config.looseTrackDirs:
+            config.looseTrackDirs = folders
+            index_everything()
+        return {"looseTrackDirs": folders}
+
     if body.key == "artistSeparators":
         body.value = body.value.split(",")
 

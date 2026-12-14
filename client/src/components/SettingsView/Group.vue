@@ -7,7 +7,7 @@
                 class="setting-item"
                 :class="{
                     inactive: setting.inactive && setting.inactive(),
-                    'is-list': setting.type === SettingType.root_dirs,
+                    'is-list': setting.type === SettingType.root_dirs || setting.type === SettingType.loose_track_dirs,
                     'wide-control': WIDE_TYPES.includes(setting.type),
                     panel: PANEL_TYPES.includes(setting.type),
                 }"
@@ -89,7 +89,7 @@
 
                 <!-- Custom components -->
                 <List
-                    v-if="setting.type === SettingType.root_dirs"
+                    v-if="setting.type === SettingType.root_dirs || (setting.type === SettingType.loose_track_dirs && setting.state?.().length)"
                     icon="folder"
                     :items="setting.state !== null ? setting.state() : []"
                 />
@@ -164,6 +164,7 @@ const PANEL_TYPES = [
     SettingType.pairing,
     SettingType.backup,
     SettingType.root_dirs,
+    SettingType.loose_track_dirs,
     SettingType.separators_input,
     SettingType.secretinput,
     SettingType.home_rows,

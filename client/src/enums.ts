@@ -92,6 +92,7 @@ interface Plugin {
 
 export interface DBSettings {
   rootDirs: string[];
+  looseTrackDirs?: string[];
   excludeDirs: string[];
   artistSeparators: string[];
   extractFeaturedArtists: boolean;

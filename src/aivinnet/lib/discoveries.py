@@ -46,7 +46,8 @@ def first_plays(
             continue
 
         albumhash, artisthashes = found
-        albums[albumhash] = min(first, albums.get(albumhash, first))
+        if albumhash:
+            albums[albumhash] = min(first, albums.get(albumhash, first))
         for artisthash in artisthashes:
             if not skip_artist(artisthash):
                 artists[artisthash] = min(first, artists.get(artisthash, first))
