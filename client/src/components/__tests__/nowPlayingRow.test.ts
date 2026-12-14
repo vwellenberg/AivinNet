@@ -136,17 +136,32 @@ describe("now-playing row", () => {
     expect(mixin).toMatch(/left:\s*0/);
   });
 
-  it("keeps the texture off the text band", () => {
+  it("leaves texture between song labels but keeps the continuous lyric line clear", () => {
     const candy = readFileSync(CANDY_FILE, "utf-8");
     const mixin = blockFor(candy, `@mixin ${MIXIN}`) ?? "";
+    const { file, selector } = ROWS[0];
+    const song = blockFor(styleSource(SOURCES[file]), selector) ?? "";
+    const lyric = blockFor(styleSource(SOURCES["/src/views/LyricsView/main.vue"]), ".line.current") ?? "";
 
-    // Same "this is ON" texture as the transport's aux buttons...
     expect(mixin).toContain("mem-sprinkle");
-    // ...but masked to the top and bottom edges. Without the mask it runs
-    // straight through the two text lines, and the muted columns (album, date,
-    // duration) are what stop being readable first.
-    expect(mixin).toMatch(/-webkit-mask-image:/);
-    expect(mixin).toMatch(/[^-]mask-image:/);
+    expect(candy).toMatch(/@mixin mem-now-playing-row\([^)]*\$edges-only: true\)/);
+    expect(song).toContain(`@include ${MIXIN}($edges-only: false)`);
+    expect(lyric).toContain(`@include ${MIXIN};`);
+    const edges = blockFor(mixin, "@if $edges-only") ?? "";
+    expect(edges).toMatch(/-webkit-mask-image:/);
+    expect(edges).toMatch(/[^-]mask-image:/);
+    expect(mixin.replace(edges, "")).not.toContain("mask-image:");
+
+    // A veil on the whole grid cell would erase the gap again.
+    const labels = ["with-flag", "isSmallArtists", "song-date-added", "song-plays"];
+    for (const label of labels) {
+      expect(song, label).toMatch(new RegExp(`\\.${label}\\b[^{}]*\\{[^}]*width: fit-content`));
+    }
+    const album = styleSource(SOURCES["/src/components/shared/SongItem/TrackAlbum.vue"]);
+    expect(blockFor(album, ".song-album")).toContain("width: fit-content");
+    for (const label of [...labels, "song-album", "index", "options-and-duration"]) {
+      expect(song, label).toMatch(new RegExp(`\\.${label}\\b[^{}]*\\{[^}]*@include mem-text-veil`));
+    }
     // The row's content has to sit above it, or the sprinkle paints ON the title.
     expect(mixin).toMatch(/>\s*\*\s*\{[^}]*z-index/);
   });

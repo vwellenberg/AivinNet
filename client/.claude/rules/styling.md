@@ -280,15 +280,13 @@ weiterhin.
 ## ⚠️ Der Laufend-Zustand hat EINE Quelle und markiert die VORDERKANTE
 
 Fläche, Rahmen und Marke der laufenden Zeile kommen aus **`mem-now-playing-row`**
-([_candy.scss](../../src/assets/scss/_candy.scss)). Beide Wirte binden nur noch das Mixin ein —
-`.songlist-item.current` (Songlisten) und `.track-item.currentInQueue` (Queue-Panel). Vorher stand
-der Zustand **zweimal wortgleich** da, also war jede Änderung am Ornament zwei Änderungen, und die
-zweite Stelle sieht man nur im rechten Seitenpanel und nur während etwas läuft. Der Zensus dazu
-ist getestet (`src/components/__tests__/nowPlayingRow.test.ts`).
+([_candy.scss](../../src/assets/scss/_candy.scss)). Das Mixin verwenden `.songlist-item.current`
+(Songlisten und Queue) und `.line.current` (Lyrics). Der Zensus dazu steht in
+`src/components/__tests__/nowPlayingRow.test.ts`.
 
 Das Zackenband sitzt an der **linken** Kante, nicht mehr unten. Drei Gründe, die alle drei zählen:
 
-- Die Zeile hat `overflow: hidden`, das untere Band lag also **innen** — 9 px Zeilenluft weg, die
+- Die Zeile hatte `overflow: hidden`, das untere Band lag also **innen** — 9 px Zeilenluft weg, die
   Zacken klebten an der Künstlerzeile.
 - Unten gehört die Kante schon dem Rahmen; ein Ink-Band darüber wiederholt dieselbe Schwärze ein
   zweites Mal. Das Auge fährt eine Liste aber **senkrecht** ab — die Marke gehört an die Kante,
@@ -302,23 +300,24 @@ ist die Kontrastkante, unabhängig davon, was ein Wirt als `color` pinnt.
 
 Das horizontale `mem-zigzag`-Mixin gibt es damit nicht mehr — wer danach sucht, sucht vergeblich.
 
-**Die Fläche trägt den Sprinkle — aber nur an Ober- und Unterkante.** Es ist dieselbe Textur, die
-`mem-transport-aux-on` für „Shuffle/Repeat AN" malt, also eine Vokabel statt einer Erfindung pro
-Element. Läuft sie durch die ganze Zeile, liegt sie im Textband, und **zuerst brechen die
-gedämpften Spalten weg** (Album, Datum, Dauer): sie sind ohnehin nur Grau auf Gelb. Deshalb eine
-`mask-image`-Blende — 13 px Textur, bis 21 px ausgeblendet, an beiden Kanten.
+**Schraffur zwischen den Beschriftungen erhalten.** Die durchgehende Maske der Lyrics nimmt bei
+kurzen Songtiteln auch den ganzen Freiraum zwischen Titel, Album und Bewertung mit. Deshalb in
+`SongItem` mit `$edges-only: false` die ganze Fläche schraffieren und `mem-text-veil` auf die
+einzelnen Beschriftungen in Textbreite setzen. Titel und Interpret brauchen je einen eigenen
+Schleier. Bei Album und Datum schneidet `overflow: hidden` den Auslauf ab, also nur den inneren
+Text kürzen. Der Schleier folgt der Zeilenfarbe, auch bei offenem Kontextmenü. In Stream bleibt er
+transparent, weil die halbtransparente Füllung sonst zweimal aufgetragen würde.
 
 Dazu liest die laufende Zeile **auf voller Stärke**: Titel eine Gewichtsstufe höher, Künstlerzeile
-ohne `opacity`-Dämpfung, Album/Datum/Dauer in Ink statt Grau (in beiden Wirten). Das ist kein
+ohne `opacity`-Dämpfung, Album/Datum/Dauer in Ink statt Grau. Das ist kein
 Schönheitsschritt, sondern die Konsequenz aus der Textur — und es ist die eine Zeile, die gerade
 gelesen wird. **Die Überschreibungen brauchen mehr Spezifität als die Vorgaben**, denn die stehen
 in den Kind-Komponenten (`TrackTitle`, `TrackAlbum`, `TrackDateAdded`, `TrackDuration`), deren
 Style-Blöcke in Import-Reihenfolge ausgegeben werden — bei Gleichstand entschiede der Bundler.
 
 ⚠️ **Beide Pseudo-Elemente der Zeile sind vergeben** (`::before` Textur, `::after` Marke). Wer der
-Zeile noch etwas aufmalen will, braucht einen anderen Mechanismus: Die Drop-Marke der Queue ist
-deshalb ein **`inset box-shadow`** — sie lag vorher auf `::before` und hätte ausgerechnet auf der
-laufenden Zeile kollidiert.
+Zeile noch etwas aufmalen will, braucht einen anderen Mechanismus. Die Zeile selbst darf die
+Ornamente nicht per `overflow: hidden` beschneiden, sonst verschwindet die Sterne-Auswahl.
 
 ## ⚠️ Die Schraffierung bedeutet „das kann man drücken" (#378)
 
