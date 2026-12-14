@@ -32,4 +32,15 @@ const list_root_dirs: Setting = {
     action: () => triggerScan(),
 }
 
-export default [change_root_dirs, list_root_dirs]
+const loose_track_dirs: Setting = {
+    title: 'Loose tracks',
+    desc: 'Songs without album tags in library roots have no album. To include another folder, choose “Mark as loose tracks folder” in its menu. Subfolders keep their own albums.',
+    type: SettingType.loose_track_dirs,
+    state: () => settings().loose_track_dirs.map(path => ({
+        title: path,
+        action: () => settings().setLooseTrackDir(path, false),
+    })),
+    action: () => {},
+}
+
+export default [change_root_dirs, list_root_dirs, loose_track_dirs]

@@ -126,7 +126,9 @@ class Play(Protocol):
 
 @dataclass(frozen=True)
 class TrackFacts:
-    """What the rules need to know about a scrobbled track."""
+    """An empty albumhash means a loose track. It has no album to recommend
+    and shares no per-album quota with any other track.
+    """
 
     albumhash: str
     # Album artists: the album is what the rows show, so its artist is the one
@@ -271,7 +273,7 @@ def rank_because(
         if not any(seed in r.facts.artists for r in session):
             continue
 
-        others = {r.facts.albumhash for r in session if seed not in r.facts.artists}
+        others = {r.facts.albumhash for r in session if r.facts.albumhash and seed not in r.facts.artists}
         if not others:
             continue
 
@@ -398,7 +400,7 @@ def rank_on_repeat(
         if week_start <= ts <= now:
             week[r.play.trackhash] += 1
             last[r.play.trackhash] = ts
-            album_of[r.play.trackhash] = r.facts.albumhash
+            album_of[r.play.trackhash] = r.facts.albumhash or r.play.trackhash
         elif base_start <= ts < week_start:
             before[r.play.trackhash] += 1
             index = min(int((ts - base_start) // (7 * DAY)), baseline_weeks - 1)
@@ -699,6 +701,8 @@ def rank_for_this_time(
             continue
 
         album = r.facts.albumhash
+        if not album:
+            continue
         total += 1
         overall[album] += 1
         artists_of[album] = r.facts.artists
@@ -872,7 +876,7 @@ def rank_forgotten_favorites(
             continue
         if trackhash in last and last[trackhash] >= cutoff:
             continue
-        candidates.append((trackhash, facts.albumhash))
+        candidates.append((trackhash, facts.albumhash or trackhash))
 
     phase = {trackhash: strongest_phase(stamps.get(trackhash, [])) for trackhash, _ in candidates}
 
@@ -962,7 +966,8 @@ def rank_deep_cuts(
 
     for r in resolved:
         heard.add(r.play.trackhash)
-        album_plays[r.facts.albumhash] += 1
+        if r.facts.albumhash:
+            album_plays[r.facts.albumhash] += 1
         if r.play.timestamp >= cutoff:
             recent.update(a for a in set(r.facts.artists) if not skip(a))
 
@@ -981,7 +986,7 @@ def rank_deep_cuts(
             if facts is None or artisthash not in facts.artists:
                 continue
 
-            candidates[trackhash] = (album_plays[facts.albumhash], facts.albumhash, artisthash)
+            candidates[trackhash] = (album_plays[facts.albumhash], facts.albumhash or trackhash, artisthash)
 
     per_album: Counter[str] = Counter()
     for trackhash, (plays_of_album, albumhash, artisthash) in sorted(
@@ -1038,7 +1043,7 @@ def rank_on_this_day(
     for year, plays in days:
         counts: Counter[str] = Counter(r.facts.albumhash for r in _resolve(plays, facts_of))
         for albumhash, count in sorted(counts.items(), key=lambda c: (-c[1], c[0])):
-            if albumhash in seen or discovered.get(albumhash, year) != year:
+            if not albumhash or albumhash in seen or discovered.get(albumhash, year) != year:
                 continue
 
             seen.add(albumhash)

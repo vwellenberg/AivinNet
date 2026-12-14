@@ -3,6 +3,8 @@ import { ContextSrc } from "@/enums";
 import { Option, Playlist } from "@/interfaces";
 import { getTracksInPath } from "@/requests/folders";
 
+import { loggedInUserIsAdmin } from "@/settings/utils";
+import useSettings from "@/stores/settings";
 import useModal from "@/stores/modal";
 import useTracklist from "@/stores/queue/tracklist";
 
@@ -72,5 +74,19 @@ export default async (path: string) => {
     icon: icons.PushPinIcon,
   };
 
-  return [play_next, add_to_queue, add_to_playlist, pin];
+  const options = [play_next, add_to_queue, add_to_playlist, pin];
+  const settings = useSettings();
+  const normalized = (dir: string) => dir.replace(/\/+$/, "") + "/";
+  const folder = normalized(path);
+  if (loggedInUserIsAdmin() && !settings.root_dirs.some(root => normalized(root) === folder)) {
+    const marked = settings.loose_track_dirs.includes(folder);
+    const toggle = {
+      icon: icons.FolderIcon,
+      action: () => settings.setLooseTrackDir(folder, !marked),
+    };
+    options.push(marked
+      ? { label: "Unmark loose tracks folder", ...toggle }
+      : { label: "Mark as loose tracks folder", ...toggle });
+  }
+  return options;
 };

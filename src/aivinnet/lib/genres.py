@@ -129,7 +129,8 @@ def build_index(files: Iterable[GenreFile]) -> GenreIndex:
         ghashes = sorted(genres_of[trackhash])
         for genrehash in ghashes:
             trackhashes.setdefault(genrehash, set()).add(trackhash)
-            albums.setdefault(genrehash, Counter())[file.albumhash] += 1
+            if file.albumhash:
+                albums.setdefault(genrehash, Counter())[file.albumhash] += 1
             artists.setdefault(genrehash, Counter()).update(set(file.artisthashes))
         for first, second in combinations(ghashes, 2):
             related.setdefault(first, Counter())[second] += 1
@@ -140,7 +141,7 @@ def build_index(files: Iterable[GenreFile]) -> GenreIndex:
             genrehash=genrehash,
             name=genre_names[genrehash],
             trackhashes=frozenset(hashes),
-            albums=albums[genrehash],
+            albums=albums.get(genrehash, Counter()),
             artists=artists[genrehash],
             related=related.get(genrehash, Counter()),
         )

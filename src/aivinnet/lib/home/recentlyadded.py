@@ -74,6 +74,9 @@ def check_folder_type(group_: dict, roots: Collection[str] = ()):
     tracks: list[Track] = group_["tracks"]
     time: float = group_["time"]
 
+    if any(not t.albumhash for t in tracks):
+        return [create_track(t) for t in fresh_batch(tracks)]
+
     if len(tracks) == 1:
         entry = create_track(tracks[0])
         entry["timestamp"] = time

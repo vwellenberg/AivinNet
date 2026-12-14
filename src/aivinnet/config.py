@@ -59,6 +59,7 @@ class UserConfig(metaclass=Singleton):
 
     # lists
     rootDirs: list[str] = field(default_factory=list)
+    looseTrackDirs: list[str] = field(default_factory=list)
     excludeDirs: list[str] = field(default_factory=list)
     artistSeparators: set[str] = field(default_factory=lambda: {";", "/"})
     artistSplitIgnoreList: set[str] = field(

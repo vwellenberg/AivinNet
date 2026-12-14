@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { DBSettings } from '@/enums'
 import { createLastfmSession, deleteLastfmSession, pluginSetActive, updatePluginSettings } from '@/requests/plugins'
 
+import { useToast } from '@/stores/notification'
 import { updateConfig } from '@/requests/settings'
 import useDeviceSync from '@/stores/devicesync'
 import { usePlayer } from '@/stores/player'
@@ -43,6 +44,7 @@ export default defineStore('settings', {
         shuffle: false,
         root_dir_set: false,
         root_dirs: <string[]>[],
+        loose_track_dirs: <string[]>[],
 
         volume: 1.0,
         mute: false,
@@ -145,6 +147,7 @@ export default defineStore('settings', {
         mapDbSettings(settings: DBSettings) {
             this.version = settings.version
             this.root_dirs = settings.rootDirs
+            this.loose_track_dirs = settings.looseTrackDirs ?? []
             this.feat = settings.extractFeaturedArtists
             this.prodby = settings.removeProdBy
             this.clean_titles = settings.cleanAlbumTitle
@@ -275,6 +278,16 @@ export default defineStore('settings', {
             }
 
             this.repeat = mode
+        },
+        async setLooseTrackDir(path: string, enabled: boolean) {
+            const { data, status } = await updateConfig('looseTrackDirs', { path, enabled })
+            if (status !== 200 || !Array.isArray(data?.looseTrackDirs)) {
+                useToast().showError("Couldn't update the folder's album setting")
+                return false
+            }
+            this.loose_track_dirs = data.looseTrackDirs
+            useToast().showNotification('Updating the library. Reopen the folder after the scan to see the change.')
+            return true
         },
         setRootDirs(dirs: string[]) {
             this.root_dirs = dirs
@@ -557,6 +570,7 @@ export default defineStore('settings', {
         afterHydrate: context => {
             let store = context.store
             store.root_dirs = []
+            store.loose_track_dirs = []
             store.root_dir_set = false
 
             // The font option was stored under another name before it was renamed.

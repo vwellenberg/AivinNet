@@ -1,6 +1,9 @@
+from pathlib import Path
 from typing import Any
 
 from aivinnet.config import UserConfig
+from aivinnet.lib.albumhash import album_hash
+from aivinnet.lib.home.recent_folders import root_prefixes
 from aivinnet.models import Album as AlbumModel
 from aivinnet.models import Artist as ArtistModel
 from aivinnet.models import Track as TrackModel
@@ -18,12 +21,27 @@ def row_to_dict(row: Any):
     return d
 
 
-def track_to_dataclass(track: dict, config: UserConfig):
-    return TrackModel(**track, config=config)
+def loose_track_folders(config: UserConfig) -> set[str]:
+    """Resolve library roots and selected folders once per load, including symlinks."""
+    return root_prefixes([*config.rootDirs, *config.looseTrackDirs], Path.home())
+
+
+def track_to_dataclass(track: dict, config: UserConfig, loose_folders: set[str] | None = None):
+    # Test the scanner's signature on the RAW row (mergeAlbums replaces it).
+    # Construct the track with its original album first: the trackhash, legacy
+    # references and thumbnail all depend on it. Only album membership changes.
+    folders = loose_track_folders(config) if loose_folders is None else loose_folders
+    result = TrackModel(**track, config=config)
+    folder = track["folder"]
+    if folder.rstrip("/") + "/" in folders and track["albumhash"] == album_hash(None, folder, track["albumartists"]):
+        result.album = result.albumhash = ""
+    return result
 
 
 def tracks_to_dataclasses(tracks: Any):
-    return [track_to_dataclass(track, UserConfig()) for track in tracks]
+    config = UserConfig()
+    folders = loose_track_folders(config)
+    return [track_to_dataclass(track, config, folders) for track in tracks]
 
 
 def album_to_dataclass(album: Any):
