@@ -53,7 +53,8 @@ describe('dark mode: darker and quieter', () => {
         expect(plate).toBeDefined()
         expect(plate).toContain(':where(body.theme-dark:not(.theme-stream))')
         expect(plate).toContain('border-color: #000')
-        expect(plate).toContain('box-shadow: $x $y 0 #000, $x $y 0 $mem-hairline-w $mem-line')
+        expect(plate).toContain('box-shadow: mem-dark-plate-shadow($x, $y)')
+        expect(candy).toContain('@return $x $y 0 #000, $x $y 0 $mem-hairline-w $mem-line, 0 0 0 $mem-hairline-w $mem-line')
         expect(read('src/components/HomeView/ContinueCard.vue')).toContain('@include mem-dark-plate(4px)')
 
         const browse = read('src/components/HomeView/Browse.vue')
@@ -61,11 +62,35 @@ describe('dark mode: darker and quieter', () => {
         const library = read('src/components/LeftSidebar/index.vue')
         expect(browse).toMatch(/\.btitle \{[^}]*@include mem-dark-plate/)
         expect(browse).toMatch(/\.browseitem \{[\s\S]*?@include candy-raised\([^;]+;\s*@include mem-dark-plate/)
-        expect(nav).toMatch(/@include mem-row-plate\([^;]+;\s*@media [^{]+\{\s*@include mem-dark-plate/)
+        expect(nav).toMatch(/@include mem-row-plate\([^;]+;\s*@include mem-dark-plate/)
         expect(nav).toMatch(/&::after \{[\s\S]*?@include mem-dark-plate\(\$point: true\)/)
         expect(library).toMatch(/\.sidebar-newplaylist \{[^}]*@include mem-dark-plate/)
         expect(library).toMatch(/\.sidebar-folder \{[^}]*@include mem-dark-plate/)
         expect(library).toMatch(/\.sidebar-playlist-item \{[^}]*@include mem-row-plate\([^;]+;\s*@include mem-dark-plate/)
+    })
+
+    it('uses the outlined offset for raised controls in both bars, including toggled states', () => {
+        const candy = read('src/assets/scss/_candy.scss')
+        const controls = candy.match(/@mixin mem-dark-bar-control \{[\s\S]*?\n\}/)?.[0]
+        expect(controls).toBeDefined()
+        expect(controls).toContain('body.theme-dark:not(.theme-stream) &')
+        expect(controls).toContain('border-color: #000')
+        expect(controls).toContain('box-shadow: mem-dark-plate-shadow(3px, 3px)')
+        expect(controls).toMatch(/@media \(hover: hover\) \{\s*&:hover \{ box-shadow: mem-dark-plate-shadow\(4px, 4px\)/)
+
+        const top = read('src/components/nav/NavBar.vue')
+        const bottom = read('src/components/BottomBar/BottomBar.vue')
+        expect(top).toMatch(/\.nav-home,\s*\.theme-toggle,\s*\.mobile-header-action \{\s*@include mem-dark-bar-control/)
+        expect(bottom).toMatch(/\.hotkeys > button,[^{]+\.right-group > button:not\(\.devices-btn\),[^{]+\.speaker-icon \{\s*@include mem-dark-bar-control/)
+        const devices = read('src/components/DeviceSync/DevicesButton.vue')
+        expect(devices).toMatch(/\.devices-btn \{[^}]*@include mem-dark-bar-control/)
+        const grid = read('src/assets/scss/Global/app-grid.scss')
+        expect(grid).toContain('@include mem-dark-bar-edge(bottom)')
+        expect(grid).toContain('@include mem-dark-bar-edge(top)')
+        expect(bottom).toContain('@include mem-dark-bar-edge(top)')
+        for (const bar of [top, bottom]) {
+            expect(bar).toMatch(/@include candy-shadow\(3px, 3px\);\s*@include mem-dark-plate;/)
+        }
     })
 
     // …and a control on a light fill keeps the ink frame of the light theme;

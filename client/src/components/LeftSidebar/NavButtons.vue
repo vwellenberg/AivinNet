@@ -116,9 +116,7 @@ function onNavClick(e: MouseEvent, menu: NavItem, navigate: (e?: MouseEvent) => 
     font-weight: 700;
     // The row IS a button and says so: fill, ink frame, offset shadow, hatch.
     @include mem-row-plate($sidebar-row-radius);
-    @media only screen and (min-width: 901px) {
-      @include mem-dark-plate;
-    }
+    @include mem-dark-plate;
 
     // Glyph and label sit on the smooth fill; everything to their right stays
     // texture. Without this the label's box stretched to the end of the row and
@@ -250,14 +248,10 @@ function onNavClick(e: MouseEvent, menu: NavItem, navigate: (e?: MouseEvent) => 
     // do this now that "selected" is the zigzag band rather than a fill.
     &:hover {
       @include mem-row-plate-hover;
-      @media only screen and (min-width: 901px) {
-        @include mem-dark-plate(4px);
-      }
+      @include mem-dark-plate(4px);
     }
-  }
 
-  @media only screen and (min-width: 901px) {
-    .nav-item:active {
+    &:active {
       :where(body.theme-dark:not(.theme-stream)) & { box-shadow: none; }
     }
   }

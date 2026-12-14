@@ -1071,8 +1071,9 @@ Bis 2026-12-04 kosteten Pille, Punktestreifen und Leiste dauerhaft 265 von 844 p
   ist keine.
 - Die Lichterkette sitzt mobil direkt in `.right`. Der Abstand zur äußeren `.topnav`
   ändert sich im Querformat. Die Fassungen überbrücken den Schatten der Pille.
-  Logo und Profilbild tragen ihren Schatten am Button, damit die Logo-Kontur erhalten
-  bleibt und sich der Schatten beim Antippen nicht mitdreht. Tests in
+  Das Logo trägt seinen Schatten am Button, damit die Logo-Kontur erhalten bleibt und sich
+  der Schatten beim Antippen nicht mitdreht. Beim Profilbild sitzt er im Memphis-Dunkel
+  direkt am Bild und sonst am Button. Tests in
   `phoneChrome.test.ts`, `seasonStyleCensus.test.ts`.
 
 ## ⚠️ Der Inhalt läuft HINTER der Player-Bar — jeder Scroller reserviert sie
@@ -2746,6 +2747,13 @@ Eindruck kommt deshalb vor allem vom **Weiß, das wegging**:
   Browse und den Platten der Desktop-Sidebar zeichnet `mem-dark-plate` Rahmen und Versatz
   gemeinsam schwarz und um beide eine feine Kontur in `$mem-line`. Dafür auch oben im
   Scroller 1 px reservieren. `mem-shadow()` bleibt für CSS `drop-shadow()` einlagig.
+- **Leisten im Memphis-Dunkel:** `mem-dark-plate-shadow` zeichnet auch die Kontur der
+  Leistentasten (`mem-dark-bar-control`, einschließlich eingeschalteter Tasten). Auf dem Handy
+  tragen die obere Pille und die Player-Karte `mem-dark-plate`. Durchgehende Leisten haben nur
+  eine Kante zum Inhalt (`mem-dark-bar-edge`). Der Avatar trägt den Schatten am Bild, das Logo
+  als einzelnen Silhouettenschatten. Im Querformat verdecken bündige Navigationstasten den
+  Versatz der Nachbartaste. Die vier Lücken à 6 px kommen aus den beiden Seitenabständen und
+  den beiden Gruppenabständen, damit die Spulspur ihre Breite behält.
 - **Was AUF der Continue-Karte sitzt** (Up-next-Zeilen, Fortschrittsspur) war statisches Weiß in
   beiden Themes. Es liest `--card-inlay-fill`/`-text` und wird im Memphis-Dunkel Grund + Paper;
   die Karte selbst trägt helle Schrift. Das für dunkle Schrift berechnete Pastell wäre zu hell.

@@ -429,6 +429,33 @@ $range-track-default: calc(#{$range-h-default} - #{$candy-border-w * 2});
 
 // A black frame and its offset form one silhouette on dark panels.
 // Trace both with the same opaque hairline so overlapping corners stay even.
+@function mem-dark-plate-shadow($x, $y) {
+  @return $x $y 0 #000, $x $y 0 $mem-hairline-w $mem-line, 0 0 0 $mem-hairline-w $mem-line;
+}
+
+// The bars share controls with Now Playing. Keep the outline scoped to
+// the bars and use the mode selector's weight to cover toggled roles too.
+@mixin mem-dark-bar-control {
+  body.theme-dark:not(.theme-stream) & {
+    border-color: #000;
+    box-shadow: mem-dark-plate-shadow(3px, 3px);
+    @media (hover: hover) {
+      &:hover { box-shadow: mem-dark-plate-shadow(4px, 4px); }
+    }
+  }
+}
+
+// Full-width bars expose just one edge. Floating phone plates have their
+// own shadows, so the transparent wrappers stay clear.
+@mixin mem-dark-bar-edge($side) {
+  :where(body.theme-dark:not(.theme-stream)) & {
+    $y: $mem-hairline-w;
+    @if $side == top { $y: -$y; }
+    border-#{$side}-color: #000;
+    box-shadow: 0 $y 0 $mem-line;
+  }
+}
+
 // The active sidebar arrow is a square rotated 45 degrees. Its local X
 // axis already points down-right, so its offset is the diagonal.
 @mixin mem-dark-plate($offset: 3px, $point: false) {
@@ -443,7 +470,7 @@ $range-track-default: calc(#{$range-h-default} - #{$candy-border-w * 2});
     } @else {
       border-color: #000;
     }
-    box-shadow: $x $y 0 #000, $x $y 0 $mem-hairline-w $mem-line, 0 0 0 $mem-hairline-w $mem-line;
+    box-shadow: mem-dark-plate-shadow($x, $y);
   }
 }
 

@@ -35,6 +35,7 @@ const title = computed(() => (ds.joined ? 'Devices — group playback active' : 
     // `$bar-control`, because every host is chrome: the player bar on both
     // desktop and phone, and the Now Playing header, which sizes to the player.
     @include btn-action($size: $bar-control);
+    @include mem-dark-bar-control;
     // The bar's glyph colour, like every control standing next to it (the
     // transport row and the aux group both restate this). It is NOT the role's
     // default `$mem-content-text`: the two agree in the light theme and differ

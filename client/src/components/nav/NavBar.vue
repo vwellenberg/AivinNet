@@ -259,6 +259,7 @@ const mobileTitle = computed(() => {
             background-color: $candy-white;
             border: $candy-border;
             @include candy-shadow(3px, 3px);
+            @include mem-dark-plate;
 
             @include shortViewport {
                 padding: 3px 6px;
@@ -276,6 +277,12 @@ const mobileTitle = computed(() => {
             .mobile-nav-logo-btn,
             .avatar > .img {
                 filter: drop-shadow(mem-shadow(3px, 3px));
+            }
+
+            // The dark avatar already has a circular box shadow on its image.
+            :where(body.theme-dark:not(.theme-stream)) & {
+                .avatar > .img { filter: none; }
+                .mobile-nav-logo-btn { --mem-shadow: #000; }
             }
 
             .theme-toggle {
@@ -321,6 +328,24 @@ const mobileTitle = computed(() => {
             // retired.
             background-color: var(--look-tint, #{mem-pastel($mem-home)});
             color: var(--look-tint-text, #{$candy-black});
+        }
+
+        // Only the plated controls. The logo casts a single silhouette shadow.
+        .nav-home,
+        .theme-toggle,
+        .mobile-header-action {
+            @include mem-dark-bar-control;
+        }
+
+        @include allPhones {
+            :where(body.theme-dark:not(.theme-stream)) & {
+                .theme-toggle, .mobile-header-action { margin-right: $small; }
+            }
+        }
+
+        // The desktop field has its own frame. On phones the outer pill owns it.
+        @include desktopPage {
+            .gsearch-input #ginner { @include mem-dark-plate; }
         }
 
         // The free space is claimed BEFORE the theme toggle, not before the

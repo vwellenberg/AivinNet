@@ -79,6 +79,7 @@ onClickOutside(avatarRef, () => {
             width: 100%;
             height: 100%;
             border: $mem-picture-frame;
+            @include mem-dark-plate;
             border-radius: 50%;
             // The "white circle" behind the avatar art — keep it static light so
             // the ring stays a light disc in dark (pairs with the paper border).
