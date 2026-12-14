@@ -45,15 +45,15 @@ export interface CapBox {
 
 export const CAP_HOSTS: readonly CapHost[] = [
     // chrome: drawn above the player bar
-    { selector: '.nav-item', height: 8, layer: 'chrome' }, // sidebar nav plates (desktop), bottom nav row (phone)
-    { selector: '.sidebar-playlist-item, .sidebar-folder', height: 8, layer: 'chrome' }, // the sidebar's playlists (desktop)
-    { selector: '.b-bar button', height: 7, layer: 'chrome' }, // player-bar buttons
-    { selector: '.nav-home, .theme-toggle', height: 7, layer: 'chrome' }, // top-bar buttons
-    { selector: '#ginner', height: 9, layer: 'chrome' }, // the search pill
+    { selector: '.nav-item', height: 5, layer: 'chrome' }, // sidebar nav plates (desktop), bottom nav row (phone)
+    { selector: '.sidebar-playlist-item, .sidebar-folder', height: 5, layer: 'chrome' }, // the sidebar's playlists (desktop)
+    { selector: '.b-bar button', height: 4, layer: 'chrome' }, // player-bar buttons
+    { selector: '.nav-home, .theme-toggle', height: 4, layer: 'chrome' }, // top-bar buttons
+    { selector: '#ginner', height: 6, layer: 'chrome' }, // the search pill
     // content: the page's own plates, drawn under the player bar
-    { selector: '.continue-card, .browseitem', height: 6, layer: 'content', tile: true },
-    { selector: '.btitle, .rinfo b', height: 8, layer: 'content' }, // sticker headings
-    { selector: '.card-art', height: 6, layer: 'content', tile: true }, // card covers
+    { selector: '.continue-card, .browseitem', height: 4, layer: 'content', tile: true },
+    { selector: '.btitle, .rinfo b', height: 5, layer: 'content' }, // sticker headings
+    { selector: '.card-art', height: 4, layer: 'content', tile: true }, // card covers
 ]
 
 /** The snow-shade rim above the white humps, in px. */
@@ -267,8 +267,8 @@ export function crumbleClumps(width: number, height: number, count: number, rand
     if (!(width > 0)) return out
     const slot = width / Math.max(count, 1)
     for (let i = 0; i < count; i++) {
-        // 7 to ~13 px: with its 2-px ring a smaller clump is all ring.
-        const size = Math.round(7 + rand() * Math.min(6, Math.max(3, height * 0.45)))
+        // Keep the pieces in scale with the snow that shed them.
+        const size = Math.round(5 + rand() * Math.min(4, height * 0.45))
         const x = Math.round(slot * (i + 0.15 + rand() * 0.7) - size / 2)
         // -1 at the left end, 1 at the right end.
         const side = (slot * (i + 0.5)) / width * 2 - 1

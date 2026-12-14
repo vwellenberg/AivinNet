@@ -226,6 +226,27 @@ export async function getAuditAlbums(): Promise<{ albums: AuditAlbum[]; ignored:
     return status === 200 ? (data as { albums: AuditAlbum[]; ignored: number }) : null
 }
 
+export interface SongDuplicateGroup {
+    trackhash: string
+    title: string
+    album: string
+    artists: string[]
+    files: { filepath: string; format: string; bitrate: number; duration: number }[]
+    keep_path: string | null
+    reason: 'lossless' | 'bitrate' | 'different_versions' | 'quality_unclear'
+}
+
+export interface SongDuplicatePage {
+    groups: SongDuplicateGroup[]
+    total: number
+    page_size: number
+}
+
+export async function getSongDuplicates(page: number): Promise<SongDuplicatePage | null> {
+    const { data, status } = await useAxios({ url: `/metadata/song-duplicates?page=${page}`, method: 'GET' })
+    return status === 200 ? (data as SongDuplicatePage) : null
+}
+
 export async function ignoreAuditAlbum(key: string): Promise<boolean> {
     const { status } = await useAxios({ url: '/metadata/audit/ignore', props: { key } })
     return status === 200

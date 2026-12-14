@@ -217,6 +217,11 @@ Live 2026-10-02: ein Batch schickte 149 × `PUT /track/<hash>/tags` (eine pro Da
 Wer einen neuen Schreibpfad baut: Ziel ist eine **Datei**, also Pfad (`edit_track_tags_by_filepath`).
 Ein Hash ist nur als Gruppe sinnvoll — Referenzen (Playlists, Favoriten) zeigen auf die Gruppe.
 
+Die Dublettenprüfung in „Library → Tracks“ liest die Dateien je Trackhash aus dem RAM-Index.
+Gleiche Tags belegen keine identische Aufnahme. Bei abweichender Albumposition oder mehr als zwei
+Sekunden Laufzeitdifferenz zeigt der Bericht die Pfade zur Prüfung. Einen Löschkandidaten markiert
+er nur bei einer klaren Format- oder Bitratenpräferenz. Der Bericht schreibt keine Musikdateien.
+
 ## ⚠️ Hinzugefügt ist nicht geändert: `added` statt `last_mod`
 
 `last_mod` ist die **mtime**, also der letzte *Schreibvorgang*. Jeder Tag-Edit, jedes in die

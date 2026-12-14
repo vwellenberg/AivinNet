@@ -309,14 +309,11 @@ html.season-christmas .fairy-lights {
 // turn, fading out at the end. Transform and opacity only, no filter; it runs once and is removed
 // (CLUMP_LIFE_MS). Fill mode `both`: it waits small through its delay and stays faded out until
 // its batch goes (no transform of its own for the last frame to beat, unlike a button role).
-//  - The ring is the drawing's line (`$mem-ring-w` in `$mem-line`): the clumps fall over the
-//    plates they came from, white on white, and without it they were gone exactly there.
-//  - Lumpy, with the snow shade on one side: a round white ball turns without anyone seeing it.
+// The blue shading makes the irregular, borderless clumps visible on light plates.
 .season-clump {
     position: fixed;
     width: var(--clump-size);
     height: var(--clump-size);
-    border: $mem-ring-w solid $mem-line;
     border-radius: 58% 42% 52% 48% / 46% 56% 44% 54%;
     background: radial-gradient(circle at 34% 30%, #ffffff 52%, #9fc1e6 53%);
     pointer-events: none;

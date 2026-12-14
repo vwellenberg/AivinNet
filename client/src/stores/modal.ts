@@ -24,6 +24,7 @@ export enum ModalOptions {
     smartPlaylistEditor,
     saveSmartPlaylist,
     deleteSmartPlaylist,
+    songDuplicates,
 }
 
 export default defineStore('newModal', {
