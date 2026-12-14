@@ -205,6 +205,13 @@ const mobileTitle = computed(() => {
     // auto` of free space so it stayed glued to the search bar. Keep the base
     // `max-content 1fr` grid in every layout so `.right` always spans the rest.
 
+    // Keep the offset on the artwork box, outside the spinning image and
+    // separate from the desktop orbit.
+    .nav-logo .logo-artwork,
+    .mobile-nav-logo-btn {
+        @include mem-icon-shadow;
+    }
+
     .left {
         display: grid;
         grid-template-columns: max-content 1fr;
@@ -271,18 +278,6 @@ const mobileTitle = computed(() => {
             .avatar,
             .theme-toggle {
                 margin-left: 0;
-            }
-
-            // Shadow the silhouettes, leaving the logo's rim and spin on the image.
-            .mobile-nav-logo-btn,
-            .avatar > .img {
-                filter: drop-shadow(mem-shadow(3px, 3px));
-            }
-
-            // The dark avatar already has a circular box shadow on its image.
-            :where(body.theme-dark:not(.theme-stream)) & {
-                .avatar > .img { filter: none; }
-                .mobile-nav-logo-btn { --mem-shadow: #000; }
             }
 
             .theme-toggle {

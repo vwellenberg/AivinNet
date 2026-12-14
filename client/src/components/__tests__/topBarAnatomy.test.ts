@@ -34,8 +34,7 @@ const AVATAR = "/src/components/nav/AvatarWithDropdown.vue";
 
 /**
  * The controls that stand in the top bar, with the block that sizes each one.
- * The logo is in here for its BOX only — its look (no plate, no shadow, the
- * hover orbit) is deliberately outside the role system.
+ * The logo's silhouette shadow and hover orbit live outside the button roles.
  */
 const CONTROLS: [file: string, selector: string, what: string][] = [
   [NAVBAR, ".nav-logo", "the logo slot"],

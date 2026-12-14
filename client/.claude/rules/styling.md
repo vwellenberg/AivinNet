@@ -1068,10 +1068,8 @@ Bis 2026-12-04 kosteten Pille, Punktestreifen und Leiste dauerhaft 265 von 844 p
   ist keine.
 - Die Lichterkette sitzt mobil direkt in `.right`. Der Abstand zur äußeren `.topnav`
   ändert sich im Querformat. Die Fassungen überbrücken den Schatten der Pille.
-  Das Logo trägt seinen Schatten am Button, damit die Logo-Kontur erhalten bleibt und sich
-  der Schatten beim Antippen nicht mitdreht. Beim Profilbild sitzt er im Memphis-Dunkel
-  direkt am Bild und sonst am Button. Tests in
-  `phoneChrome.test.ts`, `seasonStyleCensus.test.ts`.
+  Tests in `phoneChrome.test.ts`, `seasonStyleCensus.test.ts`. Die Schatten von
+  App-Icon und Profilbild gehören zur gemeinsamen Abnahme beider Bildschirmgrößen.
 
 ## ⚠️ Der Inhalt läuft HINTER der Player-Bar — jeder Scroller reserviert sie
 
@@ -2747,10 +2745,15 @@ Eindruck kommt deshalb vor allem vom **Weiß, das wegging**:
 - **Leisten im Memphis-Dunkel:** `mem-dark-plate-shadow` zeichnet auch die Kontur der
   Leistentasten (`mem-dark-bar-control`, einschließlich eingeschalteter Tasten). Auf dem Handy
   tragen die obere Pille und die Player-Karte `mem-dark-plate`. Durchgehende Leisten haben nur
-  eine Kante zum Inhalt (`mem-dark-bar-edge`). Der Avatar trägt den Schatten am Bild, das Logo
-  als einzelnen Silhouettenschatten. Im Querformat verdecken bündige Navigationstasten den
+  eine Kante zum Inhalt (`mem-dark-bar-edge`). Im Querformat verdecken bündige Navigationstasten den
   Versatz der Nachbartaste. Die vier Lücken à 6 px kommen aus den beiden Seitenabständen und
   den beiden Gruppenabständen, damit die Spulspur ihre Breite behält.
+- Bei Änderungen an der oberen Leiste App-Icon und Profilbild jeweils auf Desktop und Handy
+  im hellen und dunklen Memphis-Look ansehen. Das Desktop-Logo nutzt in `Logo.vue` einen
+  eigenen Bildwrapper für den Schatten. Der Orbit liegt außerhalb des Wrappers.
+  Beide Logo-Varianten lesen `mem-icon-shadow` außerhalb des drehenden Bildes. Beim Avatar
+  sitzt der Schatten am runden Bild. Im Dunkeln ergänzt die Außenkontur den Versatz. Dadurch
+  bleibt der Fokusrahmen des Buttons frei vom Schatten.
 - **Was AUF der Continue-Karte sitzt** (Up-next-Zeilen, Fortschrittsspur) war statisches Weiß in
   beiden Themes. Es liest `--card-inlay-fill`/`-text` und wird im Memphis-Dunkel Grund + Paper;
   die Karte selbst trägt helle Schrift. Das für dunkle Schrift berechnete Pastell wäre zu hell.

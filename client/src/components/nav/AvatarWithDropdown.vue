@@ -79,6 +79,8 @@ onClickOutside(avatarRef, () => {
             width: 100%;
             height: 100%;
             border: $mem-picture-frame;
+            // Keep the offset on the picture so the button's focus ring stands on its own.
+            @include candy-shadow(3px, 3px);
             @include mem-dark-plate;
             border-radius: 50%;
             // The "white circle" behind the avatar art — keep it static light so

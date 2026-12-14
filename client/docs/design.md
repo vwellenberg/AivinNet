@@ -57,6 +57,10 @@
   Leisten schwarze Rahmen und Schatten mit gemeinsamer 1-px-Außenkontur. Die schwebenden
   Leisten auf dem Handy haben dieselbe Kontur. Bei durchgehenden Balken ist nur die Kante
   zum Inhalt hin sichtbar. Schieberegler bleiben flach.
+- Bei Änderungen an der oberen Leiste immer **App-Icon und Profilbild** auf Desktop und Handy
+  im hellen und dunklen Memphis-Look prüfen. Dabei Schatten, Kontur und abgeschnittene Kanten
+  kontrollieren. Das App-Icon trägt einen Schatten entlang der Silhouette. Beim Profilbild sitzt
+  der Schatten am runden Bild. Im Dunkeln kommt die feine Außenkontur dazu.
 - Kacheln pressen nicht (`$press: false`), sonst hüpft die Karte beim Klick auf ihren Play-Button.
 - Den Schatten trägt die **Rolle**, nicht die Button-Basis. Ein Vorfahr mit `overflow`, der bündig
   am Inhalt endet, schneidet ihn spurlos ab.
