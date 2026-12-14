@@ -780,25 +780,22 @@ Sidebar-Zwilling), und ein `margin-top` auf *jeder* Zeile addiert sich an der Ob
 das Platten-Padding (8 px oben gegen 4 px unten). Beides war auf dem nackten Grund
 unsichtbar — wer eine Fläche einzieht, liest die Innenabstände und die Leerzustände neu.
 
-## ⚠️ Der Grund zeichnet die Formen der Rewind-Story — erzeugt, nie von Hand
+## ⚠️ Der Memphis-Grund wird aus eigenen Formen und Mustern erzeugt
 
-Bis 2026-12 war das Doodle eine handgezeichnete Collage nach 90er-Vorlagen: Pastellflächen,
-gestreifte Balken, Terrazzo, Bücher, Eiswaffeln, alles bei 62 % Deckkraft. Der Nutzer fand die
-Formen der Rewind-Story „cleaner, peppiger“ und die Eiswaffel komisch. Jetzt schreibt
-`scripts/memphis-doodles.mjs` die Kachel aus 16 Arten. Zehn kommen direkt aus
-`RewindStory/shapePaths.ts`, sechs gehören nur dem Grund (`GROUND_PATH`).
+`scripts/memphis-doodles.mjs` zeichnet 14 Motive. Der Grund hat eigene Pfade, damit
+die gepunktete Scheibe der Rewind-Story dort bleiben kann, ohne auf dem Handy als
+übergroße Bowlingkugel zu erscheinen. Die Story bleibt unabhängig vom Seitengrund.
 
-- **Rand und Schatten kommen aus dem Code, nicht aus Kopien.** 3 px Rand (wie jede Platte) und
-  5 px Schatten, beides in Bildschirm-Pixeln, egal wie groß die Form ist; der Schatten fällt
-  **im Bildschirm** nach rechts unten und dreht sich nicht mit der Form. In der alten Datei
-  war jeder Schatten eine handkopierte Form darunter, und mehrere waren dabei verloren gegangen.
-- **Große Flächen mit kleineren Akzenten.** Von 98 Formen liegen 58 in 28 überlappenden
-  Gruppen (`CLUSTERS`). Die größten Kreise erreichen wieder rund 270 px Durchmesser.
-  Strichbreiten auf drei Nachkommastellen runden, weil die Skalierung auch den Rundungsfehler
-  vergrößert (bei Faktor 12,8 ergaben zwei Stellen nur 2,944 statt 3 px Rand).
-  Sonst bleiben zwischen den Radien mindestens 40 px frei, zwischen den Mitten gleicher
-  Arten 360 px, gleicher Farben 220 px (Teal und Grün zählen als eine). Das prüft
-  `memphisDoodles.test.ts` auch über die Naht hinweg.
+- **Muster liegen auf der Farbfläche.** Streifen, kurze Striche, Karos und Splitter sind
+  SVG-Patterns in lokalen Koordinaten. Dieselbe Form ein zweites Mal mit der Musterfüllung
+  zeichnen, damit hinter den Lücken ihre Farbe bleibt. Beim Kopieren über den Kachelrand
+  das Muster mitnehmen. Das offene Dreieck braucht `fill-rule="evenodd"` für sein Innenloch.
+- **Rand und Schatten kommen aus dem Code.** 3 px Rand und 5 px Schatten nach rechts unten
+  in Bildschirm-Pixeln, unabhängig von Drehung und Größe.
+- **Die meisten Formen stehen einzeln.** 65 Einzelformen und 12 Paare (`CLUSTERS`).
+  Außerhalb der Paare bleiben zwischen den geschätzten Radien 40 px frei, zwischen den
+  Mitten gleicher Arten 360 px, gleicher Farben 220 px (Teal und Grün zählen als eine).
+  `memphisDoodles.test.ts` prüft das auch über die Naht hinweg.
 - **Einmal gemeinsam ausbleichen.** `FADE` (0,55, vom Nutzer gegen 0,75 gewählt) sitzt auf einer SVG-Gruppe um alle Formen.
   So scheint der Grund des Farbschemas durch. Bei Deckkraft pro Form schiene auch die
   hintere Form durch die vordere.
@@ -806,7 +803,7 @@ Formen der Rewind-Story „cleaner, peppiger“ und die Eiswaffel komisch. Jetzt
   und scrollt nie (siehe `mem-grid`), also zeigt ein 390×844-Handy **immer** dieselben
   390×844 px der 3840×1600-Kachel, ein 1440er-Laptop rund 1185×750. Was dort nicht steht, sieht
   am Handy nie jemand. Die Komposition muss deshalb in ineinander liegenden Fenstern aufgehen;
-  im Handy-Fenster stehen zwei Einzelformen und drei Paare (Kreis mit Raute, Dreieck mit Balken und Kugel mit Welle).
+  im Handy-Fenster überlappt nur der violette Zickzack das rosa Dreieck.
 - **Zwei Teals, die in Memphis gleich aussehen, sind Absicht.** Die Saisons trennen sie:
   Weihnachten Beere und Tannengrün, Halloween Limette und Kürbis. Mit nur einem Teal hätte
   Weihnachten kein Grün.
