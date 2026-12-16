@@ -193,6 +193,11 @@ Der Besitzer teilt ein Jahr als Link (`/share/<token>`, Server: `api/share.py`, 
 `lib/rewind_share.py`). Wer ihn öffnet, sieht dieselbe Story aus einem eingefrorenen Stand, ohne
 Konto. Die Seite ist ein **eigener Vite-Einstieg** (`client/share.html` + `src/share/main.ts`):
 
+- ⚠️ **Der Schlüssel des App-Einstiegs bleibt `index`** (`build.rollupOptions.input` in
+  `vite.config.ts`). Er benennt den Einstiegs-Chunk, und `scripts/auto-deploy.sh` und der
+  Docker-Smoke-Test suchen genau `assets/index-<hash>.js`. Unter `main` baute alles fehlerfrei,
+  und beide Prüfungen fielen durch (`shareEntry.test.ts`).
+
 - **Ohne Stores, Router und Axios.** Der Player-Store baut beim Import Audio-Elemente, und ein
   401 in `useAxios` öffnet den Anmelde-Dialog. Die Seite holt ihre Daten mit plainem `fetch`
   (`ShareApp.vue`). Sie darf keinen Store importieren: `shareSound.ts` hängt nur an
