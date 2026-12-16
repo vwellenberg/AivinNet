@@ -2167,6 +2167,16 @@ in der vorderen Ebene, `ground` zeichnet nur die hinteren Flocken. **Figures and
 ist auf Nutzerwunsch vom 16.12.2026 aus. Dazu gehören die Kachel-Emojis, die hervorschauende
 Figur, alle Querläufer und Hänger sowie Raketen und Glitzer zu Silvester.
 
+**Die Weihnachtsfarben der Navigation sind Tanne, Cranberry, Gold, Eisblau, Lebkuchen**
+(`sea`, `pink`, `gold`, `orchid`, `kraft` im Schema `christmas`; Nutzerwahl 2026-12-16 aus drei
+Vorschlägen). Vorher waren es Altrosa, Rosa, Gold, Rosa, Beige — „nicht wirklich weihnachtlich“.
+Die Platten zeigen die Rollen als Pastell (55 % zum Papier), und ein Pastell aus Rot ist Rosa:
+Weihnachtlich wird die Leiste über **verschiedene Farbfamilien** (Grün, Rot, Gold, Blau,
+Braun), nicht über sattere Rottöne. Zwei Fallen beim Umfärben: Jedes Grün kollidiert schnell
+mit `lime` (Artist-Tönung, ΔE ≥ 15), deshalb ist die Tanne blaustichig (#1F7A5C); und ein zu
+dunkles Rot fällt im Dunkelmodus unter 4,5:1 Tinte (die Tönung mischt dort zur Dämmerung).
+`paletteSchemes.test.ts` meldet beides mit Zahl.
+
 Der Weihnachtsschnee liegt auf den Oberkanten von Platten und Knöpfen (`SeasonSnowCaps.vue`,
 `utils/seasonSnowCaps.ts`), wie die Kachel-Emojis zu Halloween auf den Covern: in **festen Ebenen**,
 aus den gemessenen Rechtecken platziert, denn ein Wirt mit `overflow: hidden` schneidet alles über
