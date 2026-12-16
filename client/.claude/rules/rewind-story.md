@@ -80,6 +80,8 @@ und wie sie aussehen.
   die Rollen sonst kühl um und das Play-Dreieck geht unter. Nur die Streifen fallen ohne
   Motiv weg. Dreieck und Sticker öffnen gemeinsam die Story (`button.rewind-play`,
   `aria-label="Play the story"`), ohne Story steht dort `.rewind-side` („Side A“ und Jahr).
+  Auf dem Telefon liegen die Streifen ganz im Band, weil ein waagerechter Schnitt mitten in der
+  Platte wie ein Bruch aussah (2026-12-16); nur links und rechts laufen sie aus der Platte.
   Nur `.rewind-hero-art` clippt, sonst schneidet die Platte den Sticker im Anflug ab.
   Am Handy (`rewind-page` ≤ 34rem) liegt die Kunst als Band zwischen Zahlen und Knöpfen.
   ⚠️ `grid-area: auto` zurücksetzen — ein absolut positioniertes Grid-Kind nimmt sonst seine

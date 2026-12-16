@@ -736,6 +736,27 @@ watch(
             border-radius: 0;
         }
 
+        // The stripes lie entirely inside the band: a horizontal cut through
+        // the middle of the plate read as a break (2026-12-16). Only the left
+        // and right ends run off, at the plate's inner edge.
+        // Band 184 px; art width W = plate inner width, 282 px at 320 up to
+        // ~392 px at 430. Stack H = 4 * 1.75rem + 3 * 5px = 127 px (frames
+        // included, border-box). Vertical extent of the tilted stack across
+        // the band = H / cos(5deg) + W * tan(5deg) = 127.5 + 24.7 = 152 px at
+        // 320, 127.5 + 34.3 = 162 px at 430; plus the 3 px shadow = 165 px at
+        // most. 184 - 165 leaves >= 9 px of air above and below. No negative
+        // top/bottom inset, and a symmetric left/right one so the tilt pivots
+        // on the band's centre.
+        .rewind-hero-stripes {
+            inset: 0 -10%;
+            gap: 5px;
+            transform: rotate(-5deg);
+
+            i {
+                height: 1.75rem;
+            }
+        }
+
         .rewind-hero-disc {
             left: 50%;
         }
