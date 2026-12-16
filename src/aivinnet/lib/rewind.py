@@ -143,7 +143,8 @@ def build_rewind(
         seconds += play.duration
         track_time[play.trackhash] += play.duration
         track_plays[play.trackhash] += 1
-        album_time[f.albumhash] += play.duration
+        if f.albumhash:
+            album_time[f.albumhash] += play.duration
         for artist in {a for a in f.track_artists or f.artists if not skip(a)}:
             artist_time[artist] += play.duration
         if when.month in SUMMER_MONTHS:

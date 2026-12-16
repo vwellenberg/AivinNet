@@ -31,6 +31,54 @@ def answer(monkeypatch, payload):
     return seen
 
 
+class TestRecordingSearch:
+    def test_title_only_and_separate_credits_for_a_compilation(self, monkeypatch):
+        release = {
+            "title": "Hits",
+            "artist-credit": [{"artist": {"name": "Various Artists"}}],
+            "date": "2003",
+            "media": [{"position": 2, "track": [{"number": "07", "title": "Song", "length": 183000}]}],
+        }
+        recording = {
+            "title": "Song (edit)",
+            "artist-credit": [{"name": "A", "joinphrase": " feat. "}, {"artist": {"name": "B"}}],
+            "releases": [release, {**release, "country": "DE"}],
+        }
+        seen = answer(monkeypatch, {"recordings": [recording]})
+
+        assert mbrelease.search_recordings(' Say "Hi" ', "") == [
+            {
+                "title": "Song",
+                "artists": ["A", "B"],
+                "album": "Hits",
+                "albumartists": ["Various Artists"],
+                "track": 7,
+                "duration": 183,
+                "date": "2003",
+            }
+        ]
+        assert seen["url"].endswith("/recording/")
+        assert seen["params"]["query"] == 'recording:"Say \\"Hi\\""'
+
+    def test_no_invented_album_or_track_number(self, monkeypatch):
+        assert mbrelease.search_recordings(" ", "Artist") == []
+        song = {"title": "Song", "length": 95000, "artist-credit": [{"name": "Artist"}]}
+        vinyl = {"title": "Vinyl", "media": [{"position": 1, "track": [{"number": "A2"}]}]}
+        seen = answer(monkeypatch, {"recordings": [song, {**song, "releases": [vinyl]}]})
+        rows = mbrelease.search_recordings("Song", "Artist")
+        assert seen["params"]["query"] == 'recording:"Song" AND artist:"Artist"'
+        assert [(r["album"], r["track"], r["duration"]) for r in rows] == [("", None, 95), ("Vinyl", None, 95)]
+        assert all(not r["albumartists"] for r in rows)
+
+    def test_pressings_do_not_crowd_out_the_original_or_other_artists(self, monkeypatch):
+        editions = [{"title": "Original", "date": str(year), "status": "Official"} for year in range(2020, 2015, -1)]
+        song = {"title": "Song", "releases": [{"title": "Bootleg"}, *editions]}
+        answer(monkeypatch, {"recordings": [song, {"title": "Song", "artist-credit": [{"name": "B"}]}]})
+        rows = mbrelease.search_recordings("Song", "")
+        assert [(r["album"], r["date"]) for r in rows] == [("Original", "2016"), ("Bootleg", ""), ("", "")]
+        assert rows[-1]["artists"] == ["B"]
+
+
 class TestSearch:
     def test_it_asks_for_the_album_and_the_artist(self, monkeypatch):
         seen = answer(monkeypatch, {"releases": []})

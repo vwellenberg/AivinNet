@@ -175,3 +175,10 @@ def test_seen_years_read_whatever_is_stored():
     assert seen_years([2025, 2024, 2025]) == [2024, 2025]
     assert seen_years(None) == [] and seen_years("2025") == [] and seen_years({"2025": True}) == []
     assert seen_years([2025, "2024", True, 3.0]) == [2025]
+
+
+def test_loose_song_has_listening_time_but_no_album():
+    result = rewind([Play("one//song", at(5, 1))])
+    assert result["seconds"] == 200
+    assert result["top_artists"] == [("one", 200)]
+    assert result["top_albums"] == []

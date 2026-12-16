@@ -116,6 +116,7 @@ function onNavClick(e: MouseEvent, menu: NavItem, navigate: (e?: MouseEvent) => 
     font-weight: 700;
     // The row IS a button and says so: fill, ink frame, offset shadow, hatch.
     @include mem-row-plate($sidebar-row-radius);
+    @include mem-dark-plate;
 
     // Glyph and label sit on the smooth fill; everything to their right stays
     // texture. Without this the label's box stretched to the end of the row and
@@ -219,6 +220,7 @@ function onNavClick(e: MouseEvent, menu: NavItem, navigate: (e?: MouseEvent) => 
         border-bottom-color: transparent;
         border-left-color: transparent;
         box-shadow: 4.24px 0 0 var(--mem-shadow);
+        @include mem-dark-plate($point: true);
         // The tip is rounded like every other corner in this design.
         border-top-right-radius: 7px;
         // Only the OUTER half of the square shows: the triangle beyond the
@@ -232,8 +234,9 @@ function onNavClick(e: MouseEvent, menu: NavItem, navigate: (e?: MouseEvent) => 
         animation: nav-reach-point $motion-move $motion-curve-settle;
       }
 
-      // Hover flips the fill (mem-row-plate-hover); the point follows through
-      // `--row-fill`.
+      // Keep the tip level with the plate as its shadow deepens and retracts.
+      &:hover::after { @include mem-dark-plate(4px, $point: true); }
+      :where(body.theme-dark:not(.theme-stream)) &:active::after { box-shadow: none; }
     }
   }
 
@@ -245,6 +248,11 @@ function onNavClick(e: MouseEvent, menu: NavItem, navigate: (e?: MouseEvent) => 
     // do this now that "selected" is the zigzag band rather than a fill.
     &:hover {
       @include mem-row-plate-hover;
+      @include mem-dark-plate(4px);
+    }
+
+    &:active {
+      :where(body.theme-dark:not(.theme-stream)) & { box-shadow: none; }
     }
   }
 

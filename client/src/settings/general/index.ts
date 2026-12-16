@@ -1,4 +1,6 @@
 import useSettings from '@/stores/settings'
+import useModal, { ModalOptions } from '@/stores/modal'
+import { SettingType } from '../enums'
 import { loggedInUserIsAdmin } from '../utils'
 
 import { SettingCategory } from '@/interfaces/settings'
@@ -77,8 +79,18 @@ export const library = {
             show_if: () => useSettings().feat !== null,
             title: 'Tracks',
             icon: TrackSvg,
-            desc: 'Settings relating to track information',
-            settings: [...tracks],
+            desc: 'Track information and duplicate files',
+            settings: [
+                ...tracks,
+                {
+                    title: 'Find duplicate songs',
+                    desc: 'Review possible duplicates, which file to keep, and the paths on the music server.',
+                    type: SettingType.button,
+                    state: null,
+                    button_text: () => 'Check',
+                    action: () => useModal().showModal(ModalOptions.songDuplicates),
+                },
+            ],
         },
         {
             // null means settings table is not created yet

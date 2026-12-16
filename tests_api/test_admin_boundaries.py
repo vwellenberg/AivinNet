@@ -49,6 +49,7 @@ GUARDED_ROUTES = [
     ("POST", "/musicbrainz/fetch-missing-covers", {"limit": 1}),
     ("PUT", f"/track/{TRACK_HASH}/tags", {"title": "renamed"}),
     ("POST", "/metadata/album/candidates", {"albumhash": ALBUM_HASH}),
+    ("POST", "/metadata/track/candidates", {"title": "Still in the Groove"}),
     ("POST", "/metadata/album/preview", {"albumhash": ALBUM_HASH, "mbid": "0f1e2d3c"}),
     ("POST", "/metadata/album/apply", {"changes": [{"filepath": "/music/x.mp3", "track": 3}]}),
     # The job slot is guarded too: a preview holds the absolute file paths of
@@ -415,3 +416,33 @@ def test_retired_options_are_refused(api_client, as_role, key):
     res = api.put("/notsettings/update", json={"key": key, "value": True})
 
     assert res.status_code == 400
+
+
+def test_loose_folder_setting_is_an_exact_reversible_change(api_client, as_role, monkeypatch, tmp_path):
+    from aivinnet.api import settings
+    from aivinnet.config import UserConfig
+
+    api = api_client(*BLUEPRINTS)
+    config = UserConfig()
+    monkeypatch.setattr(config, "rootDirs", [tmp_path.as_posix()])
+    monkeypatch.setattr(config, "looseTrackDirs", [], raising=False)
+    scans = []
+    monkeypatch.setattr(settings, "index_everything", lambda: scans.append(True))
+    folder = (tmp_path / "Collection").as_posix()
+
+    def change(path, enabled):
+        return api.put(
+            "/notsettings/update", json={"key": "looseTrackDirs", "value": {"path": path, "enabled": enabled}}
+        )
+
+    as_role("user")
+    assert change(folder, True).status_code == 403
+    as_role("admin")
+    assert change(folder, True).status_code == 200
+    assert config.looseTrackDirs == [folder + "/"]
+    assert change(folder + "/../Elsewhere", True).status_code == 400
+    assert change(folder, "false").status_code == 400
+    assert config.looseTrackDirs == [folder + "/"]
+    assert change(folder + "/", False).status_code == 200
+    assert config.looseTrackDirs == []
+    assert len(scans) == 2

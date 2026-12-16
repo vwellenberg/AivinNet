@@ -396,6 +396,14 @@
   },
   "GET /metadata/audit": {},
   "GET /metadata/job/{job_id}": {},
+  "GET /metadata/song-duplicates": {
+    "query": {
+      "allowed": [
+        "page"
+      ],
+      "required": []
+    }
+  },
   "GET /musicbrainz/missing-count": {},
   "GET /musicbrainz/status": {},
   "GET /nothome/": {
@@ -1047,6 +1055,18 @@
       "required": [
         "albumartist",
         "folder",
+        "title"
+      ],
+      "type": "json"
+    }
+  },
+  "POST /metadata/track/candidates": {
+    "body": {
+      "allowed": [
+        "artist",
+        "title"
+      ],
+      "required": [
         "title"
       ],
       "type": "json"

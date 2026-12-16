@@ -120,22 +120,83 @@ describe('SeasonSnowCaps: the caps appear after the page has settled', () => {
         expect(contentCaps()).toHaveLength(1)
         expect(chromeCaps()).toHaveLength(1)
 
-        // The content plate: inset 6 px from its 10 px corners, 2 px into its frame (100 + 2 - 12 - 2).
+        // The tile leaves 4 px above the frame and overlaps it by 2 px.
         const content = contentCaps()[0] as HTMLElement
         expect(content.style.left).toBe('16px')
-        expect(content.style.top).toBe('88px')
+        expect(content.style.top).toBe('96px')
         expect(content.style.width).toBe('88px')
-        expect(content.style.height).toBe('14px')
-        expect(content.style.getPropertyValue('--cap-h')).toBe('12px')
+        expect(content.style.height).toBe('6px')
+        expect(content.style.getPropertyValue('--cap-h')).toBe('4px')
 
-        // The chrome plate: outside the scroller, so no clip: 300 + 2 - 8 - 2 = 292.
+        // The chrome plate: outside the scroller, so no clip: 300 + 2 - 5 - 2 = 295.
         const chrome = chromeCaps()[0] as HTMLElement
         expect(chrome.style.left).toBe('26px')
-        expect(chrome.style.top).toBe('292px')
+        expect(chrome.style.top).toBe('295px')
         expect(chrome.style.width).toBe('108px')
-        expect(chrome.style.getPropertyValue('--cap-h')).toBe('8px')
+        expect(chrome.style.getPropertyValue('--cap-h')).toBe('5px')
 
         expect((wrapper.element as HTMLElement).style.getPropertyValue('--season-cap-dur')).toBe('210s')
+    })
+
+    it('varies neighbouring tiles and keeps their profiles when the first leaves the viewport', () => {
+        const { card, scroller } = fixture()
+        for (const x of [130, 250]) {
+            const next = card.cloneNode() as HTMLElement
+            next.getBoundingClientRect = () => rect(x, 100, x + 100, 144)
+            scroller.appendChild(next)
+        }
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        const profiles = () => Array.from(contentCaps(), (cap) => cap.getAttribute('data-drift'))
+        const before = profiles()
+        expect(new Set(before).size).toBe(3)
+        expect(chromeCaps()[0].hasAttribute('data-drift')).toBe(false)
+        card.getBoundingClientRect = () => rect(-110, 100, -10, 144)
+        vi.advanceTimersByTime(CAP_RESYNC_MS)
+        expect(profiles()).toEqual(before.slice(1))
+    })
+})
+
+describe('SeasonSnowCaps: activating a snow-covered control', () => {
+    it('sheds only the clicked button, even when its icon stops propagation, then regrows', () => {
+        const { nav } = fixture()
+        const bar = document.createElement('div')
+        bar.className = 'b-bar'
+        const button = document.createElement('button')
+        button.style.cssText = nav.style.cssText
+        button.getBoundingClientRect = () => rect(160, 300, 240, 344)
+        const icon = document.createElement('i')
+        icon.addEventListener('click', (event) => event.stopPropagation())
+        button.appendChild(icon)
+        bar.appendChild(button)
+        document.body.appendChild(bar)
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        gather()
+        const [other, old] = Array.from(chromeCaps())
+        expect(old).toBeDefined()
+        icon.click()
+        const count = chromeClumps().length
+        expect(count).toBeGreaterThan(0)
+        expect(contentClumps()).toHaveLength(0)
+        button.click()
+        expect(chromeClumps()).toHaveLength(count)
+        vi.advanceTimersByTime(CAP_RESYNC_MS)
+        expect(chromeCaps()).toHaveLength(2)
+        expect(chromeCaps()[0]).toBe(other)
+        expect(chromeCaps()[1]).not.toBe(old)
+    })
+
+    it('handles a keyboard-style click before navigation without shedding the same cap twice', () => {
+        const { card } = fixture()
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        gather()
+        card.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }))
+        const count = contentClumps().length
+        expect(count).toBeGreaterThan(0)
+        routes.onChange!()
+        expect(contentClumps()).toHaveLength(count)
     })
 })
 

@@ -55,7 +55,7 @@ def rank_top_rated(
         facts = facts_of(trackhash)
         if facts is None:
             continue
-        candidates.append((trackhash, rating, last.get(trackhash), facts.albumhash))
+        candidates.append((trackhash, rating, last.get(trackhash), facts.albumhash or trackhash))
 
     # Never played first (False sorts before True), then the oldest last play.
     candidates.sort(key=lambda c: (c[2] is not None, c[2] or 0, -c[1], c[0]))

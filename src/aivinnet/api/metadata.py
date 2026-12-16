@@ -26,13 +26,13 @@ import os
 import threading
 
 from flask_openapi3 import APIBlueprint, Tag
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from aivinnet.api.apischemas import AlbumHashSchema
 from aivinnet.api.auth import admin_required
 from aivinnet.config import UserConfig
-from aivinnet.lib import filename_meta, filename_pattern, library_audit, library_lock, mbjobs
-from aivinnet.lib.mbrelease import fetch_release_tracks, search_releases
+from aivinnet.lib import filename_meta, filename_pattern, library_audit, library_lock, mbjobs, song_duplicates
+from aivinnet.lib.mbrelease import fetch_release_tracks, search_recordings, search_releases
 from aivinnet.lib.track_edit import ReferenceBatch, TrackEditError, TrackNotFoundError, edit_track_tags_by_filepath
 from aivinnet.lib.track_match import LocalTrack, align, order_local, track_numbers_are_useless
 from aivinnet.lib.track_rename import rename_files
@@ -44,7 +44,7 @@ log = logging.getLogger(__name__)
 
 bp_tag = Tag(
     name="Metadata",
-    description="Fetch track metadata for an album from MusicBrainz and apply it",
+    description="Find MusicBrainz metadata for a track or album and apply album changes",
 )
 api = APIBlueprint("metadata", __name__, url_prefix="/metadata", abp_tags=[bp_tag])
 
@@ -71,6 +71,21 @@ def _local_tracks(albumhash: str) -> list[LocalTrack]:
         for t in TrackStore.get_tracks_by_albumhash(albumhash, including_duplicates=True)
     ]
     return order_local(tracks)
+
+
+class TrackCandidatesBody(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    title: str = Field(min_length=1, max_length=500)
+    artist: str = Field(default="", max_length=500)
+
+
+@api.post("/track/candidates")
+@admin_required()
+def track_candidates(body: TrackCandidatesBody):
+    """Find suggestions only. The single-file tag editor handles confirmed changes."""
+    job_id = mbjobs.create()
+    mbjobs.spawn(job_id, lambda: {"candidates": search_recordings(body.title, body.artist)}, writes=False)
+    return {"job": job_id}
 
 
 class AlbumCandidatesBody(AlbumHashSchema):
@@ -561,6 +576,23 @@ def audit_albums():
     ignored = UserConfig().libraryAuditIgnored
     findings = library_audit.find_suspicious_albums(TrackStore.get_flat_list(), ignored)
     return {"albums": [f.todict() for f in findings], "ignored": len(ignored)}
+
+
+class SongDuplicateQuery(BaseModel):
+    page: int = Field(default=1, ge=1)
+
+
+@api.get("/song-duplicates")
+@admin_required()
+def audit_song_duplicates(query: SongDuplicateQuery):
+    """Report likely duplicates by indexed song identity and show their server paths."""
+    groups = song_duplicates.find_groups(group.tracks for group in list(TrackStore.trackhashmap.values()))
+    first = (query.page - 1) * song_duplicates.PAGE_SIZE
+    return {
+        "groups": groups[first : first + song_duplicates.PAGE_SIZE],
+        "total": len(groups),
+        "page_size": song_duplicates.PAGE_SIZE,
+    }
 
 
 class AuditIgnoreBody(BaseModel):

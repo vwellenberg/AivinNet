@@ -4,8 +4,8 @@
     <QuickPlay />
     <ShortcutsHelp />
     <Notification />
-    <!-- Halloween shapes, crossers and the snow drift over the page (components/SeasonParticles.vue); the falling snow is the ground layer inside #acontent. -->
-    <SeasonParticles :season="season" :navigation="navigations" />
+    <!-- A few flakes fall in front of the tiles alongside the seasonal crossers. -->
+    <SeasonParticles :season="season" :navigation="navigations" :star-flakes="settings.use_star_snowflakes" />
     <!-- Christmas: snow on the top edge of plates and buttons (components/SeasonSnowCaps.vue). -->
     <SeasonSnowCaps v-if="season === 'christmas'" />
     <!-- The season on the page: emoji on the cover tiles, and a figure peeking over one
@@ -29,7 +29,7 @@
         <LeftSidebar v-if="!isMobile" />
         <NavBar />
         <div id="acontent" ref="contentEl">
-            <!-- The falling snow: behind every plate and tile, over the grid paper only (z-index -1 in #acontent). -->
+            <!-- Most flakes fall behind the tiles, over the grid paper. -->
             <SeasonParticles layer="ground" :season="season" :star-flakes="settings.use_star_snowflakes" />
             <div id="contentresizer" ref="appcontent"></div>
             <!-- `meta.remount`: routes that SHARE a component but must not share
@@ -344,7 +344,7 @@ import { defineComponent } from "vue";
 // don't bubble, so we listen in the capture phase to catch inner scroll
 // containers too. The `is-scrolling` class is removed shortly after scrolling
 // stops, so the bar auto-hides again.
-// The phone's top bar travels with the page (utils/phoneTopBar.ts).
+// The phone's top bar fades on scroll (utils/phoneTopBar.ts).
 let pageScroller: HTMLElement | null = null;
 const topBar = createTopBarWriter(() => document.querySelector<HTMLElement>(".topnav"));
 function updateTopBar(scrollTop: number) {

@@ -93,12 +93,18 @@ html.season-christmas.season-scrolled .season-tile-emoji {
 // end frame, which is fully lit (opacity 1): static lights, with no rule of their own.
 // ----------------------------------------------------------------------------
 
-.topnav > .fairy-lights {
+.topnav .fairy-lights {
     display: none;
     position: absolute;
     inset: auto 0 0 0;
     height: 0;
     pointer-events: none;
+}
+
+// The pill is positioned relative. Its padding edge is inside the frame.
+// Start the glass below the shadow and bridge it with the socket.
+.topnav > .right > .fairy-lights {
+    inset: auto 6% (-$candy-border-w - 3px);
 }
 
 html.season-christmas .fairy-lights {
@@ -111,9 +117,7 @@ html.season-christmas .fairy-lights {
         --bulb-rim: #{$mem-hairline-w * 2};
         position: absolute;
         // Hung from the bar's lower edge, and no longer than this: on desktop the page's
-        // plates start a few px below the bar. On a phone the bar is the dotted strip
-        // and the pill sits inside it, so they hang below the strip's edge, clear of
-        // the controls, and scroll away with the bar.
+        // plates start a few px below the bar.
         bottom: 0;
         // Kept off the ends: the screen edge on a phone.
         left: calc(8% + var(--light-i) * 7.6%);
@@ -122,6 +126,10 @@ html.season-christmas .fairy-lights {
         border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%;
         background: $mem-line;
         translate: -50% 75%;
+
+        @include allPhones {
+            translate: -50% 100%;
+        }
 
         &::before,
         &::after {
@@ -136,6 +144,10 @@ html.season-christmas .fairy-lights {
             height: $mem-hairline-w * 3;
             background: $mem-line;
             translate: -50% 0;
+
+            @include allPhones {
+                height: $mem-hairline-w * 5;
+            }
         }
 
         &::after {
@@ -212,6 +224,67 @@ html.season-christmas .fairy-lights {
     animation: season-cap-grow var(--season-cap-dur) ease-out both;
 }
 
+// Tiles leave stretches of the frame exposed. Two overlapping banks and a small
+// detached patch share one silhouette. Inset the snow to leave a thin frame.
+.season-cap[data-drift] {
+    --bank: 27% 100% at 32% 100%;
+    --shoulder: 17% 65% at 58% 100%;
+    --patch: 6% 45% at 87% 100%;
+    color: $mem-line;
+    opacity: 0.78;
+
+    &,
+    &::before {
+        background:
+            radial-gradient(ellipse var(--bank), currentColor 88%, transparent),
+            radial-gradient(ellipse var(--shoulder), currentColor 84%, transparent),
+            radial-gradient(ellipse var(--patch), currentColor 78%, transparent);
+    }
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: $mem-ring-w $mem-ring-w 1px;
+        color: white;
+    }
+
+    &[data-drift='1'] {
+        --bank: 20% 85% at 74% 100%;
+        --shoulder: 15% 50% at 52% 100%;
+        --patch: 10% 55% at 18% 100%;
+    }
+
+    &[data-drift='2'] {
+        --bank: 21% 95% at 47% 100%;
+        --shoulder: 12% 65% at 26% 100%;
+        --patch: 9% 50% at 80% 100%;
+    }
+
+    &[data-drift='3'] {
+        --bank: 16% 80% at 20% 100%;
+        --shoulder: 22% 55% at 67% 100%;
+        --patch: 5% 40% at 39% 100%;
+    }
+
+    &[data-drift='4'] {
+        --bank: 28% 100% at 64% 100%;
+        --shoulder: 16% 70% at 38% 100%;
+        --patch: 5% 45% at 11% 100%;
+    }
+
+    &[data-drift='5'] {
+        --bank: 19% 85% at 37% 100%;
+        --shoulder: 10% 55% at 15% 100%;
+        --patch: 13% 60% at 76% 100%;
+    }
+
+    &[data-drift='6'] {
+        --bank: 18% 95% at 79% 100%;
+        --shoulder: 21% 65% at 55% 100%;
+        --patch: 7% 50% at 25% 100%;
+    }
+}
+
 .season-cap-layer.is-paused .season-cap {
     animation-play-state: paused;
 }
@@ -236,14 +309,11 @@ html.season-christmas .fairy-lights {
 // turn, fading out at the end. Transform and opacity only, no filter; it runs once and is removed
 // (CLUMP_LIFE_MS). Fill mode `both`: it waits small through its delay and stays faded out until
 // its batch goes (no transform of its own for the last frame to beat, unlike a button role).
-//  - The ring is the drawing's line (`$mem-ring-w` in `$mem-line`): the clumps fall over the
-//    plates they came from, white on white, and without it they were gone exactly there.
-//  - Lumpy, with the snow shade on one side: a round white ball turns without anyone seeing it.
+// The blue shading makes the irregular, borderless clumps visible on light plates.
 .season-clump {
     position: fixed;
     width: var(--clump-size);
     height: var(--clump-size);
-    border: $mem-ring-w solid $mem-line;
     border-radius: 58% 42% 52% 48% / 46% 56% 44% 54%;
     background: radial-gradient(circle at 34% 30%, #ffffff 52%, #9fc1e6 53%);
     pointer-events: none;

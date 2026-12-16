@@ -7,7 +7,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from aivinnet.config import UserConfig
 from aivinnet.db import Base
 from aivinnet.db.engine import DbEngine
-from aivinnet.db.utils import track_to_dataclass
+from aivinnet.db.utils import loose_track_folders, track_to_dataclass
 
 # Well below SQLite's 32 766 bound variables per statement.
 _PATHS_PER_STATEMENT = 900
@@ -81,6 +81,7 @@ class TrackTable(Base):
     def get_all(cls):
         with DbEngine.manager() as conn:
             config = UserConfig()
+            loose_folders = loose_track_folders(config)
             result = conn.execute(select(cls).execution_options(yield_per=100))
 
             # Closed explicitly, like `Base.execute` (db/__init__.py): a caller
@@ -90,7 +91,7 @@ class TrackTable(Base):
                     d = i.__dict__
                     del d["_sa_instance_state"]
 
-                    yield track_to_dataclass(d, config)
+                    yield track_to_dataclass(d, config, loose_folders)
             finally:
                 result.close()
 

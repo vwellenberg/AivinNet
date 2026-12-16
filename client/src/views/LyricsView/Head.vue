@@ -1,12 +1,9 @@
 <template>
   <div v-if="queue.currenttrack" class="lyricsinfo">
     <RouterLink
-      :to="{
-        name: Routes.album,
-        params: {
-          albumhash: queue.currenttrack.albumhash,
-        },
-      }"
+      :to="queue.currenttrack.albumhash
+          ? { name: Routes.album, params: { albumhash: queue.currenttrack.albumhash } }
+          : { name: Routes.folder, params: { path: queue.currenttrack.folder || '$home' } }"
     >
       <img :src="paths.images.thumb.small + queue.currenttrack.image" />
     </RouterLink>

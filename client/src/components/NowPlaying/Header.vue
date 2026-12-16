@@ -3,13 +3,10 @@
         <div class="centered">
             <PlayingFrom />
             <RouterLink
-                :to="{
-                    name: Routes.album,
-                    params: {
-                        albumhash: queue.currenttrack?.albumhash || ' ',
-                    },
-                }"
-                title="Go to Album"
+                :to="queue.currenttrack?.albumhash
+                    ? { name: Routes.album, params: { albumhash: queue.currenttrack?.albumhash } }
+                    : { name: Routes.folder, params: { path: queue.currenttrack?.folder || '$home' } }"
+                :title="queue.currenttrack?.albumhash ? 'Go to Album' : 'Go to Folder'"
                 class="np-image lauflicht-rim"
             >
                 <img class="rounded" :src="paths.images.thumb.large + queue.currenttrack?.image" />

@@ -7,13 +7,14 @@
         }"
     >
         <!-- Christmas: fairy lights along the bar's lower edge (Global/_seasons.scss). -->
-        <FairyLights />
+        <FairyLights v-if="!isMobile" />
         <div class="left">
             <Logo v-if="!isMobile" class="nav-logo" />
             <!-- New Year's Eve: the clock to midnight, beside the logo on desktop (#674). -->
             <NewYearCountdown v-if="season === 'newyear' && !isMobile" />
         </div>
         <div v-if="settings.is_alt_layout || !settings.use_sidebar || !xl" class="right">
+            <FairyLights v-if="isMobile" />
             <span v-if="isMobile && !onSearchRoute" class="mobile-nav-title">
                 <!-- Phones show the app icon nowhere else, so it stands in every view. -->
                 <button
@@ -176,14 +177,8 @@ const mobileTitle = computed(() => {
     // and the dots fade out over the next 15%.
     &::before {
         @include mem-halftone($reach: null, $edges: 10%);
-        // A phone's bar is the strip AROUND the pill, dotted edge to edge, and
-        // the pill stays white (it is `.right`, painted above the dots). Whole
-        // tiles, stretched a hair; around the pill only a crumb rim shows
-        // ($phone-topbar-h).
         @include allPhones {
-            -webkit-mask-image: none;
-            mask-image: none;
-            background-repeat: round;
+            display: none;
         }
     }
     > * {
@@ -209,6 +204,13 @@ const mobileTitle = computed(() => {
     // empty (dead space on the right) and starving the avatar's `margin-left:
     // auto` of free space so it stayed glued to the search bar. Keep the base
     // `max-content 1fr` grid in every layout so `.right` always spans the rest.
+
+    // Keep the offset on the artwork box, outside the spinning image and
+    // separate from the desktop orbit.
+    .nav-logo .logo-artwork,
+    .mobile-nav-logo-btn {
+        @include mem-icon-shadow;
+    }
 
     .left {
         display: grid;
@@ -263,6 +265,8 @@ const mobileTitle = computed(() => {
             border-radius: $candy-radius-pill;
             background-color: $candy-white;
             border: $candy-border;
+            @include candy-shadow(3px, 3px);
+            @include mem-dark-plate;
 
             @include shortViewport {
                 padding: 3px 6px;
@@ -319,6 +323,24 @@ const mobileTitle = computed(() => {
             // retired.
             background-color: var(--look-tint, #{mem-pastel($mem-home)});
             color: var(--look-tint-text, #{$candy-black});
+        }
+
+        // Only the plated controls. The logo casts a single silhouette shadow.
+        .nav-home,
+        .theme-toggle,
+        .mobile-header-action {
+            @include mem-dark-bar-control;
+        }
+
+        @include allPhones {
+            :where(body.theme-dark:not(.theme-stream)) & {
+                .theme-toggle, .mobile-header-action { margin-right: $small; }
+            }
+        }
+
+        // The desktop field has its own frame. On phones the outer pill owns it.
+        @include desktopPage {
+            .gsearch-input #ginner { @include mem-dark-plate; }
         }
 
         // The free space is claimed BEFORE the theme toggle, not before the

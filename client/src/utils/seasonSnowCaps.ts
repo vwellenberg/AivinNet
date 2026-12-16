@@ -22,6 +22,7 @@ export type CapLayer = 'chrome' | 'content'
 
 export interface CapHost {
     selector: string
+    tile?: boolean
     /** The cap's height in px: the humps' tiles, as the drift draws them. */
     height: number
     /** Which fixed layer draws the cap: `chrome` above the player bar, `content` under it. */
@@ -44,15 +45,15 @@ export interface CapBox {
 
 export const CAP_HOSTS: readonly CapHost[] = [
     // chrome: drawn above the player bar
-    { selector: '.nav-item', height: 8, layer: 'chrome' }, // sidebar nav plates (desktop), bottom nav row (phone)
-    { selector: '.sidebar-playlist-item, .sidebar-folder', height: 8, layer: 'chrome' }, // the sidebar's playlists (desktop)
-    { selector: '.b-bar button', height: 7, layer: 'chrome' }, // player-bar buttons
-    { selector: '.nav-home, .theme-toggle', height: 7, layer: 'chrome' }, // top-bar buttons
-    { selector: '#ginner', height: 9, layer: 'chrome' }, // the search pill
+    { selector: '.nav-item', height: 5, layer: 'chrome' }, // sidebar nav plates (desktop), bottom nav row (phone)
+    { selector: '.sidebar-playlist-item, .sidebar-folder', height: 5, layer: 'chrome' }, // the sidebar's playlists (desktop)
+    { selector: '.b-bar button', height: 4, layer: 'chrome' }, // player-bar buttons
+    { selector: '.nav-home, .theme-toggle', height: 4, layer: 'chrome' }, // top-bar buttons
+    { selector: '#ginner', height: 6, layer: 'chrome' }, // the search pill
     // content: the page's own plates, drawn under the player bar
-    { selector: '.continue-card, .browseitem', height: 12, layer: 'content' },
-    { selector: '.btitle, .rinfo b', height: 8, layer: 'content' }, // sticker headings
-    { selector: '.card-art', height: 11, layer: 'content' }, // card covers
+    { selector: '.continue-card, .browseitem', height: 4, layer: 'content', tile: true },
+    { selector: '.btitle, .rinfo b', height: 5, layer: 'content' }, // sticker headings
+    { selector: '.card-art', height: 4, layer: 'content', tile: true }, // card covers
 ]
 
 /** The snow-shade rim above the white humps, in px. */
@@ -147,9 +148,11 @@ export function floatsWithPage(el: Element, win: Window): boolean {
     return position === 'absolute' || position === 'fixed'
 }
 
+type PlacedCap = CapBox & { capHeight: number; drift?: number }
+
 /** The caps of one layer: each matching host that carries a visible top border and has room for its cap. */
-export function collectCaps(doc: Document, layer: CapLayer): Map<Element, CapBox & { capHeight: number }> {
-    const out = new Map<Element, CapBox & { capHeight: number }>()
+export function collectCaps(doc: Document, layer: CapLayer): Map<Element, PlacedCap> {
+    const out = new Map<Element, PlacedCap>()
     const win = doc.defaultView
     if (!win) return out
     const viewport: Rect = { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight }
@@ -157,7 +160,7 @@ export function collectCaps(doc: Document, layer: CapLayer): Map<Element, CapBox
     for (const host of CAP_HOSTS) {
         if (host.layer !== layer) continue
         // forEach, not for...of: a NodeList is not iterable under this project's TS lib (no DOM.Iterable).
-        doc.querySelectorAll(host.selector).forEach((el) => {
+        doc.querySelectorAll(host.selector).forEach((el, index) => {
             // Off screen first, before any style is read: a grid page holds many covers, and this runs every second.
             const r = el.getBoundingClientRect()
             if (r.bottom < viewport.top || r.top > viewport.bottom || r.right < viewport.left || r.left > viewport.right)
@@ -172,7 +175,8 @@ export function collectCaps(doc: Document, layer: CapLayer): Map<Element, CapBox
                 host.height,
                 clip,
             )
-            if (box) out.set(el, { ...box, capHeight: host.height })
+            // Index before clipping so scrolling never renumbers the visible drifts.
+            if (box) out.set(el, { ...box, capHeight: host.height, drift: host.tile ? index % 7 : undefined })
         })
     }
     return out
@@ -263,8 +267,8 @@ export function crumbleClumps(width: number, height: number, count: number, rand
     if (!(width > 0)) return out
     const slot = width / Math.max(count, 1)
     for (let i = 0; i < count; i++) {
-        // 7 to ~13 px: with its 2-px ring a smaller clump is all ring.
-        const size = Math.round(7 + rand() * Math.min(6, Math.max(3, height * 0.45)))
+        // Keep the pieces in scale with the snow that shed them.
+        const size = Math.round(5 + rand() * Math.min(4, height * 0.45))
         const x = Math.round(slot * (i + 0.15 + rand() * 0.7) - size / 2)
         // -1 at the left end, 1 at the right end.
         const side = (slot * (i + 0.5)) / width * 2 - 1

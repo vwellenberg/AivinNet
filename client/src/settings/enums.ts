@@ -5,6 +5,7 @@ export enum SettingType {
   binary,
   button,
   root_dirs,
+  loose_track_dirs,
   free_number_input,
   locked_number_input,
   // A slider with a live readout (tile size).

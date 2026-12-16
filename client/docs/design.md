@@ -33,10 +33,11 @@
 - **Dunkelmodus:** Grund dunkel reicht nicht, auch Tönungen, Stat-Kacheln und Doodles gehen runter.
 - **Text auf dem Grund braucht eine Platte** (`--mem-veil`); Überschriften sind **Sticker**
   (`mem-sticker`), keine bloße Textfarbe.
-- **Der Grund zeigt 16 Arten**, zehn aus der Rewind-Story (`shapePaths.ts`) und sechs eigene.
-  Rund 100 Formen in zwei Größen auf der 3840×1600-Kachel, flache Rollenfarbe, 3-px-Tintenrand,
-  harter Schatten 5 px nach rechts unten, keine Illustrationen, kein Muster. Nur in Gruppen
-  überlappen sich Formen. Die gemeinsame Deckkraft (55 %, Wahl des Nutzers) lässt den Grund durchscheinen. Bei einzeln ausgeblichenen Formen wäre auch
+- **Der Grund zeigt 14 Motive** mit Streifen, kurzen Strichen, Karos und Splittern als
+  Akzenten. Auf der 3840×1600-Kachel stehen 65 Formen einzeln und 24 in überlappenden
+  Paaren. Am Handy überlappt nur der Zickzack das gemusterte Dreieck. 3 px Tintenrand
+  und harter Schatten 5 px nach rechts unten.
+  Die gemeinsame Deckkraft (55 %, Wahl des Nutzers) lässt den Grund durchscheinen. Bei einzeln ausgeblichenen Formen wäre auch
   die hintere durch die vordere sichtbar. Erzeugt von `scripts/memphis-doodles.mjs`, nie von Hand.
 
 ## Rahmen, Radien, Schatten
@@ -52,6 +53,14 @@
   Ink-Schrift, 2-px-Ring in `$mem-frame`, Etikett-Ecken, harter Schatten. Keine Haarlinie, keine Pille.
 - **Ein Schatten:** hart, ohne Blur, nach rechts unten, in beiden Themes Tinte (`--mem-shadow`) — über
   `candy-shadow()` / `mem-shadow()` / `candy-raised()`. Ruhe 3 px, Hover 4 px.
+- Im dunklen Memphis-Look tragen Continue, Browse, die Seitenleiste und die Tasten beider
+  Leisten schwarze Rahmen und Schatten mit gemeinsamer 1-px-Außenkontur. Die schwebenden
+  Leisten auf dem Handy haben dieselbe Kontur. Bei durchgehenden Balken ist nur die Kante
+  zum Inhalt hin sichtbar. Schieberegler bleiben flach.
+- Bei Änderungen an der oberen Leiste immer **App-Icon und Profilbild** auf Desktop und Handy
+  im hellen und dunklen Memphis-Look prüfen. Dabei Schatten, Kontur und abgeschnittene Kanten
+  kontrollieren. Das App-Icon trägt einen Schatten entlang der Silhouette. Beim Profilbild sitzt
+  der Schatten am runden Bild. Im Dunkeln kommt die feine Außenkontur dazu.
 - Kacheln pressen nicht (`$press: false`), sonst hüpft die Karte beim Klick auf ihren Play-Button.
 - Den Schatten trägt die **Rolle**, nicht die Button-Basis. Ein Vorfahr mit `overflow`, der bündig
   am Inhalt endet, schneidet ihn spurlos ab.
@@ -68,6 +77,9 @@
   der Glyph, Textur als Ring außen).
 - Inhaltslisten, in denen jede Zeile drückbar ist: **keine** Schraffur (`$hatch: false` an
   Platte, Hover **und** Aktiv).
+- Die **laufende Songzeile** trägt als Zustandsmarke Streusel auch zwischen den Beschriftungen.
+  Titel, Interpret, Album, weitere Werte und Bedienelemente bleiben jeweils frei. Bei Lyrics
+  bleibt die gesamte Textzeile frei.
 - Strichfarbe folgt der Fläche: `$on: surface` (theme-abhängig) vs. `$on: accent` (immer Ink).
   `$mem-soft` ist **kein** Akzent.
 - Beim Hover **rutscht** die Textur (`$mem-hatch-stir`), statt nur zu tauschen.
@@ -179,7 +191,8 @@ Vollbild über allem (Ebene 80), Regeln: [`.claude/rules/rewind-story.md`](../.c
 - **Handy:** Der Inhalt beginnt an der Bildschirmkante, ohne Rahmen. Die Top-Bar (weiße Pille in einem
   schmalen Punkterand, 73 px) liegt darüber, gleitet beim Scrollen weg und beim kurzen Hochwischen zurück (Suche: angeheftet). Unten hochkant: Player-Karte
   mit Progress als Fußlinie (nur Anzeige), darunter die Navigationsplatte mit 44-px-Tasten, gepunktet
-  wie der Streifen oben.
+  wie der Streifen oben. Die Wischreihen auf Home behalten beim Zurückdrehen ins Hochformat
+  ihre horizontale Position.
 - App-Höhe nie aus `vh`/`dvh`/`svh`/`lvh`.
 - Der Inhalt läuft hinter der Player-Bar: jeder Scroller reserviert sie (`player-bar-reserve`,
   inkl. `scroll-padding`).

@@ -213,6 +213,8 @@ def create_albums(_trackhashes: list[str] | None = None) -> list[tuple[Album, se
     all_tracks = remove_duplicates(all_tracks)
 
     for track in all_tracks:
+        if not track.albumhash:
+            continue
         if track.albumhash not in albums:
             albums[track.albumhash] = {
                 "albumartists": track.albumartists,
@@ -310,7 +312,7 @@ def create_artists(artisthashes: list[str]) -> list[tuple[Artist, set[str], set[
             if thisartist["artisthash"] not in artists:
                 artists[thisartist["artisthash"]] = {
                     "albumcount": None,
-                    "albums": {track.albumhash},
+                    "albums": {track.albumhash} if track.albumhash else set(),
                     "artisthash": thisartist["artisthash"],
                     "created_date": track.added,
                     "date": track.release_date(),  # as create_albums
@@ -333,7 +335,8 @@ def create_artists(artisthashes: list[str]) -> list[tuple[Artist, set[str], set[
                 artist["duration"] += track.duration
                 artist["playcount"] += track.playcount
                 artist["playduration"] += track.playduration
-                artist["albums"].add(track.albumhash)
+                if track.albumhash:
+                    artist["albums"].add(track.albumhash)
                 artist["date"] = earliest_release(artist["date"], track.release_date())
                 artist["lastplayed"] = max(artist["lastplayed"], track.lastplayed)
                 artist["created_date"] = min(artist["created_date"], track.added)

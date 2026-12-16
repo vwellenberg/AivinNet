@@ -120,7 +120,7 @@ class Rediscover(HomepageRoutine):
 
         def album_of(trackhash: str) -> str | None:
             facts = track_facts(trackhash)
-            return facts.albumhash if facts else None
+            return facts.albumhash if facts and facts.albumhash else None
 
         for userid in all_userids():
             if _stopping():
@@ -228,14 +228,14 @@ def track_facts(trackhash: str) -> TrackFacts | None:
         return None
 
     track = entry.tracks[0]
-    if track.albumhash not in AlbumStore.albummap:
+    if track.albumhash and track.albumhash not in AlbumStore.albummap:
         return None
 
     return TrackFacts(
         albumhash=track.albumhash,
         artists=tuple(a["artisthash"] for a in track.albumartists),
         genres=tuple(track.genrehashes),
-        other_albums=tuple({t.albumhash for t in entry.tracks[1:]} - {track.albumhash}),
+        other_albums=tuple({t.albumhash for t in entry.tracks[1:]} - {track.albumhash, ""}),
         track_artists=tuple(a["artisthash"] for a in track.artists),
         # None for a file without a year tag, whose `date` is its mtime.
         release=track.release_date(),

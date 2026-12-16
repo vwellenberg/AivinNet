@@ -2,8 +2,8 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
 // ---------------------------------------------------------------------------
-// THE PHONE'S CHROME: the content is the screen, the top bar (the dotted strip
-// with the white pill, as before) floats over it and scrolls away, the player is
+// THE PHONE'S CHROME: the content is the screen, the top pill floats over the page and fades on scroll,
+// the player is
 // a card above the navigation (user, 2026-12-04).
 // jsdom applies no stylesheet, so the census reads the source; the geometry was
 // measured on a branch build (PR).
@@ -42,32 +42,29 @@ describe('phone: the content starts at the top of the screen', () => {
         expect(phone).toMatch(/border: none;/)
     })
 
-    it('the top bar takes no row, is an opaque strip, and travels with the page', () => {
+    it('the top bar floats and fades without blocking the page', () => {
         const phone = block(block(GRID, '\n.topnav {'), '@include allPhones')
         expect(phone).toMatch(/position: absolute;/)
         expect(phone).toMatch(/height: \$phone-topbar-h;/)
-        // Opaque: the page runs under it unseen.
-        expect(phone).toMatch(/background-color: \$mem-ground;/)
-        expect(phone).toMatch(/border-bottom: \$candy-border;/)
-        // Slides away in one transition on its own layer (App.vue sets the
-        // attribute), past the lights that hang below it.
-        expect(phone).toMatch(/will-change: transform;/)
-        expect(phone).toMatch(/transition: transform \$motion-settle \$motion-curve-settle;/)
-        expect(phone).toMatch(/&\[data-away\] \{\s*transform: translateY\(calc\(-100% - #\{\$mem-hairline-w \* 16\}\)\);/)
+        expect(phone).toContain('background-color: transparent;')
+        expect(phone).toContain('border-bottom: none;')
+        expect(phone).toContain('transition: opacity $motion-settle $motion-curve-settle;')
+        const away = block(phone, '&[data-away]:not(:has(:focus-visible))')
+        expect(away).toContain('opacity: 0;')
+        expect(away).toContain('pointer-events: none;')
         expect(GRID).not.toMatch(/--topbar-shift/)
-        // A focused control must never sit off screen: after the away rule.
-        expect(phone).toMatch(/&\[data-away\][\s\S]*&:has\(:focus-visible\) \{\s*transform: none;/)
     })
 
-    it('its pill is the group of controls, white on the dots', () => {
+    it('its pill is the group of controls, with its own shadow', () => {
         const nav = read('components/nav/NavBar.vue')
         const right = block(block(nav.slice(nav.indexOf('<style')), '    .right {'), '@include allPhones')
         expect(right).toMatch(/background-color: \$candy-white;/)
         expect(right).toMatch(/border: \$candy-border;/)
         expect(right).toMatch(/border-radius: \$candy-radius-pill;/)
+        expect(right).toContain('@include candy-shadow(3px, 3px);')
     })
 
-    it('is as tall as it measures: a crumb rim, 4 + 62 + 4 + 3 = 73px', () => {
+    it('keeps the existing space for the pill and shadow', () => {
         expect(px('$phone-topbar-h')).toBe(73)
         expect(block(block(GRID, '\n.topnav {'), '@include allPhones')).toMatch(/padding: 0 6px;/)
     })
@@ -103,7 +100,7 @@ describe('phone: the player card', () => {
         expect(stack).toMatch(/pointer-events: none;[\s\S]*> \* \{\s*pointer-events: auto;/)
     })
 
-    it('the navigation plate is dotted like the top strip, under its buttons', () => {
+    it('the navigation plate is dotted under its buttons', () => {
         const stack = block(BAR.slice(BAR.indexOf('<style')), '@include phoneStack')
         const plate = block(stack, '.side-nav-container {')
         expect(plate).toMatch(/&::before \{\s*@include mem-halftone\(\$reach: null\);\s*background-repeat: round;/)

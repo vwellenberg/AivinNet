@@ -250,7 +250,7 @@ def station_tracks(
             side = 1 - side
         turn += 1
         trackhash = sides[side].popleft()
-        album = album_of[trackhash]
+        album = album_of[trackhash] or trackhash
         if trackhash in taken or per_album[album] >= max_per_album:
             continue
         taken.add(trackhash)

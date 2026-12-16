@@ -2,7 +2,7 @@
     <div
         v-if="season && !lessMotion"
         class="season-particles"
-        :class="{ 'is-paused': visibility === 'hidden', 'is-snowfield': ground, 'is-star': ground && starFlakes }"
+        :class="{ 'is-paused': visibility === 'hidden', 'is-snowfield': ground, 'is-star': starFlakes }"
         :style="layerVars"
         aria-hidden="true"
     >
@@ -61,9 +61,7 @@ import type { Season } from "@/utils/seasons";
 import { SCROLL_SETTLE_MS, watchSeasonScroll, type SeasonScrollWatch } from "@/utils/seasonScrolled";
 
 // `navigation` counts the page changes (App.vue): a change re-keys the snow drift, so it starts over.
-// `layer` picks what this instance draws: 'over' is everything but the falling snow, fixed over the page;
-// 'ground' is ONLY the falling snow, inside #acontent behind the plates (App.vue mounts both). `starFlakes`
-// draws the ground layer's flakes as stars instead of snowballs (Settings → Appearance → Snowflakes).
+// App.vue mounts both layers. The flake shape setting applies to both.
 const props = withDefaults(
     defineProps<{ season: Season | null; navigation?: number; layer?: "over" | "ground"; starFlakes?: boolean }>(),
     { navigation: 0, layer: "over", starFlakes: false },
@@ -146,8 +144,16 @@ const layerVars = computed<Record<string, string>>(() => {
 
 // Rolled once per season: a re-roll on every render would make the layout jump.
 const particles = computed(() => particlesFor(props.season));
-// The two layers split the particles by kind: the flakes fall on the ground layer, everything else stays over the page.
-const shown = computed(() => particles.value.filter((p) => (p.kind === "flake") === ground.value));
+// Split by count, not chance: the two instances roll their positions independently.
+const FRONT_FLAKES = 6;
+const shown = computed(() => {
+    let flakes = 0;
+    return particles.value.filter((p) => {
+        if (p.kind !== "flake") return !ground.value;
+        const inFront = flakes++ < FRONT_FLAKES;
+        return ground.value ? !inFront : inFront;
+    });
+});
 
 function varsOf(p: Particle): Record<string, string> {
     const { from, to } = crossing(p);
@@ -264,9 +270,10 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
     animation-play-state: paused;
 }
 
-// Snow: a snowball falling from above the top edge, swaying as it goes. It falls on the GROUND layer
-// (`.is-snowfield`: App.vue mounts it inside #acontent, behind every plate and tile), so it shows over the
-// grid paper only, never over text or covers.
+// Snow: both layers share the same sway and fall.
+.season-particles:not(.is-snowfield) .season-flake {
+    opacity: 0.75;
+}
 //
 // Same vocabulary as the snow caps' clumps (_seasons.scss): the ink ring and the shaded white ball, so
 // white snow stays visible on the light paper. The ring and the shading are plain borders and gradients,
@@ -296,10 +303,11 @@ body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {
 // The artwork is 18 units of a 26-unit box: 4 on each side are the rim's room, so the box is that much
 // bigger than the flake and pulled back by it.
 .season-particles.is-star .season-flake {
-    --flake-box: calc(var(--season-size) * 26 / 18);
+    --star-size: calc(var(--season-size) * 0.8);
+    --flake-box: calc(var(--star-size) * 26 / 18);
     width: var(--flake-box);
     height: var(--flake-box);
-    margin: calc(var(--season-size) * -4 / 18);
+    margin: calc(var(--star-size) * -4 / 18);
     border: none;
     border-radius: 0;
     background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 26 26"><g fill="none" stroke-linecap="round"><path stroke="%23000" stroke-opacity="0.04" stroke-width="7" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/><path stroke="%23000" stroke-opacity="0.07" stroke-width="5" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/><path stroke="%23000" stroke-opacity="0.13" stroke-width="3.2" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/><path stroke="%23FFFFFF" stroke-width="1.6" d="M9 1V17M1.5 5L16.5 13M1.5 13L16.5 5"/></g></svg>') center / contain no-repeat;
@@ -601,9 +609,8 @@ body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {
 }
 
 // The drift is a strip on the bar's top edge: a row of soft humps, two rows in different
-// widths, offset, so it reads as snow and not as teeth. Its box is 0.75rem of humps plus
-// the 2 px that sit behind the bar: the humps' tiles sit at the top of the box, 0.75rem
-// tall, with their centre at the bottom of each tile, so they point upwards.
+// widths, offset. Its box is the height of the humps plus the 2 px that overlap the bar.
+// The humps are centred at the bottom of each tile so they point upwards.
 // The faint rim is the same humps, 2 px higher, drawn UNDER the white ones, in the snow
 // shade (#9fc1e6): it keeps the white edge visible on light paper. The white humps sit 2 px
 // down and the rim at the top of the box, because a background is clipped at the box: a rim
@@ -615,15 +622,16 @@ body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {
     bottom: 0;
     left: 0;
     right: 0;
-    height: calc(0.75rem + 2px);
+    --season-drift-height: 0.5rem;
+    height: calc(var(--season-drift-height) + 2px);
     // Explicit radii, not the nearest-side keyword: with the centre ON the bottom
     // edge the nearest side is 0 px away, the ellipse has no height and nothing is painted
     // (the first cut of this drift drew nothing at all).
     background:
-        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 0 2px / 3.2rem 0.75rem repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 1.3rem 2px / 5.1rem 0.75rem repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) 0 0 / 3.2rem 0.75rem repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) 1.3rem 0 / 5.1rem 0.75rem repeat-x;
+        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 0 2px / 3.2rem var(--season-drift-height) repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 1.3rem 2px / 5.1rem var(--season-drift-height) repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) 0 0 / 3.2rem var(--season-drift-height) repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) 1.3rem 0 / 5.1rem var(--season-drift-height) repeat-x;
     // Starts below the bar (its own height down), so at 0 s it is hidden behind the bar.
     transform: translate3d(0, 100%, 0);
     animation: season-drift-settle var(--season-drift-dur) ease-out both;

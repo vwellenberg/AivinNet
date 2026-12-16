@@ -272,13 +272,7 @@ $bar-focus-clearance: $small;
 // Same idea for the title bar: the pill does not need 4.5rem of row when the
 // whole viewport is 390.
 $navheight-short: 3.75rem;
-// The phone's top bar: the dotted strip with the white pill in it, as it stood
-// before (user, 2026-12-04), its dotted rim kept to one crumb row (user, same
-// day, chosen over 12px and 8px) — $smaller of strip, the pill (3px frame, 6px
-// of air, the 44px control row), $smaller again, and the strip's 3px lower
-// edge: 73px. No grid row of its own — it floats over the content and scrolls away
-// with it (app-grid.scss); App.vue measures the travel, so nothing in TS
-// repeats this number.
+// Reserve 73px for the floating phone pill (62px), its shadow and breathing room.
 $phone-topbar-h: 4.5625rem;
 // The tile size is the USER's (Settings → Appearance → Tile size, utils/tileSize.ts):
 // `applyTileSize` writes --tile-min / --tile-min-phone on <html>, and only when

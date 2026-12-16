@@ -19,7 +19,9 @@ and they run only on that click:
 - **Titles & file names** (album menu) sends the album title and artist to
   **MusicBrainz** when you pick the online lookup. The two file-name sources
   work on your own files and send nothing.
-- **MusicBrainz lookups** of a single track or album.
+- **Find metadata online** (track menu) sends the title and optional artist
+  you enter to **MusicBrainz** when you press **Search MusicBrainz**.
+  Choose a result to review and edit the tags. **Save** writes just that file.
 
 **Sync calibration by microphone** (device sync) uses the microphone of the
 device you calibrate from, and only while the calibration runs. The recording

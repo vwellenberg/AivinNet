@@ -1,10 +1,13 @@
 // Types for memphis-doodles.mjs, a plain node script read by memphisDoodles.test.ts.
-import type { ShapeKind } from '../src/components/RewindStory/story'
 
 export type Colour = 'teal' | 'green' | 'amber' | 'coral' | 'lavender' | 'pink' | 'orchid' | 'lemon'
-type ExtraKind = 'rainbow' | 'diamond' | 'waveband' | 'pebble' | 'spiral' | 'opentri'
-export type Kind = ShapeKind | ExtraKind
-export type Placement = [kind: Kind, x: number, y: number, scale: number, colour: Colour, turn: number]
+export type Kind =
+    | 'wedge' | 'arc' | 'half' | 'quarter' | 'zig' | 'steps' | 'elbow'
+    | 'beam' | 'arch' | 'kite' | 'open' | 'wave' | 'curl' | 'stairline'
+type Pattern = 'stripes' | 'marks' | 'tiles' | 'chips'
+export type Placement = [
+    kind: Kind, x: number, y: number, scale: number, colour: Colour, turn: number, pattern?: Pattern,
+]
 
 export const W: number
 export const H: number
@@ -13,7 +16,7 @@ export const COLOURS: Record<Colour, string>
 export const OUTLINE: number
 export const SHADOW: number
 export const FADE: number
-export const GROUND_PATH: Record<ExtraKind, string>
+export const GROUND_PATH: Record<Kind, string>
 export const LINES: Partial<Record<Kind, number>>
 export const RADIUS: Record<Kind, number>
 export const CLEARANCE: number

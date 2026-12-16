@@ -24,6 +24,7 @@ export enum ModalOptions {
     smartPlaylistEditor,
     saveSmartPlaylist,
     deleteSmartPlaylist,
+    songDuplicates,
 }
 
 export default defineStore('newModal', {
@@ -83,8 +84,8 @@ export default defineStore('newModal', {
         showDevicesModal() {
             this.showModal(ModalOptions.devices)
         },
-        showEditTrackTagsModal(track: Track) {
-            this.showModal(ModalOptions.editTrackTags, { track })
+        showEditTrackTagsModal(track: Track, findMetadata = false) {
+            this.showModal(ModalOptions.editTrackTags, { track, findMetadata })
         },
         showFindCoverOnlineModal(props: { type: 'playlist' | 'album'; id: number | string; query: string }) {
             this.showModal(ModalOptions.findCoverOnline, props)

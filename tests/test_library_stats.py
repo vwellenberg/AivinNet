@@ -199,3 +199,9 @@ def test_missing_duration_and_bitrate_are_zero():
     lib = library_file("a", "A", None, None, "/music/x.mp3", {})  # type: ignore[arg-type]
 
     assert (lib.duration, lib.bitrate) == (0, 0)
+
+
+def test_loose_files_count_toward_tracks_only():
+    body = explored([file("one", ""), file("two", "real")], {"one"})
+    assert body["tracks"]["heard"] == 1
+    assert body["albums"] == {"heard": 0, "total": 1, "share": 0.0}

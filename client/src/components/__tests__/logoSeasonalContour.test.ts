@@ -28,8 +28,19 @@ describe('seasonal logo contour', () => {
         expect(APP).toMatch(/\n\s*<LogoRimFilter \/>\n/)
     })
 
-    it.each(Object.entries(FILES))('%s logo uses it, and no drop-shadows', (_, source) => {
+    it.each(Object.entries(FILES))('%s logo uses the SVG rim without stacked shadows', (_, source) => {
         expect(source).toMatch(/filter: url\(#logo-rim\);/)
-        expect(source).not.toMatch(/drop-shadow\(/)
+        expect(source).not.toMatch(/drop-shadow\([^;]*drop-shadow\(/)
+    })
+
+    it('casts the same silhouette shadow from both header logos', () => {
+        expect(FILES.desktop).toMatch(/<span class="logo-artwork">\s*<img[\s\S]*?<\/span>\s*<span class="logo-orbit"/)
+        expect(FILES.phone).toMatch(/\.nav-logo \.logo-artwork,\s*\.mobile-nav-logo-btn \{\s*@include mem-icon-shadow;/)
+    })
+
+    it('gives both avatar renderers one shadow at every header width', () => {
+        const avatar = readFileSync('src/components/nav/AvatarWithDropdown.vue', 'utf8')
+        expect(avatar).toMatch(/img,\s*svg \{[^}]*@include candy-shadow\(3px, 3px\);\s*@include mem-dark-plate;/)
+        expect(FILES.phone).not.toMatch(/\.avatar > \.img\s*\{[^}]*filter:/)
     })
 })

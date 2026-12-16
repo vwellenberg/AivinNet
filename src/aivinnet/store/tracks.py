@@ -357,6 +357,8 @@ class TrackStore:
         By default files that share a trackhash collapse to one; with
         `including_duplicates` every FILE is returned.
         """
+        if not album_hash:
+            return []
         return cls.find_tracks_by(key="albumhash", value=album_hash, including_duplicates=including_duplicates)
 
     @classmethod

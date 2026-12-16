@@ -244,11 +244,13 @@ describe('Christmas: the shooting star streaks with a gold trail, and the snow d
         expect(settle).toContain('translate3d(0, 0, 0)')
     })
 
-    it('is a strip on the bar\'s top edge: 0.75rem of humps plus 2 px, no body layer', () => {
+    it('is a strip on the bar\'s top edge: half a rem of humps plus 2 px, no body layer', () => {
         const drift = blockAfter(seasonParticles, '.season-drift {')
         expect(drift).toMatch(/top:\s*auto;/)
         expect(drift).toMatch(/bottom:\s*0;/)
-        expect(drift).toContain('height: calc(0.75rem + 2px);')
+        expect(drift).toContain('--season-drift-height: 0.5rem;')
+        expect(drift).toContain('height: calc(var(--season-drift-height) + 2px);')
+        expect(drift.match(/var\(--season-drift-height\) repeat-x/g)).toHaveLength(4)
         expect(drift).not.toContain('linear-gradient(#ffffff, #ffffff)')
     })
 
@@ -342,9 +344,7 @@ describe('Christmas: the snow caps on plates and buttons', () => {
         expect(flake).toContain('position: fixed')
         expect(flake).toContain('pointer-events: none')
         expect(flake).toContain(driftRim)
-        // White on the white plates they fall over: the line's ring is what keeps them visible there.
-        expect(flake).toMatch(/border:\s*\$mem-ring-w solid \$mem-line;/)
-        expect(flake).not.toMatch(/filter:/)
+        expect(flake).not.toMatch(/\b(?:border|outline|box-shadow|filter)\s*:/)
         // Once: a clump that looped would stay on the page forever.
         expect(flake).toMatch(/animation:\s*season-clump-tumble var\(--clump-dur\) var\(--clump-delay\) both;/)
         expect(flake).not.toContain('infinite')
@@ -404,21 +404,21 @@ describe('Christmas: the fairy lights', () => {
 
     it('is decoration: hidden from assistive tech, and takes no pointer', () => {
         expect(lightsSrc).toMatch(/class="fairy-lights"\s+aria-hidden="true"/)
-        expect(blockAfter(seasons, '.topnav > .fairy-lights {')).toContain('pointer-events: none')
+        expect(blockAfter(seasons, '.topnav .fairy-lights {')).toContain('pointer-events: none')
         expect(blockAfter(seasons, 'html.season-christmas .fairy-lights')).toContain('display: block')
     })
 
-    // On every width they hang from the top bar's lower edge — on a phone the
-    // dotted strip's, below the pill (user, 2026-12-04: a round on the player
-    // card was taken back once the bar had its strip again).
-    it('hangs from the top bar everywhere, and nowhere else', () => {
-        expect(navbar).toContain('<FairyLights />')
+    it('anchors to the pill on phones and the full bar on desktop', () => {
+        expect(navbar).toContain('<FairyLights v-if="!isMobile" />')
+        expect(navbar).toMatch(/class="right">\s*<FairyLights v-if="isMobile" \/>/)
+        expect(seasons).toContain('.topnav > .right > .fairy-lights')
+        expect(seasons).toContain('translate: -50% 100%;')
         expect(bottombar).not.toContain('FairyLights')
         expect(seasons).not.toContain('.player-card > .fairy-lights')
     })
 
     it('sits absolutely in the bar, so it takes no room and shifts no layout', () => {
-        const lights = blockAfter(seasons, '.topnav > .fairy-lights {')
+        const lights = blockAfter(seasons, '.topnav .fairy-lights {')
         expect(lights).toContain('position: absolute')
         expect(lights).toContain('height: 0')
     })
@@ -531,6 +531,9 @@ describe('the falling snow: round, behind the plates, star by setting', () => {
     })
 
     it('the star flake applies only under the setting class, and drops the ring', () => {
+        expect(star).toContain('--star-size: calc(var(--season-size) * 0.8)')
+        expect(star).toContain('calc(var(--star-size) * 26 / 18)')
+        expect(star).toContain('calc(var(--star-size) * -4 / 18)')
         expect(star).toContain('data:image/svg+xml')
         expect(star).toMatch(/border:\s*none/)
         expect(star).toMatch(/border-radius:\s*0/)

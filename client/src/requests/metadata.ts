@@ -172,6 +172,20 @@ async function run<T>(
     return pollJob<T>(job, options)
 }
 
+export interface RecordingCandidate {
+    title: string
+    artists: string[]
+    album: string
+    albumartists: string[]
+    track: number | null
+    duration: number
+    date: string
+}
+
+export function fetchRecordingCandidates(title: string, artist: string) {
+    return run<{ candidates: RecordingCandidate[] }>('/metadata/track/candidates', { title, artist })
+}
+
 export function fetchReleaseCandidates(albumhash: string) {
     return run<{ candidates: ReleaseCandidate[] }>('/metadata/album/candidates', { albumhash })
 }
@@ -210,6 +224,27 @@ export interface AuditAlbum {
 export async function getAuditAlbums(): Promise<{ albums: AuditAlbum[]; ignored: number } | null> {
     const { data, status } = await useAxios({ url: '/metadata/audit', method: 'GET' })
     return status === 200 ? (data as { albums: AuditAlbum[]; ignored: number }) : null
+}
+
+export interface SongDuplicateGroup {
+    trackhash: string
+    title: string
+    album: string
+    artists: string[]
+    files: { filepath: string; format: string; bitrate: number; duration: number }[]
+    keep_path: string | null
+    reason: 'lossless' | 'bitrate' | 'different_versions' | 'quality_unclear'
+}
+
+export interface SongDuplicatePage {
+    groups: SongDuplicateGroup[]
+    total: number
+    page_size: number
+}
+
+export async function getSongDuplicates(page: number): Promise<SongDuplicatePage | null> {
+    const { data, status } = await useAxios({ url: `/metadata/song-duplicates?page=${page}`, method: 'GET' })
+    return status === 200 ? (data as SongDuplicatePage) : null
 }
 
 export async function ignoreAuditAlbum(key: string): Promise<boolean> {

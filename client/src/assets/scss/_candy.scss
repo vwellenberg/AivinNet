@@ -316,6 +316,7 @@ $candy-radius-pill: var(--shape-radius-pill, 999px);
 //   --look-sticker-fill · -inset    heading stickers: fill and side padding
 //   --look-title-tint · -text       nav colour of a page title sticker
 //   --look-playing-fill             the now-playing track row
+//   --look-playing-veil             local covers over the playing row's texture
 //   --look-filled-text · -muted     text on the filled rows (playing, context)
 //   --look-context-fill             the row owning an open context menu
 //   --look-on-fill · -on-glyph      toggles that are on (shuffle, repeat, …)
@@ -361,6 +362,14 @@ $candy-radius-pill: var(--shape-radius-pill, 999px);
 @function mem-shadow($x, $y, $state: rest) {
   $token: if($state == rest, --shape-shadow, if($state == hover, --shape-shadow-hover, --shape-shadow-lift));
   @return var(#{$token}, #{$x} #{$y} 0 var(--mem-shadow));
+}
+
+// A single offset follows the artwork's alpha, including seasonal shapes.
+@mixin mem-icon-shadow {
+  filter: drop-shadow(mem-shadow(3px, 3px));
+  :where(body.theme-dark:not(.theme-stream)) & {
+    --mem-shadow: #000;
+  }
 }
 
 @function mem-press($x: 3px, $y: 3px) {
@@ -410,9 +419,67 @@ $range-track-default: calc(#{$range-h-default} - #{$candy-border-w * 2});
 // spread, always down-right, so every raised surface is lit from the same
 // corner. Carried by cards, buttons and floating chrome (modals, menus,
 // toasts). The colour is theme-aware (--mem-shadow, Global/index.scss): ink on
-// paper, a soft paper offset on the indigo dark ground where ink would vanish.
+// both light and dark Memphis surfaces.
 @mixin candy-shadow($x: 4px, $y: 4px, $state: rest) {
   box-shadow: mem-shadow($x, $y, $state);
+}
+
+// Near-black grids swallow ink. Give the black step a one-pixel trailing
+// edge only on tiles. Keep mem-shadow single-layer for SVG drop-shadow().
+@mixin candy-tile-shadow($offset) {
+  @include candy-shadow($offset, $offset);
+
+  :where(body.theme-dark:not(.theme-stream)) & {
+    $edge: $offset + 1px;
+    box-shadow: $offset $offset 0 #000, $edge $edge 0 mem-alpha($mem-dark-line, 0.18);
+  }
+}
+
+// A black frame and its offset form one silhouette on dark panels.
+// Trace both with the same opaque hairline so overlapping corners stay even.
+@function mem-dark-plate-shadow($x, $y) {
+  @return $x $y 0 #000, $x $y 0 $mem-hairline-w $mem-line, 0 0 0 $mem-hairline-w $mem-line;
+}
+
+// The bars share controls with Now Playing. Keep the outline scoped to
+// the bars and use the mode selector's weight to cover toggled roles too.
+@mixin mem-dark-bar-control {
+  body.theme-dark:not(.theme-stream) & {
+    border-color: #000;
+    box-shadow: mem-dark-plate-shadow(3px, 3px);
+    @media (hover: hover) {
+      &:hover { box-shadow: mem-dark-plate-shadow(4px, 4px); }
+    }
+  }
+}
+
+// Full-width bars expose just one edge. Floating phone plates have their
+// own shadows, so the transparent wrappers stay clear.
+@mixin mem-dark-bar-edge($side) {
+  :where(body.theme-dark:not(.theme-stream)) & {
+    $y: $mem-hairline-w;
+    @if $side == top { $y: -$y; }
+    border-#{$side}-color: #000;
+    box-shadow: 0 $y 0 $mem-line;
+  }
+}
+
+// The active sidebar arrow is a square rotated 45 degrees. Its local X
+// axis already points down-right, so its offset is the diagonal.
+@mixin mem-dark-plate($offset: 3px, $point: false) {
+  :where(body.theme-dark:not(.theme-stream)) & {
+    $x: $offset;
+    $y: $offset;
+    @if $point {
+      $x: $offset * 1.4142;
+      $y: 0;
+      border-top-color: #000;
+      border-right-color: #000;
+    } @else {
+      border-color: #000;
+    }
+    box-shadow: mem-dark-plate-shadow($x, $y);
+  }
 }
 
 // The standard bordered surface.
@@ -1302,7 +1369,7 @@ $mem-row-marker-w: 9px;
 // Grid-paper ground — THE signature surface. Apply to the page ground only
 // (one owner per screen region; nested grids drift out of alignment).
 // Theme-aware grid lines; $doodles layers the scattered memphis shapes
-// (assets/images/memphis-doodles.svg — the Rewind story's shapes, written by
+// (assets/images/memphis-doodles.svg — shapes and patterned fills written by
 // scripts/memphis-doodles.mjs) over the grid. Both stay fixed while the content
 // scrolls past (backgrounds on the overflow container don't scroll), like paper
 // under the UI.
@@ -1755,17 +1822,15 @@ $mem-bacterio-size: calc(38px * 52 / 46) calc(38px * 44 / 46);
 //
 // The fill also wears the sprinkle — the same texture `mem-transport-aux-on`
 // puts on shuffle/repeat when they are ON, so "this one is active" is one
-// vocabulary instead of a per-widget invention. It is MASKED to the top and
-// bottom edges: run across the whole row and it lands right in the text band,
-// where it costs the muted columns (album, date, duration) their legibility
-// first. Texture at the edges, text in a clean band.
+// vocabulary instead of a per-widget invention. Lyrics need a continuous clear
+// band. SongItem covers its individual labels instead, leaving the gaps textured.
 //
 // Both pseudo-elements belong to this state (texture + marker) — a host that
 // needs its own decoration has to find another mechanism. The now-removed
 // queue row drew its drop marker as an inset box-shadow for exactly this
 // reason; that is the pattern to copy, not `::before`.
 // ---------------------------------------------------------------------------
-@mixin mem-now-playing-row($radius: $candy-radius-sm) {
+@mixin mem-now-playing-row($radius: $candy-radius-sm, $edges-only: true) {
   // The pseudo-elements carry the corners themselves (`inherit` below) instead
   // of the row clipping: `overflow: hidden` here clipped EVERYTHING that leaves
   // the row, and the playing row was the one row whose rating picker opened
@@ -1773,6 +1838,9 @@ $mem-bacterio-size: calc(38px * 52 / 46) calc(38px * 44 / 46);
   // (user, 2026-11-15). Popups hang off rows; the row must not clip.
   position: relative;
   @include candy-box(var(--look-playing-fill, #{$mem-yellow}), $radius);
+  @if not $edges-only {
+    --row-fill: var(--look-playing-veil, #{$mem-yellow});
+  }
 
   // The row's own content sits ABOVE the texture: a positioned pseudo-element
   // paints over static in-flow children, so without this the sprinkle would
@@ -1794,22 +1862,11 @@ $mem-bacterio-size: calc(38px * 52 / 46) calc(38px * 44 / 46);
     pointer-events: none;
     opacity: 0.34;
     @include mem-sprinkle(42px);
-    // 13px of texture, faded out by 21px — measured against the 4.5rem song row
-    // and the 4rem queue row, so both keep a clean band around their two lines.
-    $band: 13px;
-    $fade: 21px;
-    -webkit-mask-image: linear-gradient(
-      180deg,
-      #000 0 #{$band},
-      transparent #{$fade} calc(100% - #{$fade}),
-      #000 calc(100% - #{$band})
-    );
-    mask-image: linear-gradient(
-      180deg,
-      #000 0 #{$band},
-      transparent #{$fade} calc(100% - #{$fade}),
-      #000 calc(100% - #{$band})
-    );
+    @if $edges-only {
+      $edges: linear-gradient(180deg, #000 0 13px, transparent 21px calc(100% - 21px), #000 calc(100% - 13px));
+      -webkit-mask-image: $edges;
+      mask-image: $edges;
+    }
   }
 
   &::after {

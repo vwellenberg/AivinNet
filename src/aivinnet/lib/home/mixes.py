@@ -299,7 +299,7 @@ def mix_tracks(
     def album(trackhash: str) -> str:
         if trackhash not in album_of:
             facts = facts_of(trackhash)
-            album_of[trackhash] = facts.albumhash if facts else trackhash
+            album_of[trackhash] = facts.albumhash if facts and facts.albumhash else trackhash
         return album_of[trackhash]
 
     picked: list[str] = []

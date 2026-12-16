@@ -1,12 +1,9 @@
 <template>
   <RouterLink
     v-context-menu="showMenu"
-    :to="{
-      name: Routes.album,
-      params: {
-        albumhash: track.albumhash,
-      },
-    }"
+    :to="track.albumhash
+        ? { name: Routes.album, params: { albumhash: track.albumhash } }
+        : { name: Routes.folder, params: { path: track.folder || '$home' } }"
     class="trackcard"
     :class="{ 'context-menu-open': contextMenuFlag }"
   >

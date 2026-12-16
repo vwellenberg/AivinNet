@@ -140,7 +140,7 @@ export default async (track: Track): Promise<Option[]> => {
                 ? Router.push({
                       name: Routes.artist,
                       params: {
-                          hash: track.artists[0].artisthash,
+                          hash: track_artists[0].artisthash,
                       },
                   })
                 : null
@@ -215,6 +215,12 @@ export default async (track: Track): Promise<Option[]> => {
         icon: PencilIcon,
     }
 
+    const find_metadata: Option = {
+        label: 'Find metadata online',
+        action: () => useModalStore().showEditTrackTagsModal(track, true),
+        icon: SearchIcon,
+    }
+
     const find_cover_online: Option = {
         label: 'Find cover online',
         action: () => {
@@ -238,16 +244,13 @@ export default async (track: Track): Promise<Option[]> => {
         add_to_q,
         add_to_playlist,
         rate_track,
-        go_to_album,
+        ...(track.albumhash ? [go_to_album] : []),
         go_to_folder,
-        go_to_artist,
+        ...(track_artists.length ? [go_to_artist] : []),
         open_in_explorer,
         download_track,
-        // Admin-only, and it keeps its place in the row: the cover search replaces
-        // the album art every account sees, so the backend refuses it for a guest
-        // (the 403 stands regardless of what is shown here).
-        ...(loggedInUserIsAdmin() ? [find_cover_online] : []),
-        get_find_on_social('track', `${track.title} ${track.artists[0].name}`),
+        ...(loggedInUserIsAdmin() ? [find_metadata, ...(track.albumhash ? [find_cover_online] : [])] : []),
+        get_find_on_social('track', `${track.title} ${track.artists[0]?.name ?? ''}`),
         // del_track,
     ]
 

@@ -217,6 +217,11 @@ Live 2026-10-02: ein Batch schickte 149 × `PUT /track/<hash>/tags` (eine pro Da
 Wer einen neuen Schreibpfad baut: Ziel ist eine **Datei**, also Pfad (`edit_track_tags_by_filepath`).
 Ein Hash ist nur als Gruppe sinnvoll — Referenzen (Playlists, Favoriten) zeigen auf die Gruppe.
 
+Die Dublettenprüfung in „Library → Tracks“ liest die Dateien je Trackhash aus dem RAM-Index.
+Gleiche Tags belegen keine identische Aufnahme. Bei abweichender Albumposition oder mehr als zwei
+Sekunden Laufzeitdifferenz zeigt der Bericht die Pfade zur Prüfung. Einen Löschkandidaten markiert
+er nur bei einer klaren Format- oder Bitratenpräferenz. Der Bericht schreibt keine Musikdateien.
+
 ## ⚠️ Hinzugefügt ist nicht geändert: `added` statt `last_mod`
 
 `last_mod` ist die **mtime**, also der letzte *Schreibvorgang*. Jeder Tag-Edit, jedes in die
@@ -416,6 +421,16 @@ Nicht-Alphanumerische weg). Ein fehlender Apostroph ist also harmlos, ein Buchst
 
 **Fehlt der Album-Artist-Tag, entscheidet das Album, nicht die Datei** (`lib/shared_album_artist.py`). Der Scanner füllt ihn pro Datei aus dem Interpreten, und so standen bei Seal *Hits* drei Songs mit „Seal feat. …" als eigene Alben da, *EVE Online OST* zerfiel in 9, *WoW Burning Crusade* in 12. Nach jedem Scan und bei jedem Start bekommen deshalb alle Dateien mit demselben Album-Tag im selben Ordner, deren Album-Artist fehlt oder nur den Interpreten wiederholt, einen gemeinsamen: den Namen, der auf mehr als der Hälfte steht („feat."-Gäste abgezogen), sonst „Various Artists". Die Zeile trägt danach `extra["albumartist_shared"]`, damit sie beim nächsten Mal wieder mitzählt, obwohl Album-Artist und Interpret jetzt verschieden sind. Nicht angefasst werden: ein Album-Artist-Tag, der etwas anderes sagt als der Interpret (der gilt), Dateien ohne Album-Tag (lose Dateien sind kein Album; erkennbar an `albumhash == album_hash(None, folder, albumartists)`) und gleichnamige Alben in verschiedenen Ordnern. Ein Tag-Edit übernimmt die Entscheidung der Geschwister; ändert er sie (kleine Gruppe, neuer Interpret), ziehen die Geschwister erst beim nächsten Scan oder Start nach.
 
+## Lose Songs in Bibliothekswurzeln und Sammelordnern
+
+Der Scanner speichert ohne Album-Tag weiterhin den Ordnernamen. An ihm hängt der Trackhash.
+`db/utils.py::track_to_dataclass` prüft den **gespeicherten** Albumhash gegen
+`album_hash(None, folder, albumartists)`, weil `mergeAlbums` den Hash im Modell ersetzt.
+Nur direkt in `rootDirs` und `looseTrackDirs` bekommen solche Tracks nach dem Modellaufbau
+leere Felder `album` und `albumhash`. Eine Änderung der Auswahl wirkt beim Laden auch ohne
+geänderte mtime. Ein leerer Albumhash zählt nie als Album und ist keine gemeinsame Gruppe
+für Limits pro Album. Der Track selbst zählt weiter, auch für Statistiken und Rewind.
+
 ## ⚠️ `Track.extra` hält rohe Tag-Werte — und ihre Form hängt vom Leser ab
 
 `extra` ist alles, was `taglib.py` aus `tags.as_dict()` nicht selbst einsortiert. tinytag 2
@@ -523,6 +538,15 @@ fliegen wie früher. Shares deshalb selbst als Wurzel eintragen.
 
 Wer einen neuen Lösch- oder Aufräumpfad über die Bibliothek baut: erst „war die Quelle
 erreichbar?", dann löschen. Fehlende Antwort ist kein leeres Ergebnis.
+
+## Einzelne Songs über MusicBrainz suchen
+
+Die Aufnahme kann auf mehreren Alben mit unterschiedlichen Tracknummern erscheinen.
+Die [Recording-Suche](https://musicbrainz.org/doc/MusicBrainz_API/Search#Recording)
+liefert unter `releases[].media[].track[]` die gedruckte Nummer (`number`, auch „A2“).
+`media[].position` ist die Disc. Nur numerische Tracknummern übernehmen und fehlende
+Felder beim Wechsel des Treffers aus dem Original laden. Der Tag-Editor schreibt erst
+nach Bestätigung über den bestehenden Einzeldatei-Pfad.
 
 ## MusicBrainz-Abgleich: über die Laufzeit, nie über den Titel
 

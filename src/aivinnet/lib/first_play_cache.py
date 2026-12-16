@@ -1,9 +1,8 @@
 """
 Each user's first play of every album and artist (#539), kept until their
-next play. The history is grouped in SQL, but the stats page asks for it per
+next play or library change. The history is grouped in SQL, but the stats page asks for it per
 period, both chart captions ask, and Home asks which recently added albums
-the user has not played yet (#533). Like Rewind, a rescan that moves tracks to
-other albums shows on the next play, not at once.
+the user has not played yet (#533). A rescan may change album membership without a new play.
 """
 
 from aivinnet.db.userdata import ScrobbleTable
@@ -12,7 +11,7 @@ from aivinnet.lib.placeholder_artists import PLACEHOLDER_ARTIST_HASHES
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.tracks import TrackStore
 
-_first_plays: dict[int, tuple[tuple[int, int], FirstPlays]] = {}
+_first_plays: dict[int, tuple[tuple[int, int, int], FirstPlays]] = {}
 
 
 def _resolve_track(trackhash: str) -> tuple[str, list[str]] | None:
@@ -22,13 +21,13 @@ def _resolve_track(trackhash: str) -> tuple[str, list[str]] | None:
         return None
     track = group.tracks[0]
     entry = AlbumStore.albummap.get(track.albumhash)
-    if entry is None:
+    if track.albumhash and entry is None:
         return None
-    return entry.album.albumhash, [artist["artisthash"] for artist in track.artists]
+    return track.albumhash, [artist["artisthash"] for artist in track.artists]
 
 
 def first_plays_of(userid: int) -> FirstPlays:
-    marker = ScrobbleTable.change_marker(userid)
+    marker = (*ScrobbleTable.change_marker(userid), TrackStore.generation)
     cached = _first_plays.get(userid)
     if cached is None or cached[0] != marker:
         first = ScrobbleTable.first_play_by_trackhash_of(userid)

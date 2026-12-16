@@ -113,7 +113,7 @@ $card-cover-pad: 6px;
             --row-fill: #{$mem-hover};
             background-color: var(--row-fill);
             color: var(--mem-hover-text);
-            @include candy-shadow(4px, 4px);
+            @include candy-tile-shadow(4px);
         }
 
         // Only the plate carries a texture, so only it swaps sprites — the
@@ -162,7 +162,7 @@ $card-cover-pad: 6px;
     // corners the clip used to cut, see the next rule.
     overflow: visible;
     @include candy-box($mem-panel, $candy-radius);
-    @include candy-shadow(3px, 3px);
+    @include candy-tile-shadow(3px);
     // Schatten läuft nach, wie jede andere gehobene Fläche (#143).
     transition: box-shadow $motion-shadow $motion-curve $motion-lag;
 
@@ -208,7 +208,7 @@ $card-cover-pad: 6px;
         inset: 0;
         border: $mem-picture-frame;
         border-radius: 50%;
-        @include candy-shadow(3px, 3px);
+        @include candy-tile-shadow(3px);
     }
 
     // Above the disc: both are auto-stacked, and a positioned element paints
@@ -274,7 +274,7 @@ $card-cover-pad: 6px;
     img {
         border: $mem-picture-frame;
         border-radius: 50%;
-        @include candy-shadow(3px, 3px);
+        @include candy-tile-shadow(3px);
     }
 
     // The play disc sits ON the circle's rim, at its bottom-right (45°), as it
@@ -342,7 +342,7 @@ $card-cover-pad: 6px;
     @include mem-hatch(38px, $on: surface);
     border: $candy-border;
     border-radius: $candy-radius;
-    box-shadow: mem-shadow(3px, 3px);
+    @include candy-tile-shadow(3px);
     // Motion only — the paint is a cut (styling.md): the plate flips to the
     // contrast surface together with its text and hatch, in one frame.
     //

@@ -115,12 +115,12 @@ $app-grid-gap: 8px;
     background-color: $candy-white;
     border-bottom: $candy-border;
 
-    // On a phone it is the dotted strip (the dots: NavBar.vue) with the white
-    // pill in it (`.right`, NavBar.vue), as it stood before (user, 2026-12-04).
-    // It takes no grid row: it floats over the content, which starts under it,
-    // and slides away once the page is scrolled past a line, in one transition:
-    // App.vue sets `data-away` (utils/phoneTopBar.ts says why not per pixel).
-    // The strip is opaque, so the page runs under it unseen.
+    @include desktopPage {
+        @include mem-dark-bar-edge(bottom);
+    }
+
+    // On phones only the pill in NavBar.vue paints a surface. App.vue
+    // toggles data-away at scroll thresholds, never once per pixel.
     @include allPhones {
         display: flex;
         align-items: center;
@@ -129,27 +129,15 @@ $app-grid-gap: 8px;
         // Over the player bar (50): the avatar's menu opens down across it.
         z-index: 51;
         height: $phone-topbar-h;
-        // The pill sits a crumb row in from every edge: 4px above and below
-        // (the height above), 6px at the sides.
         padding: 0 6px;
-        background-color: $mem-ground;
-        border-bottom: $candy-border;
-        // Its own compositor layer: the slide moves the painted strip (dots,
-        // pill, shadows) and never paints it again.
-        will-change: transform;
-        transition: transform $motion-settle $motion-curve-settle;
+        background-color: transparent;
+        border-bottom: none;
+        transition: opacity $motion-settle $motion-curve-settle;
 
-        // Away: past its own height, and past the Christmas lights that hang
-        // below it (13 hairlines, _seasons.scss).
-        &[data-away] {
-            transform: translateY(calc(-100% - #{$mem-hairline-w * 16}));
-        }
-
-        // Tabbing into it brings it back; focus must never be off screen. Not
-        // `:focus-within`: a tapped button keeps its focus and would pin the bar.
-        // After the rule above, at the same specificity.
-        &:has(:focus-visible) {
-            transform: none;
+        // Keyboard navigation reveals the bar. A tap can leave focus behind.
+        &[data-away]:not(:has(:focus-visible)) {
+            opacity: 0;
+            pointer-events: none;
         }
     }
 
@@ -165,6 +153,7 @@ $app-grid-gap: 8px;
 .b-bar {
     grid-area: bottombar;
     border-top: $g-border;
+    @include mem-dark-bar-edge(top);
     // Solid white player bar with the candy border on top.
     background-color: $candy-white;
     position: relative;
@@ -175,6 +164,7 @@ $app-grid-gap: 8px;
     // gaps around the card belong to the page, taps included.
     @include phoneStack {
         border-top: none;
+        box-shadow: none;
         background-color: transparent;
         pointer-events: none;
 

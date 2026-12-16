@@ -425,3 +425,11 @@ def test_the_order_of_the_plays_does_not_matter():
     ]
 
     assert story(plays, playlists={"7"}) == story(plays[::-1], playlists={"7"})
+
+
+def test_a_year_of_loose_tracks_has_a_sample_but_no_album():
+    plays = filler(max(PREVIOUS_MIN_PLAYS, STORY_MIN_PLAYS), "one//song")
+    previous = build_previous(plays, facts, UTC)
+    assert previous["sample"] == "one//song"
+    assert not previous["albumhash"]
+    assert story(plays)["counts"]["albums"] == 0

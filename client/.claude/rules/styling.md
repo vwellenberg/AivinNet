@@ -280,15 +280,13 @@ weiterhin.
 ## ⚠️ Der Laufend-Zustand hat EINE Quelle und markiert die VORDERKANTE
 
 Fläche, Rahmen und Marke der laufenden Zeile kommen aus **`mem-now-playing-row`**
-([_candy.scss](../../src/assets/scss/_candy.scss)). Beide Wirte binden nur noch das Mixin ein —
-`.songlist-item.current` (Songlisten) und `.track-item.currentInQueue` (Queue-Panel). Vorher stand
-der Zustand **zweimal wortgleich** da, also war jede Änderung am Ornament zwei Änderungen, und die
-zweite Stelle sieht man nur im rechten Seitenpanel und nur während etwas läuft. Der Zensus dazu
-ist getestet (`src/components/__tests__/nowPlayingRow.test.ts`).
+([_candy.scss](../../src/assets/scss/_candy.scss)). Das Mixin verwenden `.songlist-item.current`
+(Songlisten und Queue) und `.line.current` (Lyrics). Der Zensus dazu steht in
+`src/components/__tests__/nowPlayingRow.test.ts`.
 
 Das Zackenband sitzt an der **linken** Kante, nicht mehr unten. Drei Gründe, die alle drei zählen:
 
-- Die Zeile hat `overflow: hidden`, das untere Band lag also **innen** — 9 px Zeilenluft weg, die
+- Die Zeile hatte `overflow: hidden`, das untere Band lag also **innen** — 9 px Zeilenluft weg, die
   Zacken klebten an der Künstlerzeile.
 - Unten gehört die Kante schon dem Rahmen; ein Ink-Band darüber wiederholt dieselbe Schwärze ein
   zweites Mal. Das Auge fährt eine Liste aber **senkrecht** ab — die Marke gehört an die Kante,
@@ -302,23 +300,24 @@ ist die Kontrastkante, unabhängig davon, was ein Wirt als `color` pinnt.
 
 Das horizontale `mem-zigzag`-Mixin gibt es damit nicht mehr — wer danach sucht, sucht vergeblich.
 
-**Die Fläche trägt den Sprinkle — aber nur an Ober- und Unterkante.** Es ist dieselbe Textur, die
-`mem-transport-aux-on` für „Shuffle/Repeat AN" malt, also eine Vokabel statt einer Erfindung pro
-Element. Läuft sie durch die ganze Zeile, liegt sie im Textband, und **zuerst brechen die
-gedämpften Spalten weg** (Album, Datum, Dauer): sie sind ohnehin nur Grau auf Gelb. Deshalb eine
-`mask-image`-Blende — 13 px Textur, bis 21 px ausgeblendet, an beiden Kanten.
+**Schraffur zwischen den Beschriftungen erhalten.** Die durchgehende Maske der Lyrics nimmt bei
+kurzen Songtiteln auch den ganzen Freiraum zwischen Titel, Album und Bewertung mit. Deshalb in
+`SongItem` mit `$edges-only: false` die ganze Fläche schraffieren und `mem-text-veil` auf die
+einzelnen Beschriftungen in Textbreite setzen. Titel und Interpret brauchen je einen eigenen
+Schleier. Bei Album und Datum schneidet `overflow: hidden` den Auslauf ab, also nur den inneren
+Text kürzen. Der Schleier folgt der Zeilenfarbe, auch bei offenem Kontextmenü. In Stream bleibt er
+transparent, weil die halbtransparente Füllung sonst zweimal aufgetragen würde.
 
 Dazu liest die laufende Zeile **auf voller Stärke**: Titel eine Gewichtsstufe höher, Künstlerzeile
-ohne `opacity`-Dämpfung, Album/Datum/Dauer in Ink statt Grau (in beiden Wirten). Das ist kein
+ohne `opacity`-Dämpfung, Album/Datum/Dauer in Ink statt Grau. Das ist kein
 Schönheitsschritt, sondern die Konsequenz aus der Textur — und es ist die eine Zeile, die gerade
 gelesen wird. **Die Überschreibungen brauchen mehr Spezifität als die Vorgaben**, denn die stehen
 in den Kind-Komponenten (`TrackTitle`, `TrackAlbum`, `TrackDateAdded`, `TrackDuration`), deren
 Style-Blöcke in Import-Reihenfolge ausgegeben werden — bei Gleichstand entschiede der Bundler.
 
 ⚠️ **Beide Pseudo-Elemente der Zeile sind vergeben** (`::before` Textur, `::after` Marke). Wer der
-Zeile noch etwas aufmalen will, braucht einen anderen Mechanismus: Die Drop-Marke der Queue ist
-deshalb ein **`inset box-shadow`** — sie lag vorher auf `::before` und hätte ausgerechnet auf der
-laufenden Zeile kollidiert.
+Zeile noch etwas aufmalen will, braucht einen anderen Mechanismus. Die Zeile selbst darf die
+Ornamente nicht per `overflow: hidden` beschneiden, sonst verschwindet die Sterne-Auswahl.
 
 ## ⚠️ Die Schraffierung bedeutet „das kann man drücken" (#378)
 
@@ -545,8 +544,13 @@ Ein **Motiv** hat eine Kante: eine ganze Form (Kreis, Dreieck, Welle, Zickzack, 
 eine), groß in die obere rechte Ecke gesetzt, Ton in Ton (`mem-alpha($mem-ink, 0.13)`) und von
 der Kachel angeschnitten. Sie endet **über** dem Text — die Zahl hat höchstens zwei Zeilen, ihre
 Oberkante liegt gemessen 85 px unter der Kachel-Außenkante, die tiefste Stelle eines Motivs
-(Spitze des Dreiecks, Welle 76 px) bei 77 px: mindestens 8 px Luft, hell und dunkel, Desktop und
-Handy. Damit entfallen Deckfläche, `margin-left`-Ausgleich und `--row-fill`.
+(Spitze des Dreiecks, Welle 76 px) bei 77 px: mindestens 8 px Luft, hell und dunkel, im Standardlayout.
+Damit entfallen Deckfläche, `margin-left`-Ausgleich und `--row-fill`.
+
+Auf der mobilen Stats-Seite reserviert `views/Stats/main.vue` den Platz über dem Text per
+Padding. Die schmaleren Bibliothekskacheln brauchen Platz für umbrochene Beschriftungen.
+Bei automatischer Höhe auch das Seitenverhältnis lösen, sonst bestimmt die Spaltenbreite
+wieder die Höhe. Die gemeinsame Statistikreihe auf anderen Seiten behält ihre Maße.
 
 - **Form statt Textur, wo ein Teil des Inhalts groß ist.** Die Halbton-Punkte bleiben auf der
   Continue-Karte und den Leisten, wo sie ganze Flächen füllen und der Text auf eigenen Deckflächen
@@ -564,7 +568,7 @@ Handy. Damit entfallen Deckfläche, `margin-left`-Ausgleich und `--row-fill`.
   Erste Anwenderin: die Continue-Karte (Textblock und „Up next"-Überschrift), am Desktop **und**
   am Handy — eine Punktebene für jede Breite, keine eigene Maske mehr.
   Zweite: die Textseite der Detail-Köpfe (Album, Artist, Playlist, Smart-Playlist, 2026-11-20) —
-  Entitäts-Pastell wie die Continue-Karte, Punkte, Schleier auf `.dh-text` (so breit wie die
+  Entitäts-Pastell, Punkte, Schleier auf `.dh-text` (so breit wie die
   längste Zeile, nicht wie die Spalte). Text dort ist **statische Tinte, auch im Dunkelmodus**:
   Papier auf dem Dämmerungs-Pastell maß 2,4–2,8:1, Tinte ~5,7:1; das Grau von Typ und Meta 3:1.
   Boring setzt die Fläche durchsichtig und gibt Text und Grau per `--look-detail-text`/`-muted` zurück.
@@ -602,16 +606,12 @@ Handy. Damit entfallen Deckfläche, `margin-left`-Ausgleich und `--row-fill`.
   Fehler, denn die Messung lieferte einfach „zweizeilig“. Wer ein Layout per Höhe misst, prüft,
   ob eine `min-height` den Inhalt überdeckt. Gemessen am echten `StatItem` pro Frame (Space
   Grotesk, Figtree): Wortposition über den ganzen Zählvorgang konstant.
-- **Am Handy punktet die Top-Bar UM die Pille herum, nicht in ihr** (Nutzer, 2026-10-15): Die Bar
-  ist dort der Streifen, die Pille ist ihre Gruppe `.right`, weiß und darüber gemalt. Die Punkte
-  sind das eigene `::before` der Bar ohne Maske, mit `background-repeat: round` (ganze Kacheln;
-  seit 2026-12-04 nur ein Krümelrand von 4 px um die Pille, siehe „Die Chrome am Handy“). ⚠️ Die Pille selbst kann die Punkte nicht
-  hinter sich legen: Ein `z-index: -1` im eigenen Stapelkontext landet **über** ihrer Fläche. Bis
-  2026-12-04 malte deshalb das Grid den Streifen (`grid-area: nav`), seitdem schwebt die Bar ohne
-  Grid-Zeile (siehe „Die Chrome am Handy“). Zensus: `halftoneEdges.test.ts`.
+- **Am Handy schwebt nur die Pille** (2026-12-13). Die Punkte am Rand gehören zum
+  Desktop. Auf dem Handy blendet `NavBar.vue` das `::before` der Leiste aus, denn ein
+  transparenter Hintergrund allein lässt die Punkte stehen (`halftoneEdges.test.ts`).
 - ⚠️ **Die Punktfarbe antwortet auf die Fläche darunter, wie die Schraffur** (`$on` in
   `mem-halftone`): Auf Grund und Panels liest sie `--mem-halftone-dot` (Ink hell, im Dunkelmodus
-  leises Paper bei 22 %), auf einer Akzent-Pastellfläche (Continue-Karte) bleibt sie statisches
+  leises Paper bei 22 %), auf einer Akzent-Pastellfläche (RadioDial) bleibt sie statisches
   Ink. Bis 2026-10-17 war sie überall Ink, also waren die Punkte im Dunkelmodus nur *zufällig*
   unsichtbar. Am selben Tag einmal auf `transparent` gestellt und mit dem dunkleren Dunkelmodus
   zurückgeholt (Nutzer: „doch Punkte").
@@ -780,22 +780,22 @@ Sidebar-Zwilling), und ein `margin-top` auf *jeder* Zeile addiert sich an der Ob
 das Platten-Padding (8 px oben gegen 4 px unten). Beides war auf dem nackten Grund
 unsichtbar — wer eine Fläche einzieht, liest die Innenabstände und die Leerzustände neu.
 
-## ⚠️ Der Grund zeichnet die Formen der Rewind-Story — erzeugt, nie von Hand
+## ⚠️ Der Memphis-Grund wird aus eigenen Formen und Mustern erzeugt
 
-Bis 2026-12 war das Doodle eine handgezeichnete Collage nach 90er-Vorlagen: Pastellflächen,
-gestreifte Balken, Terrazzo, Bücher, Eiswaffeln, alles bei 62 % Deckkraft. Der Nutzer fand die
-Formen der Rewind-Story „cleaner, peppiger“ und die Eiswaffel komisch. Jetzt schreibt
-`scripts/memphis-doodles.mjs` die Kachel aus 16 Arten. Zehn kommen direkt aus
-`RewindStory/shapePaths.ts`, sechs gehören nur dem Grund (`GROUND_PATH`).
+`scripts/memphis-doodles.mjs` zeichnet 14 Motive. Der Grund hat eigene Pfade, damit
+die gepunktete Scheibe der Rewind-Story dort bleiben kann, ohne auf dem Handy als
+übergroße Bowlingkugel zu erscheinen. Die Story bleibt unabhängig vom Seitengrund.
 
-- **Rand und Schatten kommen aus dem Code, nicht aus Kopien.** 3 px Rand (wie jede Platte) und
-  5 px Schatten, beides in Bildschirm-Pixeln, egal wie groß die Form ist; der Schatten fällt
-  **im Bildschirm** nach rechts unten und dreht sich nicht mit der Form. In der alten Datei
-  war jeder Schatten eine handkopierte Form darunter, und mehrere waren dabei verloren gegangen.
-- **Rund 100 Formen in zwei Größen.** Nur innerhalb der `CLUSTERS` überlappen sie sich.
-  Sonst bleiben zwischen den Radien mindestens 40 px frei, zwischen den Mitten gleicher
-  Arten 360 px, gleicher Farben 220 px (Teal und Grün zählen als eine). Das prüft
-  `memphisDoodles.test.ts` auch über die Naht hinweg.
+- **Muster liegen auf der Farbfläche.** Streifen, kurze Striche, Karos und Splitter sind
+  SVG-Patterns in lokalen Koordinaten. Dieselbe Form ein zweites Mal mit der Musterfüllung
+  zeichnen, damit hinter den Lücken ihre Farbe bleibt. Beim Kopieren über den Kachelrand
+  das Muster mitnehmen. Das offene Dreieck braucht `fill-rule="evenodd"` für sein Innenloch.
+- **Rand und Schatten kommen aus dem Code.** 3 px Rand und 5 px Schatten nach rechts unten
+  in Bildschirm-Pixeln, unabhängig von Drehung und Größe.
+- **Die meisten Formen stehen einzeln.** 65 Einzelformen und 12 Paare (`CLUSTERS`).
+  Außerhalb der Paare bleiben zwischen den geschätzten Radien 40 px frei, zwischen den
+  Mitten gleicher Arten 360 px, gleicher Farben 220 px (Teal und Grün zählen als eine).
+  `memphisDoodles.test.ts` prüft das auch über die Naht hinweg.
 - **Einmal gemeinsam ausbleichen.** `FADE` (0,55, vom Nutzer gegen 0,75 gewählt) sitzt auf einer SVG-Gruppe um alle Formen.
   So scheint der Grund des Farbschemas durch. Bei Deckkraft pro Form schiene auch die
   hintere Form durch die vordere.
@@ -803,7 +803,7 @@ Formen der Rewind-Story „cleaner, peppiger“ und die Eiswaffel komisch. Jetzt
   und scrollt nie (siehe `mem-grid`), also zeigt ein 390×844-Handy **immer** dieselben
   390×844 px der 3840×1600-Kachel, ein 1440er-Laptop rund 1185×750. Was dort nicht steht, sieht
   am Handy nie jemand. Die Komposition muss deshalb in ineinander liegenden Fenstern aufgehen;
-  im Handy-Fenster stehen vier Einzelformen und ein Paar (Kreis mit Raute).
+  im Handy-Fenster überlappt nur der violette Zickzack das rosa Dreieck.
 - **Zwei Teals, die in Memphis gleich aussehen, sind Absicht.** Die Saisons trennen sie:
   Weihnachten Beere und Tannengrün, Halloween Limette und Kürbis. Mit nur einem Teal hätte
   Weihnachten kein Grün.
@@ -1009,6 +1009,9 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   `PHONE_SWIPE_CARDS` (12) Karten je Reihe (`homeFetchCount` in `stores/content-width.ts`). Alle
   anderen Seiten mit `CardScroller` bleiben bei Spalten und Abfrage wie bisher. Zensus:
   `shared/__tests__/cardScrollerSwipe.test.ts`, `stores/__tests__/homeFetchCount.test.ts`.
+  Beim Drehen über die 660-px-Grenze wird aus der Wischreihe ein Raster. Der Browser setzt
+  dabei `scrollLeft` auf null und kann dafür ein Scroll-Event senden. `CardScroller` merkt
+  sich die Position deshalb nur im Wischmodus und stellt sie nach dem Rendern aller Karten wieder her.
   ⚠️ **Eine Wischreihe ist ein Scroller und clippt an ihrer Padding-Box** — alles, was über
   eine Karte hinausragt, braucht dort Polster. Die Stempel („3 · to go“) hängen
   `$card-stamp-overhang` über dem Cover und waren am Handy oben abgeschnitten (gemessen: 6 px,
@@ -1033,14 +1036,14 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
 
 Bis 2026-12-04 kosteten Pille, Punktestreifen und Leiste dauerhaft 265 von 844 px. Jetzt (Nutzer):
 
-- **Oben die Leiste wie zuvor, aber sie gleitet weg.** `#acontent` beginnt an der Bildschirmkante,
-  ohne Rahmen. `.topnav` ist absolut darüber: der deckende Punktestreifen mit Unterkante und der
-  weißen Pille (73 px, `$phone-topbar-h`; der Punkterand ist nur 4 px oben/unten und 6 px seitlich, vom Nutzer gegen 12 und 8 px gewählt), und gleitet weg: `App.vue` folgt dem
-  Scrollstand nicht pixelweise, sondern über Schwellen: Abwärts ab 40 px (nach 8 px Lauf) setzt es
+- **Oben blendet die Pille beim Scrollen aus und ein.** Die transparente `.topnav` liegt
+  absolut über dem Inhalt. Nur `.right` trägt Rahmen und Schatten. Die 73 px
+  (`$phone-topbar-h`) halten Platz für die Pille samt Schatten frei.
+  `App.vue` nutzt Schwellen. Abwärts ab 40 px (nach 8 px Lauf) setzt es
   `data-away` an der Bar, ein kurzes Hochwischen (24 px Lauf) überall auf der Seite oder die
   obersten 12 px nehmen es weg, ein neuer Scroller oder eine neue Seite auch (`utils/phoneTopBar.ts`,
-  Nutzer 2026-12-04). Eine CSS-Transition schiebt sie
-  auf ihrer eigenen Ebene (`will-change`) ganz hinaus, samt Lichterkette. ⚠️ **Pixelweise wurde es
+  Nutzer 2026-12-04). Die Leiste blendet über `opacity` aus. Dabei gibt `pointer-events: none`
+  die Inhalte darunter frei. Tastaturfokus holt die Leiste zurück. ⚠️ **Pixelweise wurde es
   nie flüssig** (Nutzer, 2026-12-04): Als Custom Property an `#app-grid` erbte jedes Element der App
   den Wert, jedes Scroll-Ereignis berechnete ~2700 Elemente neu (664 ms pro Frame bei 4× gedrosselter
   CPU). Als eigener Transform der Bar war es 10× billiger und lief trotzdem dem Scrollen des
@@ -1063,9 +1066,10 @@ Bis 2026-12-04 kosteten Pille, Punktestreifen und Leiste dauerhaft 265 von 844 p
   blendet rechts über 34 px aus, das Glyph-Kästchen ist aber nur 28 px breit: Sie deckte fast nichts,
   und die Streusel liefen bis ans Icon. Eine Deckung, die breiter ausblendet, als ihr Kasten ist,
   ist keine.
-- Die Lichterkette hängt an der Unterkante des Streifens oben, wie am Desktop, und scrollt mit ihm
-  weg. Eine Runde lang stand sie auf der Player-Karte, solange oben keine Kante war. Zensus:
-  `phoneChrome.test.ts`, `seasonStyleCensus.test.ts`.
+- Die Lichterkette sitzt mobil direkt in `.right`. Der Abstand zur äußeren `.topnav`
+  ändert sich im Querformat. Die Fassungen überbrücken den Schatten der Pille.
+  Tests in `phoneChrome.test.ts`, `seasonStyleCensus.test.ts`. Die Schatten von
+  App-Icon und Profilbild gehören zur gemeinsamen Abnahme beider Bildschirmgrößen.
 
 ## ⚠️ Der Inhalt läuft HINTER der Player-Bar — jeder Scroller reserviert sie
 
@@ -2161,6 +2165,9 @@ Der Weihnachtsschnee liegt auf den Oberkanten von Platten und Knöpfen (`SeasonS
 aus den gemessenen Rechtecken platziert, denn ein Wirt mit `overflow: hidden` schneidet alles über
 seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
 
+- **Klick auf einen verschneiten Knopf:** `click` in der Capture-Phase erreicht auch Tastaturaktivierung
+  und läuft vor `@click.stop`. Der erste Wirt im `composedPath()` verliert seine Kappe sofort, damit
+  ein anschließender Seitenwechsel denselben Schnee kein zweites Mal fallen lässt.
 - **Die Ebene sagt nur, wovor gemalt wird** (Chrome z 51 über der Player-Leiste, Inhalt z 41 darunter).
   **Wann eine Kappe fällt, folgt aus dem Ort ihres Wirts:** wenn ein Scroller um ihn scrollt (Seite,
   Kartenreihe, die Playlist-Liste links), und ein Seitenwechsel nimmt nur die Kappen des Seiteninhalts.
@@ -2169,7 +2176,7 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
 - **Eine Randbreite ist keine Kante.** Die Kind-Zeilen eines Sidebar-Ordners tragen einen reservierten,
   **durchsichtigen** 3-px-Rahmen (damit der Hover sie nicht höher macht); eine Kappe schwebte mitten in
   der Ordnerplatte. Geprüft wird Breite, Stil **und** Farbe (`hasVisibleTopEdge`).
-- **Die Top-Bar am Handy schwebt und gleitet weg** (`.topnav` `absolute`, `data-away`). Deko auf ihr
+- **Die Top-Bar am Handy schwebt und blendet aus** (`.topnav` `absolute`, `data-away`). Deko auf ihr
   muss mit dem Seiten-Scroll fallen, sonst hängt sie in der Luft, wo die Bar war (`floatsWithPage`).
 - **Wachsen ist ein Transform, Fallen sind die Einzel-Eigenschaften.** Die Kappe wächst per `scaleY` (Compositor,
   null Paints gemessen); beim Fallen staucht sie sich über `scale`, `translate` und `opacity` weg, weil die
@@ -2181,10 +2188,8 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
   Kappenmittelpunkt weg trudeln, ausblenden, eine Animation pro Klümpchen (`season-clump-tumble`, nur
   `transform`/`opacity`, einmal). Beim Scrollen **und** beim Seitenwechsel, dort rieseln sie über die neue
   Seite, denn der Stapel liegt neben der Kappe und überlebt ihr Element. Ein Fall startet höchstens
-  `CLUMPS_PER_FALL_MAX` (160) Klümpchen, eine Kachelseite hätte sonst Hunderte. ⚠️ **Weiße Klümpchen fallen
-  über die weißen Platten, von denen sie kommen**, und waren genau dort unsichtbar (erste Vorschau): Sie
-  tragen deshalb den Ring der Zeichnung (`$mem-ring-w` in `$mem-line`) und sind unrund mit einem
-  Schneeschatten auf einer Seite, denn eine runde weiße Kugel dreht sich, ohne dass man es sieht.
+  `CLUMPS_PER_FALL_MAX` (160) Klümpchen. Die Klümpchen bleiben randlos und sind auf hellen Platten durch
+  die blaue Schattierung sichtbar. `CAP_HOSTS` begrenzt die Füllhöhe der Schneehauben auf 4–6 px.
   ⚠️ Der Spinner-Zensus (`motionPolicy.test.ts`) liest jedes `animation:` bis zum nächsten `;` und meldete das
   Wort „spin“ in einem **Kommentar** als Drehung.
 - **Erst sammeln, dann rieseln** (Nutzer, 2026-12-11). Eine Kappe wächst nach jedem Scrollen und auf jeder
@@ -2200,9 +2205,9 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
   Ring trägt nur der Dunkelmodus (`body:not(.theme-dark)`-Regel in `SeasonParticles.vue`). Er hat eine eigene
   Ebene **in** `#acontent` (`SeasonParticles layer="ground"`, `.is-snowfield`, `position: absolute`,
   `z-index: -1`): `#acontent` hat `z-index: 0` und damit einen eigenen Stapel, die −1 malt über dessen
-  Gitterpapier und unter allem Seiteninhalt. Grund: Schnee über Text und Covern war Rauschen, Schnee
-  soll nur auf dem Grund liegen. Alles andere (Crosser, Drift an der Leiste) bleibt als `layer="over"`
-  über der Seite. Die Ebene gehört nicht in den Seitenwechsel (`:not(.season-particles)` in
+  Gitterpapier und unter allem Seiteninhalt. Dort fallen 30 von 36 Flocken. Sechs fallen mit den
+  Crossern auf `layer="over"` vor den Kacheln. Beide Instanzen würfeln unabhängig, deshalb nach
+  Anzahl aufteilen und die Stern-Einstellung an beide reichen. Die Ebene gehört nicht in den Seitenwechsel (`:not(.season-particles)` in
   `_button-classes.scss`). Die Sternflocke (alte Asterisk-Zeichnung) ist eine Einstellung
   (`use_star_snowflakes`, Settings → Appearance → Snowflakes, Klasse `.is-star`). **Knöpfe tragen zu
   Weihnachten keinen Schnee mehr**: `--shape-sprinkle` wird nicht überschrieben, es gilt der normale
@@ -2730,9 +2735,28 @@ Eindruck kommt deshalb vor allem vom **Weiß, das wegging**:
   (`var(--mem-focus, $mem-line)`), das nur der Dunkelmodus auf Paper setzt.
 - **Schatten:** Seit 2026-12-12 ist `--mem-shadow` auch im Dunkelmodus Tinte (`$mem-ink`),
   weil Papier mit 14 % Deckkraft neben der grauen Kante wie ein dickerer Rand aussah.
+  Tinte verschwindet auf Raster und Panel (Weihnachtsschema in der Sidebar 1,01:1).
+  Cover-Kacheln tragen deshalb `candy-tile-shadow` mit heller Abschlusskante. Bei Continue,
+  Browse und den Platten der Desktop-Sidebar zeichnet `mem-dark-plate` Rahmen und Versatz
+  gemeinsam schwarz und um beide eine feine Kontur in `$mem-line`. Dafür auch oben im
+  Scroller 1 px reservieren. `mem-shadow()` bleibt für CSS `drop-shadow()` einlagig.
+- **Leisten im Memphis-Dunkel:** `mem-dark-plate-shadow` zeichnet auch die Kontur der
+  Leistentasten (`mem-dark-bar-control`, einschließlich eingeschalteter Tasten). Auf dem Handy
+  tragen die obere Pille und die Player-Karte `mem-dark-plate`. Durchgehende Leisten haben nur
+  eine Kante zum Inhalt (`mem-dark-bar-edge`). Im Querformat verdecken bündige Navigationstasten den
+  Versatz der Nachbartaste. Die vier Lücken à 6 px kommen aus den beiden Seitenabständen und
+  den beiden Gruppenabständen, damit die Spulspur ihre Breite behält.
+- Bei Änderungen an der oberen Leiste App-Icon und Profilbild jeweils auf Desktop und Handy
+  im hellen und dunklen Memphis-Look ansehen. Das Desktop-Logo nutzt in `Logo.vue` einen
+  eigenen Bildwrapper für den Schatten. Der Orbit liegt außerhalb des Wrappers.
+  Beide Logo-Varianten lesen `mem-icon-shadow` außerhalb des drehenden Bildes. Beim Avatar
+  sitzt der Schatten am runden Bild. Im Dunkeln ergänzt die Außenkontur den Versatz. Dadurch
+  bleibt der Fokusrahmen des Buttons frei vom Schatten.
 - **Was AUF der Continue-Karte sitzt** (Up-next-Zeilen, Fortschrittsspur) war statisches Weiß in
   beiden Themes. Es liest `--card-inlay-fill`/`-text` und wird im Memphis-Dunkel Grund + Paper;
-  die Karte selbst behält Tönung und Ink. Über Custom Properties, nicht als Regel auf der Zeile:
+  die Karte selbst trägt helle Schrift. Das für dunkle Schrift berechnete Pastell wäre zu hell.
+  Deshalb mischt sie 24 % Entitätsfarbe ins dunkle Panel und nutzt die Panel-Punkte.
+  Die Farben laufen über Custom Properties, denn
   der Hover der Zeile setzt `--row-fill` und `color` selbst und muss weiter gewinnen.
 - **Abspiel- und Lautstärkeleiste:** der Grund der Leiste liest `--mem-track`/`-strong`
   (hell: blush-soft/blush wie bisher, dunkel: Blush tief über dem Grund). Ein Look überschreibt
