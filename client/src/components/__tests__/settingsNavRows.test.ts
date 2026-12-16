@@ -40,6 +40,7 @@ describe("the settings pane list", () => {
     // every assertion below trivially true.
     expect(ENTRIES.map((entry) => entry.title)).toEqual([
       "Appearance",
+      "Seasons",
       "Layout",
       "Shortcuts",
       "Home",
@@ -57,6 +58,17 @@ describe("the settings pane list", () => {
       "Lyrics",
       "About",
     ]);
+  });
+
+  it("keeps all seasonal settings together immediately after Appearance", () => {
+    const [appearance, seasons] = settingGroups[0].groups;
+    expect(appearance.title).toBe("Appearance");
+    expect(seasons.title).toBe("Seasons");
+    const titles = ["Seasonal look", "Snow", "Snowflakes", "Figures and emoji", "Preview season"];
+    expect(seasons.settings.map((row) => row.title)).toEqual(titles);
+    const remaining = appearance.settings.map((row) => row.title);
+    expect(remaining).toContain("Colour scheme");
+    for (const title of [...titles, "Seasonal colours"]) expect(remaining).not.toContain(title);
   });
 
   it("gives every entry its own glyph", () => {

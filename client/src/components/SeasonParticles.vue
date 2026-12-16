@@ -1,6 +1,6 @@
 <template>
     <div
-        v-if="season && !lessMotion"
+        v-if="!lessMotion && shown.length > 0"
         class="season-particles"
         :class="{ 'is-paused': visibility === 'hidden', 'is-snowfield': ground, 'is-star': starFlakes }"
         :style="layerVars"
@@ -13,7 +13,7 @@
             the layer: the particles paint over it, so the rising field never hides the snow, the sleigh or the penguins.
         -->
         <span
-            v-if="season === 'christmas' && !ground"
+            v-if="season === 'christmas' && snow && !ground"
             ref="fall"
             class="season-drift-fall"
             :style="{ '--season-fall-dur': `${SEASON_FALL_S}s` }"
@@ -63,8 +63,8 @@ import { SCROLL_SETTLE_MS, watchSeasonScroll, type SeasonScrollWatch } from "@/u
 // `navigation` counts the page changes (App.vue): a change re-keys the snow drift, so it starts over.
 // App.vue mounts both layers. The flake shape setting applies to both.
 const props = withDefaults(
-    defineProps<{ season: Season | null; navigation?: number; layer?: "over" | "ground"; starFlakes?: boolean }>(),
-    { navigation: 0, layer: "over", starFlakes: false },
+    defineProps<{ season: Season | null; navigation?: number; layer?: "over" | "ground"; starFlakes?: boolean; snow?: boolean; figures?: boolean }>(),
+    { navigation: 0, layer: "over", starFlakes: false, snow: true, figures: true },
 );
 const ground = computed(() => props.layer === "ground");
 
@@ -142,8 +142,11 @@ const layerVars = computed<Record<string, string>>(() => {
     return vars;
 });
 
-// Rolled once per season: a re-roll on every render would make the layout jump.
-const particles = computed(() => particlesFor(props.season));
+// Rolled once per season and selection: a re-roll on every render would make the layout jump.
+const particles = computed(() => particlesFor(props.season, Math.random, {
+    snow: props.snow,
+    figures: !ground.value && props.figures,
+}));
 // Split by count, not chance: the two instances roll their positions independently.
 const FRONT_FLAKES = 6;
 const shown = computed(() => {

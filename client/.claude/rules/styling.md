@@ -109,7 +109,7 @@ optische Größe am Füllgrad der jeweiligen viewBox (daher kam „Lyrics-Icon z
 Seit #311 sind die Navigations- und Chrome-Glyphen (home, search, folder\*, bookmark\*, playlist\*,
 chart, settings, album, artist, delete, plus, queue, more, expand, arrow\*, volume-\*, pin\*,
 download, pencil, reload, devices, headphones, a, square, check.filled, check.circle.fill,
-heart\*, note, sowie seit der Settings-Runde paintbrush, phone, info, users, profile, cover, backup und
+heart\*, note, sowie seit der Settings-Runde paintbrush, snowflake, phone, info, users, profile, cover, backup und
 seit den Home-Zeilen-Icons cassette, history, sparkle, artist.plus, gem, heart.dashed, progress,
 calendar.day, tray, layers, moon.outline, sun.outline — `utils/homeRowIcons.ts` — und seit dem
 Rewind-Kopf save, share, video)
@@ -2160,6 +2160,23 @@ Real passiert bei #240 — der ganze Staffel-Effekt aus #279 wäre still gestorb
 
 ## ⚠️ Saisondeko auf Bedienelementen: eigene Ebene, gemessen, und sie fällt mit ihrem Scroller
 
+Unter **Settings → Seasons** steuert **Seasonal look** (an) die Memphis-Saison samt Farben,
+Logo und Lichterkette. Ausschalten beendet auch die Vorschau. **Snow** (an) steuert nur zu
+Weihnachten die Flocken in beiden Ebenen, die Kappen und die Schneewehe. Die Wehe hängt
+in der vorderen Ebene, `ground` zeichnet nur die hinteren Flocken. **Figures and emoji**
+ist auf Nutzerwunsch vom 16.12.2026 aus. Dazu gehören die Kachel-Emojis, die hervorschauende
+Figur, alle Querläufer und Hänger sowie Raketen und Glitzer zu Silvester.
+
+**Die Weihnachtsfarben der Navigation sind Tanne, Cranberry, Gold, Eisblau, Lebkuchen**
+(`sea`, `pink`, `gold`, `orchid`, `kraft` im Schema `christmas`; Nutzerwahl 2026-12-16 aus drei
+Vorschlägen). Vorher waren es Altrosa, Rosa, Gold, Rosa, Beige — „nicht wirklich weihnachtlich“.
+Die Platten zeigen die Rollen als Pastell (55 % zum Papier), und ein Pastell aus Rot ist Rosa:
+Weihnachtlich wird die Leiste über **verschiedene Farbfamilien** (Grün, Rot, Gold, Blau,
+Braun), nicht über sattere Rottöne. Zwei Fallen beim Umfärben: Jedes Grün kollidiert schnell
+mit `lime` (Artist-Tönung, ΔE ≥ 15), deshalb ist die Tanne blaustichig (#1F7A5C); und ein zu
+dunkles Rot fällt im Dunkelmodus unter 4,5:1 Tinte (die Tönung mischt dort zur Dämmerung).
+`paletteSchemes.test.ts` meldet beides mit Zahl.
+
 Der Weihnachtsschnee liegt auf den Oberkanten von Platten und Knöpfen (`SeasonSnowCaps.vue`,
 `utils/seasonSnowCaps.ts`), wie die Kachel-Emojis zu Halloween auf den Covern: in **festen Ebenen**,
 aus den gemessenen Rechtecken platziert, denn ein Wirt mit `overflow: hidden` schneidet alles über
@@ -2209,7 +2226,7 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
   Crossern auf `layer="over"` vor den Kacheln. Beide Instanzen würfeln unabhängig, deshalb nach
   Anzahl aufteilen und die Stern-Einstellung an beide reichen. Die Ebene gehört nicht in den Seitenwechsel (`:not(.season-particles)` in
   `_button-classes.scss`). Die Sternflocke (alte Asterisk-Zeichnung) ist eine Einstellung
-  (`use_star_snowflakes`, Settings → Appearance → Snowflakes, Klasse `.is-star`). **Knöpfe tragen zu
+  (`use_star_snowflakes`, Settings → Seasons → Snowflakes, Klasse `.is-star`). **Knöpfe tragen zu
   Weihnachten keinen Schnee mehr**: `--shape-sprinkle` wird nicht überschrieben, es gilt der normale
   Memphis-Sprinkle.
 - ⚠️ **Die Saison-Stylesheets sind alle GLOBAL, ein Klassenname gehört genau einem.** Die Klümpchen hießen

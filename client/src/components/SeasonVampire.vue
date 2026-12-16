@@ -181,7 +181,7 @@ watch(
     }
 );
 
-// The season can change while mounted (the Appearance preview): the peek in
+// The season can change while mounted (the season preview): the peek in
 // progress belongs to the old figure, so it ends and the next one is booked.
 watch(
     () => props.season,

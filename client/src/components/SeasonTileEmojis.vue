@@ -68,7 +68,7 @@ function relayout(): void {
     if (layer.value) layoutTiles(document, layer.value);
 }
 
-// The season can change while mounted (the Appearance preview): the tiles drawn
+// The season can change while mounted (the season preview): the tiles drawn
 // for the old season go, and the count starts again.
 watch(
     () => props.season,

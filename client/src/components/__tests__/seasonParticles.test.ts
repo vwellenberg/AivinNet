@@ -64,6 +64,18 @@ afterEach(() => {
 })
 
 describe('SeasonParticles: drawn only while a season is active', () => {
+    it('removes the drift with snow and leaves no layer when both effects are off', async () => {
+        const wrapper = mount(SeasonParticles, { props: { season: 'christmas', snow: true, figures: false } })
+        expect(wrapper.find('.season-drift').exists()).toBe(true)
+        expect(wrapper.find('.season-sleigh').exists()).toBe(false)
+        await wrapper.setProps({ snow: false, figures: true })
+        expect(wrapper.find('.season-drift').exists()).toBe(false)
+        expect(wrapper.find('.season-flake').exists()).toBe(false)
+        expect(wrapper.find('.season-sleigh').exists()).toBe(true)
+        await wrapper.setProps({ figures: false })
+        expect(wrapper.find('.season-particles').exists()).toBe(false)
+    })
+
     it('draws nothing with no season', () => {
         const wrapper = mount(SeasonParticles, { props: { season: null } })
         expect(wrapper.find('.season-particles').exists()).toBe(false)
