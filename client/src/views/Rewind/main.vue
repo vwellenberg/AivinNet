@@ -761,12 +761,6 @@ watch(
             left: 50%;
         }
 
-        // Triangle + caption must fit the band with air: 120 + ~30 of 184 px.
-        .rewind-play svg {
-            width: 7.5rem;
-            height: 7.5rem;
-        }
-
         // Full-width buttons, one under the other.
         .rewind-hero.has-art > .rewind-actions {
             grid-template-columns: minmax(0, 1fr);
