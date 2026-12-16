@@ -19,24 +19,33 @@
         </div>
         <div class="rs-grow"></div>
         <div class="rs-end-actions rs-in" style="--d: 0.35s">
-            <button type="button" class="btn-primary" @click="emit('close')">
+            <!-- A shared story has no report to go back to (design: share link). -->
+            <button v-if="!shared" type="button" class="btn-primary" @click="emit('close')">
                 <span class="text">See everything</span>
             </button>
             <button type="button" class="btn-pill" @click="emit('again')">Watch again</button>
-            <ShareVideo :payload="payload" />
+            <!-- Owner actions only: the share page never loads them (their stores build the player). -->
+            <template v-if="!shared">
+                <ShareVideo :payload="payload" />
+                <ShareLink :payload="payload" />
+            </template>
         </div>
     </section>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 
 import { endCard } from '@/utils/rewindSlides'
 
-import ShareVideo from '../parts/ShareVideo.vue'
 import StoryConfetti from '../parts/StoryConfetti.vue'
 import StoryShapes from '../parts/StoryShapes.vue'
 import type { SlideProps, StoryShape } from '../story'
+
+// Loaded only where they are drawn: ShareVideo imports the settings store, which imports
+// the player. A shared story never evaluates either (the share page has no such stores).
+const ShareVideo = defineAsyncComponent(() => import('../parts/ShareVideo.vue'))
+const ShareLink = defineAsyncComponent(() => import('../parts/ShareLink.vue'))
 
 const props = defineProps<SlideProps>()
 const emit = defineEmits<{ close: []; again: [] }>()

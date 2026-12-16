@@ -19,7 +19,7 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
   (bjoern), nichts Blockierendes im Handler; große JSON-Antworten selbst gegzippt streamen. Server transkodiert nicht. Erst prüfen, dann
   mutieren. `basis / name_vom_client` ist keine Eingrenzung (Pfad-Ausbruch). flask_openapi3 4.x
   und leere Formulare. 500 ohne Traceback: Handler direkt aufrufen. `serverId` verlässt den
-  Server nie.
+  Server nie. Rewind-Share-Link (`api/share.py`): eingefrorener Snapshot, nie ein Pfad nach außen, Bilder und Audio nur aus dem Snapshot, Budget 600 je 10 min.
 - **`.claude/rules/database.md`** (`db/`, `migrations/`, `setup/`): Store und DB sind
   zwei Wahrheiten. Was zusammen stimmen muss, in EINE Transaktion. Schema-Änderungen erreichen
   bestehende DBs nur per Migration. SQL-`localtime` ≠ pendulum. `userid`-Filter nicht vergessen.
@@ -78,7 +78,7 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
   Nachladen auf Sichtbarkeit, nicht beim Mounten. `useAxios` lehnt nicht ab, sondern liefert
   `{ error, data: undefined }`.
 - **`client/.claude/rules/rewind-story.md`** (`components/RewindStory/**`, `utils/rewindSlides.ts`,
-  `useStoryPlayback.ts`, `useStorySound.ts`, `utils/audio/storyAudio.ts`, `views/Rewind/**`, `utils/rewindVideo/**`): Video (MP4, auf dem Gerät, Mediabunny lazy, Teilen braucht einen eigenen Tipp); Schwellen nur in `rewindSlides.ts` (Kennungen rücken
+  `useStoryPlayback.ts`, `useStorySound.ts`, `utils/audio/storyAudio.ts`, `views/Rewind/**`, `utils/rewindVideo/**`, `share/**`): Video (MP4, auf dem Gerät, Mediabunny lazy, Teilen braucht einen eigenen Tipp); Teilen-Link (eigene Seite ohne Stores, Ton und Bild vom Gastgeber, `sound` und `shared` als Props); Schwellen nur in `rewindSlides.ts` (Kennungen rücken
   auf). Bilder zeichnen nur. Pausen je Quelle. Ton: eigenes Element, nur per Tipp, Player pausiert und
   setzt fort. Ebene 80, 1em aus der Bühne, nie `vh`. „Gesehen“ am
   Ende-Bild, der Bericht-Wächter ruht. Etikett auf einem Bild ≠ Überschrift. Knopf und Inhalt

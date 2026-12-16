@@ -191,6 +191,10 @@ def load_endpoints(web: OpenAPI):
         # Logger
         web.register_api(aivinnet_api.scrobble.api)
 
+        # Rewind share link: owner endpoints, and the public ones (see PUBLIC_ENDPOINTS)
+        web.register_api(aivinnet_api.share.api)
+        web.register_api(aivinnet_api.share.public_api)
+
         # Home
         web.register_api(aivinnet_api.home.api)
         web.register_api(aivinnet_api.getall.api)
@@ -262,6 +266,13 @@ PUBLIC_ENDPOINTS = frozenset(
         # refresh token instead of the access token.
         "auth.pair_with_code",
         "auth.refresh",
+        # A Rewind share link (`api/share.py`): the recipient has no account. The
+        # token in the path IS the access, and each handler answers 404 for a link
+        # that is unknown, expired or revoked. Owner routes stay behind the login.
+        "share.share_page",
+        "share.share_data",
+        "share.share_audio",
+        "share.share_image",
     }
 )
 

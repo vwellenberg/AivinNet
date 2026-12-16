@@ -167,6 +167,17 @@ export default defineConfig({
     reportCompressedSize: false,
     chunkSizeWarningLimit: 1500,
     emptyOutDir: true,
+    // Two pages: the app, and the shared Rewind story (share.html, src/share/): it has
+    // its own entry so it never loads the app's stores (client/.claude/rules/rewind-story.md).
+    // ⚠️ The key names the entry chunk: the app's must stay `index` (assets/index-<hash>.js).
+    // The deploy's served-entry check and the Docker smoke test look for exactly that name;
+    // as `main` the build was fine and both failed (shareEntry.test.ts holds it).
+    rollupOptions: {
+      input: {
+        index: "index.html",
+        share: "share.html",
+      },
+    },
   },
   test: {
     environment: "jsdom",

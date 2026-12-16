@@ -33,6 +33,8 @@ Calibration by ear needs no microphone at all.
 **The Rewind video** is made on the device, in the browser, and nothing is
 uploaded: it leaves only when you share it yourself.
 
+**A Rewind share link** is made by you, and only when you ask for one. It sends nothing to anyone else: the link is a key that works until you revoke it or after 30 days, whichever comes first. Whoever opens it gets the year's story as it was when the link was made (names, numbers, cover images) and the whole files of the tracks the story plays, streamed from your server. Not the rest of your library, no file paths, no login, no other years. Anyone who can reach your server can reach the link, so share it only with people you would give that access to. Your server keeps the link's token, the year and the frozen story until it expires or is revoked.
+
 No install path needs the network to run: the AppImage, the binaries and the
 **Docker** image all ship the web interface inside the artifact. (Docker
 images before 2026.10 downloaded it from GitHub on first start; that fallback

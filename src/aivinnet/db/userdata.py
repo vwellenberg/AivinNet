@@ -12,6 +12,7 @@ from sqlalchemy import (
     UniqueConstraint,
     and_,
     delete,
+    false,
     func,
     insert,
     select,
@@ -1672,3 +1673,74 @@ class TrackRatingTable(Base):
         """`(userid, trackhash, rating)` of every user, for the startup mapping."""
         rows = next(cls.execute(select(cls.userid, cls.trackhash, cls.rating))).all()
         return [(r.userid, r.trackhash, r.rating) for r in rows]
+
+
+class ShareLinkTable(Base):
+    """
+    A Rewind share link (`api/share.py`): one year's story, frozen as it was
+    when the link was made. `snapshot` is `lib/rewind_share.freeze`'s result:
+    the public payload, the files (server side only) and the cover names.
+
+    Rows are read as columns, never as the mapped entity: the lookups below
+    return out of a closed session (see the note on `DeviceTable.upsert`).
+    """
+
+    __tablename__ = "share_link"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(String(), unique=True, index=True)
+    userid: Mapped[int] = mapped_column(Integer(), ForeignKey("user.id", ondelete="cascade"), index=True)
+    year: Mapped[int] = mapped_column(Integer())
+    created: Mapped[int] = mapped_column(Integer())
+    expires: Mapped[int] = mapped_column(Integer())
+    # server_default, not default: a Python default here would make the dataclass
+    # mapping reject `snapshot`, which has none and follows it.
+    revoked: Mapped[bool] = mapped_column(Boolean(), server_default=false())
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSON())
+
+    _COLUMNS = ("token", "userid", "year", "created", "expires", "revoked", "snapshot")
+
+    @classmethod
+    def add(cls, token: str, userid: int, year: int, created: int, expires: int, snapshot: dict[str, Any]) -> None:
+        next(
+            cls.execute(
+                insert(cls).values(
+                    token=token,
+                    userid=userid,
+                    year=year,
+                    created=created,
+                    expires=expires,
+                    revoked=False,
+                    snapshot=snapshot,
+                ),
+                commit=True,
+            )
+        )
+
+    @classmethod
+    def by_token(cls, token: str) -> dict[str, Any] | None:
+        """The link with this token, whatever its state; None when there is none."""
+        row = next(cls.execute(select(*(getattr(cls, c) for c in cls._COLUMNS)).where(cls.token == token))).first()
+        return dict(zip(cls._COLUMNS, row, strict=True)) if row else None
+
+    @classmethod
+    def active_of(cls, userid: int, now: int | None = None) -> list[dict[str, Any]]:
+        """The user's links that are neither revoked nor expired, newest first."""
+        at = int(time.time()) if now is None else now
+        rows = next(
+            cls.execute(
+                select(cls.token, cls.year, cls.created, cls.expires)
+                .where(and_(cls.userid == userid, cls.revoked.is_(False), cls.expires > at))
+                .order_by(cls.created.desc(), cls.id.desc())
+            )
+        ).all()
+        return [{"token": r.token, "year": r.year, "created": r.created, "expires": r.expires} for r in rows]
+
+    @classmethod
+    def revoke(cls, userid: int, token: str) -> bool:
+        """Revoke the user's own link. False when the token is not theirs (or does not exist)."""
+        with DbEngine.manager(commit=True) as session:
+            result = session.execute(
+                update(cls).where(and_(cls.token == token, cls.userid == userid)).values(revoked=True)
+            )
+            return result.rowcount > 0
