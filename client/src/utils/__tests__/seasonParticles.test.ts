@@ -37,6 +37,24 @@ import {
 // on every run. The ranges themselves are checked below with a spread of values.
 const MIDDLE = () => 0.5
 
+describe('particle selection', () => {
+    for (const season of ['christmas', 'halloween', 'newyear'] as const) {
+        for (const snow of [true, false]) {
+            for (const figures of [true, false]) {
+                it(`${season} with snow=${snow}, figures=${figures}`, () => {
+                    const all = particlesFor(season, MIDDLE)
+                    expect(all.length).toBeGreaterThan(0)
+                    const selected = particlesFor(season, MIDDLE, { snow, figures })
+                    const expected = all.filter(p => p.kind === 'flake' ? snow : figures)
+                    expect(selected).toEqual(expected)
+                    if (figures || (season === 'christmas' && snow)) expect(selected.length).toBeGreaterThan(0)
+                    else expect(selected).toHaveLength(0)
+                })
+            }
+        }
+    }
+})
+
 /** Deterministic but well spread (mulberry32), so the spread checks below are real. */
 function sequence(seed: number): () => number {
     let s = seed >>> 0

@@ -618,22 +618,23 @@ export function crossing(p: Particle): { from: string; to: string } {
  * The particles for one season, at most MAX_PARTICLES. No season, no particles.
  * `random` returns values in [0, 1); tests pass a fixed one.
  */
-export function particlesFor(season: Season | null, random: () => number = Math.random): Particle[] {
+export function particlesFor(
+    season: Season | null,
+    random: () => number = Math.random,
+    { snow, figures } = { snow: true, figures: true },
+): Particle[] {
     const out: Particle[] = []
-    if (season === 'christmas') {
+    if (season === 'christmas' && snow) {
         for (let i = 0; i < SNOWFLAKES; i++) out.push(snowflake(random))
-        for (const { kind, group, count } of CHRISTMAS) {
-            for (let i = 0; i < count; i++) out.push(crosserParticle(random, kind, group))
-        }
-    } else if (season === 'halloween') {
-        for (const { kind, group, count } of HALLOWEEN) {
-            for (let i = 0; i < count; i++) out.push(crosserParticle(random, kind, group))
-        }
-    } else if (season === 'newyear') {
+    }
+    if (!season || !figures) return out
+
+    if (season === 'newyear') {
         for (let i = 0; i < GLITTER_COUNT; i++) out.push(glitter(random))
-        for (const { kind, group, count } of NEWYEAR) {
-            for (let i = 0; i < count; i++) out.push(crosserParticle(random, kind, group))
-        }
+    }
+    const crossers = { christmas: CHRISTMAS, halloween: HALLOWEEN, newyear: NEWYEAR }
+    for (const { kind, group, count } of crossers[season]) {
+        for (let i = 0; i < count; i++) out.push(crosserParticle(random, kind, group))
     }
     return out.slice(0, MAX_PARTICLES)
 }

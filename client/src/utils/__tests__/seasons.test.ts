@@ -1,4 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
+import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
+import { createApp, nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The settings store reads the requests, the router, the player and device
@@ -13,6 +15,7 @@ vi.mock('@/context_menus/hashing', () => ({ getLastFmApiSig: vi.fn() }))
 vi.mock('@/router', () => ({ router: { currentRoute: { value: { name: 'other' } } }, Routes: {} }))
 
 import useSettings from '@/stores/settings'
+import seasons from '@/settings/general/seasons'
 import appearance from '@/settings/general/theme'
 import { PALETTES } from '@/utils/theme'
 import { activeSeason, firstAdvent, paintedPalette, seasonOn, seasonPreview, setSeasonPreview } from '@/utils/seasons'
@@ -183,6 +186,63 @@ describe('the store: the switch and the stored scheme', () => {
         expect(settings.use_seasonal_schemes).toBe(true)
     })
 
+    it('starts with snow alone and keeps the flake choice while snow is off', () => {
+        const settings = useSettings()
+        const [, snow, flakes, figures] = seasons
+        expect(settings.use_season_snow).toBe(true)
+        expect(settings.use_season_figures).toBe(false)
+        expect(flakes.show_if?.()).toBe(true)
+        expect(flakes.inactive?.()).toBe(false)
+        flakes.action()
+        snow.action()
+        expect(settings.use_season_snow).toBe(false)
+        expect(flakes.show_if?.()).toBe(false)
+        expect(flakes.inactive?.()).toBe(true)
+        figures.action()
+        expect(settings.use_season_figures).toBe(true)
+        snow.action()
+        expect(flakes.state?.()).toBe(true)
+        expect(flakes.show_if?.()).toBe(true)
+    })
+
+    it('ends a preview and disables every dependent row when the master switch goes off', () => {
+        const settings = useSettings()
+        setSeasonPreview('christmas')
+        seasons[0].action()
+        expect(settings.use_seasonal_schemes).toBe(false)
+        expect(seasonPreview.value).toBeNull()
+        expect(seasons.map(row => row.inactive?.())).toEqual([false, true, true, true, true])
+        settings.toggleSeasonalSchemes()
+        settings.setLook('stream')
+        expect(seasons.map(row => row.inactive?.())).toEqual([true, true, true, true, true])
+    })
+
+    it('fills missing keys on upgrade and restores both choices on the next load', async () => {
+        function loadSettings() {
+            const pinia = createPinia()
+            createApp({}).use(pinia)
+            pinia.use(piniaPluginPersistedstate)
+            return useSettings(pinia)
+        }
+
+        localStorage.setItem('settings', JSON.stringify({ use_star_snowflakes: true, use_seasonal_schemes: false }))
+        try {
+            const settings = loadSettings()
+            expect(settings.use_star_snowflakes).toBe(true)
+            expect(settings.use_seasonal_schemes).toBe(false)
+            expect(settings.use_season_snow).toBe(true)
+            expect(settings.use_season_figures).toBe(false)
+            settings.toggleSeasonSnow()
+            settings.toggleSeasonFigures()
+            await nextTick()
+            const restored = loadSettings()
+            expect(restored.use_season_snow).toBe(false)
+            expect(restored.use_season_figures).toBe(true)
+        } finally {
+            localStorage.removeItem('settings')
+        }
+    })
+
     it('the star snowflakes setting is off by default, and the toggle flips it', () => {
         const settings = useSettings()
         expect(settings.use_star_snowflakes).toBe(false)
@@ -213,7 +273,7 @@ describe('the store: the switch and the stored scheme', () => {
 
     it('the Settings row is a switch under Memphis and inactive under Boring', () => {
         const settings = useSettings()
-        const row = appearance.find((s) => s.title === 'Seasonal colours')
+        const row = seasons.find((s) => s.title === 'Seasonal look')
         expect(row).toBeDefined()
         expect(row?.inactive?.()).toBe(false)
 
@@ -279,7 +339,7 @@ describe('the preview: a season forced for this tab, in place of the date', () =
     it('the Settings row is a select that sets and clears the preview', () => {
         setActivePinia(createPinia())
         const settings = useSettings()
-        const row = appearance.find((s) => s.title === 'Preview season')
+        const row = seasons.find((s) => s.title === 'Preview season')
         expect(row).toBeDefined()
         expect(row?.options?.map((o) => o.value)).toEqual(['off', 'halloween', 'christmas', 'newyear'])
         expect(row?.state?.()).toBe('off')
@@ -297,7 +357,7 @@ describe('the preview: a season forced for this tab, in place of the date', () =
     it('the preview row is inactive under Boring, like its neighbours', () => {
         setActivePinia(createPinia())
         const settings = useSettings()
-        const row = appearance.find((s) => s.title === 'Preview season')
+        const row = seasons.find((s) => s.title === 'Preview season')
         expect(row?.inactive?.()).toBe(false)
         settings.setLook('stream')
         expect(row?.inactive?.()).toBe(true)
