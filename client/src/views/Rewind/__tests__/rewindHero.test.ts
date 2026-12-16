@@ -68,4 +68,26 @@ describe('Rewind cassette label', () => {
         const phone = rules('@container rewind-page (max-width: 34rem)')
         expect(rules('.rewind-hero-art', phone)).toMatch(/grid-area:\s*auto;/)
     })
+
+    it('lays the stripes entirely inside the band on a phone', () => {
+        const angle = (body: string) => {
+            const match = body.match(/rotate\((-?[\d.]+)deg\)/)
+            expect(match, 'rotation').not.toBeNull()
+            return Math.abs(Number(match![1]))
+        }
+        const desktop = rules('.rewind-hero-stripes')
+        const phone = rules('.rewind-hero-stripes', rules('@container rewind-page (max-width: 34rem)'))
+        expect(angle(desktop)).toBeGreaterThan(0)
+        expect(angle(phone)).toBeGreaterThan(0)
+        expect(angle(phone)).toBeLessThan(angle(desktop))
+        const inset = phone.match(/inset:\s*([^;]+);/)
+        expect(inset, 'phone inset').not.toBeNull()
+        const [top, , bottom = top] = inset![1].trim().split(/\s+/)
+        for (const side of [top, bottom]) {
+            expect(side).not.toMatch(/^-\s*[1-9.]/)
+            expect(side).not.toMatch(/^-0?\.\d*[1-9]/)
+        }
+        expect(phone).toMatch(/gap:/)
+        expect(phone).toMatch(/height:\s*[\d.]+rem/)
+    })
 })
