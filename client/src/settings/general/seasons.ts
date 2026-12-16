@@ -8,7 +8,7 @@ const inactive = () => !lookHasPalettes(settings().look) || !settings().use_seas
 
 const seasonal: Setting = {
     title: 'Seasonal look',
-    desc: 'Memphis changes colours and logos for the holidays and adds Christmas lights. Turn this off to hide the whole look, including snow, figures and emoji.',
+    desc: "Memphis changes colours and logos for Halloween (24 to 31 October), Christmas (first Sunday of Advent to 30 December) and New Year's Eve and Day, and adds Christmas lights. Turn this off to hide the whole look, including snow, figures and emoji.",
     type: SettingType.binary,
     state: () => settings().use_seasonal_schemes,
     action: () => settings().toggleSeasonalSchemes(),
@@ -36,7 +36,7 @@ const starSnowflakes: Setting = {
 
 const figures: Setting = {
     title: 'Figures and emoji',
-    desc: 'Add emoji to covers, let figures peek over tiles and watch bats, penguins and fireworks cross the screen.',
+    desc: "Add emoji to covers, let figures peek over tiles and watch bats, penguins and fireworks cross the screen, with glitter on New Year's Eve.",
     type: SettingType.binary,
     state: () => settings().use_season_figures,
     action: () => settings().toggleSeasonFigures(),
