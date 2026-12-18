@@ -94,6 +94,10 @@ async function mountWith(stations: any[], options: Record<string, unknown> = {},
 
 describe('RadioDial', () => {
     beforeEach(() => {
+        // jsdom (31.2 on) checks pointer capture like a browser: it throws for a
+        // pointer that is not active, and a dispatched event never makes one.
+        vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {})
+        vi.spyOn(Element.prototype, 'releasePointerCapture').mockImplementation(() => {})
         homeMock.homepageItems = []
         homeMock.stations = []
         tuneStation.mockClear()
@@ -111,6 +115,8 @@ describe('RadioDial', () => {
     afterEach(() => {
         for (const w of mounted.splice(0)) w.unmount()
         vi.unstubAllGlobals()
+        vi.mocked(Element.prototype.setPointerCapture).mockRestore()
+        vi.mocked(Element.prototype.releasePointerCapture).mockRestore()
         queueMock.playing = false
     })
 
@@ -355,6 +361,8 @@ describe('RadioDial', () => {
         const grip = w.find('.radio-grip').element
 
         pointer(w, 'pointerdown', { pointerId: 2, clientX: 0, clientY: 0 }, grip)
+        // Held, so the turn goes on when the pointer leaves the knob.
+        expect(Element.prototype.setPointerCapture).toHaveBeenCalledWith(2)
         // 52 px up over 26 px per station: two stations on.
         pointer(w, 'pointermove', { pointerId: 2, clientX: 0, clientY: -52 }, grip)
         await w.vm.$nextTick()
@@ -363,6 +371,7 @@ describe('RadioDial', () => {
         expect(tuneStation).not.toHaveBeenCalled()
 
         pointer(w, 'pointerup', { pointerId: 2, clientX: 0, clientY: -52 }, grip)
+        expect(Element.prototype.releasePointerCapture).toHaveBeenCalledWith(2)
         await flushPromises()
 
         expect(tuneStation).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'mix3' }))
