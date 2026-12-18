@@ -6,7 +6,7 @@
  * the two would otherwise stand one above the other), and only when Rewind has
  * something for this year (`years`, the answer to the Rewind years request in
  * requests/stats.ts). Dismissed for the
- * year, it stays away until the next New Year's Eve. The Appearance preview shows it
+ * year, it stays away until the next New Year's Eve. The season preview shows it
  * on any day, as the countdown does.
  */
 

@@ -15,6 +15,7 @@ import pageGradient from './page-gradient'
 import pageWidth from './page-width'
 import ratings from './ratings'
 import rootDirSettings from './root-dirs'
+import seasons from './seasons'
 import separators from './separators'
 import shareAddress from './share-address'
 import sidebarSettings from './sidebar'
@@ -32,6 +33,7 @@ import TrackSvg from '@/assets/icons/note.svg?raw'
 // The star, not the heart: the heart is the favourite in this app (#777).
 import RatingSvg from '@/assets/icons/star.svg?raw'
 import AppearanceSvg from '@/assets/icons/paintbrush.svg?raw'
+import SeasonsSvg from '@/assets/icons/snowflake.svg?raw'
 import LayoutSvg from '@/assets/icons/layout.svg?raw'
 // A stacked list of rows: on the chrome grid, and no other settings group wears it.
 import ShortcutsSvg from '@/assets/icons/queue.svg?raw'
@@ -45,9 +47,15 @@ export const general = {
     groups: [
         {
             title: 'Appearance',
-            desc: 'Light or dark, theme, colours and font.',
+            desc: 'Light or dark, theme, colour scheme, motion and font.',
             icon: AppearanceSvg,
             settings: [...theme, ...font],
+        },
+        {
+            title: 'Seasons',
+            desc: "Colours, snow and figures for Halloween, Christmas and New Year's Eve.",
+            icon: SeasonsSvg,
+            settings: seasons,
         },
         {
             // What sits where and how big: split off Appearance, which had grown

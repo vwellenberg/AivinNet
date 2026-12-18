@@ -6,7 +6,7 @@
  * the confetti is due once per device per year (newYearConfettiYear). Pure: the clock
  * is passed in, so the tests fix the dates. Only the storage guard touches the browser.
  *
- * The Appearance preview (utils/seasons.ts) shows the same countdown on any day,
+ * The season preview (utils/seasons.ts) shows the same countdown on any day,
  * counting to the next midnight.
  */
 

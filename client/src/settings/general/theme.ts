@@ -4,7 +4,6 @@ import { Setting } from '@/interfaces/settings'
 import useSettingsStore from '@/stores/settings'
 import { availableTimeZones, deviceTimeZone, DEVICE_TIME_ZONE, formatHour } from '@/utils/autoTheme'
 import { lookHasModes, lookHasPalettes, type Look, type Palette } from '@/utils/theme'
-import { seasonPreview, setSeasonPreview, type Season } from '@/utils/seasons'
 import type { MotionSetting } from '@/utils/motion'
 
 const settings = useSettingsStore
@@ -46,48 +45,6 @@ const palette: Setting = {
     action: (value: Palette) => settings().setPalette(value),
     // Boring has a ground of its own; the stored scheme waits for the switch
     // back, like the mode does.
-    inactive: () => !lookHasPalettes(settings().look),
-}
-
-/**
- * The SEASONAL overlay (#543): on a few dates the Memphis look paints its
- * colours (utils/seasons.ts). Off keeps the chosen scheme every day.
- */
-const seasonal: Setting = {
-    title: 'Seasonal colours',
-    desc: "Memphis only: pumpkin and violet from 24 to 31 October (and the Sunday after, when Halloween is a Saturday), falling snow from the first Sunday of Advent to 30 December, midnight and gold on New Year's Eve and Day. Off keeps your colour scheme every day.",
-    type: SettingType.binary,
-    state: () => settings().use_seasonal_schemes,
-    action: () => settings().toggleSeasonalSchemes(),
-    inactive: () => !lookHasPalettes(settings().look),
-}
-
-/** Christmas only: the falling snow as star-shaped flakes instead of the round snowballs. */
-const starSnowflakes: Setting = {
-    title: 'Snowflakes',
-    desc: 'Christmas only: the falling snow as star-shaped flakes instead of round snowballs.',
-    type: SettingType.binary,
-    state: () => settings().use_star_snowflakes,
-    action: () => settings().toggleStarSnowflakes(),
-    inactive: () => !lookHasPalettes(settings().look),
-}
-
-/**
- * The PREVIEW: shows a season now, whatever the date. This tab only: it is not
- * stored, and a reload clears it. Off follows the calendar again.
- */
-const seasonPreviewRow: Setting = {
-    title: 'Preview season',
-    desc: 'Memphis only: look at a season now, whatever the date. Lasts until you reload. Off follows the date.',
-    type: SettingType.select,
-    options: [
-        { title: 'Off', value: 'off' },
-        { title: 'Halloween', value: 'halloween' },
-        { title: 'Christmas', value: 'christmas' },
-        { title: "New Year's Eve", value: 'newyear' },
-    ],
-    state: () => seasonPreview.value ?? 'off',
-    action: (value: 'off' | Season) => setSeasonPreview(value === 'off' ? null : value),
     inactive: () => !lookHasPalettes(settings().look),
 }
 
@@ -207,9 +164,7 @@ const auto_theme_dark_from: Setting = {
     inactive: autoInactive,
 }
 
-// Light or dark first: it is the one switch everybody looks for (reported: dark
-// mode sat below the seasonal colours). Then the look itself, then the
-// seasons, which only apply to Memphis and only on a few days a year.
+// Keep light or dark first. Seasonal overrides have their own group in Seasons.
 export default [
     theme,
     auto_theme,
@@ -218,8 +173,5 @@ export default [
     auto_theme_dark_from,
     look,
     palette,
-    seasonal,
-    starSnowflakes,
-    seasonPreviewRow,
     motion,
 ]

@@ -122,7 +122,7 @@ describe('NewYearCountdown: the pill in the top bar (#674)', () => {
         expect(celebrateNewYear).toHaveBeenCalledTimes(1)
     })
 
-    it('does not fire in the Appearance preview, and does not remember the year', async () => {
+    it('does not fire in the season preview, and does not remember the year', async () => {
         setSeasonPreview('newyear')
         vi.setSystemTime(new Date(2027, 0, 1, 14, 0, 0, 0))
         const w = pill()
