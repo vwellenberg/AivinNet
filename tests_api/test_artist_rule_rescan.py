@@ -74,7 +74,7 @@ def library(api_client, monkeypatch, tmp_path):
     monkeypatch.setattr(
         tagger.IndexTracks,
         "extract_thumb_with_overwrite",
-        staticmethod(lambda tracks: thumbs.append([t.filepath for t in tracks])),
+        staticmethod(lambda covers: thumbs.append([path for path, _name in covers])),
     )
 
     return file, thumbs
@@ -385,3 +385,56 @@ def test_a_play_follows_its_own_file_when_a_hash_splits(library):
     assert _track(file).trackhash != _track(other).trackhash
     with DbEngine.manager() as session:
         assert session.scalar(select(ScrobbleTable.trackhash)) == _track(file).trackhash
+
+
+@pytest.mark.parametrize("bad", [{"title": "Caf\udce9"}, {"filepath": "/m/Caf\udce9.mp3"}, {"track": 2**63}])
+def test_a_file_the_database_cannot_store_does_not_block_the_others(library, monkeypatch, bad):
+    from aivinnet.lib import index, tagger
+
+    file, _ = library
+    odd = file.with_name("Odd.mp3")
+    _write_artists_first(odd)
+    read = tagger.get_tags
+    monkeypatch.setattr(
+        tagger, "get_tags", lambda path, config: read(path, config=config) | (bad if path.endswith("Odd.mp3") else {})
+    )
+
+    index._index_everything()
+
+    from aivinnet.store.tracks import TrackStore
+
+    assert [t.filepath for t in TrackStore.get_flat_list()] == [file.as_posix()]
+
+
+def test_what_is_stored_while_the_scan_finishes_follows_too(old_song, monkeypatch):
+    """Between the scan's write and the load, the server still hands out the old hash."""
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.userdata import FavoritesTable, PlaylistTable
+    from aivinnet.lib import index
+    from aivinnet.store.tracks import TrackStore
+
+    file, old = old_song
+    load = TrackStore.load_all_tracks
+
+    def store_and_load(key):
+        with DbEngine.manager(commit=True) as session:
+            session.execute(
+                insert(FavoritesTable).values(
+                    hash=f"track_{old.trackhash}", type="track", timestamp=3, userid=2, extra={}
+                )
+            )
+            session.execute(
+                insert(PlaylistTable).values(
+                    name="Late", userid=1, settings={}, last_updated=1, trackhashes=[old.trackhash]
+                )
+            )
+        load(key)
+
+    monkeypatch.setattr(TrackStore, "load_all_tracks", store_and_load)
+    index._index_everything()
+
+    new = _track(file)
+    assert new.trackhash != old.trackhash
+    with DbEngine.manager() as session:
+        assert session.scalar(select(FavoritesTable.hash).where(FavoritesTable.userid == 2)) == f"track_{new.trackhash}"
+        assert session.scalar(select(PlaylistTable.trackhashes).where(PlaylistTable.name == "Late")) == [new.trackhash]

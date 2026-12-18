@@ -15,7 +15,7 @@ from aivinnet import models
 from aivinnet.api.apischemas import GenericLimitSchema
 from aivinnet.api.formfields import FormModel
 from aivinnet.db.userdata import PlaylistTable, ScrobbleTable
-from aivinnet.lib import playlistlib
+from aivinnet.lib import library_lock, playlistlib
 from aivinnet.lib.albumslib import sort_by_track_no
 from aivinnet.lib.home.generated_playlists import GENERATED_PLAYLISTS
 from aivinnet.lib.playlist_maintenance import (
@@ -565,7 +565,17 @@ def prune_playlist_orphans(path: PlaylistIDPath):
     Maintenance-only: this is the only place that drops hashes on purpose; the
     read path (GET) never mutates the stored list.
     """
-    playlist = PlaylistTable.get_by_id(int(path.playlistid))
+    # Not while a scan runs: it moves the playlists to the new hashes first and
+    # loads the store after, so every retagged track would look like an orphan.
+    try:
+        with library_lock.try_hold():
+            return _prune_orphans(int(path.playlistid))
+    except library_lock.LibraryBusy as e:
+        return {"error": str(e), "busy": True}, 409
+
+
+def _prune_orphans(playlistid: int):
+    playlist = PlaylistTable.get_by_id(playlistid)
 
     if playlist is None:
         return {"error": "Playlist not found"}, 404
@@ -590,7 +600,7 @@ def prune_playlist_orphans(path: PlaylistIDPath):
             extra["added_at"] = prune_added_at(extra["added_at"], kept)
             values["extra"] = extra
 
-        PlaylistTable.update_one(int(path.playlistid), values)
+        PlaylistTable.update_one(playlistid, values)
 
     return {"msg": "Done", "removed": removed, "count": len(kept)}, 200
 

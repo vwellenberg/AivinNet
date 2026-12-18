@@ -410,7 +410,20 @@ def migrate_identity_references(kind: str, mapping: dict[str, str], session: Any
     after a retag. Files keyed by the hash (a chosen
     album cover, an artist picture) are not rows and do not move here.
     """
+    from sqlalchemy import select
+
+    from aivinnet.db.userdata import FavoritesTable, NotInterestedTable
+
+    # Which of them are held at all, in two reads: a rescan maps every album of
+    # the library at once, under the write lock, and few are anyone's favourite.
+    types = [kind, "pinned_album"] if kind == "album" else [kind]
+    favorites = session.execute(select(FavoritesTable.hash).where(FavoritesTable.type.in_(types))).scalars()
+    held = {str(h).rpartition("_")[2] for h in favorites}
+    held.update(session.execute(select(NotInterestedTable.hash).where(NotInterestedTable.type == kind)).scalars())
+
     for old_hash, new_hash in mapping.items():
+        if old_hash not in held:
+            continue
         migrate_item_favorites(kind, old_hash, new_hash, session)
         migrate_not_interested(kind, old_hash, new_hash, session)
         if kind == "album":

@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from sqlalchemy import JSON, Integer, String, bindparam, delete, insert, select, update
@@ -132,8 +132,25 @@ class TrackTable(Base):
         cls.apply_scan(filepaths, [])
 
     @classmethod
-    def apply_scan(cls, filepaths: set[str], rows: list[dict], also: Callable[[Session], None] | None = None):
-        """Remove retired rows, write replacements and carry their references together."""
+    def raw_rows(cls) -> list[dict[str, Any]]:
+        """Every row as it is stored, without what the model makes of it (`get_all`)."""
+        with DbEngine.manager() as session:
+            return [dict(row) for row in session.execute(select(cls.__table__)).mappings()]
+
+    @classmethod
+    def apply_scan(
+        cls,
+        filepaths: set[str],
+        rows: list[dict],
+        also: Callable[[Session], None] | None = None,
+        settled: Sequence[dict[str, Any]] = (),
+    ):
+        """
+        Remove retired rows, write replacements and carry their references together.
+
+        `settled` are rows that stay, with the album their siblings decided on.
+        Holds the write lock throughout, so everything is worked out beforehand.
+        """
         # In chunks, in one transaction: one `IN (...)` binds a variable per
         # path, and SQLite refuses more than 32 766. A library above that whose
         # paths all moved at once (a new mount point) kept every stale row.
@@ -144,5 +161,14 @@ class TrackTable(Base):
                 conn.execute(delete(TrackTable).where(TrackTable.filepath.in_(chunk)))
             if rows:
                 conn.execute(insert(cls), rows)
+            if settled:
+                table = cls.__table__
+                columns = ("albumartists", "albumhash", "extra")
+                conn.connection().execute(
+                    update(table)
+                    .where(table.c.id == bindparam("rowid"))
+                    .values({name: bindparam(f"new_{name}") for name in columns}),
+                    [{"rowid": row["id"], **{f"new_{name}": row[name] for name in columns}} for row in settled],
+                )
             if also is not None:
                 also(conn)

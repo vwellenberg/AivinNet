@@ -279,3 +279,25 @@ def test_a_pin_is_not_mistaken_for_an_old_album_favourite(reference_db):  # noqa
     with DbEngine.manager() as session:
         rows = sorted(session.execute(select(FavoritesTable.type, FavoritesTable.hash, FavoritesTable.extra)).all())
     assert rows == [("album", "new", {}), ("pinned_album", "pinned_album_new", {"position": 3})]
+
+
+def test_albums_nobody_marked_cost_no_query_each(playlist_db):
+    """A rescan maps every album of the library at once, under the write lock."""
+    from sqlalchemy import event
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.lib.reference_migration import migrate_identity_references
+
+    statements = []
+
+    def count(conn, cursor, statement, params, context, many):
+        statements.append(statement)
+
+    event.listen(DbEngine.engine, "before_cursor_execute", count)
+    try:
+        with DbEngine.manager(commit=True) as session:
+            migrate_identity_references("album", {f"old{n}": f"new{n}" for n in range(500)}, session)
+    finally:
+        event.remove(DbEngine.engine, "before_cursor_execute", count)
+
+    assert len(statements) < 10

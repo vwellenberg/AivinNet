@@ -34,9 +34,9 @@ log = logging.getLogger(__name__)
 # SQLite caps the parameters of one statement; stay well below every build's cap.
 _CHUNK = 500
 
-# old trackhash -> the one the library uses now, for every track a scan
-# or the cleanup renamed. Browsers keep their queues with the hashes the tracks had when they
-# were queued; a stream or a scrobble from such a queue asks for the old one.
+# old trackhash -> the one the library uses now, for every track a scan or the
+# cleanup renamed. Browsers keep their queues with the hashes the tracks had
+# when they were queued; a stream or a scrobble from such a queue asks for the old one.
 # Set whole on every load, never edited in place.
 _current: dict[str, str] = {}
 
@@ -247,6 +247,9 @@ def _carry(tracks: Iterable[Any] | None, report: dict[str, int]) -> None:
     global _current
     present = {t.trackhash for t in tracks}
     _current = {old: new for old, new in _current.items() if old not in present and new in present} | track_map
+    # All of them, not only this load's: a favourite or a playlist entry stored
+    # while a scan was finishing holds a hash that scan has just replaced.
+    track_map = dict(_current)
 
     if not track_map and not artist_map:
         return

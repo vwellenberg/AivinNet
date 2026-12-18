@@ -100,6 +100,7 @@ IndexTracks()                       lib/tagger.py
  │                                  rootDirs/excludeDirs fliegen raus — nie unter einem
  │                                  Ordner, in dem der Scan nichts fand (offline). Plant nur
  ├ tag_untagged()                   Prozess-Pool (cpu/2) → get_tags(), noch ohne DB
+ ├ _settle_albums()                 ein Album-Interpret pro Ordner und Album, noch ohne zu schreiben
  └ _apply_scan()                    eine Transaktion: alte Zeilen raus, neue rein, Playlists,
                                     Favoriten, Plays und Bewertungen auf die neuen Hashes
         ▼

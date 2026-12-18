@@ -121,3 +121,26 @@ def test_reading_the_store_survives_a_group_added_meanwhile(monkeypatch):
     found = TrackStore.find_tracks_by(key="albumhash", value="al", predicate=predicate, including_duplicates=True)
 
     assert [t.filepath for t in found] == ["/a.mp3"]
+
+
+def test_missing_tracks_are_not_removed_while_a_scan_runs(playlist_db, held, api_client, monkeypatch):
+    """The scan moves the playlists to the new hashes before the store knows them."""
+    from sqlalchemy import insert, select
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.userdata import PlaylistTable
+    from aivinnet.store.tracks import TrackStore
+
+    monkeypatch.setattr(TrackStore, "trackhashmap", {"old": object()})
+    with DbEngine.manager(commit=True) as session:
+        playlist = session.execute(
+            insert(PlaylistTable).values(name="Mine", userid=1, settings={}, last_updated=1, trackhashes=["new"])
+        ).inserted_primary_key[0]
+    api = api_client("aivinnet.api.playlist")
+
+    response = api.post(f"/playlists/{playlist}/prune-orphans")
+
+    assert response.status_code == 409
+    assert response.get_json()["busy"] is True
+    with DbEngine.manager() as session:
+        assert session.scalar(select(PlaylistTable.trackhashes).where(PlaylistTable.id == playlist)) == ["new"]

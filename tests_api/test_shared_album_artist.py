@@ -312,3 +312,95 @@ def test_loose_cover_uses_the_track_image(library, monkeypatch, changed):
     assert not (folder / ".webp").exists()
     with Image.open(folder / track.image.split("?")[0]) as cover:
         assert cover.format == "WEBP"
+
+
+def test_a_new_cover_reaches_an_album_with_a_shared_album_artist(library, monkeypatch):
+    import io
+    import os
+    from multiprocessing.pool import ThreadPool
+
+    from mutagen.id3 import APIC, ID3
+    from PIL import Image
+
+    from aivinnet.lib import index, populate, tagger
+    from aivinnet.settings import Paths
+    from aivinnet.store.tracks import TrackStore
+
+    monkeypatch.setattr(tagger, "Pool", lambda processes: ThreadPool(1))
+    monkeypatch.setattr(populate.mp, "Pool", lambda processes: ThreadPool(1))
+    monkeypatch.setattr(index, "CordinateMedia", lambda instance_key: populate.ProcessTrackThumbnails())
+    files = [library / f"{name}.mp3" for name in ("One", "Two", "Three", "Four")]
+
+    def paint(color: str, mtime: int) -> None:
+        image = io.BytesIO()
+        Image.new("RGB", (32, 32), color).save(image, "PNG")
+        for file in files:
+            tags = ID3(file)
+            tags.setall("APIC", [APIC(mime="image/png", type=3, data=image.getvalue())])
+            tags.save(file)
+            os.utime(file, (mtime, mtime))
+
+    for file in files:
+        _write(file, file.stem, f"Singer {file.stem}", "Summer Hits")
+    paint("red", 1600000000)
+    _scan()
+    (shared,) = {track.albumhash for track in TrackStore.get_flat_list()}
+
+    paint("blue", 1600000100)
+    _scan()
+
+    assert {track.albumhash for track in TrackStore.get_flat_list()} == {shared}, (
+        "the premise: one album, before and after"
+    )
+    with Image.open(Paths().sm_thumb_path / f"{shared}.webp") as cover:
+        red, _green, blue = cover.convert("RGB").getpixel((5, 5))
+    assert blue > 200 > 50 > red
+
+
+def test_the_favourite_of_a_compilation_stays_when_its_files_are_retagged(library, monkeypatch):
+    import os
+    from multiprocessing.pool import ThreadPool
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.userdata import FavoritesTable
+    from aivinnet.lib import tagger
+    from aivinnet.store.tracks import TrackStore
+
+    monkeypatch.setattr(tagger, "Pool", lambda processes: ThreadPool(1))
+    _write(library / "Queen" / "01.mp3", "Innuendo", "Queen", "Greatest Hits")
+    files = [library / "Compilation" / f"{n}.mp3" for n in range(4)]
+    for file, artist in zip(files, ("Queen", "Queen", "Seal", "Primus"), strict=True):
+        _write(file, f"Song {file.stem}", artist, "Greatest Hits", None)
+    # Two of four is no majority: the compilation is "Various Artists".
+    _scan()
+    albums = {track.filepath: track.albumhash for track in TrackStore.get_flat_list()}
+    (compilation,) = {albums[file.as_posix()] for file in files}
+    assert compilation == create_hash("Greatest Hits", "Various Artists")
+    assert albums[(library / "Queen" / "01.mp3").as_posix()] == create_hash("Greatest Hits", "Queen")
+    with DbEngine.manager(commit=True) as session:
+        session.execute(
+            insert(FavoritesTable).values(hash=f"album_{compilation}", type="album", timestamp=1, userid=1, extra={})
+        )
+
+    for file in files:
+        os.utime(file, (1600000000, 1600000000))
+    _scan()
+
+    assert {track.albumhash for track in TrackStore.get_flat_list()} == set(albums.values())
+    with DbEngine.manager() as session:
+        assert session.execute(select(FavoritesTable.hash)).scalars().all() == [f"album_{compilation}"]
+
+
+def test_a_scan_settles_the_files_it_did_not_read(library):
+    from aivinnet.store.tracks import TrackStore
+
+    folder = library / "Sampler"
+    _write(folder / "A.mp3", "A", "Singer A", "Sampler")
+    _scan()
+    (alone,) = {track.albumhash for track in TrackStore.get_flat_list()}
+    _write(folder / "B.mp3", "B", "Singer B", "Sampler")
+    _scan()
+
+    (shared,) = {track.albumhash for track in TrackStore.get_flat_list()}
+    assert shared == create_hash("Sampler", "Various Artists") != alone
+    assert {row.albumartists for row in _rows().values()} == {"Various Artists"}

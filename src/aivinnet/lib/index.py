@@ -16,7 +16,6 @@ from aivinnet.lib.name_cleanup import carry_cleaned_names, remember_rescan
 from aivinnet.lib.orphaned_plays import carry_orphaned_plays
 from aivinnet.lib.populate import CordinateMedia
 from aivinnet.lib.recipes.recents import RecentlyAdded
-from aivinnet.lib.shared_album_artist import settle_shared_album_artists
 from aivinnet.lib.tagger import IndexTracks
 from aivinnet.lib.taglib import read_before_artist_rule
 from aivinnet.store.albums import AlbumStore
@@ -41,16 +40,15 @@ def index_everything():
 
 def _index_everything():
     scan = IndexTracks()
-    # New files join the album artist of their siblings before the stores load.
-    settle_shared_album_artists()
 
     key = str(time())
     TrackStore.load_all_tracks(key)
     remember_rescan(scan.remapped, TrackStore.trackhashmap.keys())
     # References that arrived with hashes from before the name cleanup — a
     # backup restored from an older version (its restore ends in this scan),
-    # a scrobble from a queue saved before the upgrade. Reads only, unless one
-    # of them is there (lib/name_cleanup.py).
+    # a scrobble from a queue saved before the upgrade, and whatever was stored
+    # under an old hash between the scan's write and this load. Reads only,
+    # unless one of them is there (lib/name_cleanup.py).
     carry_cleaned_names()
     # And plays a restored backup holds on hashes no file carries (lib/orphaned_plays.py).
     carry_orphaned_plays()
@@ -72,6 +70,7 @@ def _index_everything():
     map_favorites()
     map_ratings()
 
+    scan.extract_thumb_with_overwrite(scan.covers)
     CordinateMedia(instance_key=str(time()))
     gc.collect()
     log.info("Indexing completed")
