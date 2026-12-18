@@ -1,5 +1,6 @@
 import { paths } from '@/config'
 import type { Track } from '@/interfaces'
+import { isAutomatedBrowser } from '@/utils/deviceSync/deviceId'
 import type { DeviceSummary, PollResponse, SyncCommandType, SyncFrom } from '@/utils/deviceSync/types'
 import useAxios from './useAxios'
 
@@ -88,12 +89,12 @@ export async function logCalibration(body: CalibrationLog) {
     return await useAxios({ url: api.calibrationLog, method: 'POST', props: body, ...background })
 }
 
-/** Register (or refresh) this device in the persistent device registry. */
+/** Register (or refresh) this device; an automated browser is online but not remembered. */
 export async function registerDevice(deviceId: string, name: string, type: string) {
     return await useAxios({
         url: api.register,
         method: 'POST',
-        props: { device_id: deviceId, name, type },
+        props: { device_id: deviceId, name, type, remember: !isAutomatedBrowser() },
         ...background,
     })
 }

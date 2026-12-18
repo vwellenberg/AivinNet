@@ -42,6 +42,15 @@ und wie sie aussehen.
   des Berichts ruht, solange die Story darüberliegt — sonst hakt der verdeckte Bericht auf einem
   hohen Bildschirm das Jahr ab.
 
+## Türen
+
+Solange ein Jahr **ungesehen** ist (`fresh`), führen die drei Türen direkt in die Story, danach auf
+den Bericht: die Januar-Karte (`HomeView/RewindCard.vue`), die Silvester-Karte
+(`HomeView/YearInMusicCard.vue`) und die Kassette auf Stats (`Stats/RewindLink.vue`). Das Ziel baut
+nur `utils/rewind.unseenStory(year, fresh)`, eine neue Tür nimmt dieselbe Funktion. Die versteckte
+Tür im Hörkalender bleibt beim Bericht: Sie ist der Weg zurück in ein gesehenes Jahr. Hat das Jahr
+keine Story, landet `?story=1` von selbst auf dem Bericht.
+
 ## Bedienung
 
 - Tippen: linke 30 % zurück, Rest weiter. Wischen ab 45 px, Halten ab 280 ms pausiert.

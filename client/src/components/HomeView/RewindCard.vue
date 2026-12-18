@@ -7,7 +7,10 @@
             <h2 class="rewind-card-title">Your {{ year }} Rewind</h2>
             <p class="rewind-card-sub">A year of your listening, told in a few plates.</p>
         </div>
-        <RouterLink class="rewind-card-open" :to="{ name: Routes.Rewind, params: { year } }">
+        <RouterLink
+            class="rewind-card-open"
+            :to="{ name: Routes.Rewind, params: { year }, ...unseenStory(year, home.rewind?.fresh) }"
+        >
             Open
         </RouterLink>
     </section>
@@ -19,7 +22,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { Routes } from '@/router'
 import useHome from '@/stores/home'
 import { celebrate } from '@/utils/confetti'
-import { announcedOnHome, newYearBurst } from '@/utils/rewind'
+import { announcedOnHome, newYearBurst, unseenStory } from '@/utils/rewind'
 
 // The years come with Home's own answer (#776), so the card stands there with
 // the rows instead of dropping in above them a request later. It shows in

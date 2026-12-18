@@ -95,6 +95,15 @@ export function detectDeviceName(userAgent: string = currentUserAgent()): string
     return os ? `${browser} on ${os}` : browser
 }
 
+/**
+ * A browser driven by a script (Playwright, the deploy gates). It is a new
+ * device on every run, so the server must not remember it: the registry keeps
+ * a fixed number of devices, and test runs pushed the listener's own ones out.
+ */
+export function isAutomatedBrowser(): boolean {
+    return typeof navigator !== 'undefined' && navigator.webdriver === true
+}
+
 /** Coarse device class used for the device-list icon: mobile vs desktop. */
 export function detectDeviceType(userAgent: string = currentUserAgent()): DeviceType {
     return /Mobi|Android|iPhone|iPad/i.test(userAgent) ? 'mobile' : 'desktop'

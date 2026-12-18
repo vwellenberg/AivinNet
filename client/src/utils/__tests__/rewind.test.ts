@@ -15,6 +15,7 @@ import {
     announcedOnHome,
     newYearBurst,
     rewindDoor,
+    unseenStory,
 } from '../rewind'
 
 describe('listenerText', () => {
@@ -74,6 +75,14 @@ describe('rewindDoor (#572)', () => {
         expect(rewindDoor('2026-01-01', [2024])).toBeNull()
         expect(rewindDoor('2026-01-02', [2025])).toBeNull()
         expect(rewindDoor('2025-12-01', [2024])).toBeNull()
+    })
+})
+
+describe('unseenStory', () => {
+    it('leads into the story while the year is unseen, to the report otherwise', () => {
+        expect(unseenStory(2026, 2026)).toEqual({ query: { story: '1' } })
+        // Seen to the end, no answer yet, or another year is the news.
+        for (const fresh of [null, undefined, 2025]) expect(unseenStory(2026, fresh)).toEqual({})
     })
 })
 

@@ -98,6 +98,9 @@ class RegisterBody(BaseModel):
     device_id: str = Field(max_length=DEVICE_ID_MAX_LENGTH, description="Client-generated stable device UUID")
     name: str = Field(max_length=120, description="Human-friendly device name, e.g. 'Chrome on Windows'")
     type: str = Field(max_length=32, description="Device type, e.g. 'desktop', 'phone', 'tablet'")
+    remember: bool = Field(
+        True, description="Keep the device in the persistent registry; False registers it as online only"
+    )
 
 
 class SyncDiag(BaseModel):
@@ -241,10 +244,16 @@ def register(body: RegisterBody):
     """
     Register/refresh a device: presence in RAM (for live sessions) and the
     persistent registry row. One of only two DB-writing endpoints.
+
+    An automated browser sends `remember: false`: it is online like any other
+    (the group tests need that), but gets no row. The registry holds the
+    `MAX_DEVICES_PER_USER` most recently seen, every test run is a new device,
+    and they had pushed the user's own devices out of it.
     """
     userid = get_current_userid()
     manager.register(userid, body.device_id, body.name, body.type)
-    DeviceTable.upsert(body.device_id, userid, body.name, body.type)
+    if body.remember:
+        DeviceTable.upsert(body.device_id, userid, body.name, body.type)
     return {"device_id": body.device_id, "name": body.name, "type": body.type}
 
 

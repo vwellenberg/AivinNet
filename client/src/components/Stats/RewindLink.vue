@@ -10,7 +10,7 @@
         <h3 class="section-title">Rewind</h3>
         <RouterLink
             class="rewind-tape"
-            :to="{ name: Routes.Rewind, params: { year } }"
+            :to="{ name: Routes.Rewind, params: { year }, ...unseenStory(year, fresh) }"
             :aria-label="`Your ${year} Rewind`"
             :aria-describedby="teaser ? `${uid}-length ${uid}-notes` : `${uid}-notes`"
         >
@@ -44,9 +44,10 @@ import { computed, ref, useId, watch } from 'vue'
 import StoryTape from '@/components/RewindStory/parts/StoryTape.vue'
 import { getRewind } from '@/requests/stats'
 import { Routes } from '@/router'
-import { RewindPayload, trackLine } from '@/utils/rewind'
+import { RewindPayload, trackLine, unseenStory } from '@/utils/rewind'
 
-const props = defineProps<{ year: number | null | undefined }>()
+// `fresh`: the year still unseen; its tape opens the story, a seen one the report.
+const props = defineProps<{ year: number | null | undefined; fresh?: number | null }>()
 const uid = useId()
 
 // The taste of the year comes from the Rewind itself (the server keeps the
