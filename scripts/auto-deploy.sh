@@ -211,6 +211,8 @@ target_of() {
 	fi
 }
 
+# Called by the TERM trap in main, which shellcheck does not follow.
+# shellcheck disable=SC2329
 stopped() {
 	trap '' TERM
 	log "FAILED $1 — stopped by a signal (systemd's time limit?) — not retried until the next signal"
