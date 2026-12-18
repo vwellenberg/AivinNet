@@ -324,7 +324,8 @@ solange es **ungesehen** ist (`fresh` in `GET /logger/rewind/years`, `lib/rewind
 steht im **Januar** eine Karte ganz oben auf Home (`HomeView/RewindCard.vue`; außerhalb des Januars
 fragt sie den Server gar nicht erst). **Auf Stats bleibt der Link immer**, gesehen oder nicht, ganz
 unten unter dem Hörkalender (`RewindLink`, jüngstes Jahr) — eine Zwischenfassung stellte ihn,
-solange er neu war, über die Charts, und am Handy klebte er dort bündig am Rahmen. Beim ersten
+solange er neu war, über die Charts, und am Handy klebte er dort bündig am Rahmen. **Ungesehen
+führen Karten und Link in die Story, gesehen auf den Bericht** (`utils/rewind.unseenStory`). Beim ersten
 Erscheinen pro Jahr und Gerät fliegt Konfetti aus ihr (`utils/confetti.celebrate(…, from)`, gemerkt
 in `localStorage`; unter „weniger Bewegung“ keins). **Gesehen heißt: bis zum Ende angesehen**, nicht
 geöffnet — ein Sentinel hinter der letzten Platte (`.rewind-end`, IntersectionObserver) muss

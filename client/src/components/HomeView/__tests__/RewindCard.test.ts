@@ -30,11 +30,15 @@ afterEach(() => {
 })
 
 describe('RewindCard on Home (#572)', () => {
-    it('announces the fresh Rewind in January, with a way there', async () => {
+    it('announces the fresh Rewind in January, with a way into its story', async () => {
         const w = await card(2025, new Date(2026, 0, 12))
 
         expect(w.find('.rewind-card-title').text()).toBe('Your 2025 Rewind')
-        expect(JSON.parse(w.find('a').attributes('data-to')!)).toEqual({ name: 'RewindView', params: { year: 2025 } })
+        expect(JSON.parse(w.find('a').attributes('data-to')!)).toEqual({
+            name: 'RewindView',
+            params: { year: 2025 },
+            query: { story: '1' },
+        })
     })
 
     it('stays away after January, once seen, and without an answer', async () => {

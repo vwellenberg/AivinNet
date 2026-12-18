@@ -14,8 +14,8 @@ const stubs = {
     RouterLink: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' },
 }
 
-const link = async (year: number | null | undefined) => {
-    const w = mount(RewindLink, { props: { year }, global: { stubs } })
+const link = async (year: number | null | undefined, fresh?: number | null) => {
+    const w = mount(RewindLink, { props: { year, fresh }, global: { stubs } })
     await flushPromises()
     return w
 }
@@ -64,6 +64,13 @@ describe('RewindLink', () => {
         expect(a.attributes('aria-label')).toBe('Your 2025 Rewind')
         expect(a.text()).toContain('Your year in music')
         expect(JSON.parse(a.attributes('data-to')!)).toEqual({ name: 'RewindView', params: { year: 2025 } })
+    })
+
+    it('opens the story while the year is unseen, the report once it is seen', async () => {
+        const to = async (fresh: number | null) => JSON.parse((await link(2025, fresh)).find('a').attributes('data-to')!)
+
+        expect(await to(2025)).toEqual({ name: 'RewindView', params: { year: 2025 }, query: { story: '1' } })
+        expect(await to(null)).toEqual({ name: 'RewindView', params: { year: 2025 } })
     })
 
     it('names the tape by its length in minutes, the way a C-90 is named', async () => {

@@ -13,11 +13,11 @@ const stubs = { RouterLink: { props: ['to'], template: '<a :data-to="JSON.string
 
 // As Home's answer carries it (`rewind`, #776): the years a Rewind opens for.
 // `_season` only names the case; the card decides from the date (or the preview).
-async function card(_season: Season | null, on: Date, years: number[] = [2025, 2026]) {
+async function card(_season: Season | null, on: Date, years: number[] = [2025, 2026], fresh: number | null = null) {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(on)
     setActivePinia(createPinia())
-    useHome().rewind = { years, seen: [], fresh: null }
+    useHome().rewind = { years, seen: [], fresh }
     const w = mount(YearInMusicCard, { global: { stubs } })
     await flushPromises()
     return w
@@ -38,6 +38,17 @@ describe('YearInMusicCard on Home (#674)', () => {
             name: 'RewindView',
             params: { year: 2026 },
         })
+    })
+
+    it('leads into the story while the year is unseen, to the report once seen', async () => {
+        const to = async (fresh: number | null) => {
+            const w = await card('newyear', new Date(2026, 11, 31, 20), [2025, 2026], fresh)
+            return JSON.parse(w.find('.year-music-open').attributes('data-to')!)
+        }
+        expect(await to(2026)).toEqual({ name: 'RewindView', params: { year: 2026 }, query: { story: '1' } })
+        expect(await to(null)).toEqual({ name: 'RewindView', params: { year: 2026 } })
+        // Another year being news is no reason to open this one's story.
+        expect(await to(2025)).toEqual({ name: 'RewindView', params: { year: 2026 } })
     })
 
     it('shows nothing outside New Year\'s Eve', async () => {
