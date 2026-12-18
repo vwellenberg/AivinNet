@@ -1,3 +1,4 @@
+import logging
 import os
 import random
 import time
@@ -5,6 +6,7 @@ import urllib
 from concurrent.futures import ProcessPoolExecutor
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import requests
 from PIL import Image, PngImagePlugin, UnidentifiedImageError
@@ -23,6 +25,8 @@ from aivinnet.store.artists import ArtistStore
 from aivinnet.utils.hashing import create_hash
 from aivinnet.utils.progressbar import tqdm
 from aivinnet.utils.thumbs import crop_box, thumb_size
+
+log = logging.getLogger(__name__)
 
 LARGE_ENOUGH_NUMBER = 100
 PngImagePlugin.MAX_TEXT_CHUNK = LARGE_ENOUGH_NUMBER * (1024**2)
@@ -67,7 +71,10 @@ def get_artist_image_link(artist: str):
                 artist_hash = create_hash(artist, decode=True)
 
                 if res_hash == artist_hash:
-                    return str(res["picture_big"])
+                    url = res.get("picture_big")
+                    # An empty hash points to Deezer's generic silhouette.
+                    if url and "/images/artist//" not in url:
+                        return url
 
             return None
         except (RequestConnectionError, ReadTimeout, IndexError, KeyError):
@@ -101,11 +108,19 @@ class DownloadImage:
 
         entries = [
             (lg_path, None),  # save in the original size
-            (sm_path, settings.Defaults.SM_ARTIST_IMG_SIZE),
             (md_path, settings.Defaults.MD_ARTIST_IMG_SIZE),
+            (sm_path, settings.Defaults.SM_ARTIST_IMG_SIZE),
         ]
 
-        self.save_img(img, entries)
+        # Publish only complete files, small last: it marks the scan as done.
+        with img, TemporaryDirectory(dir=settings.Paths().artist_img_path) as folder:
+            staged = [(Path(folder) / f"{i}.webp", size) for i, (_, size) in enumerate(entries)]
+            self.save_img(img, staged)
+            for (temp, _), (target, _) in zip(staged, entries, strict=True):
+                # The owner may have changed the picture during the download.
+                if is_user_set(sm_path.stem):
+                    return
+                temp.replace(target)
 
     @staticmethod
     def download(url: str) -> Image.Image | None:
@@ -175,13 +190,16 @@ class CheckArtistImages:
 
         :param artist: The artist name
         """
-        img_path = settings.Paths().sm_artist_img_path / f"{artist.artisthash}.webp"
+        try:
+            img_path = settings.Paths().sm_artist_img_path / f"{artist.artisthash}.webp"
 
-        # A user-set artist with no file had its picture removed on purpose.
-        if img_path.exists() or is_placeholder_artist(artist.name) or is_user_set(artist.artisthash):
-            return
+            # A user-set artist with no file had its picture removed on purpose.
+            if img_path.exists() or is_placeholder_artist(artist.name) or is_user_set(artist.artisthash):
+                return
 
-        url = get_artist_image_link(artist.name)
-
-        if url is not None:
-            return DownloadImage(url, name=f"{artist.artisthash}.webp")
+            url = get_artist_image_link(artist.name)
+            if url is not None:
+                DownloadImage(url, name=img_path.name)
+        except Exception as exc:
+            # An exception escaping a worker stops iteration over executor.map.
+            log.warning("Artist image for %s failed: %s", artist.name, exc)
