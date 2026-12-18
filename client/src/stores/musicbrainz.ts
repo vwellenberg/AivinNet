@@ -9,6 +9,10 @@ import { NotifType, useToast } from '@/stores/notification'
 
 const POLL_INTERVAL_MS = 2000
 
+// button_text runs during render. Clearing a reactive guard after a failed
+// count request would trigger another render and retry indefinitely.
+const initializing = new WeakSet<State>()
+
 interface State {
     status: MusicBrainzStatus | null
     pollTimer: ReturnType<typeof setInterval> | null
@@ -52,6 +56,26 @@ export default defineStore('musicbrainz', {
         },
     },
     actions: {
+        async loadInitialState() {
+            if (this.countLoaded || initializing.has(this)) return
+            initializing.add(this)
+            try {
+                await Promise.all([
+                    this.refreshCount(),
+                    // A successful count ends the initial load, so a failed
+                    // status request gets its one retry here.
+                    getMusicBrainzStatus().then(async (first) => {
+                        const status = first ?? (await getMusicBrainzStatus())
+                        // A click may already have supplied a newer status.
+                        if (!status?.in_progress || this.status) return
+                        this.status = status
+                        this.startPolling()
+                    }),
+                ])
+            } finally {
+                initializing.delete(this)
+            }
+        },
         async refreshStatus() {
             this.status = await getMusicBrainzStatus()
             if (this.status && !this.status.in_progress) {
