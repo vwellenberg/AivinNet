@@ -12,6 +12,8 @@ only visible in a real multipart request):
 
 import io
 
+import pytest
+
 SETTINGS = '{"has_gif": false, "banner_pos": 50, "square_img": true, "pinned": false}'
 
 
@@ -64,3 +66,22 @@ def test_update_missing_settings_is_rejected(form_app):
     res = _put(form_app, {"name": "My Playlist"})
 
     assert res.status_code == 422
+
+
+@pytest.mark.parametrize(("fmt", "width"), [("PNG", 1000), ("GIF", 1000), ("PNG", 60000)])
+def test_wide_banner_rejected_before_resize(api_client, monkeypatch, fmt, width):
+    from PIL import Image
+    from test_playlist_reorder_api import _new_playlist
+
+    client = api_client("aivinnet.api.playlist")
+    pid = _new_playlist([])
+    buf = io.BytesIO()
+    Image.new("RGB", (width, 1)).save(buf, fmt)
+    buf.seek(0)
+    monkeypatch.setattr(Image.Image, "resize", lambda *_: pytest.fail("oversized resize"))
+    response = client.put(
+        f"/playlists/{pid}/update",
+        data={"name": "Banner", "settings": SETTINGS, "image": (buf, "banner." + fmt.lower())},
+    )
+    assert response.status_code == 400
+    assert response.get_json() == {"error": "Failed: Invalid image"}

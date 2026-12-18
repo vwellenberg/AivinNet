@@ -47,6 +47,7 @@ from aivinnet.serializers.track import serialize_track
 from aivinnet.settings import Defaults
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistStore
+from aivinnet.store.homepage import HomepageStore
 from aivinnet.store.tracks import TrackStore
 from aivinnet.utils.auth import get_current_userid
 from aivinnet.utils.dates import (
@@ -711,15 +712,6 @@ class RewindQuery(BaseModel):
     )
 
 
-# The last Rewind each user opened, with the year and the plays it was built
-# from — a year is one read of every play in it on the request thread. One
-# per user, so switching through the years holds no more than one page. The
-# years a Rewind opens for are cached alongside: grouping every play by year
-# is a scan as well.
-_rewinds: dict[int, tuple[tuple, dict]] = {}
-_rewind_years: dict[int, tuple[tuple[tuple[int, bool], tuple[int, int]], list[int]]] = {}
-
-
 def _today() -> date:
     """Today on the C library's clock: the zone Rewind's years are counted in."""
     return datetime.now().date()
@@ -735,11 +727,11 @@ def _finished_years(userid: int, today: date, marker: tuple[int, int]) -> list[i
     # The running year opens on its day without a new play: the key has to change
     # then, or the list of the day before is served on.
     key = (_open_key(today), marker)
-    cached = _rewind_years.get(userid)
+    cached = HomepageStore.rewind_years.get(userid)
     if cached is None or cached[0] != key:
         played = ScrobbleTable.years_with_plays(int(time.time()), userid)
         cached = (key, finished_years(played, today))
-        _rewind_years[userid] = cached
+        HomepageStore.rewind_years[userid] = cached
 
     return cached[1]
 
@@ -857,10 +849,10 @@ def get_rewind(query: RewindQuery):
     # The library too: the story names files to play, and a rescan moves them.
     # The day for a year still running: `until` is in the answer.
     key = (_open_key(today), _until(year, today), year, marker, TrackStore.generation)
-    cached = _rewinds.get(userid)
+    cached = HomepageStore.rewinds.get(userid)
     if cached is None or cached[0] != key:
         cached = (key, _build_rewind(userid, year, years))
-        _rewinds[userid] = cached
+        HomepageStore.rewinds[userid] = cached
 
     return cached[1], 200
 

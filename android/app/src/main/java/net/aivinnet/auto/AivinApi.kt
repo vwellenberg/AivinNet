@@ -19,6 +19,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
+// An unknown username proves we reached AivinNet. Never send the password to another port then.
+internal fun tryNextAddress(code: Int, body: String): Boolean =
+    code == 404 && runCatching { JSONObject(body).optString("msg") }.getOrNull() != "User not found"
+
 /** Any failed call to the AivinNet server. It is an IOException, so OkHttp and Media3 pass it on. */
 open class AivinException(message: String) : IOException(message)
 
@@ -161,7 +165,7 @@ class AivinApi private constructor(
                     failure = e
                     continue
                 }
-                if (code == 404) {
+                if (tryNextAddress(code, text)) {
                     failure = loginError(code)
                     continue
                 }

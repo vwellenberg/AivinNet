@@ -25,6 +25,14 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _thumbnail_width(image: Image.Image) -> int:
+    # Input pixels do not bound a resize to fixed height. Even a one-pixel
+    # strip could otherwise turn into gigabytes on the request thread.
+    if image.width > 32 * image.height:
+        raise ValueError("Playlist banner wider than 32:1")
+    return max(1, round(250 * image.width / image.height))
+
+
 def create_thumbnail(image: Image, img_name: str) -> str:
     """
     Creates a 250 px high thumbnail from the Image.
@@ -37,8 +45,7 @@ def create_thumbnail(image: Image, img_name: str) -> str:
     :return: Filename of image.
     """
 
-    aspect_ratio = image.width / image.height
-    new_w = round(250 * aspect_ratio)
+    new_w = _thumbnail_width(image)
     thumb = image.resize((new_w, 250), Image.Resampling.LANCZOS)
 
     thumb_filename = "thumb_" + img_name
@@ -65,8 +72,7 @@ def create_gif_thumbnail(image: Image, img_name: str):
 
     frames = []
     for frame in ImageSequence.Iterator(image):
-        aspect_ratio = frame.width / frame.height
-        new_w = round(250 * aspect_ratio)
+        new_w = _thumbnail_width(frame)
         thumb = frame.resize((new_w, 250), Image.Resampling.LANCZOS)
 
         frames.append(thumb)
@@ -91,7 +97,7 @@ def save_p_image(img: Image, pid: int, content_type: str | None = None, filename
     """
     Saves a playlist banner image and returns the filepath.
     """
-    # img = Image.open(file)
+    _thumbnail_width(img)  # Reject before writing the full-size copy.
 
     random_str = "".join(random.choices(string.ascii_letters + string.digits, k=5))
 

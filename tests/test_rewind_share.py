@@ -3,6 +3,7 @@
 import copy
 import re
 from collections import deque
+from pathlib import Path
 
 from aivinnet.lib import rewind_share
 from aivinnet.lib.rewind_share import SHARE_BUDGET, budget_ok, cover_name, freeze, new_token
@@ -18,6 +19,7 @@ def payload():
             "albums": [{"albumhash": "a1", "image": "a1.webp?pathhash=ph-a", "sample": "t1"}],
             "artists": [{"names": ["X"], "image": "x1.webp", "folder": "/music/x"}],
             "mosaic": ["a1.webp?pathhash=ph-a", "b2.webp"],
+            "playlist_share": 0.05,
             "playlists": [{"id": "3", "image": None, "covers": ["c3.webp?fb=track", "c4.webp"]}],
             "samples": {
                 "t1": {
@@ -54,13 +56,19 @@ def test_freeze_strips_filepath_and_folder_at_any_depth():
     assert "/music/" not in " ".join(s for s in walk(frozen["public"]) if isinstance(s, str))
 
 
-def test_freeze_keeps_everything_else():
+def test_freeze_keeps_only_story_fields():
     source = payload()
     frozen = freeze(source)
 
     assert frozen["public"]["year"] == 2025
     assert frozen["public"]["story"]["samples"]["t1"]["title"] == "One"
-    assert frozen["public"]["story"]["samples"]["t1"]["extra"] == {"replaygain_track_gain": "-6 dB"}
+    assert "extra" not in frozen["public"]["story"]["samples"]["t1"]
+    assert "top_tracks" not in frozen["public"]
+    slides = (Path(__file__).parents[1] / "client/src/utils/rewindSlides.ts").read_text(encoding="utf-8")
+    assert float(re.search(r"const PLAYLIST_MIN_SHARE = ([\d.]+)", slides)[1]) == rewind_share.PLAYLIST_MIN_SHARE
+    assert frozen["public"]["story"]["playlists"]
+    source["story"]["playlist_share"] = 0.049
+    assert freeze(source)["public"]["story"]["playlists"] == []
     assert frozen["public"]["story"]["albums"][0]["sample"] == "t1"
 
 

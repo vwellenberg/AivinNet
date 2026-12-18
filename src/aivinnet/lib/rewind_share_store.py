@@ -53,7 +53,9 @@ def freeze_media(directory: Path, snapshot: dict[str, Any], lookup: ImageLookup,
         if not re.fullmatch(r"[a-zA-Z0-9_-]+", key):
             continue
         source = Path(path)
-        audio = cut_clip(source, samples[key].get("duration") or 0)
+        # Legacy snapshots stored the duration on the public sample.
+        duration = snapshot.get("durations", {}).get(key) or samples[key].get("duration")
+        audio = cut_clip(source, duration or 0)
         if audio:
             ext = source.suffix.lower()
             target = f"clips/{key}{ext}"

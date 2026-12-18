@@ -22,8 +22,8 @@ def rewind_api(home, api_client, monkeypatch):  # noqa: F811 - the imported fixt
 
     api = api_client("aivinnet.api.scrobble")
     monkeypatch.setattr(scrobble_api, "get_current_userid", lambda: api.userid)
-    monkeypatch.setattr(scrobble_api, "_rewinds", {})
-    monkeypatch.setattr(scrobble_api, "_rewind_years", {})
+    monkeypatch.setattr(scrobble_api.HomepageStore, "rewinds", {})
+    monkeypatch.setattr(scrobble_api.HomepageStore, "rewind_years", {})
     # The fixture's library. Not a root of the config: `resolve()` would put a
     # drive letter in front of it on Windows.
     import aivinnet.lib.recipes.rewind_story as story_cards

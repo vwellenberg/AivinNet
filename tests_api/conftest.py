@@ -168,7 +168,7 @@ def api_client():
       (`monkeypatch.setattr(playlist_api.TrackStore, ...)`). Filling them here
       would make every test depend on a global the app populates only at boot.
 
-    Every table except `user` is wiped after each test, so state cannot leak
+    Every table except `user` and its token sequence is wiped after each test, so state cannot leak
     between tests in either direction.
     """
     from unittest.mock import patch
@@ -217,13 +217,13 @@ def api_client():
     finally:
         userid_patch.stop()
         # Reverse dependency order so a child table goes before its parent.
-        # `user` survives: it is fixture scaffolding, not test data. Only tables
+        # Keeping users but resetting their sequence would reissue old JWT versions. Only tables
         # that really exist are touched — a model imported after
         # `create_all_tables()` ran is in the metadata but not in the file.
         existing = set(inspect(DbEngine.engine).get_table_names())
         with DbEngine.manager(commit=True) as session:
             for table in reversed(Base.metadata.sorted_tables):
-                if table.name != "user" and table.name in existing:
+                if table.name not in {"user", "token_sequence"} and table.name in existing:
                     session.execute(table.delete())
 
 

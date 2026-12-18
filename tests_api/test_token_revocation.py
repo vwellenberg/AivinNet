@@ -30,11 +30,11 @@ def users(api_client):
 # Asserting `== 1` passes alone and fails in the suite, which is the worst kind
 # of test.
 class TestTheColumn:
-    def test_a_fresh_column_defaults_to_zero(self, users):
+    def test_accounts_have_a_version(self, users):
         """The migration backfills existing rows rather than leaving them NULL."""
         _handle, table = users
 
-        assert table.get_by_id(1).token_version >= 0
+        assert isinstance(table.get_by_id(1).token_version, int)
 
     def test_bumping_moves_only_that_account(self, users):
         _handle, table = users
@@ -43,7 +43,7 @@ class TestTheColumn:
 
         table.bump_token_version(1)
 
-        assert table.get_by_id(1).token_version == before_self + 1
+        assert table.get_by_id(1).token_version != before_self
         assert table.get_by_id(2).token_version == before_other
 
     def test_bumps_accumulate(self, users):
@@ -52,9 +52,10 @@ class TestTheColumn:
         before = table.get_by_id(1).token_version
 
         table.bump_token_version(1)
+        middle = table.get_by_id(1).token_version
         table.bump_token_version(1)
 
-        assert table.get_by_id(1).token_version == before + 2
+        assert len({before, middle, table.get_by_id(1).token_version}) == 3
 
     def test_the_counter_never_leaves_the_server(self, users):
         """
@@ -220,7 +221,7 @@ class TestChangingYourOwnPassword:
         try:
             handle.put("/auth/profile/update", json={"password": "a-new-one"})
 
-            assert table.get_by_id(1).token_version == before_version + 1
+            assert table.get_by_id(1).token_version != before_version
         finally:
             table.update_one({"id": 1, "password": before_pw})
 
@@ -232,3 +233,52 @@ class TestChangingYourOwnPassword:
         handle.put("/auth/profile/update", json={"email": "x@example.com"})
 
         assert table.get_by_id(1).token_version == before_version
+
+
+@pytest.mark.parametrize("legacy", [True, False])
+def test_reused_id_rejects_previous_token(users, legacy):
+    from flask import Flask
+    from flask_jwt_extended import create_access_token, jwt_required
+
+    from aivinnet.app_builder import config_jwt
+
+    _, table = users
+    app = Flask(__name__)
+    config_jwt(app)
+    app.config["JWT_SECRET_KEY"] = "test" * 10
+
+    @app.get("/")
+    @jwt_required()
+    def protected():
+        return "ok"
+
+    def create():
+        table.insert_one({"username": "reuse", "password": "x", "roles": []})
+        return table.get_by_username("reuse")
+
+    try:
+        old = create()
+        if legacy:
+            table.update_one({"id": old.id, "token_version": 0})
+        else:
+            table.bump_token_version(old.id)
+        old = table.get_by_id(old.id)
+        with app.app_context():
+            token = create_access_token(identity={"id": old.id, "token_version": old.token_version})
+        client = app.test_client()
+        headers = {"Authorization": f"Bearer {token}"}
+        assert client.get("/", headers=headers).status_code == 200
+        table.remove_by_username("reuse")
+        assert create().id == old.id
+        assert client.get("/", headers=headers).status_code == 401
+    finally:
+        table.remove_by_username("reuse")
+
+
+def test_forget_user_drops_rewind(users, monkeypatch):
+    from aivinnet.store.homepage import HomepageStore
+
+    for key in ("rewinds", "rewind_years"):
+        monkeypatch.setattr(HomepageStore, key, {1: (), 2: ()})
+    HomepageStore.forget_user(1)
+    assert HomepageStore.rewinds == HomepageStore.rewind_years == {2: ()}

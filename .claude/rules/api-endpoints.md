@@ -179,6 +179,11 @@ Bildern.
 
 ## Auth
 
+SQLite vergibt gelöschte IDs erneut. Neue Konten immer über `UserTable.insert_one` anlegen.
+`token_sequence` vergibt auch beim Logout dieser Konten einmalige negative Versionen in derselben
+Transaktion. Bestehende Konten behalten ihre nichtnegativen Zähler und damit ihre Sitzungen.
+`HomepageStore.forget_user` verwirft auch Rewind und Jahresliste der ID.
+
 `app_builder.check_auth_need()` ist die Allowlist — alles, was nicht dort steht, braucht ein
 gültiges JWT. Ein neuer öffentlicher Endpoint muss dort eingetragen werden, sonst antwortet er
 mit 401, bevor der Handler läuft.
@@ -480,9 +485,10 @@ Die Regeln stehen in `lib/rewind_share.py`, das Einfrieren der Medien in `lib/re
 
 - **Eingefroren.** Beim Anlegen wird die Payload gespeichert, wie sie dann ist (`freeze`). Spätere
   Plays ändern einen geteilten Link nicht; der Test prüft genau das.
-- **Kein Pfad geht hinaus.** `filepath` und `folder` fallen auf jeder Ebene weg. Die Dateien stehen
-  nur im Snapshot-Teil `files` (trackhash → Pfad), den nur der Server liest. Der Audio-Endpunkt
-  nimmt den Trackhash aus der URL und schlägt ihn dort nach; ein Pfad aus dem Request kommt nie vor.
+- **Nur Story-Felder freigeben.** `rewind_share.public_payload` filtert beim Einfrieren und beim
+  Lesen, weil alte Snapshots ganze Bibliothekskarten enthalten. `PLAYLIST_MIN_SHARE` wie in
+  `rewindSlides.ts` halten, sonst verrät eine ausgeblendete Karte Playlistnamen. Pfade und Dauer
+  stehen in `files` und `durations` für den Schnitt. Der Audio-Endpunkt liest nur das Manifest.
 - **Ton nur als eingefrorener Schnipsel, nie die ganze Datei** (seit dem öffentlichen Link).
   Beim Anlegen schneidet ein Hintergrund-Thread je Stück **30 s** ab `Dauer × 0,34` (dieselbe Stelle wie
   `STORY_START_AT` im Client, ein Test bindet beide) in `<config>/rewind-share/<sha256(token)>/`:
@@ -495,14 +501,15 @@ Die Regeln stehen in `lib/rewind_share.py`, das Einfrieren der Medien in `lib/re
   der Thread, was `lib/artwork.find_image` findet (dieselbe Entscheidung wie der Bildserver). Ist das
   das Original-Cover aus dem Albumordner (`cache_as`), erst die WebP-Thumbnails daraus
   (`imgserver.write_thumbnails`, synchron) und die einfrieren, nie das Original: Es kann mehrere MB
-  groß und ein JPEG sein. Die Kopie behält ihre echte Endung, denn der Content-Type kommt aus dem Namen.
+  groß sein und Metadaten enthalten. Fehlt das Thumbnail, bleibt der Platzhalter.
+  Die Kopie behält ihre echte Endung, denn der Content-Type kommt aus dem Namen.
   Ein Name aus `images` ohne Kopie für die Route ist deren Platzhalter, jeder andere Name 404. Die
   öffentlichen Endpunkte lesen nie die Bibliothek.
 - **Höchstens `MAX_LIVE_LINKS` (10) lebende Links pro User**, darüber `409 {"error"}` vor jedem
   Schreiben; jeder Link hält rund 25 MB Schnipsel. Der Client zeigt die Meldung.
-- **Widerruf löscht den Ordner** (`rewind_share_jobs.discard`, bricht einen laufenden Schnitt ab).
+- **Widerruf löscht Zeile und Ordner** (`rewind_share_jobs.discard`, bricht einen laufenden Schnitt ab).
   Der Cron `reconcile` (Start und täglich) schneidet fehlende Ordner lebender Links nach (je Link im
-  eigenen Thread, nicht im Cron-Thread) und löscht die toter.
+  eigenen Thread, nicht im Cron-Thread) und löscht Ordner und Zeilen abgelaufener und früher widerrufener Links.
 - **Der Teilen-Dienst** (`aivinnet --share-server`, `share_server.py`, 127.0.0.1:1971) ist ein zweiter
   Prozess für den öffentlichen Weg (Tailscale Funnel): nur der öffentliche Blueprint, `/assets/*`,
   `favicon.png`, `registerSW.js`, `sw.js`, `manifest.webmanifest`; alles andere 404, nur GET/HEAD,
