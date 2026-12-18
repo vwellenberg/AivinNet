@@ -17,6 +17,7 @@ import ratings from './ratings'
 import rootDirSettings from './root-dirs'
 import seasons from './seasons'
 import separators from './separators'
+import shareAddress from './share-address'
 import sidebarSettings from './sidebar'
 import shortcutSettings from './shortcuts'
 import theme from './theme'
@@ -36,6 +37,7 @@ import SeasonsSvg from '@/assets/icons/snowflake.svg?raw'
 import LayoutSvg from '@/assets/icons/layout.svg?raw'
 // A stacked list of rows: on the chrome grid, and no other settings group wears it.
 import ShortcutsSvg from '@/assets/icons/queue.svg?raw'
+import ShareSvg from '@/assets/icons/share.svg?raw'
 
 const npStrings = strings.nowPlayingStrings
 const rootRootStrings = strings.manageRootDirsStrings
@@ -62,6 +64,14 @@ export const general = {
             desc: 'Tile size, page width, the sidebar, and what pages and Now Playing show.',
             icon: LayoutSvg,
             settings: [...tileSize, ...pageWidth, ...pageGradient, ...nowPlaying, ...sidebarSettings],
+        },
+        {
+            // Admin only: the address is the server's, one for every account.
+            show_if: loggedInUserIsAdmin,
+            title: 'Sharing',
+            desc: 'Where Rewind share links point.',
+            icon: ShareSvg,
+            settings: [...shareAddress],
         },
         {
             title: 'Shortcuts',

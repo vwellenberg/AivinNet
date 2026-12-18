@@ -4,10 +4,7 @@ import pathlib
 import sys
 
 from aivinnet import settings
-from aivinnet import tools as aivinnet_tools
-from aivinnet.logger import setup_logger
 from aivinnet.settings import AssetHandler, Metadata
-from aivinnet.start_aivinnet import start_aivinnet
 
 parser = argparse.ArgumentParser(
     prog="aivinnet",
@@ -16,8 +13,9 @@ parser = argparse.ArgumentParser(
 )
 
 parser.add_argument("-v", "--version", action="version", version=f"aivinnet v{Metadata.version}")
-parser.add_argument("--host", default="0.0.0.0", help="Host to run the app on.")
-parser.add_argument("--port", default=1970, help="HTTP port to run the app on.", type=int)
+parser.add_argument("--share-server", action="store_true", help="Serve only public Rewind links.")
+parser.add_argument("--host", help="Host to run the app on.")
+parser.add_argument("--port", help="HTTP port to run the app on.", type=int)
 parser.add_argument(
     "--debug",
     default=False,
@@ -46,6 +44,17 @@ def run(*args, **kwargs):
     config_parent = args["config"]
     client_path = args["client"]
 
+    if args["share_server"]:
+        settings.Paths(config_parent=config_parent, client_dir=client_path, read_only=True)
+        from aivinnet.share_server import start_share_server
+
+        start_share_server(args["host"] or "127.0.0.1", args["port"] if args["port"] is not None else 1971)
+        return
+
+    from aivinnet import tools as aivinnet_tools
+    from aivinnet.logger import setup_logger
+    from aivinnet.start_aivinnet import start_aivinnet
+
     # INFO: Validate client path
     if client_path is not None:
         client_path = pathlib.Path(client_path).resolve()
@@ -71,7 +80,7 @@ def run(*args, **kwargs):
         sys.exit(0)
 
     # start aivinnet
-    start_aivinnet(host=args["host"], port=args["port"])
+    start_aivinnet(host=args["host"] or "0.0.0.0", port=args["port"] if args["port"] is not None else 1970)
 
 
 if __name__ == "__main__":

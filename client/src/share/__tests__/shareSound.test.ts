@@ -11,6 +11,7 @@ class FakeAudio {
     volume = 1
     muted = false
     preload = ''
+    loop = false
     src = ''
     error = null
     paused = true
@@ -61,15 +62,22 @@ describe('createShareSound', () => {
         expect(typeof sound.beat).toBe('boolean')
     })
 
-    it('plays the track from the link, at full volume, from its start point', () => {
+    it('plays the track from the link, at full volume, from the start of its clip', () => {
         const sound = createShareSound('tok_1')
         sound.start(sample('h1', 200))
         expect(sound.on.value).toBe(true)
-        expect(FakeAudio.made[0].src).toBe('/share/tok_1/audio/h1#t=68')
+        expect(FakeAudio.made[0].src).toBe('/share/tok_1/clip/h1#t=0')
         // The fade-in ends at the player-independent full volume (1), not at a setting.
         vi.advanceTimersByTime(1500)
         expect(FakeAudio.made[0].volume).toBe(1)
         expect(FakeAudio.made[0].muted).toBe(false)
+    })
+
+    it('loops the clip, so a slide that waits for a tap can outlast it', () => {
+        const sound = createShareSound('tok_1')
+        sound.start(sample('h1'))
+        expect(FakeAudio.made.length).toBe(2)
+        for (const el of FakeAudio.made) expect(el.loop).toBe(true)
     })
 
     it('unlocks inside the tap that starts it (iOS only plays what a tap loaded)', () => {
@@ -83,7 +91,7 @@ describe('createShareSound', () => {
         const sound = createShareSound('tok_1')
         sound.start(sample('h1'))
         sound.follow(sample('h2'), sample('h3'))
-        expect(FakeAudio.made.some(el => el.src === '/share/tok_1/audio/h2#t=68')).toBe(true)
+        expect(FakeAudio.made.some(el => el.src === '/share/tok_1/clip/h2#t=0')).toBe(true)
     })
 
     it('does nothing on a slide change while off', () => {

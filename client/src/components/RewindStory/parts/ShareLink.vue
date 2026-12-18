@@ -41,6 +41,7 @@ import ShareSvg from '@/assets/icons/share.svg'
 
 import { useToast } from '@/stores/notification'
 import { createShareLink, listShareLinks, revokeShareLink, type ActiveShareLink } from '@/requests/rewindShare'
+import { shareUrl } from '@/utils/shareUrl'
 import type { RewindPayload } from '@/utils/rewind'
 
 const props = defineProps<{ payload: RewindPayload; manage?: boolean }>()
@@ -79,9 +80,11 @@ async function create() {
     busy.value = true
     try {
         const res = await createShareLink(props.payload.year)
+        // 409: the cap on live links; the server says how many and what to do.
+        if (res.status === 409 && typeof res.data?.error === 'string') return useToast().showError(res.data.error)
         if (res.status !== 200 || !res.data?.url) return useToast().showGenericError()
         token.value = res.data.token
-        url.value = window.location.origin + res.data.url
+        url.value = shareUrl(res.data.url)
         if (props.manage) await refresh()
     } catch {
         useToast().showGenericError()

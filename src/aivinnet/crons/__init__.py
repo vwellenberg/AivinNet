@@ -166,6 +166,13 @@ def _run_cron_jobs():
     # restores, which bypass the play counter.
     schedule.every(1).hours.do(_guarded(_refresh_server_totals))
 
+    # Rewind share links (rewind_share_jobs.py): cut the snippets of live links that
+    # have none yet, delete the folders of dead ones. Daily, and once at start.
+    # Imported here: the jobs module reads the database and the image folders.
+    from aivinnet.rewind_share_jobs import reconcile
+
+    schedule.every().day.do(_guarded(reconcile))
+
     # Trigger all CRON jobs when the app is started. This is what makes `hours`
     # on a CronJob an INTERVAL rather than a delay before the first run — the
     # job classes themselves cannot show that, so it is spelled out there too.

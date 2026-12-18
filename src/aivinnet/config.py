@@ -56,6 +56,7 @@ class UserConfig(metaclass=Singleton):
     # NOTE: Don't expose the userId via the API
     serverId: str = ""
     usersOnLogin: bool = True
+    shareBaseUrl: str = ""
 
     # lists
     rootDirs: list[str] = field(default_factory=list)

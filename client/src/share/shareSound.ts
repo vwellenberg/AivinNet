@@ -9,7 +9,7 @@ import type { StorySample } from '@/utils/rewind'
  *
  * The same shape as the app's useStorySound, built on storyAudio alone: this module
  * imports no store, so the share page never loads the player. The story takes its
- * tracks from the link (`/share/<token>/audio/<trackhash>`) at full volume: the
+ * tracks from the link (`/share/<token>/clip/<trackhash>`, a 30-second snippet that already starts at the right point) at full volume: the
  * recipient's own player is not involved, and there is no group to leave.
  */
 export function createShareSound(token: string): StorySound {
@@ -23,11 +23,14 @@ export function createShareSound(token: string): StorySound {
         if (audio) return audio
         audio = createStoryAudio({
             createAudio: () => new Audio(),
-            url: (sample: StorySample) => `/share/${encodeURIComponent(token)}/audio/${encodeURIComponent(sample.trackhash)}`,
+            url: (sample: StorySample) => `/share/${encodeURIComponent(token)}/clip/${encodeURIComponent(sample.trackhash)}`,
             volume: () => 1,
             muted: () => false,
             gain: () => 1,
             beatAllowed: () => beat,
+            // The clip is cut at the right point already; a slide that waits for a tap can outlast it.
+            startAt: () => 0,
+            loop: true,
         })
         return audio
     }

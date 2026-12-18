@@ -1,6 +1,10 @@
 import datetime
+import json
+import sqlite3
 import time
 from collections.abc import Iterable
+from contextlib import closing
+from pathlib import Path
 from typing import Any, Literal
 
 from sqlalchemy import (
@@ -1718,8 +1722,34 @@ class ShareLinkTable(Base):
         )
 
     @classmethod
-    def by_token(cls, token: str) -> dict[str, Any] | None:
+    def live_tokens(cls, now: int) -> list[str]:
+        rows = next(cls.execute(select(cls.token).where(cls.revoked.is_(False), cls.expires > now)))
+        return list(rows.scalars())
+
+    @classmethod
+    def by_token(cls, token: str, *, read_only: Path | None = None) -> dict[str, Any] | None:
         """The link with this token, whatever its state; None when there is none."""
+        if read_only is not None:
+            # The normal pool creates a database and sets journal_mode on connect.
+            # A fresh reader per request also sees revocations in the live WAL.
+            uri = read_only.as_uri() + "?mode=ro"
+            if not Path(f"{read_only}-wal").exists():
+                # A stopped app has no WAL. Avoid creating sidecars for a clean DB.
+                uri += "&immutable=1"
+            try:
+                with closing(sqlite3.connect(uri, uri=True, timeout=0.1)) as db:
+                    row = db.execute(
+                        f"SELECT {', '.join(cls._COLUMNS)} FROM share_link WHERE token = ?", (token,)
+                    ).fetchone()
+            # DatabaseError, not only OperationalError: a database the app is rewriting
+            # can read as malformed for a moment, and a link that cannot be read is gone.
+            except sqlite3.DatabaseError:
+                return None
+            if row is None:
+                return None
+            link = dict(zip(cls._COLUMNS, row, strict=True))
+            link["snapshot"] = json.loads(link["snapshot"])
+            return link
         row = next(cls.execute(select(*(getattr(cls, c) for c in cls._COLUMNS)).where(cls.token == token))).first()
         return dict(zip(cls._COLUMNS, row, strict=True)) if row else None
 

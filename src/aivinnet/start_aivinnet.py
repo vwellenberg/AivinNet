@@ -3,18 +3,6 @@ import socket
 
 import setproctitle
 
-from aivinnet import app_builder
-from aivinnet.crons import start_cron_jobs, stop_cron_jobs
-from aivinnet.db.engine import DbEngine
-from aivinnet.lib import genres
-from aivinnet.lib.index import index_if_never_scanned, index_if_read_before_artist_rule
-from aivinnet.plugins.register import register_plugins
-from aivinnet.setup import load_into_mem, run_setup
-from aivinnet.start_info_logger import log_startup_info
-from aivinnet.utils.shutdown import ServerShutdown
-from aivinnet.utils.threading import background
-from aivinnet.utils.timezone import ensure_local_timezone
-
 # Short enough that the whole stop, drain deadline included, stays inside
 # Docker's 10 s grace period. A cron job that takes longer is abandoned, with a
 # warning in the log — its results are only in-RAM and rebuilt on the next start.
@@ -91,6 +79,17 @@ def start_aivinnet(host: str, port: int):
     # TIP: Be careful with the order of the setup functions.
     # NOTE: concurrent and multithreading create own sys.modules -> no globals
 
+    from aivinnet import app_builder
+    from aivinnet.crons import start_cron_jobs
+    from aivinnet.lib import genres
+    from aivinnet.lib.index import index_if_never_scanned, index_if_read_before_artist_rule
+    from aivinnet.plugins.register import register_plugins
+    from aivinnet.setup import load_into_mem, run_setup
+    from aivinnet.start_info_logger import log_startup_info
+    from aivinnet.utils.shutdown import ServerShutdown
+    from aivinnet.utils.threading import background
+    from aivinnet.utils.timezone import ensure_local_timezone
+
     config_mimetypes()
     # Before anything dates a row "x days ago" or a cron asks for today.
     ensure_local_timezone()
@@ -139,6 +138,9 @@ def close_database():
     and a cron job that is mid-query at exit keeps its connection — the WAL
     stays, and the daemon thread can crash the exiting interpreter (SIGSEGV).
     """
+    from aivinnet.crons import stop_cron_jobs
+    from aivinnet.db.engine import DbEngine
+
     stop_cron_jobs(timeout=CRON_STOP_TIMEOUT)
     DbEngine.engine.dispose()
 

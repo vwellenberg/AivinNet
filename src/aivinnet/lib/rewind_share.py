@@ -7,7 +7,7 @@ change when the owner plays more. The frozen copy has three parts:
 * `public`: the payload without any `filepath` or `folder`, at any depth. This
   is what the recipient's page reads.
 * `files`: trackhash -> filepath for the tracks the story plays. Only the
-  server reads it; the audio endpoint looks a file up here by hash.
+  main app reads it to cut the previews.
 * `images`: the cover names the story draws, query cut off. The image
   endpoints answer only for these.
 
@@ -22,6 +22,9 @@ from typing import Any
 # (requests, seconds). The server answers one request at a time, so a link
 # must not be able to hold it.
 SHARE_DAYS = 30
+# Live links per user. Each one keeps its own snippets and covers (about 25 MB for a
+# year of 30 songs), so the cap bounds the disk a single account can fill.
+MAX_LIVE_LINKS = 10
 SHARE_BUDGET = (600, 600)
 
 # Keys that name a path on the server. They never leave it.

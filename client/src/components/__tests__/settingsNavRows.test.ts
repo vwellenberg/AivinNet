@@ -42,6 +42,7 @@ describe("the settings pane list", () => {
       "Appearance",
       "Seasons",
       "Layout",
+      "Sharing",
       "Shortcuts",
       "Home",
       "Profile",

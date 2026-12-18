@@ -37,6 +37,10 @@ export interface StoryAudioDeps {
     beatAllowed(): boolean
     /** Makes the AudioContext; default `new AudioContext()`. Tests pass a fake. */
     createContext?(): AudioContext
+    /** Where a sample starts, seconds. Without it: `duration × STORY_START_AT`. */
+    startAt?(sample: StorySample): number
+    /** Whether the elements loop: a slide that waits for a tap can outlast a short snippet. Default false. */
+    loop?: boolean
 }
 
 export interface StoryAudio {
@@ -113,6 +117,7 @@ export function createStoryAudio(deps: StoryAudioDeps): StoryAudio {
 
     function createSlot(): Slot {
         const el = deps.createAudio()
+        if (deps.loop) el.loop = true
         // Detect once: a settable volume reads back what was set; iOS keeps its own.
         el.volume = 0.5
         const slot: Slot = { el, settable: el.volume === 0.5, sample: null, start: 0, target: 0, fade: null, fadingOut: false, gen: 0 }
@@ -170,7 +175,9 @@ export function createStoryAudio(deps: StoryAudioDeps): StoryAudio {
     function load(slot: Slot, sample: StorySample, preload: 'metadata' | 'auto') {
         slot.gen++
         slot.sample = sample
-        slot.start = Math.round(Math.max(0, sample.duration) * STORY_START_AT * 10) / 10
+        slot.start = deps.startAt
+            ? Math.max(0, deps.startAt(sample))
+            : Math.round(Math.max(0, sample.duration) * STORY_START_AT * 10) / 10
         slot.el.preload = preload
         slot.el.src = `${deps.url(sample)}#t=${slot.start}`
     }

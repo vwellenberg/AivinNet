@@ -12,9 +12,11 @@ export interface ActiveShareLink {
     year: number
     created: number
     expires: number
+    /** Absolute when the admin set a public share address, else relative (`/share/<token>`). */
+    url?: string
 }
 
-/** Makes a link for one year of the story. The year freezes as it is now. 200 → `{ token, url, expires }`. */
+/** Makes a link for one year of the story. The year freezes as it is now. 200 → `{ token, url, expires }`; 409 `{ error }` at the cap on live links. */
 export async function createShareLink(year: number) {
     return await useAxios({
         url: paths.api.rewindShare.create + `?year=${year}`,
