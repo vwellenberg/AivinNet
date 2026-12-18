@@ -45,7 +45,7 @@ describe('snow on the player bar', () => {
 
     it('reads only the named animation and falls back to the birth time for caps', () => {
         const span = document.createElement('span')
-        span.getAnimations = () => [{ animationName: 'season-cap-grow', currentTime: 30000 } as CSSAnimation]
+        span.getAnimations = () => [{ animationName: 'season-cap-grow', currentTime: 30000 } as unknown as Animation]
         expect(growthOf(span, 'season-cap-grow', Date.now())).toBe(capGrowth(30))
         expect(growthOf(span, 'season-drift-settle')).toBe(0)
         expect(growthOf(span, 'missing', Date.now() - DRIFT_SETTLE_S * 1000)).toBeCloseTo(1)

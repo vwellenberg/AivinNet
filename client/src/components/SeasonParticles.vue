@@ -93,10 +93,13 @@ const visibility = useDocumentVisibility();
 // Unset until measured: the CSS falls back to the token.
 const barHeight = ref<number | null>(null);
 const bar = ref<HTMLElement | null>(null);
+// The playlist edit mode hides the bar on a phone (app-grid.scss): no bar, no snow on it.
+const barHidden = ref(false);
 
 function measureBar(): void {
     const el = bar.value;
     if (!el) return;
+    barHidden.value = getComputedStyle(el).display === "none";
     const top = el.getBoundingClientRect().top;
     barHeight.value = top > 0 ? Math.max(0, window.innerHeight - top) : null;
 }
@@ -108,7 +111,7 @@ onMounted(() => {
     measureBar();
 });
 
-const showDrift = computed(() => !lessMotion.value && props.season === "christmas" && props.snow && !ground.value);
+const showDrift = computed(() => !lessMotion.value && props.season === "christmas" && props.snow && !ground.value && !barHidden.value);
 const clumpLayer = ref<HTMLElement | null>(null);
 
 // The drift stays behind the bar. Only the loose snow falls in front of it.

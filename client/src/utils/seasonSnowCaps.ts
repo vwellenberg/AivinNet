@@ -252,7 +252,7 @@ export function capGrowth(elapsedS: number, settleS: number = DRIFT_SETTLE_S): n
 
 /** The animation clock pauses in hidden tabs. Caps also track their creation time as a fallback. */
 export function growthOf(span: HTMLElement, name: string, born?: number): number {
-    const grow = span.getAnimations?.().find((a) => (a as CSSAnimation).animationName === name)
+    const grow = span.getAnimations?.().find((a) => (a as { animationName?: string }).animationName === name)
     const ms = grow ? Number(grow.currentTime ?? 0) : born === undefined ? 0 : Date.now() - born
     return capGrowth(ms / 1000)
 }

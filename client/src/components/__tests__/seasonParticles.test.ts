@@ -454,6 +454,26 @@ describe('SeasonParticles: a shooting star, and the snow drift on the bar', () =
         reduced.unmount()
     })
 
+    it('draws no drift and no snow edge while the player bar is hidden (playlist edit mode on a phone)', async () => {
+        const bar = document.createElement('div')
+        bar.className = 'b-bar'
+        document.body.appendChild(bar)
+        const wrapper = mount(SeasonParticles, { props: { season: 'christmas' } })
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('.season-drift-fall').exists()).toBe(true)
+        bar.style.display = 'none'
+        window.dispatchEvent(new Event('resize'))
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('.season-drift-fall').exists()).toBe(false)
+        expect(document.documentElement.classList.contains('season-snow-edge')).toBe(false)
+        bar.style.display = ''
+        window.dispatchEvent(new Event('resize'))
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('.season-drift-fall').exists()).toBe(true)
+        wrapper.unmount()
+        bar.remove()
+    })
+
     it('crumbles grown snow above the player and cleans up on expiry and removal', async () => {
         vi.useFakeTimers()
         const wrapper = mount(SeasonParticles, { props: { season: 'christmas' } })
@@ -464,7 +484,7 @@ describe('SeasonParticles: a shooting star, and the snow drift on the bar', () =
         const drift = wrapper.get('.season-drift').element
         drift.getBoundingClientRect = () => new DOMRect(10, 500, 800, 10)
         let currentTime = 0
-        drift.getAnimations = () => [{ animationName: 'season-drift-settle', currentTime } as CSSAnimation]
+        drift.getAnimations = () => [{ animationName: 'season-drift-settle', currentTime } as unknown as Animation]
         scrollWatch.onStart?.()
         expect(layer.find('.season-crumble').exists()).toBe(false)
         currentTime = 210000
