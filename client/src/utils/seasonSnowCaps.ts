@@ -1,7 +1,7 @@
 /**
  * The Christmas snow caps (components/SeasonSnowCaps.vue): a cap of the drift's humps
  * lies on the TOP EDGE of selected plates and buttons, 2 px into the element's top frame,
- * inset from the rounded corners. Pure: the DOM is read through `getComputedStyle` and
+ * inset from the rounded corners. The DOM is read through `getComputedStyle` and
  * `getBoundingClientRect`, and the geometry is plain arithmetic, so a test can pin it.
  *
  * Like the Halloween tile emoji (utils/seasonTileEmojis.ts), the caps live in FIXED layers
@@ -248,6 +248,48 @@ export function capGrowth(elapsedS: number, settleS: number = DRIFT_SETTLE_S): n
         else hi = mid
     }
     return y((lo + hi) / 2)
+}
+
+/** The animation clock pauses in hidden tabs. Caps also track their creation time as a fallback. */
+export function growthOf(span: HTMLElement, name: string, born?: number): number {
+    const grow = span.getAnimations?.().find((a) => (a as { animationName?: string }).animationName === name)
+    const ms = grow ? Number(grow.currentTime ?? 0) : born === undefined ? 0 : Date.now() - born
+    return capGrowth(ms / 1000)
+}
+
+export function driftClumps(width: number, growth: number): number {
+    if (!(growth >= CRUMBLE_MIN_GROWTH)) return 0
+    const full = Math.min(48, Math.max(8, Math.round(width / 40)))
+    return Math.round(full * Math.min(1, growth))
+}
+
+type SnowBox = { left: number; top: number; width: number; height: number; count: number }
+
+/** One batch per layer, in viewport coordinates. */
+export function crumbleBatch(boxes: SnowBox[]): HTMLDivElement {
+    const batch = document.createElement('div')
+    batch.className = 'season-crumble'
+    for (const { left, top, width, height, count } of boxes) {
+        for (const f of crumbleClumps(width, height, count)) {
+            const clump = document.createElement('i')
+            clump.className = 'season-clump'
+            const vars: Record<string, string> = {
+                left: `${left + f.x}px`,
+                top: `${top + f.y}px`,
+                '--clump-size': `${f.size}px`,
+                '--clump-dx': `${f.dx}px`,
+                '--clump-dy': `${f.dy}px`,
+                '--clump-hop': `${f.hop}px`,
+                '--clump-sway': `${f.sway}px`,
+                '--clump-rot': `${f.rot}deg`,
+                '--clump-delay': `${f.delay}ms`,
+                '--clump-dur': `${f.dur}ms`,
+            }
+            for (const [prop, value] of Object.entries(vars)) clump.style.setProperty(prop, value)
+            batch.appendChild(clump)
+        }
+    }
+    return batch
 }
 
 /** How many clumps a cap that has grown to `growth` crumbles into: none until it has gathered enough. */

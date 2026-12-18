@@ -1,15 +1,17 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { CLUMP_LIFE_MS } from '@/utils/seasonSnowCaps'
+import type { SeasonScrollOptions } from '@/utils/seasonScrolled'
 import SeasonParticles from '@/components/SeasonParticles.vue'
-import { CHASE_ZOMBIES_MAX, CHASE_ZOMBIES_MIN, MAX_PARTICLES, SEASON_FALL_S, ZOMBIE_GLYPHS, SPARK_MAX, SPARK_MIN } from '@/utils/seasonParticles'
+import { CHASE_ZOMBIES_MAX, CHASE_ZOMBIES_MIN, MAX_PARTICLES, ZOMBIE_GLYPHS, SPARK_MAX, SPARK_MIN } from '@/utils/seasonParticles'
 
 
 // The scroll watcher is replaced by a recorder: the test settles a scroll by calling
 // the `onSettle` the component handed over, and checks that the watcher is stopped.
 const scrollWatch = vi.hoisted(() => ({
     root: undefined as HTMLElement | undefined,
-    settleMs: undefined as number | undefined,
+    onStart: undefined as (() => void) | undefined,
     gestures: undefined as boolean | undefined,
     onSettle: undefined as (() => void) | undefined,
     stop: undefined as ReturnType<typeof vi.fn> | undefined,
@@ -20,9 +22,9 @@ vi.mock('@/utils/seasonScrolled', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@/utils/seasonScrolled')>()
     return {
         ...actual,
-        watchSeasonScroll: (options: { root?: HTMLElement; settleMs?: number; gestures?: boolean; onSettle?: () => void } = {}) => {
+        watchSeasonScroll: (options: SeasonScrollOptions = {}) => {
             scrollWatch.root = options.root
-            scrollWatch.settleMs = options.settleMs
+            scrollWatch.onStart = options.onStart
             scrollWatch.gestures = options.gestures
             scrollWatch.onSettle = options.onSettle
             scrollWatch.stop = vi.fn()
@@ -60,6 +62,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+    vi.useRealTimers()
+    document.documentElement.classList.remove('season-snow-edge')
     delete (document as any).visibilityState
 })
 
@@ -414,7 +418,7 @@ describe('SeasonParticles: a shooting star, and the snow drift on the bar', () =
         expect(wrapper.find('.season-drift').element).toBe(before)
     })
 
-    it('starts the drift over when a page scroll settles: the wrapper falls, the drift is a new element', async () => {
+    it('starts the drift over when a page scroll settles: the drift is a new element', async () => {
         const wrapper = mount(SeasonParticles, { props: { season: 'christmas', navigation: 3 } })
         await wrapper.vm.$nextTick()
         const fall = wrapper.find('.season-drift-fall').element
@@ -426,16 +430,77 @@ describe('SeasonParticles: a shooting star, and the snow drift on the bar', () =
         await wrapper.vm.$nextTick()
         expect(wrapper.find('.season-drift').element).not.toBe(before)
         expect(wrapper.findAll('.season-drift')).toHaveLength(1)
-        // The falling wrapper stays: only the drift inside remounts.
+        // The wrapper stays: only the drift inside remounts.
         expect(wrapper.find('.season-drift-fall').element).toBe(fall)
     })
 
-    it('counts the page as still no sooner than the fall takes, so a short scroll falls all the way', async () => {
+    it('keeps the snow edge only while the drift is mounted', async () => {
+        const edge = () => document.documentElement.classList.contains('season-snow-edge')
         const wrapper = mount(SeasonParticles, { props: { season: 'christmas' } })
         await wrapper.vm.$nextTick()
-        // The settle drops the class (the wrapper snaps back) and restarts the drift: a settle
-        // shorter than the fall cut a short scroll's fall off halfway (500 ms into 800 ms).
-        expect(scrollWatch.settleMs).toBeGreaterThanOrEqual(SEASON_FALL_S * 1000)
+        expect(edge()).toBe(true)
+        await wrapper.setProps({ snow: false })
+        expect(edge()).toBe(false)
+        expect(wrapper.find('.season-cap-layer').exists()).toBe(false)
+        await wrapper.setProps({ snow: true })
+        expect(edge()).toBe(true)
+        wrapper.unmount()
+        expect(edge()).toBe(false)
+        stubMatchMedia(true)
+        const reduced = mount(SeasonParticles, { props: { season: 'christmas' } })
+        await reduced.vm.$nextTick()
+        expect(edge()).toBe(false)
+        expect(reduced.find('.season-cap-layer').exists()).toBe(false)
+        reduced.unmount()
+    })
+
+    it('draws no drift and no snow edge while the player bar is hidden (playlist edit mode on a phone)', async () => {
+        const bar = document.createElement('div')
+        bar.className = 'b-bar'
+        document.body.appendChild(bar)
+        const wrapper = mount(SeasonParticles, { props: { season: 'christmas' } })
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('.season-drift-fall').exists()).toBe(true)
+        bar.style.display = 'none'
+        window.dispatchEvent(new Event('resize'))
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('.season-drift-fall').exists()).toBe(false)
+        expect(document.documentElement.classList.contains('season-snow-edge')).toBe(false)
+        bar.style.display = ''
+        window.dispatchEvent(new Event('resize'))
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('.season-drift-fall').exists()).toBe(true)
+        wrapper.unmount()
+        bar.remove()
+    })
+
+    it('crumbles grown snow above the player and cleans up on expiry and removal', async () => {
+        vi.useFakeTimers()
+        const wrapper = mount(SeasonParticles, { props: { season: 'christmas' } })
+        await wrapper.vm.$nextTick()
+        const layer = wrapper.get('.season-cap-layer.is-chrome')
+        expect(layer.element.closest('.season-particles')).toBeNull()
+        expect(layer.attributes('aria-hidden')).toBe('true')
+        const drift = wrapper.get('.season-drift').element
+        drift.getBoundingClientRect = () => new DOMRect(10, 500, 800, 10)
+        let currentTime = 0
+        drift.getAnimations = () => [{ animationName: 'season-drift-settle', currentTime } as unknown as Animation]
+        scrollWatch.onStart?.()
+        expect(layer.find('.season-crumble').exists()).toBe(false)
+        currentTime = 210000
+        setVisibility('hidden')
+        scrollWatch.onStart?.()
+        expect(layer.find('.season-crumble').exists()).toBe(false)
+        setVisibility('visible')
+        const before = vi.getTimerCount()
+        scrollWatch.onStart?.()
+        expect(layer.findAll('.season-crumble .season-clump')).toHaveLength(20)
+        vi.advanceTimersByTime(CLUMP_LIFE_MS)
+        expect(layer.find('.season-crumble').exists()).toBe(false)
+        scrollWatch.onStart?.()
+        expect(vi.getTimerCount()).toBe(before + 1)
+        await wrapper.setProps({ snow: false })
+        expect(vi.getTimerCount()).toBe(before)
         wrapper.unmount()
     })
 

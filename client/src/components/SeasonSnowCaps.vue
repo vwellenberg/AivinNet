@@ -46,9 +46,9 @@ import {
     CAP_RESYNC_MS,
     CAP_SCROLL_SETTLE_MS,
     CAP_SETTLE_DELAY_MS,
-    capGrowth,
+    growthOf,
     collectCaps,
-    crumbleClumps,
+    crumbleBatch,
     gatheredClumps,
     CLUMP_LIFE_MS,
     clumpBudget,
@@ -107,16 +107,6 @@ function readPx(span: HTMLSpanElement, prop: "left" | "top" | "width" | "height"
 }
 
 /**
- * How far a cap has grown, 0 to 1. The browser's own clock of the grow animation where it has one
- * (it stands still in a hidden tab, like the growth), else the time since the span was created.
- */
-function growthOf(span: HTMLSpanElement): number {
-    const grow = span.getAnimations?.().find((a) => (a as { animationName?: string }).animationName === "season-cap-grow");
-    const ms = grow ? Number(grow.currentTime ?? 0) : Date.now() - (born.get(span) ?? Date.now());
-    return capGrowth(ms / 1000);
-}
-
-/**
  * Crumbles the caps of one fall into falling clumps: one batch per layer, placed fixed at each
  * cap's last place, removed once the longest clump has landed. The caps of BOTH layers share one
  * budget (a phone's page scroll falls the page's caps and the floating top bar's together). Not in
@@ -126,7 +116,9 @@ function crumble(caps: Record<CapLayer, HTMLSpanElement[]>): void {
     if (document.visibilityState === "hidden") return;
     const all = LAYERS.flatMap((layer) => caps[layer]);
     if (all.length === 0) return;
-    const counts = clumpBudget(all.map((span) => gatheredClumps(readPx(span, "width"), growthOf(span))));
+    const counts = clumpBudget(all.map((span) =>
+        gatheredClumps(readPx(span, "width"), growthOf(span, "season-cap-grow", born.get(span))),
+    ));
     let at = 0;
     for (const layer of LAYERS) {
         const own = counts.slice(at, at + caps[layer].length);
@@ -138,30 +130,13 @@ function crumble(caps: Record<CapLayer, HTMLSpanElement[]>): void {
 function crumbleLayer(layer: CapLayer, caps: HTMLSpanElement[], counts: number[]): void {
     const root = layerEl(layer);
     if (!root || caps.length === 0) return;
-    const batch = document.createElement("div");
-    batch.className = "season-crumble";
-    caps.forEach((span, i) => {
-        const left = readPx(span, "left");
-        const top = readPx(span, "top");
-        for (const f of crumbleClumps(readPx(span, "width"), readPx(span, "height"), counts[i])) {
-            const clump = document.createElement("i");
-            clump.className = "season-clump";
-            const vars: Record<string, string> = {
-                left: `${left + f.x}px`,
-                top: `${top + f.y}px`,
-                "--clump-size": `${f.size}px`,
-                "--clump-dx": `${f.dx}px`,
-                "--clump-dy": `${f.dy}px`,
-                "--clump-hop": `${f.hop}px`,
-                "--clump-sway": `${f.sway}px`,
-                "--clump-rot": `${f.rot}deg`,
-                "--clump-delay": `${f.delay}ms`,
-                "--clump-dur": `${f.dur}ms`,
-            };
-            for (const [prop, value] of Object.entries(vars)) clump.style.setProperty(prop, value);
-            batch.appendChild(clump);
-        }
-    });
+    const batch = crumbleBatch(caps.map((span, i) => ({
+        left: readPx(span, "left"),
+        top: readPx(span, "top"),
+        width: readPx(span, "width"),
+        height: readPx(span, "height"),
+        count: counts[i],
+    })));
     if (!batch.firstChild) return;
     root.appendChild(batch);
     crumbles.set(

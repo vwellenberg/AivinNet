@@ -10,6 +10,9 @@ import {
     CAP_SCROLL_SETTLE_MS,
     capGeometry,
     clipRectFor,
+    crumbleBatch,
+    driftClumps,
+    growthOf,
     crumbleClumps,
     CLUMP_LIFE_MS,
     capGrowth,
@@ -29,6 +32,33 @@ import { SCROLL_SETTLE_MS } from '@/utils/seasonScrolled'
 
 const WIDE: Rect = { left: 0, top: 0, right: 1000, bottom: 1000 }
 const BOX = { left: 10, top: 50, right: 110, bottom: 94 } // 100 x 44
+
+describe('snow on the player bar', () => {
+    it('scales the bounded full count by the growth', () => {
+        expect(driftClumps(200, 1)).toBe(8)
+        expect(driftClumps(800, 1)).toBe(20)
+        expect(driftClumps(4000, 1)).toBe(48)
+        expect(driftClumps(4000, 0.5)).toBe(24)
+        expect(driftClumps(200, CRUMBLE_MIN_GROWTH)).toBe(2)
+        expect(driftClumps(800, CRUMBLE_MIN_GROWTH - 0.01)).toBe(0)
+    })
+
+    it('reads only the named animation and falls back to the birth time for caps', () => {
+        const span = document.createElement('span')
+        span.getAnimations = () => [{ animationName: 'season-cap-grow', currentTime: 30000 } as unknown as Animation]
+        expect(growthOf(span, 'season-cap-grow', Date.now())).toBe(capGrowth(30))
+        expect(growthOf(span, 'season-drift-settle')).toBe(0)
+        expect(growthOf(span, 'missing', Date.now() - DRIFT_SETTLE_S * 1000)).toBeCloseTo(1)
+    })
+
+    it('puts all boxes in one batch with flight variables', () => {
+        const box = { left: 10, top: 20, width: 100, height: 8, count: 2 }
+        const batch = crumbleBatch([box, { ...box, count: 1 }])
+        expect(batch.className).toBe('season-crumble')
+        expect(batch.querySelectorAll('.season-clump')).toHaveLength(3)
+        expect(batch.querySelector('i')?.style.getPropertyValue('--clump-dur')).toMatch(/ms$/)
+    })
+})
 
 describe('capGeometry: where a cap lies over a host', () => {
     it('insets from a px radius, sits 2 px into the frame, and is height + rim tall', () => {

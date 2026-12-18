@@ -283,15 +283,10 @@ export const STAR_GLYPH = '⭐'
 /**
  * How long the snow on the player bar takes to settle into its full drift, in seconds:
  * "over a few minutes" (SeasonParticles.vue, `.season-drift`). A page change clears it, and
- * a settled page scroll restarts it (the layer falls off the screen, then starts over). The
+ * a settled page scroll restarts it. The
  * snow caps (SeasonSnowCaps.vue) grow over the same time.
  */
 export const DRIFT_SETTLE_S = 210
-/**
- * How long the snow layer takes to fall off the screen when the page scrolls, in seconds
- * (SeasonParticles.vue, `.season-drift-fall`). The snap back on the settled scroll has none.
- */
-export const SEASON_FALL_S = 0.8
 
 /**
  * The kinds that hang from the top edge on a thread (`hangs`): the spider and the

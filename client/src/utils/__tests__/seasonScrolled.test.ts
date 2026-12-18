@@ -79,6 +79,19 @@ afterEach(() => {
     root().className = ''
 })
 
+it('starts once before the class is set and again after settling', () => {
+    const onStart = vi.fn(() => expect(root().classList.contains(SEASON_SCROLLED_CLASS)).toBe(false))
+    watch({ gestures: true, onStart })
+    pageScroller.dispatchEvent(new WheelEvent('wheel', { deltaY: 10 }))
+    expect(onStart).toHaveBeenCalledTimes(1)
+    scrollTo(pageScroller, { top: 10 })
+    scrollTo(pageScroller, { top: 20 })
+    expect(onStart).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(SCROLL_SETTLE_MS)
+    scrollTo(pageScroller, { top: 30 })
+    expect(onStart).toHaveBeenCalledTimes(2)
+})
+
 describe('watchSeasonScroll: a vertical scroll of the page', () => {
     it('sets the class when the page scroller really moves up or down', () => {
         watch()
