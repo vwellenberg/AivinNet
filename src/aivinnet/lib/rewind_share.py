@@ -22,6 +22,9 @@ from typing import Any
 # (requests, seconds). The server answers one request at a time, so a link
 # must not be able to hold it.
 SHARE_DAYS = 30
+# Live links per user. Each one keeps its own snippets and covers (about 25 MB for a
+# year of 30 songs), so the cap bounds the disk a single account can fill.
+MAX_LIVE_LINKS = 10
 SHARE_BUDGET = (600, 600)
 
 # Keys that name a path on the server. They never leave it.

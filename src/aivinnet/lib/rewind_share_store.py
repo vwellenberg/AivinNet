@@ -74,7 +74,8 @@ def freeze_media(directory: Path, snapshot: dict[str, Any], lookup: ImageLookup,
             ext = image.suffix.lower()
             if ext not in (".webp", ".jpeg", ".jpg", ".png", ".gif"):
                 continue
-            target = f"img/{route}/{index}{ext if route == 'playlist' else '.webp'}"
+            # The real extension: the response's Content-Type comes from it.
+            target = f"img/{route}/{index}{ext}"
             try:
                 shutil.copyfile(image, directory / target)
             except (FileNotFoundError, PermissionError, IsADirectoryError):

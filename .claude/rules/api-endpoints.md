@@ -489,12 +489,17 @@ Die Regeln stehen in `lib/rewind_share.py`, das Einfrieren der Medien in `lib/re
   Teil eines Pfads. `manifest.json` kommt **zuletzt** (atomar umbenannt) und heißt „fertig“; bis dahin
   ist ein Schnipsel 404 und ein Bild der Platzhalter.
 - **Bilder ebenso eingefroren.** Für jeden Namen aus `images` und jede der drei Routen der Story kopiert
-  der Thread, was `lib/artwork.find_image` findet (dieselbe Entscheidung wie der Bildserver). Ein Name
-  aus `images` ohne Kopie für die Route ist deren Platzhalter, jeder andere Name 404. Die öffentlichen
-  Endpunkte lesen nie die Bibliothek.
+  der Thread, was `lib/artwork.find_image` findet (dieselbe Entscheidung wie der Bildserver). Ist das
+  das Original-Cover aus dem Albumordner (`cache_as`), erst die WebP-Thumbnails daraus
+  (`imgserver.write_thumbnails`, synchron) und die einfrieren, nie das Original: Es kann mehrere MB
+  groß und ein JPEG sein. Die Kopie behält ihre echte Endung, denn der Content-Type kommt aus dem Namen.
+  Ein Name aus `images` ohne Kopie für die Route ist deren Platzhalter, jeder andere Name 404. Die
+  öffentlichen Endpunkte lesen nie die Bibliothek.
+- **Höchstens `MAX_LIVE_LINKS` (10) lebende Links pro User**, darüber `409 {"error"}` vor jedem
+  Schreiben; jeder Link hält rund 25 MB Schnipsel. Der Client zeigt die Meldung.
 - **Widerruf löscht den Ordner** (`rewind_share_jobs.discard`, bricht einen laufenden Schnitt ab).
-  Der Cron `reconcile` (Start und täglich) schneidet fehlende Ordner lebender Links nach und löscht die
-  toter.
+  Der Cron `reconcile` (Start und täglich) schneidet fehlende Ordner lebender Links nach (je Link im
+  eigenen Thread, nicht im Cron-Thread) und löscht die toter.
 - **Der Teilen-Dienst** (`aivinnet --share-server`, `share_server.py`, 127.0.0.1:1971) ist ein zweiter
   Prozess für den öffentlichen Weg (Tailscale Funnel): nur der öffentliche Blueprint, `/assets/*`,
   `favicon.png`, `registerSW.js`, `sw.js`, `manifest.webmanifest`; alles andere 404, nur GET/HEAD,

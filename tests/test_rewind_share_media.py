@@ -102,3 +102,15 @@ def test_only_the_manifest_publishes_files(tmp_path):
         "clips": {},
         "images": {"thumbnail": {"art.webp": "img/thumbnail/0.webp"}, "artist": {}, "playlist": {}},
     }
+
+
+def test_a_frozen_image_keeps_its_real_extension(tmp_path):
+    # The response's Content-Type comes from the stored name: a JPEG named .webp
+    # would go out as image/webp.
+    target = tmp_path / "share"
+    cover = tmp_path / "cover.jpg"
+    cover.write_bytes(b"jpeg")
+    snapshot = {"files": {}, "images": ["abc.webp"], "public": {"story": {"samples": {}}}}
+    freeze_media(target, snapshot, lambda route, name, ph: cover if route == "thumbnail" else None, lambda: False)
+    assert manifest(target)["images"]["thumbnail"] == {"abc.webp": "img/thumbnail/0.jpg"}
+    assert (target / "img/thumbnail/0.jpg").read_bytes() == b"jpeg"

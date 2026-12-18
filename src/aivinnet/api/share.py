@@ -28,7 +28,7 @@ from aivinnet.api.imgserver import ImageQuery, send_fallback_img, thumbnail_fall
 from aivinnet.api.scrobble import RewindQuery
 from aivinnet.config import UserConfig
 from aivinnet.db.userdata import ScrobbleTable, ShareLinkTable
-from aivinnet.lib.rewind_share import SHARE_DAYS, budget_ok, freeze, new_token
+from aivinnet.lib.rewind_share import MAX_LIVE_LINKS, SHARE_DAYS, budget_ok, freeze, new_token
 from aivinnet.lib.rewind_share_store import ROUTES, folder, manifest
 from aivinnet.settings import Paths
 from aivinnet.utils.auth import get_current_userid
@@ -56,8 +56,8 @@ class ShareClipPath(BaseModel):
 
 class ShareImagePath(BaseModel):
     token: str = Field(description="The share link's token")
-    route: str
-    name: str
+    route: str = Field(description="thumbnail, artist or playlist")
+    name: str = Field(description="An image the shared story names, e.g. <albumhash>.webp")
 
 
 def _now() -> float:
@@ -80,6 +80,12 @@ def _live_link(token: str) -> dict[str, Any] | None:
     return link
 
 
+def _url(token: str) -> str:
+    """Absolute at the admin's public share address, else relative to wherever AivinNet was opened."""
+    # rstrip: the settings endpoint normalises the address, a hand-edited config may not be.
+    return f"{UserConfig().shareBaseUrl.rstrip('/')}/share/{token}"
+
+
 def _spend(token: str) -> bool:
     """One request against the token's budget. False when the window is full."""
     with _budget_lock:
@@ -95,6 +101,8 @@ def create_share(query: RewindQuery):
     payload as it is now: later plays do not change a shared story.
     """
     userid = get_current_userid()
+    if len(ShareLinkTable.active_of(userid, int(_now()))) >= MAX_LIVE_LINKS:
+        return {"error": f"You have {MAX_LIVE_LINKS} live share links. Revoke one to make another."}, 409
     today = scrobble_api._today()
     year, years, closed = scrobble_api._asked_year(userid, today, ScrobbleTable.listening_marker(userid), query.year)
     if closed:
@@ -110,7 +118,7 @@ def create_share(query: RewindQuery):
     snapshot = freeze(payload)
     ShareLinkTable.add(token, userid, year, created, expires, snapshot)
     rewind_share_jobs.start_freeze(token, snapshot)
-    return {"token": token, "url": f"{UserConfig().shareBaseUrl}/share/{token}", "expires": expires}, 200
+    return {"token": token, "url": _url(token), "expires": expires}, 200
 
 
 @api.get("/shares")
@@ -118,7 +126,7 @@ def list_shares():
     """The user's share links that are neither revoked nor expired, newest first."""
     links = ShareLinkTable.active_of(get_current_userid(), int(_now()))
     for link in links:
-        link["url"] = f"{UserConfig().shareBaseUrl}/share/{link['token']}"
+        link["url"] = _url(link["token"])
     return {"links": links}, 200
 
 

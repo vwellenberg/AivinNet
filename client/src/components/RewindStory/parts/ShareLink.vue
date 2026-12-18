@@ -80,6 +80,8 @@ async function create() {
     busy.value = true
     try {
         const res = await createShareLink(props.payload.year)
+        // 409: the cap on live links; the server says how many and what to do.
+        if (res.status === 409 && typeof res.data?.error === 'string') return useToast().showError(res.data.error)
         if (res.status !== 200 || !res.data?.url) return useToast().showGenericError()
         token.value = res.data.token
         url.value = shareUrl(res.data.url)

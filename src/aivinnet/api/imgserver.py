@@ -14,8 +14,7 @@ bp_tag = Tag(name="Images", description="Image filenames are constructured as '{
 api = APIBlueprint("imgserver", __name__, url_prefix="/img", abp_tags=[bp_tag])
 
 
-@background
-def cache_thumbnails(filepath: Path, trackhash: str):
+def write_thumbnails(filepath: Path, trackhash: str):
     """
     Resizes the image and stores it in the cache directory.
     """
@@ -43,6 +42,10 @@ def cache_thumbnails(filepath: Path, trackhash: str):
             resized.close()
     finally:
         image.close()
+
+
+# The request path writes them on the side; a share link's freeze waits for them.
+cache_thumbnails = background(write_thumbnails)
 
 
 # Marks a response as a placeholder, naming the entity it stands for. The web

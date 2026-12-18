@@ -12,7 +12,8 @@ vi.mock('@/requests/rewindShare', () => ({
 }))
 
 const showGenericError = vi.fn()
-vi.mock('@/stores/notification', () => ({ useToast: () => ({ showGenericError }) }))
+const showError = vi.fn()
+vi.mock('@/stores/notification', () => ({ useToast: () => ({ showGenericError, showError }) }))
 
 const payload = (year = 2026) => ({ year }) as unknown as RewindPayload
 const ok = (data: unknown) => ({ data, status: 200 })
@@ -140,6 +141,17 @@ describe('ShareLink', () => {
         expect(idle(w).exists()).toBe(true)
         expect(idle(w).attributes('disabled')).toBeUndefined()
         expect(showGenericError).toHaveBeenCalledTimes(1)
+    })
+
+    it('at the cap on live links it says what to do, not just that it failed', async () => {
+        const msg = 'You have 10 live share links. Revoke one to make another.'
+        vi.mocked(createShareLink).mockResolvedValue({ error: 'Request failed', data: { error: msg }, status: 409 } as any)
+        const w = mount(ShareLink, { props: { payload: payload() } })
+        await idle(w).trigger('click')
+        await flushPromises()
+        expect(showError).toHaveBeenCalledWith(msg)
+        expect(showGenericError).not.toHaveBeenCalled()
+        expect(idle(w).exists()).toBe(true)
     })
 
     it('manage: lists the year\'s active links with their expiry, not the other years\'', async () => {

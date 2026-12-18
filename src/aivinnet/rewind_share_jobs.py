@@ -7,6 +7,7 @@ import threading
 import time
 from pathlib import Path
 
+from aivinnet.api.imgserver import write_thumbnails
 from aivinnet.db.userdata import ShareLinkTable
 from aivinnet.lib import artwork
 from aivinnet.lib.rewind_share_store import folder, freeze_media
@@ -26,6 +27,15 @@ def _lookup(route: str, name: str, pathhash: str) -> Path | None:
         "playlist": paths.playlist_img_path,
     }
     found = artwork.find_image(sources[route], name, pathhash)
+    if found is not None and found.cache_as is not None:
+        # The album folder's original cover (any size, JPEG or PNG): the image server
+        # answers it once and caches 512-px WebP thumbnails from it. Freeze those.
+        try:
+            write_thumbnails(Path(found.directory) / found.name, found.cache_as)
+        except (OSError, ValueError):
+            log.warning("Could not make a thumbnail for a shared cover", exc_info=True)
+        else:
+            found = artwork.find_image(sources[route], name, pathhash) or found
     return Path(found.directory) / found.name if found else None
 
 
@@ -96,18 +106,20 @@ def reconcile():
         cancel = _reserve(directory)
         if cancel is None:
             continue
-        # Recheck after reservation. A concurrent DELETE either already committed
-        # or will see the reservation and cancel the writer.
-        try:
-            link = ShareLinkTable.by_token(token)
-            if (
-                link
-                and not link["revoked"]
-                and link["expires"] > time.time()
-                and not (directory / "manifest.json").is_file()
-            ):
-                _freeze(directory, cancel, link["snapshot"])
-        finally:
-            with _lock:
-                if _pending.get(directory) is cancel:
-                    del _pending[directory]
+        # In the writer's own thread: cutting a year's snippets takes seconds, and the
+        # cron thread runs every other job (all of them at startup).
+        threading.Thread(target=_backfill, args=(directory, token, cancel), name="rewind-share").start()
+
+
+def _backfill(directory: Path, token: str, cancel: threading.Event):
+    # Recheck after reservation. A concurrent DELETE either already committed
+    # or will see the reservation and cancel the writer.
+    try:
+        link = ShareLinkTable.by_token(token)
+        live = link and not link["revoked"] and link["expires"] > time.time()
+        if live and not (directory / "manifest.json").is_file():
+            _freeze(directory, cancel, link["snapshot"])
+    finally:
+        with _lock:
+            if _pending.get(directory) is cancel:
+                del _pending[directory]

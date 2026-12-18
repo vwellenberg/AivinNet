@@ -418,6 +418,7 @@ def test_reconcile_backfills_and_reaps(share):
         db.execute(update(ShareLinkTable).where(ShareLinkTable.token == expired).values(expires=int(time.time()) - 1))
     media("unknown").mkdir(exist_ok=True)
     reconcile()
+    join_workers()
     assert (media(active) / "manifest.json").is_file()
     assert all(not media(token).exists() for token in (revoked, expired, "unknown"))
 
@@ -460,6 +461,61 @@ def test_public_address(share, api_client, monkeypatch):
         assert config.shareBaseUrl == base
     assert save(" ").status_code == 200
     assert share.get(f"{SHARE}s").get_json()["links"][0]["url"] == f"/share/{made['token']}"
+    # A hand-edited config is not normalised by the endpoint: no double slash either way.
+    monkeypatch.setattr(config, "shareBaseUrl", base + "/")
+    assert share.get(f"{SHARE}s").get_json()["links"][0]["url"] == f"{base}/share/{made['token']}"
+
+
+def test_live_links_are_capped_and_the_refusal_changes_nothing(share):
+    from aivinnet.db.userdata import ShareLinkTable
+    from aivinnet.lib.rewind_share import MAX_LIVE_LINKS
+
+    a_years_worth()
+    tokens = [create(share, wait=False)["token"] for _ in range(MAX_LIVE_LINKS)]
+    join_workers()
+    res = share.post(f"{SHARE}?year={LAST}")
+    assert res.status_code == 409
+    assert str(MAX_LIVE_LINKS) in res.get_json()["error"]
+    assert len(ShareLinkTable.active_of(1)) == MAX_LIVE_LINKS
+    # Revoking one makes room again.
+    assert share.delete(f"{SHARE}/{tokens[0]}").status_code == 200
+    assert share.post(f"{SHARE}?year={LAST}").status_code == 200
+    join_workers()
+
+
+def test_an_album_folder_cover_is_frozen_as_its_thumbnail(share, tmp_path, monkeypatch):
+    # The image server answers an album without a thumbnail with the folder's original
+    # cover and caches WebP thumbnails from it. The freeze keeps the thumbnail.
+    from aivinnet import rewind_share_jobs
+    from aivinnet.lib.artwork import FoundImage
+
+    original = tmp_path / "Front Cover.jpg"
+    original.write_bytes(b"a big jpeg")
+    cached = tmp_path / "cache"
+    cached.mkdir()
+    made = []
+
+    def find_image(folder, name, pathhash=""):
+        if (cached / name).exists():
+            return FoundImage(cached, name)
+        return FoundImage(tmp_path, original.name, cache_as=name.removesuffix(".webp"))
+
+    def write_thumbnails(path, albumhash):
+        made.append((path, albumhash))
+        (cached / f"{albumhash}.webp").write_bytes(b"RIFFsmall")
+
+    monkeypatch.setattr(rewind_share_jobs.artwork, "find_image", find_image)
+    monkeypatch.setattr(rewind_share_jobs, "write_thumbnails", write_thumbnails)
+    assert rewind_share_jobs._lookup("thumbnail", "abc.webp", "ph") == cached / "abc.webp"
+    assert made == [(original, "abc")]
+
+    def broken(path, albumhash):
+        raise OSError("cannot identify image file")
+
+    (cached / "abc.webp").unlink()
+    monkeypatch.setattr(rewind_share_jobs, "write_thumbnails", broken)
+    # A cover Pillow cannot read is still the cover: frozen as it is, under its own extension.
+    assert rewind_share_jobs._lookup("thumbnail", "abc.webp", "ph") == original
 
 
 def test_standalone_reads_frozen_media_without_stores(share, tmp_path, monkeypatch):
