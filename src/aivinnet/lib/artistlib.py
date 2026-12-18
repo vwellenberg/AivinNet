@@ -6,10 +6,11 @@ import urllib
 from concurrent.futures import ProcessPoolExecutor
 from io import BytesIO
 from pathlib import Path
+from statistics import mean
 from tempfile import TemporaryDirectory
 
 import requests
-from PIL import Image, PngImagePlugin, UnidentifiedImageError
+from PIL import Image, ImageChops, ImageStat, PngImagePlugin, UnidentifiedImageError
 from requests.exceptions import ConnectionError as RequestConnectionError
 from requests.exceptions import ReadTimeout
 
@@ -33,10 +34,46 @@ PngImagePlugin.MAX_TEXT_CHUNK = LARGE_ENOUGH_NUMBER * (1024**2)
 # https://stackoverflow.com/a/61466412
 
 
-def get_artist_image_link(artist: str):
-    """
-    Returns an artist image url.
-    """
+def _avatar_reference() -> Image.Image:
+    # Centre of Deezer's 32x32 RGB thumbnail. Each digit is the drop in
+    # brightness from the background in steps of five per channel.
+    outline = (
+        "0000016886100000"
+        "0000077337700000"
+        "0000281001820000"
+        "0000381001830000"
+        "0000282002820000"
+        "0000058668500000"
+        "0000003553000000"
+        "0000000000000000"
+        "0002467887642000"
+        "0268754334578620"
+        "0772000000002670"
+        "2810000000000182"
+        "3810000000000183"
+        "2820111111110282"
+        "1788888888888871"
+        "0233333333333320"
+    )
+    background = (234, 231, 238)
+    reference = Image.new("RGB", (32, 32), background)
+    for i, digit in enumerate(outline):
+        reference.putpixel((8 + i % 16, 8 + i // 16), tuple(c - 5 * int(digit) for c in background))
+    return reference
+
+
+_DEEZER_AVATAR = _avatar_reference()
+
+
+def _is_deezer_avatar(img: Image.Image) -> bool:
+    thumbnail = img.convert("RGB").resize(_DEEZER_AVATAR.size)
+    diff = ImageChops.difference(thumbnail, _DEEZER_AVATAR)
+    # A blank background alone is within 3 levels over the whole picture.
+    return mean(ImageStat.Stat(diff).mean) < 3 and mean(ImageStat.Stat(diff.crop((8, 8, 24, 24))).mean) < 3
+
+
+def get_artist_image_links(artist: str) -> list[str]:
+    """Return candidate photos in Deezer's order for exact name matches."""
     response: requests.Response | None = None
 
     def make_request():
@@ -64,44 +101,40 @@ def get_artist_image_link(artist: str):
             try:
                 data = response.json()
             except requests.exceptions.JSONDecodeError:
-                return None
+                return []
 
+            links = []
+            artist_hash = create_hash(artist, decode=True)
             for res in data["data"]:
-                res_hash = create_hash(res["name"], decode=True)
-                artist_hash = create_hash(artist, decode=True)
-
-                if res_hash == artist_hash:
+                if create_hash(res["name"], decode=True) == artist_hash:
                     url = res.get("picture_big")
                     # An empty hash points to Deezer's generic silhouette.
                     if url and "/images/artist//" not in url:
-                        return url
-
-            return None
+                        links.append(url)
+            return links
         except (RequestConnectionError, ReadTimeout, IndexError, KeyError):
             if attempt == 4:
-                print("Failed to get artist image link  ")
-
-            if attempt <= 4:
-                time.sleep(10)
-            else:
-                return None
-
-        # except (IndexError, KeyError):
-        #     print(f"Encountered index/key error in attempt {attempt}")
-        #     if response is not None:
-        #         print(response.headers)
-
-        #     return None
+                log.warning("Failed to get artist image links for %s", artist)
+                break
+            time.sleep(10)
+    return []
 
 
 # TODO: Move network calls to utils/network.py
 class DownloadImage:
-    def __init__(self, url: str, name: str) -> None:
-        img = self.download(url)
+    @classmethod
+    def save_first_photo(cls, urls: list[str], name: str) -> None:
+        for url in urls:
+            img = cls.download(url)
+            if img is None:
+                continue
+            with img:
+                if not _is_deezer_avatar(img):
+                    cls.save_sizes(img, name)
+                    return
 
-        if img is None:
-            return
-
+    @classmethod
+    def save_sizes(cls, img: Image.Image, name: str) -> None:
         sm_path = settings.Paths().sm_artist_img_path / name
         lg_path = settings.Paths().lg_artist_img_path / name
         md_path = settings.Paths().md_artist_img_path / name
@@ -113,9 +146,9 @@ class DownloadImage:
         ]
 
         # Publish only complete files, small last: it marks the scan as done.
-        with img, TemporaryDirectory(dir=settings.Paths().artist_img_path) as folder:
+        with TemporaryDirectory(dir=settings.Paths().artist_img_path) as folder:
             staged = [(Path(folder) / f"{i}.webp", size) for i, (_, size) in enumerate(entries)]
-            self.save_img(img, staged)
+            cls.save_img(img, staged)
             for (temp, _), (target, _) in zip(staged, entries, strict=True):
                 # The owner may have changed the picture during the download.
                 if is_user_set(sm_path.stem):
@@ -197,9 +230,7 @@ class CheckArtistImages:
             if img_path.exists() or is_placeholder_artist(artist.name) or is_user_set(artist.artisthash):
                 return
 
-            url = get_artist_image_link(artist.name)
-            if url is not None:
-                DownloadImage(url, name=img_path.name)
+            DownloadImage.save_first_photo(get_artist_image_links(artist.name), img_path.name)
         except Exception as exc:
             # An exception escaping a worker stops iteration over executor.map.
             log.warning("Artist image for %s failed: %s", artist.name, exc)

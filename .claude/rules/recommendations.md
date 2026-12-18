@@ -460,8 +460,9 @@ wird jede neue Quelle eingetragen:
 | Deezer / Last.fm | Artist-Namen | nur mit `enableOnlineMetadata` (ab Werk **aus**) |
 
 **Neue Artists ohne Bild?** Zuerst `enableOnlineMetadata` prüfen (Log: „Online metadata is off“).
-Deezer liefert bei leerem Bild-Hash (`/images/artist//…`) eine graue Silhouette. Der Scan
-überspringt sie, damit er beim nächsten Mal erneut sucht.
+Deezer liefert die graue Silhouette auch unter echten Bild-Hashes. Der Scan überspringt
+leere Hashes (`/images/artist//…`) direkt und prüft geladene Bilder anhand der Kontur.
+Er versucht den nächsten exakten Namenstreffer und sucht ohne Foto beim nächsten Scan erneut.
 
 `smcloud.mungaist.com` steht seit dem Rückbau der Mixes nicht mehr in dieser Liste. Im Code gibt
 es keinen Aufruf mehr dorthin.
