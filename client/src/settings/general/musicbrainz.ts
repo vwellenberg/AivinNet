@@ -16,8 +16,7 @@ export const fetchMissingCoversRow: Setting = {
         if (s.starting) return 'Starting…'
         if (s.isRunning) return `Loading… ${s.progressPct}%`
         if (!s.countLoaded) {
-            // Lazy-load the count the first time the setting renders.
-            s.refreshCount()
+            s.loadInitialState()
             return 'Loading count…'
         }
         if (s.missingCount === 0) {
