@@ -459,6 +459,10 @@ wird jede neue Quelle eingetragen:
 | `musicbrainz.org` | Songtitel und optional Interpret aus den Suchfeldern | Songmenü → Find metadata online → Search MusicBrainz |
 | Deezer / Last.fm | Artist-Namen | nur mit `enableOnlineMetadata` (ab Werk **aus**) |
 
+**Neue Artists ohne Bild?** Zuerst `enableOnlineMetadata` prüfen (Log: „Online metadata is off“).
+Deezer liefert bei leerem Bild-Hash (`/images/artist//…`) eine graue Silhouette. Der Scan
+überspringt sie, damit er beim nächsten Mal erneut sucht.
+
 `smcloud.mungaist.com` steht seit dem Rückbau der Mixes nicht mehr in dieser Liste. Im Code gibt
 es keinen Aufruf mehr dorthin.
 

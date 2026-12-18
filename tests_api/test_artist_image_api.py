@@ -203,3 +203,70 @@ class TestEndpoints:
 
         assert _upload(api, _image_bytes(), artisthash="notinthelibrary").status_code == 404
         assert api.post("/coverart/artist/remove", json={"artisthash": "notinthelibrary"}).status_code == 404
+
+
+class TestOnlineArtistImages:
+    empty = "https://cdn-images.dzcdn.net/images/artist//500x500-000000-80-0-0.jpg"
+    photo = empty.replace("artist//", "artist/abcd/")
+
+    def test_first_exact_match_with_a_photo(self, monkeypatch):
+        from aivinnet.lib import artistlib
+
+        hits = [
+            {"name": "Daft Punk Tribute", "picture_big": self.photo + "?tribute"},
+            {"name": "Daft Punk", "picture_big": self.empty},
+            {"name": "Daft Punk", "picture_big": self.photo},
+            {"name": "Daft Punk", "picture_big": self.photo + "?later"},
+        ]
+        monkeypatch.setattr(artistlib.requests, "get", lambda *a, **kw: SimpleNamespace(json=lambda: {"data": hits}))
+        assert artistlib.get_artist_image_link("Daft Punk") == self.photo
+
+    def test_empty_avatar_leaves_no_files(self, monkeypatch, artist_files):
+        from aivinnet.lib import artistlib
+
+        files, _ = artist_files
+        artist = SimpleNamespace(name="The Assignment", artisthash=ARTIST_HASH)
+        hit = {"name": artist.name, "picture_big": self.empty}
+        response = SimpleNamespace(json=lambda: {"data": [hit]}, content=_image_bytes())
+        monkeypatch.setattr(artistlib.requests, "get", lambda *a, **kw: response)
+        artistlib.CheckArtistImages.download_image(artist)
+        assert not any(path.exists() for path in files)
+        assert artistlib.get_artist_image_link(artist.name) is None
+
+    @pytest.mark.parametrize("failure", ["network", "save"])
+    def test_worker_warns_and_next_scan_can_retry(self, monkeypatch, artist_files, caplog, failure):
+        from aivinnet.lib import artistlib
+
+        files, _ = artist_files
+        artist = SimpleNamespace(name="Daft Punk", artisthash=ARTIST_HASH)
+        monkeypatch.setattr(artistlib, "get_artist_image_link", lambda name: self.photo)
+        response = SimpleNamespace(content=_image_bytes())
+        monkeypatch.setattr(artistlib.requests, "get", lambda *a, **kw: response)
+        save = artistlib.Image.Image.save
+
+        def fail_third_save(image, path, *args, **kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 3:
+                path.write_bytes(b"partial")
+                raise OSError("disk full")
+            save(image, path, *args, **kwargs)
+
+        def interrupted(*args, **kwargs):
+            raise artistlib.requests.exceptions.ChunkedEncodingError("interrupted")
+
+        calls = 0
+        with monkeypatch.context() as patch:
+            if failure == "network":
+                patch.setattr(artistlib.requests, "get", interrupted)
+            else:
+                patch.setattr(artistlib.Image.Image, "save", fail_third_save)
+            artistlib.CheckArtistImages.download_image(artist)
+
+        assert any(
+            r.name == artistlib.__name__ and r.levelname == "WARNING" and artist.name in r.message
+            for r in caplog.records
+        )
+        assert not any(path.exists() for path in files)
+        artistlib.CheckArtistImages.download_image(artist)
+        assert all(path.exists() for path in files)
