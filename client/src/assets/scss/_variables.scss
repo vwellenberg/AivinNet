@@ -260,7 +260,7 @@ $phone-card-gap: 10px;
 $phone-nav-control: 2.75rem;
 $phone-nav-glyph: 1.75rem;
 // A landscape phone puts all three of them — track, transport, navigation — in
-// ONE row (see the `shortViewport` mixin). The 9.5rem stack was 42% of a 390px
+// ONE row (see the `phoneRow` mixin). The 9.5rem stack was 42% of a 390px
 // screen turned over, and `#acontent` still spans rows 2–4 behind it, so this
 // value has to reach every scroller's reserve as well or the last row hides.
 $bottombarheight-short: 3.75rem;

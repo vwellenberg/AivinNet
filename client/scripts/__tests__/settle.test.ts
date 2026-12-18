@@ -143,8 +143,8 @@ describe('settle: gates measure the resting page', () => {
     })
 })
 
-describe('settle: both layout gates call it before measuring', () => {
-    it.each(['scripts/edge-audit.js', 'scripts/overflow-check.js'])('%s', (file) => {
+describe('settle: the layout gates call it before measuring', () => {
+    it.each(['scripts/edge-audit.js', 'scripts/overflow-check.js', 'scripts/bar-fit.js'])('%s', (file) => {
         const src = readFileSync(file, 'utf8')
         expect(src).toContain('require("./settle")')
         // After the route is loaded, before the page is measured.

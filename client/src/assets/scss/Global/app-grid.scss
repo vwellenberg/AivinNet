@@ -43,17 +43,16 @@ $app-grid-gap: 8px;
         --phone-top: #{$phone-topbar-h};
     }
 
-    // A landscape phone: the bar shrinks to one row (`.topnav` below).
-    @include shortViewport {
-        @include allPhones {
-            --phone-top: #{$navheight-short};
-        }
-    }
-
     // A landscape phone: the chrome is a fixed cost, and at 390px of height it
     // was eating two thirds of the screen (measured 133px of usable content out
-    // of 390). Both bars shrink to one row apiece.
+    // of 390). The top bar shrinks in every short window, the player bar only
+    // where its markup is the one-row phone bar (`phoneRow`, #1043).
     @include shortViewport {
+        grid-template-rows: $navheight-short minmax(0, 1fr) $bottombarheight;
+    }
+
+    @include phoneRow {
+        --phone-top: #{$navheight-short};
         grid-template-rows: $navheight-short minmax(0, 1fr) $bottombarheight-short;
     }
 }
@@ -398,9 +397,12 @@ $app-grid-gap: 8px;
             'bottombar' !important;
     }
 
-    // Same one-row chrome in the alternate layout — it declares its rows with
-    // `!important`, so this has to as well or the phone stack wins.
     @include shortViewport {
+        grid-template-rows: $navheight-short minmax(0, 1fr) $bottombarheight;
+    }
+
+    // Match the phone stack's priority above.
+    @include phoneRow {
         grid-template-rows: $navheight-short minmax(0, 1fr) $bottombarheight-short !important;
     }
 

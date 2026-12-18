@@ -204,11 +204,11 @@ function handleFav() {
     // seek bar, navigation — laid out side by side instead. There is width to
     // spare sideways and none of the height, and the DOM order already is
     // left-group · center · navigation, so this is a direction change rather
-    // than a rebuild. 9.5rem of bar becomes 3.75rem.
+    // than a rebuild. The grid gives it the single-row height.
     //
     // Transport stays inside `.left-group` (it is a phone bar, and there the
     // HotKeys sit with the track block) — see BottomBar/Left.vue.
-    @include shortViewport {
+    @include phoneRow {
         flex-direction: row;
         align-items: center;
         gap: $medium;

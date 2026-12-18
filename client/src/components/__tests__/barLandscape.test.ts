@@ -30,12 +30,12 @@ const BOTTOM_BAR = styleBlock(read("src/components/BottomBar/BottomBar.vue"));
 const MIXINS = read("src/assets/scss/_mixins.scss");
 const LEFT = read("src/components/BottomBar/Left.vue");
 
-const SHORT = block(BOTTOM_BAR, "@include shortViewport").body;
+const SHORT = block(BOTTOM_BAR, "@include phoneRow").body;
 
 describe("the landscape phone bar", () => {
-  it("has a shortViewport block to check", () => {
+  it("has a phoneRow block to check", () => {
     // Guard: a renamed mixin would turn every test below into a green no-op.
-    expect(SHORT, "no `@include shortViewport { … }` in BottomBar.vue").not.toBe("");
+    expect(SHORT, "no `@include phoneRow { … }` in BottomBar.vue").not.toBe("");
   });
 
   it("never lets the track group shrink below its own controls", () => {

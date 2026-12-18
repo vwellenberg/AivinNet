@@ -304,7 +304,7 @@ Kurzfassung: Vue 3 + Pinia + Vite, **Hash-Routing** (Deeplinks brauchen `#`), Wi
   `configLoader: 'native'`". Sie entsteht, weil `client/package.json` kein `"type": "module"` hat:
   `vite.config.ts` und `src/utils/colortools/sassPalettes.ts` laufen dann als CJS. Die Warnung
   abzustellen ist keine Kleinigkeit: `"type": "module"` macht `.eslintrc.js` und die Gate-Skripte
-  `scripts/{overflow-check,edge-audit,menu-label-fit}.js` (von `scripts/deploy-client.sh`
+  `scripts/{overflow-check,edge-audit,menu-label-fit,bar-fit}.js` (von `scripts/deploy-client.sh`
   aufgerufen) zu ESM-Fehlern, dazu kommen `.ts`-Endungen und JSON-Import-Attribute in der Config.
   Wer sie loswerden will, fasst diese Kette gemeinsam an. `VITE_CONFIG_NATIVE_IGNORE_WARNING` zu
   setzen unterdrückt die Warnung nur.

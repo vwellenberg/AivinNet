@@ -191,7 +191,8 @@ Vollbild über allem (Ebene 80), Regeln: [`.claude/rules/rewind-story.md`](../.c
 ## Layout
 
 - **Breakpoints lesen die Breite** (`allPhones` ≤ 900 px, `desktopPage` darüber); einzige
-  Ausnahme `shortViewport` (quer gehaltenes Telefon, Höhe ≤ 500 px).
+  Ausnahme `shortViewport` (quer, Höhe ≤ 500 px). Die Top-Bar schrumpft bei jeder Breite,
+  die Player-Leiste nur bei `phoneRow` (`allPhones` und `shortViewport`).
 - Der Desktop hat **eine** Startlinie (`$page-start`), das Handy `$phone-page-start`.
 - **Handy:** Der Inhalt beginnt an der Bildschirmkante, ohne Rahmen. Die Top-Bar (weiße Pille in einem
   schmalen Punkterand, 73 px) liegt darüber, gleitet beim Scrollen weg und beim kurzen Hochwischen zurück (Suche: angeheftet). Unten hochkant: Player-Karte
