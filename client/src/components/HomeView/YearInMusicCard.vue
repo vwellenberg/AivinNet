@@ -6,7 +6,10 @@
             <p class="year-music-sub">{{ year }} in a few plates, from your listening.</p>
         </div>
         <div class="year-music-actions">
-            <RouterLink class="year-music-open" :to="{ name: Routes.Rewind, params: { year } }">
+            <RouterLink
+                class="year-music-open"
+                :to="{ name: Routes.Rewind, params: { year }, ...unseenStory(year, home.rewind?.fresh) }"
+            >
                 Open
             </RouterLink>
             <button type="button" class="year-music-dismiss" @click="dismiss">
@@ -26,6 +29,7 @@ import { computed, ref } from "vue";
 // @utils
 import { Routes } from "@/router";
 import useHome from "@/stores/home";
+import { unseenStory } from "@/utils/rewind";
 import { seasonPreview } from "@/utils/seasons";
 import { readDismissedYear, rememberDismissedYear, yearInMusicYear } from "@/utils/yearInMusic";
 

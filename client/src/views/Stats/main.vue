@@ -24,7 +24,7 @@
         <RecordsBoard />
         <!-- Rewind (#527) is a page of its own; the way there stays at the very
              bottom, seen or not (#572). The news is Home's January card. -->
-        <RewindLink :year="latestRewind" />
+        <RewindLink :year="latestRewind" :fresh="rewind?.fresh" />
     </div>
 </template>
 

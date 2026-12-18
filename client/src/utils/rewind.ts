@@ -227,6 +227,16 @@ export function rewindDoor(date: string, years: readonly number[]): number | nul
     return years.includes(year) ? year : null
 }
 
+/**
+ * Where a door to `year` leads: into the story while the year is unseen (`fresh`), to the
+ * report afterwards. Spread into the door's route (`?story=1`, views/Rewind/main.vue). A
+ * year without a story falls back to its report there. The hidden door in the calendar
+ * stays with the report: it is the way back to a year that was seen.
+ */
+export function unseenStory(year: number, fresh: number | null | undefined): { query?: { story: '1' } } {
+    return year === fresh ? { query: { story: '1' } } : {}
+}
+
 /** Home announces a fresh Rewind only in January (#572); the stats page does all year. */
 export function announcedOnHome(fresh: number | null | undefined, now: Date = new Date()): number | null {
     return fresh && now.getMonth() === 0 ? fresh : null
