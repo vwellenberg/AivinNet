@@ -73,6 +73,56 @@ Silicon).
 
 ## What's new in this release
 
+Your year as a story, genre pages, and a Christmas look, on top of 2026.11.13.
+
+**Rewind, your year in music**
+
+- **It opens on December 2** and keeps counting until New Year. A card on Home
+  leads to it.
+- **Rewind is a story now**: full-screen cards with your minutes, artists,
+  albums, the song of the year, your music's age and more, with sound from your
+  own songs and a tape to flip half way.
+- **Share it as a video.** Your browser makes the MP4 on your device; nothing
+  is uploaded.
+- **Share it as a link.** It plays the story for someone without an account,
+  from a frozen copy with 30-second snippets, and stops after 30 days or when
+  you revoke it. For people outside your network there is a separate,
+  share-only server, see `docs/remote-access.md`.
+
+**Your library**
+
+- **Genre pages**: an overview of every genre, and a page for each with its top
+  artists, albums and songs. Genre chips lead there, and the search narrows
+  songs, albums and artists to one genre.
+- **Find metadata online for a single song**, from its menu. You review the
+  tags before anything is saved.
+- **Find duplicate songs** (Settings) lists them and suggests which file to keep.
+- **Loose songs stay out of Albums**: untagged files in a music folder's top
+  level, and any folder you mark with "Mark as loose tracks folder".
+- **Steadier tags.** An album without an album artist no longer falls apart by
+  track artist, a song's artist no longer depends on the order of its tags, and
+  a file without a year shows none instead of a made-up one. The first start
+  after the update may read your library once more for this; playlists,
+  favorites and plays follow.
+
+**Looks**
+
+- **Christmas from the first Sunday of Advent**, with snow that settles on
+  buttons and crumbles as you scroll, fairy lights, and an Advent calendar that
+  says why it picked each album. Settings → Seasons switches each part; the
+  figures and emoji are off by default.
+- **A new background** of bold 80s shapes, darker frames and shadows in dark
+  mode, and icons on the buttons.
+- **On the phone** the top bar slides away while you scroll, and the Home rows
+  show a slice of the next tile.
+- **Page width** lets Home and the other pages fill a wide window, the settings
+  have a search, and sliders a way back to their default.
+- **Animations: Always on** plays them even when your device asks for less
+  motion.
+
+<details>
+<summary>What v2026.11.13 brought</summary>
+
 A phone Home you swipe through and a rounder planet, on top of 2026.11.12.
 
 - **Home rows swipe sideways on phones**, each with a compact head. "Never
@@ -86,6 +136,8 @@ A phone Home you swipe through and a rounder planet, on top of 2026.11.12.
 - **The play button sits on the corner of each cover**, and play counts read
   "3×" instead of a bare number.
 - The skip rankings in Stats wear the same frame as the other meters.
+
+</details>
 
 <details>
 <summary>What v2026.11.12 brought</summary>
