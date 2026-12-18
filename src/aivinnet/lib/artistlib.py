@@ -126,8 +126,10 @@ class DownloadImage:
     def save_first_photo(cls, urls: list[str], name: str) -> None:
         for url in urls:
             img = cls.download(url)
+            # Only a silhouette moves on: after a failed download the next match
+            # could be a namesake, saved for good instead of retried.
             if img is None:
-                continue
+                return
             with img:
                 if not _is_deezer_avatar(img):
                     cls.save_sizes(img, name)

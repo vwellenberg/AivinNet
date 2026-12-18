@@ -334,3 +334,18 @@ class TestOnlineArtistImages:
             assert not any(path.exists() for path in files)
             artistlib.CheckArtistImages.download_image(artist)
             assert downloads == [hidden, hidden]
+
+    def test_failed_download_does_not_fall_back_to_a_namesake(self, monkeypatch, artist_files):
+        from aivinnet.lib import artistlib
+
+        files, _ = artist_files
+        artist = SimpleNamespace(name="Gabrielle", artisthash=ARTIST_HASH)
+        urls = [self.photo, self.photo + "?namesake"]
+        monkeypatch.setattr(artistlib, "get_artist_image_links", lambda name: urls)
+        downloads = []
+        monkeypatch.setattr(artistlib.DownloadImage, "download", downloads.append)
+
+        artistlib.CheckArtistImages.download_image(artist)
+
+        assert downloads == [self.photo]
+        assert not any(path.exists() for path in files)
