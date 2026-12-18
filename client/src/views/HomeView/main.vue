@@ -55,12 +55,12 @@
             <template v-if="item.key === 'rediscover'" #actions>
                 <button
                     class="row-action surprise"
-                    :class="{ 'btn-action btn-action-label': !isSmallPhone }"
+                    :class="{ 'btn-action btn-action-label btn-glyph-label': !isSmallPhone }"
                     aria-label="Surprise me"
                     :disabled="surprising"
                     @click="surprise"
                 >
-                    <ShuffleSvg />
+                    <ShuffleSvg aria-hidden="true" />
                     <span class="row-action-label">Surprise me</span>
                 </button>
             </template>
@@ -69,11 +69,11 @@
             <template v-else-if="item.key === 'never_played'" #actions>
                 <button
                     class="row-action surprise"
-                    :class="{ 'btn-action btn-action-label': !isSmallPhone }"
+                    :class="{ 'btn-action btn-action-label btn-glyph-label': !isSmallPhone }"
                     aria-label="Play one"
                     @click="playOne(rowItems(item))"
                 >
-                    <ShuffleSvg />
+                    <ShuffleSvg aria-hidden="true" />
                     <span class="row-action-label">Play one</span>
                 </button>
             </template>
@@ -82,11 +82,11 @@
             <template v-else-if="item.playlist" #actions>
                 <button
                     class="row-action surprise"
-                    :class="{ 'btn-action btn-action-label': !isSmallPhone }"
+                    :class="{ 'btn-action btn-action-label btn-glyph-label': !isSmallPhone }"
                     :aria-label="playButtonLabel(item.key)"
                     @click="playFromPlaylist(item.playlist!)"
                 >
-                    <PlaySvg />
+                    <PlaySvg aria-hidden="true" />
                     <span class="row-action-label">{{ playButtonLabel(item.key) }}</span>
                 </button>
             </template>
@@ -291,11 +291,6 @@ watch([maxAbumCards, homeFetchCount], useDebounceFn(() => home.refetchIfWider(),
         font-size: 0.85rem;
         font-weight: 700;
         gap: 0.4rem;
-
-        svg {
-            width: 1.1rem;
-            height: 1.1rem;
-        }
     }
 
     // Genre chips of "Never played", between its caption and the cards. They
@@ -407,13 +402,9 @@ watch([maxAbumCards, homeFetchCount], useDebounceFn(() => home.refetchIfWider(),
             @include btn-primary($w: 2.75rem, $h: 2.75rem, $radius: $candy-radius-pill, $pad: 0, $glyph: 1.25rem, $veil: glyph);
         }
 
+        // The disc's glyph size comes from `btn-primary($glyph: 1.25rem)` above.
         .row-action-label {
             display: none;
-        }
-
-        .row-action svg {
-            width: 1.25rem;
-            height: 1.25rem;
         }
     }
 }

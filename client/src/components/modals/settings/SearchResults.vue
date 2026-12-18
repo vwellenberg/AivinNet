@@ -4,7 +4,7 @@
         <section v-for="hit in hits" :key="hit.group.title">
             <!-- The way to the whole pane, and the caption of its matches. -->
             <button type="button" class="open-pane" @click="emit('open', hit.group.title || '')">
-                <span>{{ hit.group.title }}</span>
+                <span class="text">{{ hit.group.title }}</span>
                 <RightArrowSvg aria-hidden="true" />
             </button>
             <Group v-if="hit.matches" :group="hit.matches" />
@@ -45,11 +45,8 @@ const hits = computed(() => searchSettings(settingGroups, props.query))
         display: inline-flex;
         align-items: center;
         gap: $small;
-
-        svg {
-            width: 1.25rem;
-            height: 1.25rem;
-        }
+        // The chevron trails the word; same 20px glyph as the pattern's.
+        @include btn-glyph-label;
     }
 
     .settingsgroup {
