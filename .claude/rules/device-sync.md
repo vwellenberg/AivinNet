@@ -85,6 +85,11 @@ also so setzen, wie er zur Anker-Zeit gelten soll — nicht so, wie es „jetzt"
   `DEVICE_ID_MAX_LENGTH` begrenzt, Trackhashes in der Queue auf 64 Zeichen, eine Gruppe nimmt
   höchstens `MAX_DEVICES_PER_USER` Member auf, und die Registry (`DeviceTable`) behält pro User
   ebenso viele Zeilen — die zuletzt gesehenen, gekürzt in der Transaktion des Inserts.
+- ⚠️ **Ein ferngesteuerter Browser ist online, aber nicht in der Registry** (`remember: false`, aus
+  `navigator.webdriver`). Jeder Testlauf ist ein neues Gerät, und allein die Gates eines Deploys
+  starten mehrere: Am 2026-12-18 waren fast alle 32 Zeilen Testbrowser, die eigenen Geräte des Nutzers
+  waren verdrängt, und „Hören pro Gerät“ führte sie als „other device“. Die Presence bleibt, sonst
+  fänden sich zwei Testbrowser für die Gruppen-Tests nicht.
 - Reaper-Cron alle 2 s räumt stale Member und leere Sessions.
 - Serverneustart ⇒ Sessions weg ⇒ Clients fallen nahtlos auf Solo zurück.
 - ⚠️ **Ein Neustart leert auch die Presence — und nur `register` füllt sie.** `touch()` lässt
