@@ -236,7 +236,8 @@ einen Schleifendurchlauf.
   Seine Box greift 6–24 px über die Kante, je länger der Text, desto mehr (Signatur einer
   Drehung, nicht von Padding). Fünf Deploys am 2026-11-25 scheiterten so am Kanten-Gate, jedes
   Mal an anderen Seiten, die bei Ruhe bündig messen. Deshalb warten `edge-audit.js` und
-  `overflow-check.js` nach der Pause auf `scripts/settle.js`: keine endliche Animation mehr,
+  `overflow-check.js` nach der Pause auf `scripts/settle.js`: keine endliche Animation mehr
+  (außer `season-*` außerhalb des Seitenflusses, sonst kostet der 210-s-Schnee pro Seite 15 s),
   keine neuen DOM-Knoten, 700 ms Ruhe; sonst `finish()` und nochmal warten, mit `WARN`-Zeile.
   Die DOM-Knoten zählen mit, weil unter Last der Abschnitt erst NACH einer reinen
   Animations-Prüfung mountet und sein Sticker dann bei Keyframe 0 direkt vor der Messung startet.

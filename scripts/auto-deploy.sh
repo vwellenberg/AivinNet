@@ -211,6 +211,12 @@ target_of() {
 	fi
 }
 
+stopped() {
+	trap '' TERM
+	log "FAILED $1 — stopped by a signal (systemd's time limit?) — not retried until the next signal"
+	exit 143
+}
+
 main() {
 	local signal target deployed handled fetch_flags
 	mkdir -p "$STATE"
@@ -259,11 +265,16 @@ main() {
 		return 0
 	fi
 	deployed=$(cat "$STATE/deployed" 2>/dev/null || true)
+	# systemd sends TERM to the whole group. Bash runs the trap once the
+	# foreground step exits, before its failure can trigger an undo.
+	trap 'stopped "$target"' TERM
 	log "deploying $target (deployed: ${deployed:-nothing yet})"
 	if deploy "$deployed" "$target"; then
 		echo "$target" >"$STATE/deployed"
+		trap - TERM
 		log "DEPLOYED $target"
 	else
+		trap - TERM
 		log "FAILED $target — not retried until the next signal (run the Deploy workflow again)"
 		return 1
 	fi

@@ -86,7 +86,7 @@ class Box:
         git(self.dev, "push", "-q", "-f", "origin", f"{signal}:refs/heads/deploy")
         return signal
 
-    def run(self, **env: str) -> subprocess.CompletedProcess:
+    def run(self, *, start_new_session: bool = False, **env: str) -> subprocess.CompletedProcess:
         log = self.log
         stubs = {
             "REPO": str(self.server),
@@ -103,6 +103,7 @@ class Box:
         return subprocess.run(
             [BASH, str(SCRIPT)],
             env={**os.environ, **GIT_ENV, **stubs, **env},
+            start_new_session=start_new_session,
             capture_output=True,
             text=True,
         )
@@ -248,6 +249,25 @@ def test_a_failed_deploy_is_not_retried_every_minute_but_on_the_next_signal(box)
     retried = box.run()
     assert retried.returncode == 0, retried.stdout
     assert "DEPLOYED " + target in retried.stdout
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs POSIX process group signals")
+def test_sigterm_reports_the_interrupted_deploy_without_undo_or_retry(box):
+    target = box.commit("client/yarn.lock", "new")
+    signal = box.signal(target)
+    # Isolate the deploy before the foreground step signals its entire group,
+    # as systemd does on timeout. An ordinary install failure would run undo.
+    result = box.run(start_new_session=True, CLIENT_INSTALL="kill -TERM 0")
+    assert result.returncode == 143
+    failures = [line for line in result.stdout.splitlines() if line.startswith("[deploy] FAILED")]
+    assert len(failures) == 1
+    assert failures[0].startswith(f"[deploy] FAILED {target} — stopped by a signal (systemd's time limit?)")
+    assert box.head() == target
+    assert (box.state / "signal").read_text().strip() == signal
+    assert not (box.state / "deployed").exists()
+    again = box.run()
+    assert again.returncode == 0
+    assert again.stdout == ""
 
 
 def test_a_commit_that_master_does_not_contain_is_refused(box):
