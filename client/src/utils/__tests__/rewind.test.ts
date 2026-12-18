@@ -5,6 +5,7 @@ import {
     albumLine,
     bandPhrase,
     dayLabel,
+    fullDay,
     listened,
     listenerText,
     minutes,
@@ -61,6 +62,10 @@ describe('words', () => {
         expect(dayLabel('2026-05-02')).toBe('Saturday, May 2')
     })
 
+    it('names a day with its year, in UTC', () => {
+        expect(fullDay('2026-12-02')).toBe('December 2, 2026')
+    })
+
     it('names a track and a list of artists', () => {
         expect(trackLine({ title: 'Blue', artists: [{ name: 'The Artist', artisthash: 'a' }] })).toBe('Blue — The Artist')
         expect(names([{ name: 'RHCP' }, { name: 'Primus' }, { name: 'Tool' }])).toBe('RHCP, Primus and Tool')
@@ -87,22 +92,41 @@ describe('unseenStory', () => {
 })
 
 describe('announcedOnHome (#572)', () => {
-    it('announces a fresh Rewind in January only', () => {
-        expect(announcedOnHome(2025, new Date(2026, 0, 1))).toBe(2025)
-        expect(announcedOnHome(2025, new Date(2026, 0, 31, 23))).toBe(2025)
-        expect(announcedOnHome(2025, new Date(2026, 1, 1))).toBeNull()
+    it('announces a fresh Rewind from the day it opens through January', () => {
+        expect(announcedOnHome(2026, new Date(2026, 11, 2))).toBe(2026)
+        expect(announcedOnHome(2026, new Date(2026, 11, 30, 23))).toBe(2026)
+        expect(announcedOnHome(2026, new Date(2027, 0, 1))).toBe(2026)
+        expect(announcedOnHome(2026, new Date(2027, 0, 31, 23))).toBe(2026)
+        expect(announcedOnHome(2026, new Date(2027, 1, 1))).toBeNull()
         // Seen, or nothing to announce.
-        expect(announcedOnHome(null, new Date(2026, 0, 5))).toBeNull()
-        expect(announcedOnHome(undefined, new Date(2026, 0, 5))).toBeNull()
+        for (const none of [null, undefined]) {
+            expect(announcedOnHome(none, new Date(2026, 11, 5))).toBeNull()
+            expect(announcedOnHome(none, new Date(2027, 0, 5))).toBeNull()
+        }
+    })
+
+    it('leaves New Year\'s Eve to that evening\'s own card', () => {
+        expect(announcedOnHome(2026, new Date(2026, 11, 31))).toBeNull()
+    })
+
+    it('does not bring up last year in December, before this one opens', () => {
+        expect(announcedOnHome(2025, new Date(2026, 11, 1))).toBeNull()
     })
 })
 
 describe('newYearBurst (#572)', () => {
     it('is due once per year on a device', () => {
         localStorage.clear()
-        expect(newYearBurst(2025)).toBe(true)
-        expect(newYearBurst(2025)).toBe(false)
-        expect(newYearBurst(2026)).toBe(true)
+        expect(newYearBurst(2025, new Date(2026, 0, 1))).toBe(true)
+        expect(newYearBurst(2025, new Date(2026, 0, 2))).toBe(false)
+        expect(newYearBurst(2026, new Date(2027, 0, 1))).toBe(true)
+        localStorage.clear()
+    })
+
+    it('waits for January, and a December visit does not use it up', () => {
+        localStorage.clear()
+        expect(newYearBurst(2026, new Date(2026, 11, 2))).toBe(false)
+        expect(newYearBurst(2026, new Date(2027, 0, 1))).toBe(true)
         localStorage.clear()
     })
 
@@ -110,7 +134,7 @@ describe('newYearBurst (#572)', () => {
         const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
             throw new Error('blocked')
         })
-        expect(newYearBurst(2025)).toBe(false)
+        expect(newYearBurst(2025, new Date(2026, 0, 1))).toBe(false)
         get.mockRestore()
     })
 })

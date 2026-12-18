@@ -29,7 +29,7 @@ export interface HomeData {
     // or still being computed on the server).
     recap: WeeklyRecap | null
     advent: AdventCalendar | null
-    // The years a Rewind opens for (#776): read by the January card and New
+    // The years a Rewind opens for (#776): read by the Rewind card and New
     // Year's Eve's "Your year in music". Null from a server that does not send it.
     rewind: RewindYears | null
 }

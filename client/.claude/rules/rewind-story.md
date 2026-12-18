@@ -45,7 +45,7 @@ und wie sie aussehen.
 ## Türen
 
 Solange ein Jahr **ungesehen** ist (`fresh`), führen die drei Türen direkt in die Story, danach auf
-den Bericht: die Januar-Karte (`HomeView/RewindCard.vue`), die Silvester-Karte
+den Bericht: die Rewind-Karte (`HomeView/RewindCard.vue`, 2. Dezember bis Ende Januar), die Silvester-Karte
 (`HomeView/YearInMusicCard.vue`) und die Kassette auf Stats (`Stats/RewindLink.vue`). Das Ziel baut
 nur `utils/rewind.unseenStory(year, fresh)`, eine neue Tür nimmt dieselbe Funktion. Die versteckte
 Tür im Hörkalender bleibt beim Bericht: Sie ist der Weg zurück in ein gesehenes Jahr. Hat das Jahr

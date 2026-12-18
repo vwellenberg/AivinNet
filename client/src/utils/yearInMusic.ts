@@ -2,8 +2,8 @@
  * The New Year's review card on Home (components/HomeView/YearInMusicCard.vue, #674):
  * "Your year in music", a door into Rewind for the year that is ending.
  *
- * It shows on 31 December only (1 January is the January Rewind card's day, #572, so
- * the two would otherwise stand one above the other), and only when Rewind has
+ * It shows on 31 December only (the Rewind card, #572, has the days before and after and
+ * rests on this one, so the two never stand one above the other), and only when Rewind has
  * something for this year (`years`, the answer to the Rewind years request in
  * requests/stats.ts). Dismissed for the
  * year, it stays away until the next New Year's Eve. The season preview shows it

@@ -21,12 +21,12 @@
                 </div>
             </div>
 
-            <!-- A year opens on New Year's Eve, 31 December (#527, #674): a link
-                 or bookmark to a year still running lands here, not on a
+            <!-- A year opens in its December (the server says which day): a link
+                 or bookmark to a year not open yet lands here, not on a
                  retry that can only fail again. -->
             <section v-if="closedYear" class="rewind-plate rewind-hero">
                 <h2 class="section-title">Rewind {{ closedYear }}</h2>
-                <div class="rewind-sub">Opens on December 31, {{ closedYear }}, New Year's Eve.</div>
+                <div class="rewind-sub">Opens on {{ opens }}.</div>
             </section>
 
             <section v-if="failed" class="rewind-plate rewind-hero">
@@ -42,7 +42,7 @@
                         <template v-if="data.plays">
                             <div class="rewind-big">{{ minutes(data.seconds) }}</div>
                             <div class="rewind-label">minutes of music</div>
-                            <div class="rewind-sub">{{ data.plays.toLocaleString('en') }} plays on {{ data.days }} days</div>
+                            <div class="rewind-sub">{{ data.plays.toLocaleString('en') }} plays on {{ data.days }} days{{ data.until ? ' so far' : '' }}</div>
                         </template>
                         <div v-else class="rewind-sub">No music in {{ data.year }}.</div>
                     </div>
@@ -213,6 +213,7 @@ import {
     albumLine,
     bandPhrase,
     dayLabel,
+    fullDay,
     listened,
     listenerText,
     minutes,
@@ -236,6 +237,8 @@ const years = ref<number[]>([])
 const failed = ref(false)
 // The year asked for when it is still running (404): it has no Rewind yet.
 const closedYear = ref<number | null>(null)
+// The day it opens, from the server's answer: "December 2, 2026".
+const opens = ref('')
 const shownYear = computed(() => data.value?.year ?? (Number(route.params.year) || null))
 
 const topArtist = computed(() => data.value?.top_artists[0])
@@ -324,6 +327,7 @@ async function load() {
     const notYet = res.status === 404 && Boolean(res.data?.opens)
     data.value = ok ? res.data : null
     closedYear.value = notYet && year ? year : null
+    if (notYet) opens.value = fullDay(res.data.opens)
     failed.value = !ok && !closedYear.value
     // The "not yet" answer brings the years that are open: a bookmark to this
     // year still finds the way to the last one.

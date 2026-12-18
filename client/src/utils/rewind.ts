@@ -21,6 +21,8 @@ export interface RewindCard {
 export interface RewindPayload {
     year: number
     years: number[]
+    /** The day a running year's numbers reach to ("2026-12-18"); null once it is over, missing from an older server. */
+    until?: string | null
     plays: number
     seconds: number
     days: number
@@ -182,6 +184,11 @@ export function dayLabel(day: string): string {
     })
 }
 
+/** "December 2, 2026" — a server date with its year, read in UTC like `dayLabel`. */
+export function fullDay(day: string): string {
+    return new Date(`${day}T00:00:00Z`).toLocaleDateString('en', { dateStyle: 'long', timeZone: 'UTC' })
+}
+
 /** "January 1, 00:14" — a play's moment, in the viewer's clock. */
 export function momentLabel(timestamp: number): string {
     return new Date(timestamp * 1000).toLocaleString('en', {
@@ -237,20 +244,29 @@ export function unseenStory(year: number, fresh: number | null | undefined): { q
     return year === fresh ? { query: { story: '1' } } : {}
 }
 
-/** Home announces a fresh Rewind only in January (#572); the stats page does all year. */
+/**
+ * Home announces a fresh Rewind from the day it opens through January (#572); the stats
+ * page does all year. In December that is the running year only: an older one nobody
+ * looked at is no news then. New Year's Eve has its own card (utils/yearInMusic.ts).
+ */
 export function announcedOnHome(fresh: number | null | undefined, now: Date = new Date()): number | null {
-    return fresh && now.getMonth() === 0 ? fresh : null
+    if (!fresh) return null
+    if (now.getMonth() === 0) return fresh
+    const inDecember = now.getMonth() === 11 && now.getDate() !== 31
+    return inDecember && fresh === now.getFullYear() ? fresh : null
 }
 
 const BURST_KEY = 'rewind-confetti'
 
 /**
  * Whether the New Year's burst on Home's Rewind card is still due for `year`
- * on this device (#572), and remember that it is not any more. A per-device
+ * on this device (#572), and remember that it is not any more. January only: the
+ * card stands there from December on, the greeting waits for the new year. A per-device
  * convenience in `localStorage`: blocked storage means no burst rather than a
  * burst on every visit.
  */
-export function newYearBurst(year: number): boolean {
+export function newYearBurst(year: number, now: Date = new Date()): boolean {
+    if (now.getMonth() !== 0) return false
     try {
         if (localStorage.getItem(BURST_KEY) === String(year)) return false
         localStorage.setItem(BURST_KEY, String(year))

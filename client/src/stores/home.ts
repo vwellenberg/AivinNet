@@ -59,7 +59,7 @@ export default defineStore('homepage', () => {
     // Each comes with the rows; null means no card on this load.
     const recap = ref<WeeklyRecap | null>(null)
     const advent = ref<AdventCalendar | null>(null)
-    // The Rewind years (#776), for the January and New Year's Eve cards above the rows.
+    // The Rewind years (#776), for the Rewind and New Year's Eve cards above the rows.
     const rewind = ref<RewindYears | null>(null)
 
     /** The recap card is closed (the ✕): gone at once, the server keeps the answer. */

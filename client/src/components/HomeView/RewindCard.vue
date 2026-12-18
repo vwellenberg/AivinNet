@@ -1,6 +1,6 @@
 <template>
-    <!-- January only (#572): the year that ended has a Rewind, and the user has
-         not seen it to the end yet. Seen, it goes, and stays on the stats
+    <!-- From the day the Rewind opens (December 2) through January (#572), while the
+         user has not seen it to the end. Seen, it goes, and stays on the stats
          page's calendar as a door until next January. -->
     <section v-if="year" ref="card" class="rewind-card" :aria-label="`Your ${year} Rewind`">
         <div class="rewind-card-text">
@@ -26,7 +26,7 @@ import { announcedOnHome, newYearBurst, unseenStory } from '@/utils/rewind'
 
 // The years come with Home's own answer (#776), so the card stands there with
 // the rows instead of dropping in above them a request later. It shows in
-// January only (`announcedOnHome`).
+// December and January only (`announcedOnHome`).
 const home = useHome()
 const year = computed(() => announcedOnHome(home.rewind?.fresh))
 const card = ref<HTMLElement | null>(null)

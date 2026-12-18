@@ -23,7 +23,7 @@
         <!-- The records of the whole history (#540): not tied to the period. -->
         <RecordsBoard />
         <!-- Rewind (#527) is a page of its own; the way there stays at the very
-             bottom, seen or not (#572). The news is Home's January card. -->
+             bottom, seen or not (#572). The news is Home's card. -->
         <RewindLink :year="latestRewind" :fresh="rewind?.fresh" />
     </div>
 </template>

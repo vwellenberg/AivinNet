@@ -63,13 +63,16 @@ def local(year: int, month: int, day: int, hour: int = 20) -> pendulum.DateTime:
     return pendulum.instance(datetime(year, month, day, hour).astimezone())
 
 
-# A Rewind opens on January 1 for the year that ended: the tests look back at
-# last year, whatever year they run in.
+# The year that ended is always open: the tests look back at last year, whatever
+# year they run in.
 THIS = datetime.now().year
 LAST = THIS - 1
 # A play this year: its first minute is never in the future, and never in
 # last year either (`now - 5 minutes` is, shortly after midnight on New Year's).
 THIS_YEAR = (THIS, 1, 1, 0)
+# A day this year's Rewind is not open on, whenever the tests run: without it they
+# fail every December.
+MIDYEAR = (THIS, 6, 15, 12)
 
 
 def test_a_year_told_in_cards(rewind_api):
@@ -121,10 +124,10 @@ def clock(monkeypatch):
     return at
 
 
-def test_the_running_year_opens_on_new_years_eve(rewind_api, clock):
+def test_the_running_year_opens_on_the_second_of_december(rewind_api, clock):
     play(th(MILES, 1), local(LAST, 6, 1))
     play(th(MILES, 1), local(*THIS_YEAR))
-    clock(datetime(THIS, 12, 31, 12))
+    clock(datetime(THIS, 12, 2, 0, 0))
 
     assert rewind_api.get("/logger/rewind/years").get_json()["years"] == [LAST, THIS]
     body = rewind(rewind_api, THIS)
@@ -132,45 +135,45 @@ def test_the_running_year_opens_on_new_years_eve(rewind_api, clock):
     assert body["plays"] == 1
 
 
-def test_this_year_opens_on_new_years_eve_not_before(rewind_api, clock):
+def test_this_year_opens_on_the_second_of_december_not_before(rewind_api, clock):
     play(th(MILES, 1), local(LAST, 6, 1))
     play(th(MILES, 1), local(*THIS_YEAR))
-    clock(datetime(THIS, 12, 30, 23, 59))
+    clock(datetime(THIS, 12, 1, 23, 59))
 
     res = rewind_api.get(f"/logger/rewind?year={THIS}")
 
     assert res.status_code == 404
     # When it opens, and where to go meanwhile: a bookmark lands here.
-    assert res.get_json()["opens"] == f"{THIS}-12-31"
-    assert res.get_json()["error"] == f"Rewind {THIS} opens on December 31, {THIS}"
+    assert res.get_json()["opens"] == f"{THIS}-12-02"
+    assert res.get_json()["error"] == f"Rewind {THIS} opens on December 2, {THIS}"
     assert res.get_json()["years"] == [LAST]
     # Nor does it count as a year to open.
     assert rewind_api.get("/logger/rewind/years").get_json()["years"] == [LAST]
 
 
-def test_a_future_year_opens_on_its_new_years_eve(rewind_api, clock):
+def test_a_future_year_opens_in_its_own_december(rewind_api, clock):
     clock(datetime(THIS, 12, 31, 12))
 
     res = rewind_api.get(f"/logger/rewind?year={THIS + 1}")
 
     assert res.status_code == 404
-    assert res.get_json()["opens"] == f"{THIS + 1}-12-31"
+    assert res.get_json()["opens"] == f"{THIS + 1}-12-02"
 
 
-def test_the_years_list_grows_on_new_years_eve_not_a_day_earlier(rewind_api, clock):
-    # The cached list of the 30th must not be served on the 31st.
+def test_the_years_list_grows_on_the_day_it_opens_not_a_day_earlier(rewind_api, clock):
+    # The cached list of the 1st must not be served on the 2nd.
     play(th(MILES, 1), local(LAST, 6, 1))
     play(th(MILES, 1), local(*THIS_YEAR))
-    clock(datetime(THIS, 12, 30, 12))
+    clock(datetime(THIS, 12, 1, 12))
     assert rewind_api.get("/logger/rewind/years").get_json()["years"] == [LAST]
     assert rewind(rewind_api, LAST)["years"] == [LAST]
 
-    clock(datetime(THIS, 12, 31, 12))
+    clock(datetime(THIS, 12, 2, 12))
     assert rewind_api.get("/logger/rewind/years").get_json()["years"] == [LAST, THIS]
     assert rewind(rewind_api, LAST)["years"] == [LAST, THIS]
 
 
-def test_a_new_play_on_new_years_eve_is_a_new_running_year(rewind_api, clock):
+def test_a_new_play_is_in_the_running_year(rewind_api, clock):
     play(th(MILES, 1), local(*THIS_YEAR))
     clock(datetime(THIS, 12, 31, 12))
     assert rewind(rewind_api, THIS)["plays"] == 1
@@ -190,11 +193,28 @@ def test_the_running_year_is_rebuilt_on_new_years_day(rewind_api, clock):
     assert body["years"] == [THIS]
 
 
+def test_a_running_years_numbers_reach_to_today(rewind_api, clock):
+    # "so far", and the day the story's calendar ends on; it moves on without a new play.
+    play(th(MILES, 1), local(LAST, 6, 1))
+    play(th(MILES, 1), local(*THIS_YEAR))
+    clock(datetime(THIS, 12, 5, 12))
+    assert rewind(rewind_api, THIS)["until"] == f"{THIS}-12-05"
+    assert rewind(rewind_api, LAST)["until"] is None
+
+    assert rewind(rewind_api, THIS)["until"] == f"{THIS}-12-05"
+    clock(datetime(THIS, 12, 6, 0, 1))
+    assert rewind(rewind_api, THIS)["until"] == f"{THIS}-12-06"
+
+    clock(datetime(THIS + 1, 1, 1, 0, 1))
+    assert rewind(rewind_api, THIS)["until"] is None
+
+
 def test_a_later_year_is_not_open_either(rewind_api):
     assert rewind_api.get(f"/logger/rewind?year={THIS + 3}").status_code == 404
 
 
-def test_without_a_year_it_is_last_year(rewind_api):
+def test_without_a_year_it_is_last_year(rewind_api, clock):
+    clock(datetime(*MIDYEAR))
     play(th(MILES, 1), local(LAST, 5, 1))
     play(th(MILES, 2), local(*THIS_YEAR))
 
@@ -205,7 +225,8 @@ def test_without_a_year_it_is_last_year(rewind_api):
     assert body["plays"] == 1
 
 
-def test_after_a_quiet_spell_it_is_the_last_year_with_music(rewind_api):
+def test_after_a_quiet_spell_it_is_the_last_year_with_music(rewind_api, clock):
+    clock(datetime(*MIDYEAR))
     play(th(MILES, 1), local(LAST - 2, 5, 1))
     play(th(MILES, 2), local(*THIS_YEAR))  # back to music this year
 
@@ -231,7 +252,8 @@ def test_without_any_music_it_is_last_year(rewind_api):
     assert body["plays"] == 0
 
 
-def test_the_years_are_the_finished_ones_with_music(rewind_api):
+def test_the_years_are_the_finished_ones_with_music(rewind_api, clock):
+    clock(datetime(*MIDYEAR))
     play(th(MILES, 1), local(LAST - 1, 6, 1))
     play(th(MILES, 1), local(LAST, 6, 1))
     play(th(MILES, 2), local(*THIS_YEAR))
@@ -624,12 +646,12 @@ def test_play_my_year_takes_so_many_and_leaves_out_what_is_gone(rewind_api, monk
 
 def test_play_my_year_opens_with_the_rewind(rewind_api, clock):
     play(th(MILES, 1), local(*THIS_YEAR))
-    clock(datetime(THIS, 12, 30, 23, 59))
+    clock(datetime(THIS, 12, 1, 23, 59))
 
     res = rewind_api.get(f"/logger/rewind/tracks?year={THIS}")
 
     assert res.status_code == 404
-    assert res.get_json()["opens"] == f"{THIS}-12-31"
+    assert res.get_json()["opens"] == f"{THIS}-12-02"
 
 
 def test_plays_of_play_my_year_count_as_home(rewind_api):

@@ -302,18 +302,20 @@ Zelle summiert jede Woche des Zeitraums, feste Minuten hießen bei „all time�
 bei „this week“. ⚠️ Am Handy steht das Raster **hochkant** (Tage als Spalten,
 `clockLayout(…, upright)`): 24 Spalten ergaben gemessen 8 px (390) bzw. 5 px (320) kleine Felder.
 
-**Ein Rewind öffnet am 31. Dezember (Silvester) für das Jahr** (#674; vorher am 1. Januar, Wunsch
-des Nutzers 2026-10-23): Jedes beendete Jahr ist offen, das laufende erst an seinem letzten Tag.
-Ein Rückblick auf ein laufendes Jahr ändert sich täglich, am 31. nur noch im Lauf des Tages, weil
-Plays dazukommen. Ein laufendes oder späteres Jahr antwortet vor seinem 31. Dezember **404** mit
-`opens` = `YYYY-12-31` und den offenen `years` (ein Lesezeichen findet so zum letzten Jahr). Die
+**Ein Rewind öffnet am 2. Dezember für das Jahr** (`lib/rewind.REWIND_OPENS`; Wunsch des Nutzers
+2026-12-18, davor Silvester, #674): Jedes beendete Jahr ist offen, das laufende ab diesem Tag. Bis
+Neujahr wachsen seine Zahlen mit jedem Play weiter; `until` (heute, sonst `null`) sagt das dem
+Client: „so far“ auf dem Bericht, und der Kalender der Story endet an diesem Tag, statt für kommende
+Tage „no music“ zu behaupten. Ein laufendes oder späteres Jahr antwortet vorher **404** mit
+`opens` = `YYYY-12-02` und den offenen `years` (ein Lesezeichen findet so zum letzten Jahr); der
+Client schreibt den Tag aus `opens`, nie selbst. Die
 Regel steht in `lib/rewind.is_open_year`. Die Jahresliste (`GET /logger/rewind/years`) kennt nur
 offene Jahre **mit** Plays (`ScrobbleTable.years_with_plays`, in SQL gruppiert, dann
 `lib/rewind.finished_years(years, today)`), und ohne `year` kommt das jüngste davon. ⚠️ Nicht die Spanne vom ersten bis zum letzten Play nehmen: Wer ein
 Jahr pausiert hat, landete sonst standardmäßig auf einem leeren Jahr (im Review gefunden). Beide
-Caches tragen `(today.year, ist 31. Dezember)` im Schlüssel: Am 31. öffnet das laufende Jahr ohne
-dass ein Play dazukommt, und ein Bau vom 30. darf am 31. nicht wiederverwendet werden (die Jahresliste
-im Antwort-Dict würde das laufende Jahr fehlen lassen). Der Client glaubt einem 404 nur mit `opens`; jeder andere 404 (älteres Backend, Proxy)
+Caches tragen `(today.year, laufendes Jahr offen?)` im Schlüssel: Am 2. Dezember öffnet das laufende
+Jahr ohne dass ein Play dazukommt, und ein Bau vom Vortag darf dann nicht wiederverwendet werden (der
+Jahresliste im Antwort-Dict würde das laufende Jahr fehlen). Der Rewind-Cache trägt dazu `until`. Der Client glaubt einem 404 nur mit `opens`; jeder andere 404 (älteres Backend, Proxy)
 ist ein Fehler mit „Try again“. Der Link auf der Stats-Seite (`components/Stats/RewindLink.vue`)
 erscheint erst, wenn es ein solches Jahr gibt. Tests rechnen relativ zu `datetime.now().year` und
 legen Plays „dieses Jahr“ auf dessen erste Minute — `now - 5 min` liegt kurz nach Mitternacht an
@@ -321,19 +323,19 @@ Neujahr noch im alten Jahr.
 
 **Rewind bleibt etwas Besonderes** (#572, Nutzer 2026-10-23): Laut ist nur das jüngste Jahr,
 solange es **ungesehen** ist (`fresh` in `GET /logger/rewind/years`, `lib/rewind.fresh_year`): dann
-steht im **Januar** eine Karte ganz oben auf Home (`HomeView/RewindCard.vue`; außerhalb des Januars
-fragt sie den Server gar nicht erst). **Auf Stats bleibt der Link immer**, gesehen oder nicht, ganz
+steht **vom 2. Dezember bis Ende Januar** eine Karte ganz oben auf Home (`HomeView/RewindCard.vue`,
+`utils/rewind.announcedOnHome`; am 31. Dezember ruht sie, da steht „Your year in music“). **Auf Stats bleibt der Link immer**, gesehen oder nicht, ganz
 unten unter dem Hörkalender (`RewindLink`, jüngstes Jahr) — eine Zwischenfassung stellte ihn,
 solange er neu war, über die Charts, und am Handy klebte er dort bündig am Rahmen. **Ungesehen
 führen Karten und Link in die Story, gesehen auf den Bericht** (`utils/rewind.unseenStory`). Beim ersten
-Erscheinen pro Jahr und Gerät fliegt Konfetti aus ihr (`utils/confetti.celebrate(…, from)`, gemerkt
+Erscheinen **im Januar** pro Jahr und Gerät fliegt Konfetti aus ihr (`utils/confetti.celebrate(…, from)`, gemerkt
 in `localStorage`; unter „weniger Bewegung“ keins). **Gesehen heißt: bis zum Ende angesehen**, nicht
 geöffnet — ein Sentinel hinter der letzten Platte (`.rewind-end`, IntersectionObserver) muss
 **2,5 s** im Bild bleiben, sonst zählte ein kurzes Jahr auf einem hohen Bildschirm schon beim
 Öffnen; dann `POST /logger/rewind/seen`, bei einem Fehler beim nächsten Mal erneut. Danach bleibt das
 Kalenderfeld vom 1. Januar die Tür zum Vorjahr (`utils/rewind.rewindDoor`; für die Tastatur ein
 Link, der erst beim Fokus erscheint). Am nächsten 1. Januar ist das neue Jahr ungesehen und wieder
-laut (auf Home) — außer es wurde am 31. Dezember schon bis zum Ende angesehen. Gespeichert in `UserTable.extra["rewind_seen"]`, das `User.todict()` wie das Home-Layout
+laut (auf Home) — außer es wurde im Dezember schon bis zum Ende angesehen. Gespeichert in `UserTable.extra["rewind_seen"]`, das `User.todict()` wie das Home-Layout
 draußen lässt (`models/user.PRIVATE_EXTRA_KEYS`). Das Gastkonto markiert nichts (403).
 
 **Die Story: ein Feld `story` in `GET /logger/rewind`** (Dezember 2026). Die Zahlen der

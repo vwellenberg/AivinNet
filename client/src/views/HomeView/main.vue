@@ -6,7 +6,7 @@
         @scroll.passive="keepPlace"
     >
         <GenericHeader />
-        <!-- January's news first (#572): the year that ended has a Rewind. -->
+        <!-- The news first (#572): the year has a Rewind, December 2 through January. -->
         <RewindCard />
         <!-- New Year's Eve (#674): "Your year in music", a door into this year's Rewind. -->
         <YearInMusicCard />

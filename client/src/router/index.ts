@@ -212,7 +212,7 @@ const Stats = {
 }
 
 // AivinNet Rewind (#527): one year of listening; without a year, the latest
-// open one (a year opens on New Year's Eve). A year switch stays on the page
+// open one (a year opens on December 2). A year switch stays on the page
 // and fetches the year (views/Rewind).
 const Rewind = {
     path: '/rewind/:year?',
