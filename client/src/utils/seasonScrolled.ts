@@ -37,6 +37,8 @@ export interface SeasonScrollOptions {
     /** Where the listener goes. Default: the document. */
     target?: Document
     settleMs?: number
+    /** Once per gesture, before the class moves the snow. */
+    onStart?: () => void
     onSettle?: () => void
     /**
      * Whether a scrolled element is the page's own scroller. Default: it sits
@@ -98,6 +100,7 @@ export function watchSeasonScroll(options: SeasonScrollOptions = {}): SeasonScro
     }
 
     const mark = () => {
+        if (!root.classList.contains(SEASON_SCROLLED_CLASS)) options.onStart?.()
         root.classList.add(SEASON_SCROLLED_CLASS)
         cancel()
         timer = setTimeout(() => {

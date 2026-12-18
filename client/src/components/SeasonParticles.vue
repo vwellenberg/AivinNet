@@ -6,17 +6,11 @@
         :style="layerVars"
         aria-hidden="true"
     >
-        <!--
-            The snow on the player bar's top edge (Christmas). The wrapper falls off the screen while the page
-            scrolls (its own `season-scrolled` class, see the script); the drift inside is keyed by the page change
-            and by the scroll's restart, so each of those clears it and it grows again from zero. It comes FIRST in
-            the layer: the particles paint over it, so the rising field never hides the snow, the sleigh or the penguins.
-        -->
+        <!-- Paint the drift before the flakes. Navigation and settled scrolls restart its growth. -->
         <span
-            v-if="season === 'christmas' && snow && !ground"
+            v-if="showDrift"
             ref="fall"
             class="season-drift-fall"
-            :style="{ '--season-fall-dur': `${SEASON_FALL_S}s` }"
         >
             <span
                 :key="`${navigation}:${restart}`"
@@ -47,6 +41,13 @@
             />
         </span>
     </div>
+    <div
+        v-if="showDrift"
+        ref="clumpLayer"
+        class="season-cap-layer is-chrome"
+        :class="{ 'is-paused': visibility === 'hidden' }"
+        aria-hidden="true"
+    />
 </template>
 
 <script setup lang="ts">
@@ -56,9 +57,10 @@ import { useLessMotion } from "@/composables/useLessMotion";
 import { computed, onMounted, ref, watch } from "vue";
 
 // @utils
-import { crossing, DRIFT_SETTLE_S, hangs, particlesFor, SEASON_FALL_S, type Particle, type Ribbon, type Spark } from "@/utils/seasonParticles";
+import { crossing, DRIFT_SETTLE_S, hangs, particlesFor, type Particle, type Ribbon, type Spark } from "@/utils/seasonParticles";
 import type { Season } from "@/utils/seasons";
-import { SCROLL_SETTLE_MS, watchSeasonScroll, type SeasonScrollWatch } from "@/utils/seasonScrolled";
+import { CLUMP_LIFE_MS, crumbleBatch, driftClumps, growthOf } from "@/utils/seasonSnowCaps";
+import { watchSeasonScroll, type SeasonScrollWatch } from "@/utils/seasonScrolled";
 
 // `navigation` counts the page changes (App.vue): a change re-keys the snow drift, so it starts over.
 // App.vue mounts both layers. The flake shape setting applies to both.
@@ -79,10 +81,7 @@ let scroll: SeasonScrollWatch | undefined;
 // A hanger's thread colour, as theme tokens (`--season-ribbon`, the hanger rules below).
 const RIBBON: Record<Ribbon, string> = { line: "var(--mem-line)", gold: "var(--mem-gold)", red: "var(--mem-coral)" };
 
-// The OS "reduce motion" setting: the same query confetti.ts and coverMorph.ts
-// read. The app has no motion setting of its own, so this is the whole rule.
-// Under it nothing is drawn at all; a few drifting dots would only be motion
-// nobody asked for.
+// Reduced motion removes both the particles and the snow edge.
 const lessMotion = useLessMotion();
 // A hidden tab stops its particles (the class below), not just its frames.
 const visibility = useDocumentVisibility();
@@ -109,20 +108,35 @@ onMounted(() => {
     measureBar();
 });
 
-// A page scroll makes the drift fall off; once the page is still it starts over from zero. The
-// watcher lives as long as the wrapper does: no Christmas, or "reduce motion", means no wrapper
-// and no listener; the wrapper going away (unmount included) stops it.
+const showDrift = computed(() => !lessMotion.value && props.season === "christmas" && props.snow && !ground.value);
+const clumpLayer = ref<HTMLElement | null>(null);
+
+// The drift stays behind the bar. Only the loose snow falls in front of it.
 watch(fall, (el, _before, onCleanup) => {
     if (!el) return;
-    // The page counts as still no sooner than the fall takes: the settle drops the class (the
-    // wrapper snaps back) and restarts the drift, so a shorter settle cut a short scroll's fall
-    // off halfway and the rest of the snow vanished (measured: 500 ms into a 800 ms fall).
-    const settleMs = Math.max(SCROLL_SETTLE_MS, SEASON_FALL_S * 1000);
-    // `gestures`: a page that fits the screen has no scroller, and a wheel turn or a swipe over it
-    // must clear the drift all the same, or after an hour the screen stays white until a page change.
-    const watcher = watchSeasonScroll({ root: el, settleMs, gestures: true, onSettle: () => restart.value++ });
+    document.documentElement.classList.add("season-snow-edge");
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const onStart = () => {
+        const layer = clumpLayer.value;
+        const drift = el.querySelector<HTMLElement>(".season-drift");
+        if (!layer || !drift || document.visibilityState === "hidden") return;
+        const { left, top, width, height } = drift.getBoundingClientRect();
+        const count = driftClumps(width, growthOf(drift, "season-drift-settle"));
+        if (!count || width <= 0) return;
+        const batch = crumbleBatch([{ left, top, width, height, count }]);
+        layer.appendChild(batch);
+        const timer = setTimeout(() => {
+            timers.delete(timer);
+            batch.remove();
+        }, CLUMP_LIFE_MS);
+        timers.add(timer);
+    };
+    // Count wheel turns and swipes even on pages that fit the screen.
+    const watcher = watchSeasonScroll({ root: el, gestures: true, onStart, onSettle: () => restart.value++ });
     scroll = watcher;
     onCleanup(() => {
+        document.documentElement.classList.remove("season-snow-edge");
+        for (const timer of timers) clearTimeout(timer);
         watcher.stop();
         if (scroll === watcher) scroll = undefined;
     });
@@ -217,7 +231,7 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
 // tumbling along the ground and a waddle of penguins (right to left); at Halloween bats,
 // ghosts, a pumpkin, a chase (a runner and a horde of zombies, right to left) and a
 // spider on its thread. The bell and the spider share one hanger mechanic.
-// Mounted once in App.vue, shown only while a season is active
+// Mounted for both layers in App.vue, shown only while a season is active
 // (utils/seasons.ts) and never under "reduce motion" (the component above).
 //
 // One fixed layer (`layer="over"`), above the page and below the bottom bar (z-index 50), the
@@ -575,8 +589,7 @@ body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {
 // The snow on the player bar's top edge (Christmas): a strip of humps on the bar's top edge,
 // settling in over a few minutes (--season-drift-dur, DRIFT_SETTLE_S). It sits in the fixed
 // layer below the bar (z-index 40, the bar is 50), so the bar covers its foot and nothing
-// reflows. Page changes re-key it, and a settled page scroll restarts it (the wrapper falls
-// off the screen meanwhile). Under "reduce motion" the layer is not drawn.
+// reflows. Navigation and settled scrolls restart growth.
 //
 // The wrapper carries the box: the area above the bar, from the top of the window down to the
 // bar's real top edge (`--season-bar-h`, measured in the script, 2 px of its foot behind the bar;
@@ -603,12 +616,19 @@ body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {
     }
 }
 
-// On a page scroll the whole layer slides down out of view. The transition is declared ONLY
-// in this state, so leaving it snaps back with no upward animation (the drift remounts then).
-// The class is the wrapper's own (the script's watcher puts it there, not on <html>).
-.season-drift-fall.season-scrolled {
-    transform: translate3d(0, 110vh, 0);
-    transition: transform var(--season-fall-dur) ease-in;
+// The wrapper overlaps the bar by 2 px. The humps paint over this stationary rim.
+.season-drift-fall::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 2px;
+    height: 2px;
+    background: #9fc1e6;
+
+    @include phoneStack {
+        content: none;
+    }
 }
 
 // The drift is a strip on the bar's top edge: a row of soft humps, two rows in different
@@ -638,6 +658,12 @@ body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {
     // Starts below the bar (its own height down), so at 0 s it is hidden behind the bar.
     transform: translate3d(0, 100%, 0);
     animation: season-drift-settle var(--season-drift-dur) ease-out both;
+}
+
+// Growth owns transform. Transition only on the way down so the reset snaps back.
+.season-drift-fall.season-scrolled .season-drift {
+    translate: 0 100%;
+    transition: translate $motion-move ease-in;
 }
 
 .season-particles.is-paused .season-drift {

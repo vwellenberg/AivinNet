@@ -107,6 +107,12 @@ html.season-christmas.season-scrolled .season-tile-emoji {
     inset: auto 6% (-$candy-border-w - 3px);
 }
 
+// Only while the drift is mounted. The phone card has its own frame.
+html.season-snow-edge .b-bar {
+    border-top-color: #ffffff;
+    box-shadow: none;
+}
+
 html.season-christmas .fairy-lights {
     display: block;
 

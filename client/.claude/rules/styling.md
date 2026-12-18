@@ -2196,6 +2196,12 @@ Der Weihnachtsschnee liegt auf den Oberkanten von Platten und Knöpfen (`SeasonS
 aus den gemessenen Rechtecken platziert, denn ein Wirt mit `overflow: hidden` schneidet alles über
 seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
 
+- **Schwarze Linie an der Wehe, ganzer Streifen rutscht über den Player:** Für den `z-index`
+  von `.b-bar` gab es zwei Besitzer. `BottomBar.vue` gewann mit 1 gegen 50 aus `app-grid.scss`,
+  die Partikel (40) lagen damit vor der Leiste. Nur das Grid setzt den Wert der Leiste.
+  Solange die Wehe sichtbar ist, ersetzt `season-snow-edge` die dunkle Kante durch Weiß mit
+  festem blauem Saum darüber (bei `phoneStack` bleibt der Kartenrahmen). Beim Scrollstart
+  fallen nur die Klümpchen vor dem Player (51), die Hügel tauchen hinter ihm ab.
 - **Klick auf einen verschneiten Knopf:** `click` in der Capture-Phase erreicht auch Tastaturaktivierung
   und läuft vor `@click.stop`. Der erste Wirt im `composedPath()` verliert seine Kappe sofort, damit
   ein anschließender Seitenwechsel denselben Schnee kein zweites Mal fallen lässt.

@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
+import { SCROLL_SETTLE_MS } from '@/utils/seasonScrolled'
+
 // The Halloween layer is drawn by CSS, which no unit test runs. These checks read
 // the two stylesheets off disk (the `.scss` glob under test comes back empty, see
 // .claude/rules/testing.md) and hold the rules that the user reported on:
@@ -270,7 +272,7 @@ describe('Christmas: the shooting star streaks with a gold trail, and the snow d
         expect(fall).toContain('var(--season-bar-h, #{$bottombarheight-short}) - 2px')
     })
 
-    it('has no filter on the falling wrapper or the moving drift (a per-frame blur pass)', () => {
+    it('has no filter on the wrapper or the moving drift (a per-frame blur pass)', () => {
         expect(blockAfter(seasonParticles, '.season-drift-fall {')).not.toMatch(/filter:/)
         expect(blockAfter(seasonParticles, '.season-drift {')).not.toMatch(/filter:/)
     })
@@ -291,12 +293,44 @@ describe('Christmas: the shooting star streaks with a gold trail, and the snow d
         expect(drift).not.toMatch(/\) [\d.]+(rem|px)? -\d/)
     })
 
-    it('falls off the screen only in the scrolled state, with the transition declared there and nowhere else', () => {
-        const scrolled = blockAfter(seasonParticles, '.season-drift-fall.season-scrolled {')
-        expect(scrolled).toContain('translate3d(0, 110vh, 0)')
-        expect(scrolled).toMatch(/transition:\s*transform var\(--season-fall-dur\)/)
-        const base = blockAfter(seasonParticles, '.season-drift-fall {')
-        expect(base).not.toMatch(/transition:/)
+    it('keeps the player above the particles with app-grid as the only owner', () => {
+        const bar = blockAfter(read('src/components/BottomBar/BottomBar.vue').replace(/\/\/.*/g, ''), '.b-bar {')
+        expect(bar).toContain('> *')
+        let depth = 0
+        let own = ''
+        for (const char of bar) {
+            if (char === '{') depth++
+            else if (char === '}') depth--
+            else if (!depth) own += char
+        }
+        expect(own).not.toMatch(/z-index\s*:/)
+        const z = (rule: string) => Number(rule.match(/z-index:\s*(\d+)/)?.[1])
+        const grid = blockAfter(read('src/assets/scss/Global/app-grid.scss'), '.b-bar {')
+        expect(z(grid)).toBeGreaterThan(z(blockAfter(seasonParticles, '.season-particles {')))
+        expect(blockAfter(grid, '@include phoneStack')).toContain('border-top: none')
+    })
+
+    it('keeps the rim above the white edge except on the phone card', () => {
+        const edge = blockAfter(read(SEASONS), 'html.season-snow-edge .b-bar {')
+        expect(edge).toContain('border-top-color: #ffffff')
+        expect(edge).toContain('box-shadow: none')
+        const rim = blockAfter(seasonParticles, '.season-drift-fall::before {')
+        expect(rim).toContain('bottom: 2px')
+        expect(rim).toContain('height: 2px')
+        expect(rim).toContain('background: #9fc1e6')
+        expect(blockAfter(rim, '@include phoneStack')).toContain('content: none')
+    })
+
+    it('moves only the drift behind the bar before the scroll settles', () => {
+        const scrolled = blockAfter(seasonParticles, '.season-drift-fall.season-scrolled .season-drift {')
+        expect(scrolled).toContain('translate: 0 100%')
+        expect(scrolled).toContain('transition: translate $motion-move ease-in')
+        expect(seasonParticles).not.toContain('110vh')
+        expect(seasonParticles).not.toContain('.season-drift-fall.season-scrolled {')
+        expect(blockAfter(seasonParticles, '.season-drift-fall {')).not.toMatch(/(?:transform|translate|transition):/)
+        expect(blockAfter(seasonParticles, '.season-drift {')).not.toContain('transition:')
+        const move = read('src/assets/scss/_motion.scss').match(/\$motion-move:\s*([\d.]+)s;/)
+        expect(SCROLL_SETTLE_MS).toBeGreaterThan(Number(move?.[1]) * 1000)
     })
 
     it('is paused with the layer when the tab is hidden', () => {
