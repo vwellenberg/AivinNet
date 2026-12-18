@@ -24,7 +24,7 @@ from __future__ import annotations
 import json
 import logging
 import shutil
-from collections.abc import Iterable
+from collections.abc import Iterable, Set
 from typing import Any
 
 from aivinnet.lib.rescan_remap import remap_by_path
@@ -34,8 +34,8 @@ log = logging.getLogger(__name__)
 # SQLite caps the parameters of one statement; stay well below every build's cap.
 _CHUNK = 500
 
-# old trackhash -> the one the library uses now, for every track the cleanup
-# renamed. Browsers keep their queues with the hashes the tracks had when they
+# old trackhash -> the one the library uses now, for every track a scan
+# or the cleanup renamed. Browsers keep their queues with the hashes the tracks had when they
 # were queued; a stream or a scrobble from such a queue asks for the old one.
 # Set whole on every load, never edited in place.
 _current: dict[str, str] = {}
@@ -44,6 +44,13 @@ _current: dict[str, str] = {}
 def current_trackhash(trackhash: str) -> str:
     """The hash the library uses now for `trackhash`, or `trackhash` itself."""
     return _current.get(trackhash, trackhash)
+
+
+def remember_rescan(mapping: dict[str, str], present: Set[str]) -> None:
+    """Keep earlier queues working across repeated scans, until a hash is in use again."""
+    global _current
+    # Both maps already point straight at live hashes, so one step joins the chains.
+    _current = {old: mapping.get(new, new) for old, new in _current.items() if old not in present} | mapping
 
 
 def legacy_track_mapping(tracks: Iterable[Any]) -> dict[str, str]:
@@ -238,7 +245,8 @@ def _carry(tracks: Iterable[Any] | None, report: dict[str, int]) -> None:
     artist_map = legacy_artist_mapping(tracks)
 
     global _current
-    _current = dict(track_map)
+    present = {t.trackhash for t in tracks}
+    _current = {old: new for old, new in _current.items() if old not in present and new in present} | track_map
 
     if not track_map and not artist_map:
         return

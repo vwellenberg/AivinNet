@@ -482,6 +482,8 @@ def test_genre_hits_rank_exact_then_word_start_then_contains(monkeypatch, api_cl
 
 
 def test_the_covers_are_looked_up_once_until_the_library_changes_or_they_age(library, monkeypatch):
+    from threading import Event, current_thread
+
     from aivinnet.lib import genres as genrelib
     from aivinnet.store.tracks import TrackStore
 
@@ -494,9 +496,31 @@ def test_the_covers_are_looked_up_once_until_the_library_changes_or_they_age(lib
     genrelib.library_covers()
     assert sorted(looked_up) == ["jazz", "pop", "rock"], "the second call reads the cache"
 
+    cached = genrelib.library_covers()
+    started, release = Event(), Event()
+    workers = set()
+
+    def refresh(genre):
+        workers.add(current_thread())
+        started.set()
+        release.wait(2)
+        looked_up.append(genre.name)
+        return []
+
+    monkeypatch.setattr(genrelib, "genre_covers", refresh)
     clock[0] += genrelib.COVER_CACHE_SECONDS
-    genrelib.library_covers()
-    assert len(looked_up) == 6, "a cover can arrive without a scan: after a while they are read again"
+    try:
+        assert genrelib.library_covers() is cached
+        assert started.wait(2)
+        assert genrelib.library_covers() is cached
+    finally:
+        release.set()
+        for worker in list(workers):
+            if worker is not current_thread():
+                worker.join(2)
+    assert len(workers) == 1
+    assert genrelib.library_covers() is not cached
+    assert len(looked_up) == 6
 
     monkeypatch.setattr(TrackStore, "generation", TrackStore.generation + 1)
     genrelib.library_covers()

@@ -145,6 +145,7 @@ class _StubTrack:
         self.filepath = filepath
         self.last_mod = last_mod
         self.added = last_mod
+        self.trackhash = "track"
         self.albumhash = albumhash
         self.extra = {}
 
@@ -158,8 +159,6 @@ class TestFilterModdedPrunesHidden:
             _StubTrack("/music/Gone.mp3", last_mod=100),  # missing      -> remove
         ]
 
-        removed: dict[str, set] = {}
-
         def fake_getmtime(path: str) -> float:
             # Only non-hidden, existing files should reach this call.
             if path == "/music/01 - Real.mp3":
@@ -172,19 +171,12 @@ class TestFilterModdedPrunesHidden:
         # taglib may be a MagicMock here, and a mock answers "yes" to "read again?".
         monkeypatch.setattr(tagger, "read_before_artist_rule", lambda extra: False)
         monkeypatch.setattr(tagger.TrackTable, "get_all", lambda: iter(tracks), raising=False)
-        monkeypatch.setattr(
-            tagger.TrackTable,
-            "remove_tracks_by_filepaths",
-            lambda fps: removed.update(paths=set(fps)),
-            raising=False,
-        )
+        kept, _, modified, _, removed = tagger.IndexTracks.filter_modded(ScanScope(roots={"/music/": True}))
 
-        unmodified, modified = tagger.IndexTracks.filter_modded(ScanScope(roots={"/music/": True}))
-
-        assert removed["paths"] == {
+        assert removed == {
             "/music/._01 - Real.mp3",
             "/music/.hidden.flac",
             "/music/Gone.mp3",
         }
-        assert unmodified == {"/music/01 - Real.mp3"}
-        assert [t["filepath"] for t in modified] == ["/music/Gone.mp3"]
+        assert set(kept) == {"/music/01 - Real.mp3"}
+        assert not modified

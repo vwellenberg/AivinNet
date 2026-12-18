@@ -355,6 +355,8 @@ def test_the_folder_view_finds_a_rescanned_file_under_its_new_hash(library, monk
 
 
 def test_a_rescan_rebuilds_the_folder_map_right_behind_the_track_store(monkeypatch):
+    from types import SimpleNamespace
+
     from aivinnet.lib import index
 
     calls = []
@@ -362,7 +364,7 @@ def test_a_rescan_rebuilds_the_folder_map_right_behind_the_track_store(monkeypat
     def step(name):
         return lambda *a, **k: calls.append(name)
 
-    monkeypatch.setattr(index, "IndexTracks", step("scan"))
+    monkeypatch.setattr(index, "IndexTracks", lambda: calls.append("scan") or SimpleNamespace(remapped={}))
     monkeypatch.setattr(index.TrackStore, "load_all_tracks", step("tracks"))
     monkeypatch.setattr(index.FolderStore, "load_filepaths", step("folders"))
     monkeypatch.setattr(index.AlbumStore, "load_albums", step("albums"))

@@ -5,7 +5,7 @@ A play is counted under the trackhash its file had when it was logged, and a
 trackhash is made of title, album and artists. A tag change gives the file a
 new one. Today every path that changes a hash carries the references along
 (the tag editor and the album apply in `lib/reference_migration.py`, a rescan in
-`lib/index.py::_carry_references`, the name cleanup in `lib/name_cleanup.py`).
+`lib/tagger.py::IndexTracks`, the name cleanup in `lib/name_cleanup.py`).
 Plays from before those existed did not move: the repair round of July 2026
 (placeholder tags, the album rename after the folder that matched nothing until
 #442) left 1199 plays of 269 tracks on hashes no file carries any more. "Almost
@@ -37,6 +37,21 @@ from typing import Any
 from aivinnet.lib.rescan_remap import remap_pairs
 
 log = logging.getLogger(__name__)
+
+
+def mark_split_plays(hashes: set[str], session: Any) -> None:
+    """One played copy cannot decide where a split hash goes, even on the next start."""
+    from sqlalchemy import func, update
+
+    from aivinnet.db.userdata import ScrobbleTable as T
+
+    keys = list(hashes)
+    for start in range(0, len(keys), 500):
+        session.execute(
+            update(T)
+            .where(T.trackhash.in_(keys[start : start + 500]), func.json_extract(T.extra, "$.filepath").is_not(None))
+            .values(extra=func.json_set(T.extra, "$.split_hash", T.trackhash))
+        )
 
 
 def carry_orphaned_plays(tracks: Iterable[Any] | None = None) -> int:
@@ -71,7 +86,9 @@ def _carry(tracks: Iterable[Any] | None) -> int:
 
     with DbEngine.manager() as session:
         logged = session.execute(
-            select(ScrobbleTable.trackhash, func.json_extract(ScrobbleTable.extra, "$.filepath")).distinct()
+            select(ScrobbleTable.trackhash, func.json_extract(ScrobbleTable.extra, "$.filepath"))
+            .where(func.json_extract(ScrobbleTable.extra, "$.split_hash").is_distinct_from(ScrobbleTable.trackhash))
+            .distinct()
         ).all()
 
     orphaned = [(path, trackhash) for trackhash, path in logged if path and trackhash not in present]

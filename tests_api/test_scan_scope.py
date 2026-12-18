@@ -64,7 +64,9 @@ def library(monkeypatch):
     wipe()
 
     tagged: list[set[str]] = []
-    monkeypatch.setattr(tagger.IndexTracks, "tag_untagged", lambda self, files, added=None: tagged.append(set(files)))
+    monkeypatch.setattr(
+        tagger.IndexTracks, "tag_untagged", lambda self, files, added=None: tagged.append(set(files)) or []
+    )
     monkeypatch.setattr(tagger.IndexTracks, "extract_thumb_with_overwrite", staticmethod(lambda tracks: None))
 
     class Library:
@@ -287,3 +289,24 @@ def test_a_folder_that_cannot_be_listed_keeps_its_tracks(library, tmp_path, monk
     library.scan([str(root)])
 
     assert library.paths() == {kept, *rows}
+
+
+def test_a_large_rescan_fits_the_sqlite_bind_limit(playlist_db, sqlite_default_bind_limit, monkeypatch):
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.userdata import PlaylistTable
+    from aivinnet.lib.tagger import _apply_scan
+    from aivinnet.store.tracks import TrackStore
+
+    # The scrobble UPDATE binds three parameters per changed hash.
+    tracks = [SimpleNamespace(filepath=f"/m/{n}.mp3", trackhash=f"old{n}", albumhash="same") for n in range(11000)]
+    groups = {t.trackhash: SimpleNamespace(tracks=[t]) for t in tracks}
+    monkeypatch.setattr(TrackStore, "trackhashmap", groups)
+    with DbEngine.manager(commit=True) as session:
+        session.execute(
+            insert(PlaylistTable).values(
+                name="Both ends", userid=1, settings={}, last_updated=1, trackhashes=["old0", "old10999"]
+            )
+        )
+    _apply_scan(set(), [], {t.filepath: f"new{n}" for n, t in enumerate(tracks)}, {t.filepath: "same" for t in tracks})
+    with DbEngine.manager() as session:
+        assert session.scalar(select(PlaylistTable.trackhashes)) == ["new0", "new10999"]

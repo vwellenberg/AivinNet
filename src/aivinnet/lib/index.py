@@ -12,12 +12,10 @@ from aivinnet.lib.mapstuff import (
     map_ratings,
     map_scrobble_data,
 )
-from aivinnet.lib.name_cleanup import carry_cleaned_names
+from aivinnet.lib.name_cleanup import carry_cleaned_names, remember_rescan
 from aivinnet.lib.orphaned_plays import carry_orphaned_plays
 from aivinnet.lib.populate import CordinateMedia
 from aivinnet.lib.recipes.recents import RecentlyAdded
-from aivinnet.lib.reference_migration import migrate_track_references_many
-from aivinnet.lib.rescan_remap import hashes_by_path, remap_by_path
 from aivinnet.lib.shared_album_artist import settle_shared_album_artists
 from aivinnet.lib.tagger import IndexTracks
 from aivinnet.lib.taglib import read_before_artist_rule
@@ -42,18 +40,13 @@ def index_everything():
 
 
 def _index_everything():
-    # What the running server knows before the scan: the hash of every file.
-    # A tag changed outside the app shows up as the same path with a new hash.
-    before = hashes_by_path(TrackStore.trackhashmap)
-
-    IndexTracks()
+    scan = IndexTracks()
     # New files join the album artist of their siblings before the stores load.
     settle_shared_album_artists()
 
     key = str(time())
     TrackStore.load_all_tracks(key)
-    # Before the play and favourite maps below read the references (#433).
-    _carry_references(before)
+    remember_rescan(scan.remapped, TrackStore.trackhashmap.keys())
     # References that arrived with hashes from before the name cleanup — a
     # backup restored from an older version (its restore ends in this scan),
     # a scrobble from a queue saved before the upgrade. Reads only, unless one
@@ -84,21 +77,6 @@ def _index_everything():
     log.info("Indexing completed")
 
 
-def _carry_references(before: dict[str, str]) -> None:
-    """
-    Move favourites, scrobbles and playlists from the hashes the scan replaced
-    to the new ones. Only a file whose hash changed and whose old hash no other
-    file still holds gets moved (lib/rescan_remap.py).
-    """
-    mapping = remap_by_path(before, hashes_by_path(TrackStore.trackhashmap))
-
-    if not mapping:
-        return
-
-    migrate_track_references_many(mapping)
-    log.info("Scan changed %d track hashes; their references were carried over", len(mapping))
-
-
 def index_if_never_scanned() -> bool:
     """
     Scan once at startup when there are music folders but not a single track.
@@ -125,7 +103,7 @@ def index_if_read_before_artist_rule() -> bool:
     Read in file order, such a row flipped to TPE1 on the next write of its
     file, whenever that came (62 files with the genre cleanup of 2026-12-04).
     The scan reads them now, once: `filter_modded` takes them as changed, the
-    references follow a changed hash (`_carry_references`), and every row it
+    references follow a changed hash in the same transaction, and every row it
     writes carries the mark of the new rule, so the next start finds none. A
     file that is not there (an offline share) is not counted: the scan would
     keep its row as it is, and every start would scan again.

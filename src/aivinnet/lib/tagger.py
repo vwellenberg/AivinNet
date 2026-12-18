@@ -6,6 +6,9 @@ from multiprocessing import Pool, cpu_count
 from aivinnet import settings
 from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
+from aivinnet.lib.orphaned_plays import mark_split_plays
+from aivinnet.lib.reference_migration import migrate_identity_references, migrate_track_references_many
+from aivinnet.lib.rescan_remap import hashes_by_path, remap_albums_by_path, remap_by_path
 from aivinnet.lib.taglib import extract_thumb, get_tags, read_before_artist_rule
 from aivinnet.models.album import Album
 from aivinnet.models.artist import Artist
@@ -29,14 +32,38 @@ def parse_file_tags(file: str, config: UserConfig) -> dict | None:
         return None
 
 
+def _apply_scan(
+    removed: set[str], results: list[dict], tracks: dict[str, str], albums: dict[str, str]
+) -> dict[str, str]:
+    """Compare the live library to the prepared rows before opening the write."""
+    before = hashes_by_path(TrackStore.trackhashmap)
+    old_albums = {t.filepath: t.albumhash for t in TrackStore.get_flat_list()}
+    mapping = remap_by_path(before, tracks)
+    # A retired hash with surviving files but no unique target has split.
+    split = {old for path, old in before.items() if path in tracks} - set(tracks.values()) - mapping.keys()
+    album_mapping = remap_albums_by_path(old_albums, albums)
+
+    # The scrobble UPDATE binds three variables per hash. Unlike a batch
+    # edit, a scan never targets a hash it retires, so chunks cannot chain.
+    pairs = list(mapping.items())
+
+    def carry(session):
+        if split:
+            mark_split_plays(split, session)
+        for start in range(0, len(pairs), 1000):
+            migrate_track_references_many(dict(pairs[start : start + 1000]), session)
+        if album_mapping:
+            migrate_identity_references("album", album_mapping, session)
+
+    TrackTable.apply_scan(removed, results, carry)
+    if mapping or album_mapping:
+        log.info("Scan carried references for %d tracks and %d albums", len(mapping), len(album_mapping))
+    return mapping
+
+
 class IndexTracks:
     def __init__(self) -> None:
-        """
-        Indexes all tracks in the database.
-
-        An instance key is used to prevent multiple instances of the
-        same class from running at the same time.
-        """
+        self.remapped: dict[str, str] = {}
         dirs_to_scan = UserConfig().rootDirs
 
         if len(dirs_to_scan) == 0:
@@ -56,47 +83,49 @@ class IndexTracks:
         }
         files = set().union(*found.values())
 
-        unmodified, modified_tracks = self.filter_modded(ScanScope.from_scan(found, exclude, unreadable))
-        untagged = files - unmodified
+        scope = ScanScope.from_scan(found, exclude, unreadable)
+        tracks, albums, modified, changed_files, removed = self.filter_modded(scope)
+        untagged = {path for path in files if path not in tracks or path in modified}
+        results = self.tag_untagged(untagged, added=modified)
 
-        # A changed file is re-read into a new row, and that row must not be
-        # "added" today: the change was a tag edit or a cover, not new music.
-        self.tag_untagged(untagged, added={t["filepath"]: t["added"] for t in modified_tracks})
-        # Only a file that changed: a cover picked online lives in the
-        # thumbnails alone, and the embedded one must not replace it on a
-        # file that was merely read again.
-        self.extract_thumb_with_overwrite([t for t in modified_tracks if t["changed"]])
+        # A failed read leaves the old row (including its mtime) for the next scan.
+        # Only a real file change may overwrite a cover picked online.
+        changed = []
+        if results and (modified or TrackStore.trackhashmap):
+            from aivinnet.db.utils import loose_track_folders, track_to_dataclass
+
+            config = UserConfig()
+            folders = loose_track_folders(config)
+            for tags in results:
+                # Match TrackTable.get_all: the stored tag hash knows nothing
+                # of the name cleanup or the user's artist separators.
+                row = dict(id=0, lastplayed=0, playcount=0, playduration=0, **tags)
+                track = track_to_dataclass(row, config, folders)
+                path = track.filepath
+                tracks[path] = track.trackhash
+                albums[path] = track.albumhash
+                if path in modified:
+                    removed.add(path)
+                    if path in changed_files:
+                        changed.append(track)
+
+        self.remapped = _apply_scan(removed, results, tracks, albums)
+        print(f"{len(results)} new files indexed")
+        self.extract_thumb_with_overwrite(changed)
 
     @staticmethod
-    def extract_thumb_with_overwrite(tracks: list[dict[str, str]]):
-        """
-        Extracts the thumbnail from a list of filepaths,
-        overwriting the existing thumbnail if it exists,
-        for modified files.
-        """
+    def extract_thumb_with_overwrite(tracks: list[Track]):
         for track in tracks:
             try:
-                extract_thumb(track["filepath"], track["albumhash"] + ".webp", overwrite=True, paths=settings.Paths())
+                extract_thumb(track.filepath, track.image.partition("?")[0], overwrite=True, paths=settings.Paths())
             except FileNotFoundError:
                 continue
 
     @staticmethod
     def filter_modded(scope: ScanScope):
-        """
-        Removes tracks from the database that have been modified
-        since they were indexed, or that are no longer in the library.
-
-        A row under a music folder the scan could not reach is left alone:
-        an offline NAS or an empty mount point is not a deleted library (#391).
-
-        Returns a tuple of unmodified paths and modified tracks.
-        Unmodified paths are indexed and the modified tracks are
-
-        """
-
-        unmodified_paths = set()
-        modified_tracks: list[dict[str, str]] = []
-
+        """Plan the scan without deleting the only durable record of the old hashes."""
+        tracks, albums, modified = {}, {}, {}
+        changed_files = set()
         to_remove = set()
         kept_unjudged = 0
 
@@ -112,32 +141,30 @@ class IndexTracks:
             if verdict == "drop":
                 to_remove.add(track.filepath)
                 continue
+            tracks[track.filepath] = track.trackhash
+            albums[track.filepath] = track.albumhash
             if verdict == "keep":
                 kept_unjudged += 1
-                unmodified_paths.add(track.filepath)
                 continue
 
             try:
                 changed = track.last_mod != round(os.path.getmtime(track.filepath))
-            except (FileNotFoundError, OSError) as e:
-                log.warning(e)  # REVIEW More informations = good
+            except FileNotFoundError:
                 to_remove.add(track.filepath)
-                changed = True
+                del tracks[track.filepath], albums[track.filepath]
+                continue
+            except OSError as e:
+                log.warning(e)
+                continue
 
             # An unchanged file is read again only when its row may hold the
             # file's ARTISTS tag instead of TPE1 (lib/taglib.py, ARTISTS_KEY).
             if not changed and not read_before_artist_rule(track.extra):
-                unmodified_paths.add(track.filepath)
                 continue
 
-            modified_tracks.append(
-                {
-                    "filepath": track.filepath,
-                    "albumhash": track.albumhash,
-                    "added": track.added,
-                    "changed": changed,
-                }
-            )
+            modified[track.filepath] = track.added
+            if changed:
+                changed_files.add(track.filepath)
 
         if kept_unjudged:
             log.warning(
@@ -146,14 +173,11 @@ class IndexTracks:
                 ", ".join(scope.unanswered),
             )
 
-        to_remove = to_remove.union(set(t["filepath"] for t in modified_tracks))
-        TrackTable.remove_tracks_by_filepaths(to_remove)
-
-        return unmodified_paths, modified_tracks
+        return tracks, albums, modified, changed_files, to_remove
 
     def tag_untagged(self, files: set[str], added: dict[str, int] | None = None):
         """
-        Index ``files`` into new rows. ``added`` holds, by path, when the files
+        Parse ``files`` into new rows. ``added`` holds, by path, when the files
         that were already in the library came into it; every other file is new,
         and was added at its mtime.
         """
@@ -174,15 +198,9 @@ class IndexTracks:
                 if result is not None:
                     results.append(result)
 
-        # Bulk insert results
-        # The folder store is NOT touched here: it is read by request threads
-        # while this runs, and `load_filepaths()` rebuilds it after the scan.
         for tags in results:
             tags["added"] = added.get(tags["filepath"], tags["last_mod"])
-            TrackTable.insert_one(tags)
-
-        print(f"{len(results)} new files indexed")
-        print("Done")
+        return results
 
 
 #

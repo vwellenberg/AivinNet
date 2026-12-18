@@ -275,3 +275,40 @@ def test_loose_songs_retain_identity_without_creating_albums(library, monkeypatc
     _scan()
     restored = TrackStore.trackhashmap[before["Loose song"]].tracks[0]
     assert restored.album == "Collection"
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_loose_cover_uses_the_track_image(library, monkeypatch, changed):
+    import io
+    import os
+    from multiprocessing.pool import ThreadPool
+
+    from mutagen.id3 import APIC, ID3
+    from PIL import Image
+
+    from aivinnet.lib import index, populate, tagger
+    from aivinnet.settings import Paths
+    from aivinnet.store.tracks import TrackStore
+
+    monkeypatch.setattr(tagger, "Pool", lambda processes: ThreadPool(1))
+    monkeypatch.setattr(populate.mp, "Pool", lambda processes: ThreadPool(1))
+    monkeypatch.setattr(index, "CordinateMedia", lambda instance_key: populate.ProcessTrackThumbnails())
+    file = library / "Single.mp3"
+    _write(file, "Single", "Singer", None)
+    if changed:
+        _scan()
+    image = io.BytesIO()
+    Image.new("RGB", (32, 32), "red").save(image, "PNG")
+    tags = ID3(file)
+    tags.add(APIC(mime="image/png", type=3, data=image.getvalue()))
+    tags.save(file)
+    os.utime(file, (1600000000, 1600000000))
+
+    _scan()
+
+    (track,) = TrackStore.get_flat_list()
+    assert not track.albumhash
+    folder = Paths().sm_thumb_path
+    assert not (folder / ".webp").exists()
+    with Image.open(folder / track.image.split("?")[0]) as cover:
+        assert cover.format == "WEBP"

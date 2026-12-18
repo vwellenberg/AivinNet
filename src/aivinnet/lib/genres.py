@@ -205,7 +205,9 @@ _lock = threading.Lock()
 _cache: tuple[int, object, GenreIndex] | None = None
 # (generation, groups, when, genrehash -> tile covers): the index's key, plus
 # an age, because a cover can arrive without the library changing.
-_covers_cache: tuple[int, object, float, dict[str, list[dict[str, str]]]] | None = None
+_CoverCache = tuple[int, object, float, dict[str, list[dict[str, str]]]]
+_covers_cache: _CoverCache | None = None
+_refreshing = False
 
 COVER_CACHE_SECONDS = 600.0
 """How long the tile covers are reused before they are looked up again."""
@@ -252,14 +254,27 @@ def library_genres() -> list[Genre]:
     return sorted_genres(library_index().genres.values())
 
 
+def _refresh_covers(stale: _CoverCache) -> None:
+    global _covers_cache, _refreshing
+    try:
+        covers = {genre.genrehash: genre_covers(genre) for genre in library_genres()}
+        with _lock:
+            # A scan may already have published a different library's covers.
+            if _covers_cache is stale:
+                _covers_cache = (stale[0], stale[1], time.monotonic(), covers)
+    except Exception:
+        logging.getLogger(__name__).exception("Could not refresh the genre covers")
+    finally:
+        with _lock:
+            _refreshing = False
+
+
 def library_covers() -> Mapping[str, list[dict[str, str]]]:
     """
-    Every genre's tile covers (`genre_covers`), kept like the index: until the
-    library changes, and at most COVER_CACHE_SECONDS, so a cover fetched since
-    shows up. Looking them up reads a thumbnail per album; the cached answer
-    reads none.
+    A changed library needs new tiles right away. Age alone can wait:
+    keep serving the previous covers while a worker checks the thumbnails.
     """
-    global _covers_cache
+    global _covers_cache, _refreshing
     from aivinnet.store.tracks import TrackStore
 
     generation = TrackStore.generation
@@ -267,12 +282,10 @@ def library_covers() -> Mapping[str, list[dict[str, str]]]:
     now = time.monotonic()
     with _lock:
         cached = _covers_cache
-        if (
-            cached is not None
-            and cached[0] == generation
-            and cached[1] is groups
-            and now - cached[2] < COVER_CACHE_SECONDS
-        ):
+        if cached is not None and cached[0] == generation and cached[1] is groups:
+            if now - cached[2] >= COVER_CACHE_SECONDS and not _refreshing:
+                threading.Thread(target=_refresh_covers, args=(cached,), daemon=True).start()
+                _refreshing = True
             return cached[3]
 
     covers = {genre.genrehash: genre_covers(genre) for genre in library_genres()}

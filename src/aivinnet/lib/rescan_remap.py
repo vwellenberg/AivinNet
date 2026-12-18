@@ -11,6 +11,7 @@ hashes. This module works out which old hash became which new one, by path.
 Pure on purpose: no database, no stores, so the fast test lane can run it.
 """
 
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 
 
@@ -45,6 +46,17 @@ def remap_by_path(before: Mapping[str, str], after: Mapping[str, str]) -> dict[s
     A file that disappeared from the library is not remapped either.
     """
     return remap_pairs(before.items(), after)
+
+
+def remap_albums_by_path(before: Mapping[str, str], after: Mapping[str, str]) -> dict[str, str]:
+    """A retired album follows its largest surviving part, as in settle_shared_album_artists."""
+    present = set(after.values())
+    moved: dict[str, Counter[str]] = defaultdict(Counter)
+    for path, old in before.items():
+        new = after.get(path)
+        if old and new and old not in present:
+            moved[old][new] += 1
+    return {old: targets.most_common(1)[0][0] for old, targets in moved.items()}
 
 
 def remap_pairs(logged: Iterable[tuple[str, str]], after: Mapping[str, str]) -> dict[str, str]:

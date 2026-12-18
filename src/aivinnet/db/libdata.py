@@ -129,6 +129,11 @@ class TrackTable(Base):
 
     @classmethod
     def remove_tracks_by_filepaths(cls, filepaths: set[str]):
+        cls.apply_scan(filepaths, [])
+
+    @classmethod
+    def apply_scan(cls, filepaths: set[str], rows: list[dict], also: Callable[[Session], None] | None = None):
+        """Remove retired rows, write replacements and carry their references together."""
         # In chunks, in one transaction: one `IN (...)` binds a variable per
         # path, and SQLite refuses more than 32 766. A library above that whose
         # paths all moved at once (a new mount point) kept every stale row.
@@ -137,3 +142,7 @@ class TrackTable(Base):
             for start in range(0, len(paths), _PATHS_PER_STATEMENT):
                 chunk = paths[start : start + _PATHS_PER_STATEMENT]
                 conn.execute(delete(TrackTable).where(TrackTable.filepath.in_(chunk)))
+            if rows:
+                conn.execute(insert(cls), rows)
+            if also is not None:
+                also(conn)
