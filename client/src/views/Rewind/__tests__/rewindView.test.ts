@@ -221,7 +221,7 @@ describe('Rewind', () => {
     it('says when a year still running opens, and keeps the way to the open ones', async () => {
         vi.mocked(getRewind).mockResolvedValue({
             status: 404,
-            data: { error: 'Rewind 2026 opens on December 31, 2026', opens: '2026-12-31', years: [2024, 2025] },
+            data: { error: 'Rewind 2026 opens on December 2, 2026', opens: '2026-12-02', years: [2024, 2025] },
         } as any)
         route.params = { year: '2026' }
 
@@ -229,11 +229,23 @@ describe('Rewind', () => {
         await flushPromises()
 
         expect(plates(w)).toEqual(['Rewind 2026'])
-        expect(w.text()).toContain('Opens on December 31, 2026')
+        expect(w.text()).toContain('Opens on December 2, 2026.')
         expect(w.text()).not.toContain('could not be loaded')
         expect(w.find('.rewind-retry').exists()).toBe(false)
         // A bookmark to this year still reaches the last finished one.
         expect(w.findAll('.rewind-years button').map(b => b.text())).toEqual(['2024', '2025'])
+    })
+
+    it('says "so far" while the year still runs', async () => {
+        vi.mocked(getRewind).mockResolvedValue({ status: 200, data: { ...year2026, until: '2026-12-18' } } as any)
+        const running = page()
+        await flushPromises()
+        expect(running.find('.rewind-hero .rewind-sub').text()).toMatch(/ days so far$/)
+
+        vi.mocked(getRewind).mockResolvedValue({ status: 200, data: { ...year2026, until: null } } as any)
+        const over = page()
+        await flushPromises()
+        expect(over.find('.rewind-hero .rewind-sub').text()).toMatch(/ days$/)
     })
 
     it('takes a 404 that does not say when the year opens for a failure', async () => {

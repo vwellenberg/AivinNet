@@ -26,6 +26,9 @@ REWIND_TOP = 5
 SUMMER_MONTHS = (6, 7, 8)
 # How many of the year's new artists are named.
 REWIND_NEW_NAMED = 3
+# The month and day a year's Rewind opens (the user, 2026-12-18; New Year's Eve before
+# that, #674): a look back belongs to December, not to its last evening.
+REWIND_OPENS = (12, 2)
 
 
 class RewindPlay(Protocol):
@@ -54,25 +57,24 @@ class PlayRow(NamedTuple):
     source: str
 
 
-def is_new_years_eve(today: date) -> bool:
-    """31 December: the day a year's Rewind opens while the year still runs (#674)."""
-    return (today.month, today.day) == (12, 31)
+def opens_on(year: int) -> date:
+    """The day a year's Rewind opens, while the year still runs (`REWIND_OPENS`)."""
+    return date(year, *REWIND_OPENS)
 
 
 def is_open_year(year: int, today: date) -> bool:
     """
-    A year's Rewind opens on 31 December of that year (New Year's Eve, #674)
-    and stays open after it. Before that, only the finished years are open: a
-    look back at a year still running would change every day. On New Year's
-    Eve it changes during that one day as plays come in, which is the point.
+    A year's Rewind opens on 2 December of that year and stays open after it. Before
+    that, only the finished years are open. Until the year ends its numbers still grow
+    with every play; from January 1 on they are final.
     """
-    return year < today.year or (year == today.year and is_new_years_eve(today))
+    return today >= opens_on(year)
 
 
 def finished_years(years: Iterable[int], today: date) -> list[int]:
     """
     The years with plays a Rewind can be opened for on `today`, oldest first
-    (`is_open_year`): the years before this one, and this one on New Year's Eve.
+    (`is_open_year`): the years before this one, and this one from December 2.
     """
     return sorted({year for year in years if is_open_year(year, today)})
 

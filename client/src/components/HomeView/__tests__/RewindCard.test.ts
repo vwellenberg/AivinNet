@@ -41,6 +41,16 @@ describe('RewindCard on Home (#572)', () => {
         })
     })
 
+    it('stands there from December on, for the year that is ending', async () => {
+        const w = await card(2026, new Date(2026, 11, 2))
+
+        expect(w.find('.rewind-card-title').text()).toBe('Your 2026 Rewind')
+        // The confetti is the new year's greeting: it waits for January.
+        expect(celebrate).not.toHaveBeenCalled()
+        await card(2026, new Date(2027, 0, 1))
+        expect(celebrate).toHaveBeenCalledTimes(1)
+    })
+
     it('stays away after January, once seen, and without an answer', async () => {
         expect((await card(2025, new Date(2026, 1, 1))).find('.rewind-card').exists()).toBe(false)
         expect((await card(null, new Date(2026, 0, 12))).find('.rewind-card').exists()).toBe(false)

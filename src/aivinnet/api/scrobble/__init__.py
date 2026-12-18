@@ -32,7 +32,7 @@ from aivinnet.lib.recipes.recents import RecentlyPlayed
 from aivinnet.lib.recipes.records import board_of
 from aivinnet.lib.recipes.rewind_story import story_payload
 from aivinnet.lib.records import celebrated
-from aivinnet.lib.rewind import build_rewind, finished_years, fresh_year, is_new_years_eve, is_open_year, seen_years
+from aivinnet.lib.rewind import build_rewind, finished_years, fresh_year, is_open_year, opens_on, seen_years
 from aivinnet.lib.server_card import SERVER_TOTALS
 from aivinnet.lib.skip_rate import build_skip_rate
 from aivinnet.models.album import Album
@@ -726,14 +726,14 @@ def _today() -> date:
 
 
 def _open_key(today: date) -> tuple[int, bool]:
-    """What decides which years are open: the year, and whether it is New Year's Eve (#674)."""
-    return today.year, is_new_years_eve(today)
+    """What decides which years are open: the year, and whether its own Rewind is open yet."""
+    return today.year, is_open_year(today.year, today)
 
 
 def _finished_years(userid: int, today: date, marker: tuple[int, int]) -> list[int]:
     """The years the user has plays in that are open on `today` (`lib/rewind.finished_years`)."""
-    # The running year is open on New Year's Eve without a new play: the key
-    # has to change on that day, or the list of the 30th is served on the 31st.
+    # The running year opens on its day without a new play: the key has to change
+    # then, or the list of the day before is served on.
     key = (_open_key(today), marker)
     cached = _rewind_years.get(userid)
     if cached is None or cached[0] != key:
@@ -750,7 +750,8 @@ def get_rewind_years():
     The years a Rewind can be opened for: finished years with plays, oldest
     first. Cached, for the way to Rewind on the stats page. `seen`: the years
     the user has seen to the end; `fresh`: the latest year while it is still
-    unseen (#572) — the one the stats page and, in January, Home announce.
+    unseen (#572) — the one the stats page and, from December 2 through January,
+    Home announce.
     """
     return rewind_years_of(get_current_userid()), 200
 
@@ -796,8 +797,9 @@ def _asked_year(
     year = asked or (years[-1] if years else today.year - 1)
     if is_open_year(year, today):
         return year, years, None
-    opens = f"{year}-12-31"
-    return year, years, {"error": f"Rewind {year} opens on December 31, {year}", "opens": opens, "years": years}
+    opens = opens_on(year)
+    error = f"Rewind {year} opens on December {opens.day}, {year}"
+    return year, years, {"error": error, "opens": opens.isoformat(), "years": years}
 
 
 # "Play my <year>": how many of the year's tracks it plays.
@@ -837,9 +839,10 @@ def get_rewind(query: RewindQuery):
     tracks, the song of the summer, the first track, the busiest day, the new
     artists, how and when the user listens. Plus the years there are plays in.
 
-    A year opens on 31 December of that year (New Year's Eve, #674) and stays
+    A year opens on 2 December of that year (`lib/rewind.REWIND_OPENS`) and stays
     open after it: a year that is not open answers 404 (with the years that
-    are open and the day it opens). Days and years are the C library's local
+    are open and the day it opens). `until` is today while the year still runs
+    (its numbers are "so far"), null once it is over. Days and years are the C library's local
     time, like the listening calendar on the same page
     (`ScrobbleTable.local_today`), not pendulum's zone.
     """
@@ -852,7 +855,8 @@ def get_rewind(query: RewindQuery):
         return closed, 404
 
     # The library too: the story names files to play, and a rescan moves them.
-    key = (_open_key(today), year, marker, TrackStore.generation)
+    # The day for a year still running: `until` is in the answer.
+    key = (_open_key(today), _until(year, today), year, marker, TrackStore.generation)
     cached = _rewinds.get(userid)
     if cached is None or cached[0] != key:
         cached = (key, _build_rewind(userid, year, years))
@@ -872,6 +876,11 @@ def _year_bounds(year: int) -> tuple[int, int] | None:
         return int(datetime(year, 1, 1).timestamp()), int(datetime(year + 1, 1, 1).timestamp()) - 1
     except (OverflowError, OSError, ValueError):
         return None
+
+
+def _until(year: int, today: date) -> str | None:
+    """The day a running year's numbers reach to, or None for a year that is over."""
+    return today.isoformat() if year == today.year else None
 
 
 def _build_rewind(userid: int, year: int, years: list[int]) -> dict:
@@ -929,6 +938,7 @@ def _build_rewind(userid: int, year: int, years: list[int]) -> dict:
     return {
         "year": year,
         "years": years,
+        "until": _until(year, _today()),
         "plays": numbers["plays"],
         "seconds": numbers["seconds"],
         "days": numbers["days"],

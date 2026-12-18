@@ -76,12 +76,16 @@ const months = computed(() => {
     const year = props.payload.year
     const days = props.story.day_seconds
     const cuts = calendarCuts(days)
+    // A year still running ends at its last counted day: the days to come are not
+    // drawn, or they would say "no music".
+    const until = props.payload.until ?? ''
     let n = 0
     return MONTHS.map((_, m) => {
         const length = new Date(Date.UTC(year, m + 1, 0)).getUTCDate()
         return Array.from({ length: 31 }, (_, d) => {
             if (d >= length) return { day: d, none: true, iso: '', shade: 0, n: 0 }
             const iso = `${year}-${String(m + 1).padStart(2, '0')}-${String(d + 1).padStart(2, '0')}`
+            if (until && iso > until) return { day: d, none: true, iso: '', shade: 0, n: 0 }
             return { day: d, none: false, iso, shade: calendarShade(days[iso] ?? 0, cuts), n: n++ }
         })
     })

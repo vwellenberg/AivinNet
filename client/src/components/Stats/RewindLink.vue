@@ -1,7 +1,7 @@
 <template>
     <!-- The way to Rewind (#527), kept for good at the foot of the stats page
          (#572): the latest finished year, seen or not. What announces a new
-         Rewind is Home's January card; this is where it stays afterwards.
+         Rewind is Home's card; this is where it stays afterwards.
          A section like the others above it, with its own sticker heading.
 
          2026-12-13: the user chose the story's tape over the plainer

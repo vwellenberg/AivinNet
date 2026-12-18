@@ -149,7 +149,7 @@ export async function markRewindSeen(year: number) {
 
 /**
  * AivinNet Rewind: one year of listening (#527); without a year, the latest
- * open one. A year still running answers 404 — it opens on 31 December.
+ * open one. A running year answers 404 until it opens, on 2 December.
  */
 export async function getRewind(year?: number) {
     return await useAxios({

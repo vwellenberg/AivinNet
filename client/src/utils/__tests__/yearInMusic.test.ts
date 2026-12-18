@@ -15,7 +15,7 @@ describe('yearInMusicYear: the New Year\'s review card on Home (#674)', () => {
         expect(yearInMusicYear([2025, 2026], null, at(2026, DEC, 31, 9))).toBe(2026)
     })
 
-    it('stays hidden on every other day of the year, 1 January included (the January card has that day)', () => {
+    it('stays hidden on every other day of the year, 1 January included (the Rewind card has those days)', () => {
         expect(yearInMusicYear([2025, 2026], null, at(2026, DEC, 30))).toBeNull()
         expect(yearInMusicYear([2025, 2026, 2027], null, at(2027, 0, 1))).toBeNull()
         expect(yearInMusicYear([2026], null, at(2026, 5, 15))).toBeNull()

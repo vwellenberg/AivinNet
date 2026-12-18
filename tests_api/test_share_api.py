@@ -91,10 +91,14 @@ def test_a_year_without_a_story_has_no_link(share):
     assert share.get("/logger/rewind/shares").get_json() == {"links": []}
 
 
-def test_a_year_that_is_not_open_has_no_link(share):
-    a_years_worth()
-    # This year opens on New Year's Eve; it has no story to share before that.
-    res = share.post(f"{SHARE}?year={datetime.now().year}")
+def test_a_year_that_is_not_open_has_no_link(share, monkeypatch):
+    import aivinnet.api.scrobble as scrobble_api
+
+    this = datetime.now().year
+    # Plays enough for a story: only the day keeps it closed (a year opens on December 2).
+    a_years_worth(this)
+    monkeypatch.setattr(scrobble_api, "_today", lambda: datetime(this, 12, 1).date())
+    res = share.post(f"{SHARE}?year={this}")
 
     assert res.status_code == 404
     assert share.get("/logger/rewind/shares").get_json() == {"links": []}
@@ -356,7 +360,7 @@ def test_the_owner_needs_a_login(open_app, method, path):
 
 def test_a_share_link_reads_the_rewind_clock_at_call_time(share, monkeypatch):
     """
-    On New Year's Eve the running year opens; the share link must agree with the
+    In December the running year opens; the share link must agree with the
     report. It took the clock as a name at import, so a clock set on the Rewind
     module afterwards (the New Year's Eve preview does exactly that) did not reach it.
     """

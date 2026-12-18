@@ -82,7 +82,7 @@ def homepage_items(query: HomepageItem):
         # whose data is still being computed is simply absent on this load.
         "recap": _recap_card(userid, today),
         "advent": _advent_card(userid, today),
-        # The years a Rewind opens for: the January card and New Year's Eve's
+        # The years a Rewind opens for: the Rewind card and New Year's Eve's
         # "Your year in music" decide from them on the client's date.
         "rewind": rewind_years_of(userid),
     }

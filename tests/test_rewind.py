@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime
 
 from aivinnet.lib.home.discover import TrackFacts
 from aivinnet.lib.listening_sources import source_kind
-from aivinnet.lib.rewind import build_rewind, finished_years, fresh_year, seen_years
+from aivinnet.lib.rewind import build_rewind, finished_years, fresh_year, opens_on, seen_years
 
 UTC = UTC
 
@@ -52,21 +52,19 @@ class TestSources:
 
 
 class TestFinishedYears:
-    def test_a_year_is_open_from_its_new_years_eve(self):
-        # Plays in 2023 to 2026, the running year is 2026: the open years are the finished ones.
-        assert finished_years([2023, 2024, 2025, 2026], date(2026, 12, 30)) == [2023, 2024, 2025]
+    def test_the_running_year_opens_on_the_second_of_december(self):
+        years = [2023, 2024, 2025, 2026]
+        assert finished_years(years, date(2026, 12, 1)) == [2023, 2024, 2025]
+        assert finished_years(years, date(2026, 12, 2)) == years
+        assert opens_on(2026) == date(2026, 12, 2)
 
-    def test_the_running_year_opens_on_new_years_eve(self):
-        assert finished_years([2023, 2024, 2025, 2026], date(2026, 12, 31)) == [2023, 2024, 2025, 2026]
+    def test_it_stays_open_to_the_end_of_the_year_and_after(self):
+        assert finished_years([2025, 2026], date(2026, 12, 31)) == [2025, 2026]
+        assert finished_years([2025, 2026], date(2027, 1, 1)) == [2025, 2026]
 
-    def test_the_year_that_ended_stays_open_on_new_years_day(self):
-        assert finished_years([2023, 2024, 2025, 2026], date(2027, 1, 1)) == [2023, 2024, 2025, 2026]
-
-    def test_a_first_year_still_running_is_none_before_new_years_eve(self):
-        assert finished_years([2026], date(2026, 12, 30)) == []
-
-    def test_a_first_year_is_open_on_new_years_eve(self):
-        assert finished_years([2026], date(2026, 12, 31)) == [2026]
+    def test_a_first_year_is_none_until_it_opens(self):
+        assert finished_years([2026], date(2026, 12, 1)) == []
+        assert finished_years([2026], date(2026, 12, 2)) == [2026]
 
     def test_only_years_with_music(self):
         # A year without a single play has nothing to look back on.
