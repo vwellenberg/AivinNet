@@ -24,12 +24,14 @@
                 <!-- On mobile the in-view header collapses; New Playlist lives as
                      a contextual action in the top bar (see NavBar headerAction). -->
                 <button v-if="!isMobile" class="playlist-button" @click="showNewPlaylistModal()">
-                    <PlusSvg /> New Playlist
+                    <PlusSvg aria-hidden="true" />
+                    <span class="text">New Playlist</span>
                 </button>
                 <!-- A set of rules instead of a list of tracks (#642). On a phone the
                      top bar carries both actions (see NavBar headerActions). -->
                 <button v-if="!isMobile" class="playlist-button" @click="showSmartPlaylistEditor()">
-                    <SparklesSvg /> New smart playlist
+                    <SparklesSvg aria-hidden="true" />
+                    <span class="text">New smart playlist</span>
                 </button>
             </template>
         </Header>
@@ -190,10 +192,7 @@ onMounted(() => {
 
     .playlist-button {
         @include btn-pill;
-
-        svg {
-            height: 1.5rem;
-        }
+        @include btn-glyph-label;
     }
 
     .grid {

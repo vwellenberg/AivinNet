@@ -464,3 +464,63 @@ RAM-Store, ohne Zeitraum. Die Bibliothekswerte liegen einmal pro Bibliothek im C
 Wer eine Stelle baut, die den Store ändert, muss `generation` **nach** der Änderung erhöhen (Swap in
 `load_all_tracks`, `add_track`, `remove_track`, `remove_tracks_by_filepaths`). Sonst liefert der Cache
 bis zum nächsten Play bzw. Scan veraltete Zahlen, ohne dass ein Test rot wird.
+
+## Rewind-Teilen: der Share-Link (`api/share.py`)
+
+Ein Link zeigt die Rewind-Story eines Jahres ohne Login. Owner (Login):
+`POST /logger/rewind/share?year=` (404, wenn das Jahr nicht offen ist oder keine Story hat),
+`GET /logger/rewind/shares` (eigene, nicht widerrufene, nicht abgelaufene), `DELETE
+/logger/rewind/share/<token>` (fremder Token: 404). Öffentlich (`/share/<token>`): die Seite,
+`/data`, `/clip/<trackhash>`, `/img/<route>/<name>` (`route` = `thumbnail`, `artist`, `playlist`).
+Die Regeln stehen in `lib/rewind_share.py`, das Einfrieren der Medien in `lib/rewind_share_store.py`
+(Schnitt: `lib/rewind_share_clips.py`) und `rewind_share_jobs.py`.
+
+- **Eingefroren.** Beim Anlegen wird die Payload gespeichert, wie sie dann ist (`freeze`). Spätere
+  Plays ändern einen geteilten Link nicht; der Test prüft genau das.
+- **Kein Pfad geht hinaus.** `filepath` und `folder` fallen auf jeder Ebene weg. Die Dateien stehen
+  nur im Snapshot-Teil `files` (trackhash → Pfad), den nur der Server liest. Der Audio-Endpunkt
+  nimmt den Trackhash aus der URL und schlägt ihn dort nach; ein Pfad aus dem Request kommt nie vor.
+- **Ton nur als eingefrorener Schnipsel, nie die ganze Datei** (seit dem öffentlichen Link).
+  Beim Anlegen schneidet ein Hintergrund-Thread je Stück **30 s** ab `Dauer × 0,34` (dieselbe Stelle wie
+  `STORY_START_AT` im Client, ein Test bindet beide) in `<config>/rewind-share/<sha256(token)>/`:
+  MP3 an Frame-Grenzen ohne Neukodierung (ID3v2/ID3v1 und Xing-Frame bleiben draußen), WAV mit neuem
+  Kopf. OGG, FLAC und M4A bekommen keinen (das Bild bleibt stumm). Ohne ffmpeg: es ist optional.
+  Der Ordnername ist der Hash des Tokens, die Dateinamen vergibt der Server; ein Request-Wert wird nie
+  Teil eines Pfads. `manifest.json` kommt **zuletzt** (atomar umbenannt) und heißt „fertig“; bis dahin
+  ist ein Schnipsel 404 und ein Bild der Platzhalter.
+- **Bilder ebenso eingefroren.** Für jeden Namen aus `images` und jede der drei Routen der Story kopiert
+  der Thread, was `lib/artwork.find_image` findet (dieselbe Entscheidung wie der Bildserver). Ist das
+  das Original-Cover aus dem Albumordner (`cache_as`), erst die WebP-Thumbnails daraus
+  (`imgserver.write_thumbnails`, synchron) und die einfrieren, nie das Original: Es kann mehrere MB
+  groß und ein JPEG sein. Die Kopie behält ihre echte Endung, denn der Content-Type kommt aus dem Namen.
+  Ein Name aus `images` ohne Kopie für die Route ist deren Platzhalter, jeder andere Name 404. Die
+  öffentlichen Endpunkte lesen nie die Bibliothek.
+- **Höchstens `MAX_LIVE_LINKS` (10) lebende Links pro User**, darüber `409 {"error"}` vor jedem
+  Schreiben; jeder Link hält rund 25 MB Schnipsel. Der Client zeigt die Meldung.
+- **Widerruf löscht den Ordner** (`rewind_share_jobs.discard`, bricht einen laufenden Schnitt ab).
+  Der Cron `reconcile` (Start und täglich) schneidet fehlende Ordner lebender Links nach (je Link im
+  eigenen Thread, nicht im Cron-Thread) und löscht die toter.
+- **Der Teilen-Dienst** (`aivinnet --share-server`, `share_server.py`, 127.0.0.1:1971) ist ein zweiter
+  Prozess für den öffentlichen Weg (Tailscale Funnel): nur der öffentliche Blueprint, `/assets/*`,
+  `favicon.png`, `registerSW.js`, `sw.js`, `manifest.webmanifest`; alles andere 404, nur GET/HEAD,
+  Kopfzeilen `noindex`, `no-referrer`, `nosniff`, `DENY`, CSP. Er macht **nichts** vom Start der App
+  (keine Migration, kein Store, kein Cron, keine Schreibzugriffe; `Paths(read_only=True)`), und er
+  liest die DB pro Request mit eigener `sqlite3`-Verbindung `mode=ro` (`ShareLinkTable.by_token(…,
+  read_only=…)`; ohne WAL-Datei `immutable=1`, damit keine Sidecars entstehen). Deshalb importiert
+  `start_aivinnet.py` die App erst in `start_aivinnet()`: Der Dienst holt sich von dort nur `serve` und
+  `config_mimetypes`.
+- **Öffentliche Adresse:** `UserConfig.shareBaseUrl` (Settings → General, nur Admin). Gesetzt, nennen
+  `POST /logger/rewind/share` und `GET /logger/rewind/shares` absolute `url`s, sonst relative wie
+  vorher. `PUT /notsettings/update` prüft den Wert (`http(s)://host[:port]` ohne Pfad), sonst 400.
+- **Ein Ergebnis für „weg“.** Unbekannt, abgelaufen und widerrufen sind dieselbe Antwort
+  `404 {"error": "gone"}`. Am Token soll man nicht ablesen können, in welchem Zustand es ist.
+- **Budget.** 600 Anfragen je Token in 10 Minuten, im RAM (`SHARE_BUDGET`), darüber 429. Der Server
+  bearbeitet einen Request nach dem anderen, ein Link darf ihn nicht festhalten. Gezählt wird nur für
+  Tokens lebender Links, sonst würden erfundene Tokens den Speicher füllen.
+- **Öffentlich nur per Endpunkt-Name.** `PUBLIC_ENDPOINTS` nennt `share.share_page`,
+  `share.share_data`, `share.share_clip`, `share.share_image`. Die Owner-Routen bleiben hinter dem Login
+  (`tests_api/test_share_api.py` prüft beides).
+- **Tabelle `share_link`** ist neu, also legt `create_all` sie an; kein ALTER. `revoked` trägt ein
+  `server_default`, kein `default=`: Ein Python-Default lässt den Dataclass-Mapper von SQLAlchemy
+  den folgenden Pflichtfeld-`snapshot` ablehnen.
+- **API-Vertrag.** Neue Routen ändern `api-contract.json`; siehe oben.

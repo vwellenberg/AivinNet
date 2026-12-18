@@ -83,6 +83,7 @@
                             <span class="text">Share image</span>
                         </button>
                         <ShareVideo :payload="data" />
+                        <ShareLink v-if="slides" :key="`${data.year}:${storyCloses}`" :payload="data" manage />
                     </div>
                 </section>
 
@@ -187,7 +188,7 @@
                 <div ref="end" class="rewind-end" aria-hidden="true"></div>
             </template>
         </div>
-        <RewindStory v-if="storyOpen && data && slides" :payload="data" :slides="slides" @close="closeStory" @seen="markSeen(data.year)" />
+        <RewindStory v-if="storyOpen && data && slides" :payload="data" :slides="slides" :sound="storySound" @close="closeStory" @seen="markSeen(data.year)" />
     </div>
 </template>
 
@@ -203,6 +204,8 @@ import { paths } from '@/config'
 import { getRewind, markRewindSeen } from '@/requests/stats'
 import { Routes } from '@/router'
 import ShareVideo from '@/components/RewindStory/parts/ShareVideo.vue'
+import ShareLink from '@/components/RewindStory/parts/ShareLink.vue'
+import useStorySound from '@/composables/useStorySound'
 import { useToast } from '@/stores/notification'
 import { brandGradient, BRAND_RED } from '@/utils/colortools/pageGradient'
 import {
@@ -365,10 +368,15 @@ function closeStory() {
 
 // The report's end watcher rests while the story is up and looks again once it
 // is closed.
+// The share link starts over per year and after the story (its end slide may have made a link):
+// it is keyed by both, so a year switch never shows the last year's link, and its list is fresh.
+const storyCloses = ref(0)
+
 watch(storyOpen, async open => {
     if (open) return stopWatching()
     // Closed by any way (the ✕, the browser's back button): the next close starts fresh.
     openedHere = false
+    storyCloses.value++
     await nextTick()
     watchEnd()
 })
@@ -379,6 +387,8 @@ function showYear(year: number) {
 
 // The story card (#558): drawn here from the payload, never sent anywhere.
 const canShare = canShareImage()
+// The story's sound is the app's (player, queue, group); the share page has its own (src/share/shareSound.ts).
+const storySound = useStorySound()
 const rendering = ref(false)
 
 async function saveImage(share: boolean) {
@@ -724,6 +734,27 @@ watch(
             min-height: 0;
             margin: $medium -1.25rem 0;
             border-radius: 0;
+        }
+
+        // The stripes lie entirely inside the band: a horizontal cut through
+        // the middle of the plate read as a break (2026-12-16). Only the left
+        // and right ends run off, at the plate's inner edge.
+        // Band 184 px; art width W = plate inner width, 282 px at 320 up to
+        // ~392 px at 430. Stack H = 4 * 1.75rem + 3 * 5px = 127 px (frames
+        // included, border-box). Vertical extent of the tilted stack across
+        // the band = H / cos(5deg) + W * tan(5deg) = 127.5 + 24.7 = 152 px at
+        // 320, 127.5 + 34.3 = 162 px at 430; plus the 3 px shadow = 165 px at
+        // most. 184 - 165 leaves >= 9 px of air above and below. No negative
+        // top/bottom inset, and a symmetric left/right one so the tilt pivots
+        // on the band's centre.
+        .rewind-hero-stripes {
+            inset: 0 -10%;
+            gap: 5px;
+            transform: rotate(-5deg);
+
+            i {
+                height: 1.75rem;
+            }
         }
 
         .rewind-hero-disc {

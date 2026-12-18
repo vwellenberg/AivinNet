@@ -81,14 +81,28 @@ Ellipse, die seine Streusel freihält (70 % von `closest-side`, für ein kurzes 
 „Play the story“ reichten sie bis ans ▶. Der Modifikator setzt dort `--btn-primary-veil` auf den
 Ring der Pillen (`$btn-primary-label-veil`: Textur nur im Rand, im 20-px-Polster). Ohne ihn zeichnet `btn-primary` sein Glyph mit den 28 px des kurzen Header-„Play“
 und `btn-pill` mit den 24 px der SVG-Datei — zwei Größen in einer Reihe, und keine Datei sieht
-für sich falsch aus. Erste Wirte: die Knöpfe im Kopf des Rewind-Berichts, „Share video“
-(`ShareVideo.vue`), Signal Finds Play/Another (per Mixin) und „New user“ unter Settings →
-Accounts, das der Zensus beim ersten Lauf fand (Glyph per `height: 75%` von Hand, ~28 px). Speichern heißt `save.svg`
+für sich falsch aus. Wirte (alle auf dem Muster): die Knöpfe im Kopf des Rewind-Berichts, „Share video“
+(`ShareVideo.vue`), „Share link“, Signal Finds Play/Another (per Mixin), „New user“ unter
+Settings → Accounts (Glyph vorher per `height: 75%`, ~28 px), die Home-Aktionen „Surprise me“ /
+„Play one“ / Play der Playlist-Zeilen (`HomeView/main.vue`, nur im `!isSmallPhone`-Zweig, die
+Handy-Scheibe bleibt `btn-primary($glyph: 1.25rem)`), „Surprise me“ und „Back to Home“ in
+`NotFound.vue`, „New Playlist“ / „New smart playlist“ in `PlaylistList.vue` und die Treffer-Zeile
+der Settings-Suche (`SearchResults.vue`, Pfeil hinter dem Wort, gleiche 20 px). Glyph-Größen
+`svg { width/height }` im Wirt gibt es dort nicht mehr. Speichern heißt `save.svg`
 (Diskette), Teilen `share.svg`, Video `video.svg`.
 
-`glyphLabel.test.ts` prüft nur `<button>` mit `btn-pill` oder `btn-primary` im Template.
-Die übrigen Mixin-Wirte und Wort-Knöpfe mit `btn-action` (Home-Aktionen, „Surprise me“ in
-`NotFound.vue`) sind noch umzustellen und gehören ins Folge-Issue #1021.
+`glyphLabel.test.ts` (#1021) liest jedes Template: `<button>`, `<a>`, `<RouterLink>` /
+`<router-link>` mit einer Wort-Rolle (`btn-primary`, `btn-pill`, `btn-pill--wrap`, `btn-action`
+in `class` **oder** `:class`, String/Array/Objekt), einem `…Svg` **und** Wörtern — und jede
+Klasse, die im Style-Block per `@include btn-primary|btn-pill|btn-action` eine Rolle bekommt
+(Mixin-Wirt, auch `<div>`). Ein Wirt besteht mit `btn-glyph-label` in den Klassen oder
+`@include btn-glyph-label` / `btn-primary(… $glyph: $glyph-label …)` in seiner Regel, und er darf
+kein eigenes `svg { width/height }` haben. Nicht passende Wirte stehen in `ALLOWED` **mit Grund**
+(Select mit Pfeil dahinter `DropDown`/`row-select`, Leisten-Knöpfe mit Zähler oder Badge
+`SleepTimerButton`/`DevicesButton`/`ThemeToggle`, der Play-CTA der Detail-Köpfe `PlayBtnRect`
+mit gewollten 28 px, `RecentSearches` mit zwei Knöpfen). Ein `ALLOWED`-Eintrag ohne Wirt
+schlägt an. **Blind:** Icons, die per `<component :is>` kommen (NavBar-Aktionen, Sidebar) —
+ein Wort-Knopf mit dynamischem Icon braucht den Modifikator von Hand.
 
 ## ⚠️ Icons nie über `fill` einfärben — immer über `color`
 
@@ -109,7 +123,7 @@ optische Größe am Füllgrad der jeweiligen viewBox (daher kam „Lyrics-Icon z
 Seit #311 sind die Navigations- und Chrome-Glyphen (home, search, folder\*, bookmark\*, playlist\*,
 chart, settings, album, artist, delete, plus, queue, more, expand, arrow\*, volume-\*, pin\*,
 download, pencil, reload, devices, headphones, a, square, check.filled, check.circle.fill,
-heart\*, note, sowie seit der Settings-Runde paintbrush, phone, info, users, profile, cover, backup und
+heart\*, note, sowie seit der Settings-Runde paintbrush, snowflake, phone, info, users, profile, cover, backup und
 seit den Home-Zeilen-Icons cassette, history, sparkle, artist.plus, gem, heart.dashed, progress,
 calendar.day, tray, layers, moon.outline, sun.outline — `utils/homeRowIcons.ts` — und seit dem
 Rewind-Kopf save, share, video)
@@ -2160,6 +2174,23 @@ Real passiert bei #240 — der ganze Staffel-Effekt aus #279 wäre still gestorb
 
 ## ⚠️ Saisondeko auf Bedienelementen: eigene Ebene, gemessen, und sie fällt mit ihrem Scroller
 
+Unter **Settings → Seasons** steuert **Seasonal look** (an) die Memphis-Saison samt Farben,
+Logo und Lichterkette. Ausschalten beendet auch die Vorschau. **Snow** (an) steuert nur zu
+Weihnachten die Flocken in beiden Ebenen, die Kappen und die Schneewehe. Die Wehe hängt
+in der vorderen Ebene, `ground` zeichnet nur die hinteren Flocken. **Figures and emoji**
+ist auf Nutzerwunsch vom 16.12.2026 aus. Dazu gehören die Kachel-Emojis, die hervorschauende
+Figur, alle Querläufer und Hänger sowie Raketen und Glitzer zu Silvester.
+
+**Die Weihnachtsfarben der Navigation sind Tanne, Cranberry, Gold, Eisblau, Lebkuchen**
+(`sea`, `pink`, `gold`, `orchid`, `kraft` im Schema `christmas`; Nutzerwahl 2026-12-16 aus drei
+Vorschlägen). Vorher waren es Altrosa, Rosa, Gold, Rosa, Beige — „nicht wirklich weihnachtlich“.
+Die Platten zeigen die Rollen als Pastell (55 % zum Papier), und ein Pastell aus Rot ist Rosa:
+Weihnachtlich wird die Leiste über **verschiedene Farbfamilien** (Grün, Rot, Gold, Blau,
+Braun), nicht über sattere Rottöne. Zwei Fallen beim Umfärben: Jedes Grün kollidiert schnell
+mit `lime` (Artist-Tönung, ΔE ≥ 15), deshalb ist die Tanne blaustichig (#1F7A5C); und ein zu
+dunkles Rot fällt im Dunkelmodus unter 4,5:1 Tinte (die Tönung mischt dort zur Dämmerung).
+`paletteSchemes.test.ts` meldet beides mit Zahl.
+
 Der Weihnachtsschnee liegt auf den Oberkanten von Platten und Knöpfen (`SeasonSnowCaps.vue`,
 `utils/seasonSnowCaps.ts`), wie die Kachel-Emojis zu Halloween auf den Covern: in **festen Ebenen**,
 aus den gemessenen Rechtecken platziert, denn ein Wirt mit `overflow: hidden` schneidet alles über
@@ -2209,7 +2240,7 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
   Crossern auf `layer="over"` vor den Kacheln. Beide Instanzen würfeln unabhängig, deshalb nach
   Anzahl aufteilen und die Stern-Einstellung an beide reichen. Die Ebene gehört nicht in den Seitenwechsel (`:not(.season-particles)` in
   `_button-classes.scss`). Die Sternflocke (alte Asterisk-Zeichnung) ist eine Einstellung
-  (`use_star_snowflakes`, Settings → Appearance → Snowflakes, Klasse `.is-star`). **Knöpfe tragen zu
+  (`use_star_snowflakes`, Settings → Seasons → Snowflakes, Klasse `.is-star`). **Knöpfe tragen zu
   Weihnachten keinen Schnee mehr**: `--shape-sprinkle` wird nicht überschrieben, es gilt der normale
   Memphis-Sprinkle.
 - ⚠️ **Die Saison-Stylesheets sind alle GLOBAL, ein Klassenname gehört genau einem.** Die Klümpchen hießen

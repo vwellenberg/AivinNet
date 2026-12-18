@@ -13,13 +13,13 @@
       <h1 class="lost-title">Lost in Subspace</h1>
       <p class="lost-text">This signal doesn't come through.</p>
       <div class="lost-actions">
-        <button class="btn-action btn-action-label lost-btn" :disabled="surprising" @click="surprise">
-          <ShuffleSvg />
-          Surprise me
+        <button class="btn-action btn-action-label btn-glyph-label lost-btn" :disabled="surprising" @click="surprise">
+          <ShuffleSvg aria-hidden="true" />
+          <span class="text">Surprise me</span>
         </button>
         <RouterLink class="lost-home" :to="{ name: Routes.Home }">
-          <HomeSvg />
-          Back to Home
+          <HomeSvg aria-hidden="true" />
+          <span class="text">Back to Home</span>
         </RouterLink>
       </div>
     </div>
@@ -189,15 +189,11 @@ async function surprise() {
         font-size: 0.85rem;
         font-weight: 700;
         gap: 0.4rem;
-
-        svg {
-            width: 1.1rem;
-            height: 1.1rem;
-        }
     }
 
     .lost-home {
         @include btn-primary($w: auto);
+        @include btn-glyph-label;
         font-size: 0.85rem;
         font-weight: 700;
         text-decoration: none;

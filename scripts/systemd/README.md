@@ -42,6 +42,20 @@ und `systemctl --user daemon-reload`.
 Wer weiter **von Hand** deployt, nimmt dasselbe Lock, sonst arbeiten Knopf und Hand gleichzeitig
 im selben Checkout: `flock ~/.local/state/aivinnet-deploy/lock <befehl>`.
 
+## Öffentliche Rewind-Links (optional)
+
+`aivinnet-share.service` startet `aivinnet --share-server` (127.0.0.1:1971): ein zweiter Prozess,
+der nur `/share/<token>` beantwortet. Nach außen bringt ihn Tailscale Funnel, Ablauf in
+`docs/remote-access.md`. Der Deploy startet ihn nach jedem Backend-Neustart mit
+(`systemctl --user try-restart`, ohne installierte Unit ein No-op); scheitert das, steht es nur im
+Journal, der Deploy gilt trotzdem.
+
+```bash
+cp ~/AivinNet/scripts/systemd/aivinnet-share.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now aivinnet-share
+```
+
 ## Wenn etwas schiefgeht
 
 - **`FAILED <sha>`** im Journal: Der Server hat diesen Commit nicht fertig deployt und versucht

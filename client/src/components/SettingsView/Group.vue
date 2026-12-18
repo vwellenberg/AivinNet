@@ -110,6 +110,12 @@
                     :title="setting.title"
                     :desc="setting.desc"
                 />
+                <TextInput
+                    v-if="setting.type === SettingType.textinput"
+                    :text="setting.state ? setting.state() : ''"
+                    :placeholder="setting.placeholder"
+                    @submit="setting.action"
+                />
                 <SecretInput
                     v-if="setting.type === SettingType.secretinput"
                     :text="setting.state ? setting.state() : ''"
@@ -143,6 +149,7 @@ import Pairing from '../modals/settings/custom/Pairing.vue'
 import About from './About.vue'
 import BackupRestore from './Components/BackupRestore.vue'
 import SecretInput from './Components/SecretInput.vue'
+import TextInput from './Components/TextInput.vue'
 import TileSizePreview from './Components/TileSizePreview.vue'
 
 defineProps<{
@@ -167,6 +174,7 @@ const PANEL_TYPES = [
     SettingType.loose_track_dirs,
     SettingType.separators_input,
     SettingType.secretinput,
+    SettingType.textinput,
     SettingType.home_rows,
     SettingType.home_not_interested,
     SettingType.keyboard_shortcuts,

@@ -1,6 +1,8 @@
+import re
 from dataclasses import asdict, fields
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from flask_jwt_extended import current_user as jwt_current_user
 from flask_openapi3 import APIBlueprint, Tag
@@ -214,6 +216,36 @@ def _change_loose_folder(config: UserConfig, change: Any) -> list[str] | None:
     return sorted({*config.looseTrackDirs, path})
 
 
+def _share_address(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    address = value.strip()
+    if not address:
+        return ""
+    address = address.rstrip("/")
+    if not re.fullmatch(r"https?://[^\s/?#@\\%]+", address, re.IGNORECASE):
+        return None
+    try:
+        parts = urlsplit(address)
+        host = parts.hostname
+        if not host or parts.port == 0 or address.endswith(":"):
+            return None
+        if parts.netloc.startswith("["):
+            if not re.fullmatch(r"\[[0-9a-fA-F:.]+\](?::[0-9]+)?", parts.netloc):
+                return None
+        else:
+            labels = host.rstrip(".").encode("idna").decode("ascii").split(".")
+            if (
+                host.endswith("..")
+                or len(host) > 254
+                or not all(re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?", label) for label in labels)
+            ):
+                return None
+    except ValueError:
+        return None
+    return address
+
+
 @api.put("/update")
 @admin_required()
 def update_config(body: UpdateConfigBody):
@@ -225,6 +257,13 @@ def update_config(body: UpdateConfigBody):
         return {"msg": f"'{body.key}' is not a writable setting"}, 400
 
     config = UserConfig()
+    if body.key == "shareBaseUrl":
+        address = _share_address(body.value)
+        if address is None:
+            return {"msg": "Enter an HTTP or HTTPS address without a path, query or fragment"}, 400
+        config.shareBaseUrl = address
+        return {"shareBaseUrl": address}
+
     if body.key == "looseTrackDirs":
         folders = _change_loose_folder(config, body.value)
         if folders is None:

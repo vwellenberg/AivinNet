@@ -23,7 +23,17 @@ describe('App.vue mounts the season drivers for every season', () => {
 
     it('mounts the snow ground layer first inside #acontent, before the router view, with the star setting', () => {
         const acontent = template.indexOf('<div id="acontent"')
-        const ground = template.indexOf('<SeasonParticles layer="ground"')
+        const layers = [...template.matchAll(/<SeasonParticles\s[^>]*\/>/g)]
+        expect(layers).toHaveLength(2)
+        const [front, back] = layers
+        expect(front[0]).toContain(':season="season"')
+        expect(front[0]).toContain(':snow="settings.use_season_snow"')
+        expect(front[0]).toContain(':figures="settings.use_season_figures"')
+        expect(back[0]).toContain('layer="ground"')
+        expect(back[0]).toContain(`v-if="season === 'christmas' && settings.use_season_snow"`)
+        expect(back[0]).toContain(':snow="settings.use_season_snow"')
+        expect(back[0]).toContain(':figures="false"')
+        const ground = back.index ?? -1
         expect(acontent).toBeGreaterThan(0)
         expect(ground).toBeGreaterThan(acontent)
         // Before the resizer and the router view, and closed in the same container.
@@ -31,19 +41,19 @@ describe('App.vue mounts the season drivers for every season', () => {
         expect(ground).toBeLessThan(template.indexOf('<RouterView'))
         expect(template.slice(ground, template.indexOf('/>', ground))).toMatch(/:season="season"[^>]*:star-flakes="settings\.use_star_snowflakes"/)
         // The over instance is the one outside the grid.
-        expect(template.indexOf('<SeasonParticles :season')).toBeLessThan(template.indexOf('<section'))
+        expect(front.index).toBeLessThan(template.indexOf('<section'))
     })
 
     it('mounts the tile emoji for any active season, passing it through', () => {
-        expect(template).toMatch(/<SeasonTileEmojis\s+v-if="season"\s+:season="season"\s*\/>/)
+        expect(template).toMatch(/<SeasonTileEmojis\s+v-if="season && settings\.use_season_figures"\s+:season="season"\s*\/>/)
     })
 
     it('mounts the peeking figure for any active season, passing it through', () => {
-        expect(template).toMatch(/<SeasonVampire\s+v-if="season"\s+:season="season"\s*\/>/)
+        expect(template).toMatch(/<SeasonVampire\s+v-if="season && settings\.use_season_figures"\s+:season="season"\s*\/>/)
     })
 
     it('mounts the Christmas snow caps before the tile emoji, so a present stands in front of the content snow', () => {
-        expect(template).toMatch(/<SeasonSnowCaps\s+v-if="season === 'christmas'"\s*\/>/)
+        expect(template).toMatch(/<SeasonSnowCaps\s+v-if="season === 'christmas' && settings\.use_season_snow"\s*\/>/)
         const caps = template.indexOf('<SeasonSnowCaps')
         const tiles = template.indexOf('<SeasonTileEmojis')
         expect(caps).toBeGreaterThan(0)

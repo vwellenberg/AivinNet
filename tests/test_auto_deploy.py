@@ -96,6 +96,7 @@ class Box:
             "CLIENT_DEPLOY": f"echo client >> {log}",
             "BACKEND_SYNC": f"echo backend-sync >> {log}",
             "RESTART": f"echo restart >> {log}",
+            "SHARE_RESTART": f"echo share-restart >> {log}",
             "HEALTH": "true",
             "VERIFY": "0",
         }
@@ -338,7 +339,7 @@ def test_a_box_deployed_by_hand_since_gets_everything(box):
     box.signal(docs, "after the hand deploy")
     result = box.run()
     assert result.returncode == 0, result.stdout
-    assert box.steps() == ["backend-sync", "client-install", "restart", "client"]
+    assert box.steps() == ["backend-sync", "client-install", "restart", "share-restart", "client"]
 
 
 def test_dependencies_come_first_and_the_client_after_the_restart(box):
@@ -353,7 +354,7 @@ def test_dependencies_come_first_and_the_client_after_the_restart(box):
     target = box.commit("client/src/c.vue", "c")
     box.signal(target, "second")
     assert box.run().returncode == 0
-    assert box.steps() == ["backend-sync", "client-install", "restart", "client"]
+    assert box.steps() == ["backend-sync", "client-install", "restart", "share-restart", "client"]
 
 
 def test_local_commits_on_the_server_are_never_overwritten(box):
@@ -386,6 +387,24 @@ def test_a_failed_restart_brings_back_what_ran(box):
     assert result.returncode == 1
     assert box.head() == before
     assert box.steps() == ["restart", "restart"]
+
+
+def test_the_share_server_restarts_with_the_backend_and_its_failure_is_only_reported(box):
+    # The public share server runs the same code. It follows a backend restart; when it
+    # cannot, the deploy still stands: the app is up, the share server keeps the old code.
+    box.signal(box.commit("README.md", "two"), "first")
+    assert box.run().returncode == 0
+    box.log.unlink()
+
+    box.signal(box.commit("client/src/c.vue", "c"), "client only")
+    assert box.run().returncode == 0
+    assert "share-restart" not in box.steps()
+
+    box.signal(box.commit("src/aivinnet/app.py", "x = 12"), "backend")
+    result = box.run(SHARE_RESTART=f"echo share-restart >> {box.log}; exit 1")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert box.steps()[-2:] == ["restart", "share-restart"]
+    assert "the share server did not restart" in result.stdout
 
 
 def test_a_first_signal_older_than_the_checkout_is_adopted_not_rolled_back(box):
@@ -447,6 +466,7 @@ def test_the_client_deploy_is_told_which_folder_is_the_client(box):
             "CLIENT_INSTALL": "true",
             "BACKEND_SYNC": "true",
             "RESTART": "true",
+            "SHARE_RESTART": "true",
             "HEALTH": "true",
             "VERIFY": "0",
         },

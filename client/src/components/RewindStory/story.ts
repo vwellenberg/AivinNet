@@ -10,6 +10,8 @@ export interface SlideProps {
     reduced: boolean
     /** The story can play sound: the start offers it. Only the start reads it. */
     sound?: boolean
+    /** Played from a share link (src/share/): no owner actions, and nothing reported back. */
+    shared?: boolean
 }
 
 export type ShapeKind = 'circle' | 'ball' | 'tri' | 'half' | 'quarter' | 'plus' | 'zig' | 'squig' | 'slab' | 'ring'

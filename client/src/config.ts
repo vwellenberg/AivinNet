@@ -245,6 +245,12 @@ export const paths = {
                 return this.base + '/top-tracks'
             },
         },
+        // The Rewind share link (src/requests/rewindShare.ts). The public page reads /share/<token> itself.
+        rewindShare: {
+            create: '/logger/rewind/share',
+            list: '/logger/rewind/shares',
+            revoke: '/logger/rewind/share',
+        },
         devicesync: {
             base: '/devicesync',
             get register() {

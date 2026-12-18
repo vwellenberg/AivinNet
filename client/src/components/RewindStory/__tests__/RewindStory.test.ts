@@ -1,37 +1,24 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
 
 import RewindStory from '../RewindStory.vue'
 import { rewindStoryOpen } from '@/stores/rewindStory'
 import type { RewindPayload, RewindStory as Story, StorySample } from '@/utils/rewind'
 import { storySlides } from '@/utils/rewindSlides'
 
-// The sound is the composable's business (its own tests cover it): the frame gets a fake with spies.
-const sound = await vi.hoisted(async () => {
-    const { ref } = await import('vue')
-    return {
-        available: ref(true),
-        on: ref(false),
-        start: vi.fn(),
-        off: vi.fn(),
-        follow: vi.fn(),
-        level: vi.fn(() => 0),
-        close: vi.fn(),
-    }
-})
-
-vi.mock('@/composables/useStorySound', () => ({
-    default: () => ({
-        available: sound.available,
-        on: sound.on,
-        beat: false,
-        start: sound.start,
-        off: sound.off,
-        follow: sound.follow,
-        level: sound.level,
-        close: sound.close,
-    }),
-}))
+// The sound comes in as a prop now (the host decides; the composable has its own tests): the frame gets a fake with spies.
+const availableFlag = ref(true)
+const sound = {
+    available: computed(() => availableFlag.value),
+    on: ref(false),
+    beat: false,
+    start: vi.fn(),
+    off: vi.fn(),
+    follow: vi.fn(),
+    level: vi.fn(() => 0),
+    close: vi.fn(),
+}
 
 function sample(trackhash: string): StorySample {
     return { trackhash, filepath: `/music/a/${trackhash}.flac`, title: `Song ${trackhash}`, artist: 'An Artist', album: 'An Album', image: `${trackhash}.webp?pathhash=x`, duration: 200 }
@@ -87,7 +74,7 @@ describe('the Rewind story frame', () => {
     let wrapper: VueWrapper<any> | null = null
 
     beforeEach(() => {
-        sound.available.value = true
+        availableFlag.value = true
         sound.on.value = false
         for (const spy of [sound.start, sound.off, sound.follow, sound.close]) spy.mockClear()
     })
@@ -98,12 +85,12 @@ describe('the Rewind story frame', () => {
         document.body.innerHTML = ''
     })
 
-    async function open() {
+    async function open(options: { shared?: boolean } = {}) {
         const p = payload()
         // The frame's own slides, fixed: the indices below do not move as slides are added.
         const slides = storySlides(p, new Set(['start', 'first', 'minutes', 'week', 'end']))!
         expect(slides.map(s => s.id)).toEqual(['start', 'first', 'minutes', 'week', 'end'])
-        wrapper = mount(RewindStory, { props: { payload: p, slides }, attachTo: document.body })
+        wrapper = mount(RewindStory, { props: { payload: p, slides, sound, shared: options.shared ?? false }, attachTo: document.body })
         await flushPromises()
         return wrapper
     }
@@ -205,7 +192,7 @@ describe('the Rewind story frame', () => {
         p.story!.previous = { year: 2025, first_ever: false, seconds: 100, plays: 30, days: 5, tracks: 10, first_day: '2025-01-03', artist: null, album: null, sample: null }
         const slides = storySlides(p, new Set(['start', 'first', 'minutes', 'time', 'end']))!
         expect(slides.map(s => s.id)).toEqual(['start', 'first', 'minutes', 'time', 'end'])
-        wrapper = mount(RewindStory, { props: { payload: p, slides }, attachTo: document.body })
+        wrapper = mount(RewindStory, { props: { payload: p, slides, sound }, attachTo: document.body })
         await flushPromises()
         await toSlide(3)
         expect(playback().step.value).toBe(0)
@@ -255,7 +242,7 @@ describe('the Rewind story frame', () => {
             const slides = storySlides(p, new Set(['start', 'first', 'minutes', 'flip', 'cards', 'song', 'format', 'end']))!
             const at = slides.findIndex(s => s.id === 'flip')
             expect(at, 'the flip needs two slides on each side').toBeGreaterThan(0)
-            wrapper = mount(RewindStory, { props: { payload: p, slides }, attachTo: document.body })
+            wrapper = mount(RewindStory, { props: { payload: p, slides, sound }, attachTo: document.body })
             await flushPromises()
             await toSlide(at)
             await tap(80)
@@ -334,6 +321,18 @@ describe('the Rewind story frame', () => {
         expect(wrapper!.emitted('close')).toBeUndefined()
     })
 
+    it('a shared story says nothing back: no "seen", and its end offers no way to the report', async () => {
+        await open({ shared: true })
+        await toSlide(4)
+        expect(wrapper!.emitted('seen')).toBeUndefined()
+        const labels = [...document.querySelectorAll<HTMLButtonElement>('.rs-end-actions button')].map(b => b.textContent?.trim())
+        expect(labels).toEqual(['Watch again'])
+        // The owner's actions are not drawn at all on a shared story.
+        await flushPromises()
+        expect(document.querySelector('.rs-end .share-link')).toBeNull()
+        expect(document.querySelector('.rs-end .share-video')).toBeNull()
+    })
+
     it('says "seen" once the end is reached, and only once', async () => {
         await open()
         await toSlide(3)
@@ -405,7 +404,7 @@ describe('the Rewind story frame', () => {
             expect(soundToggle()?.getAttribute('aria-pressed')).toBe('false')
             wrapper!.unmount()
             wrapper = null
-            sound.available.value = false
+            availableFlag.value = false
             await open()
             await toSlide(1)
             expect(soundToggle()).toBeNull()

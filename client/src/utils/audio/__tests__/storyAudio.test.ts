@@ -194,6 +194,37 @@ describe('start position', () => {
     })
 })
 
+describe('startAt and loop deps', () => {
+    it('takes the start from startAt (seconds) when given, 0 included', () => {
+        const { d, made } = deps({ startAt: sample => (sample.trackhash === 'a' ? 0 : 12.5) })
+        const audio = createStoryAudio(d)
+        audio.play(sample('a', 200))
+        expect(made[0].src).toBe('/stream/a#t=0')
+        audio.play(sample('b', 200))
+        expect(made[1].src).toBe('/stream/b#t=12.5')
+    })
+
+    it('does not move a browser that ignored a start of 0', () => {
+        const { d, made } = deps({ startAt: () => 0 })
+        const audio = createStoryAudio(d)
+        audio.play(A)
+        made[0].currentTime = 3
+        made[0].dispatch('loadedmetadata')
+        expect(made[0].currentTime).toBe(3)
+    })
+
+    it('loops both elements only when asked to', () => {
+        const looping = deps({ loop: true })
+        createStoryAudio(looping.d).unlock()
+        expect(looping.made).toHaveLength(2)
+        for (const el of looping.made) expect((el as unknown as { loop?: boolean }).loop).toBe(true)
+
+        const plain = deps()
+        createStoryAudio(plain.d).unlock()
+        for (const el of plain.made) expect((el as unknown as { loop?: boolean }).loop).toBeUndefined()
+    })
+})
+
 describe('fades', () => {
     it('fades in from 0 to the volume times the gain over STORY_FADE_MS', () => {
         const { d, made } = deps({ gain: () => 0.5 })

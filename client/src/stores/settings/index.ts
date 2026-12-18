@@ -19,6 +19,7 @@ import {
     normalizeTimeZoneSetting,
     themeForNow,
 } from '@/utils/autoTheme'
+import { setSeasonPreview } from '@/utils/seasons'
 import { normalizeLook, normalizePalette, type Look, type Palette } from '@/utils/theme'
 import { normalizeMotion, type MotionSetting } from '@/utils/motion'
 import { normalizePageWidth, PAGE_WIDTH_DEFAULT } from '@/utils/pageWidth'
@@ -62,6 +63,8 @@ export default defineStore('settings', {
         write_cover_to_files: true,
         write_ratings_to_files: false,
         online_metadata: false,
+        // Admin's public address for Rewind share links; empty = the address AivinNet was opened with.
+        share_base_url: '',
         separators: <string[]>[],
 
         // client
@@ -125,9 +128,10 @@ export default defineStore('settings', {
          * utils/colortools/pageGradient.ts.
          */
         use_page_gradient: true,
-        // Seasonal overlay on the Memphis look (#543): pumpkin and violet on
-        // 24–31 October (plus 1 November when it is a Sunday), falling snow from the first Sunday of Advent to 30 December. Read in utils/seasons.ts.
+        // The Memphis calendar overlay and its optional effects (utils/seasons.ts).
         use_seasonal_schemes: true,
+        use_season_snow: true,
+        use_season_figures: false,
         // Christmas: the falling snow as star-shaped flakes instead of round snowballs (SeasonParticles.vue).
         use_star_snowflakes: false,
         // Now Playing Lauflicht intensity. Defaults to the subtler level.
@@ -158,6 +162,7 @@ export default defineStore('settings', {
             this.write_cover_to_files = settings.writeCoverToFiles
             this.write_ratings_to_files = settings.writeRatingsToFiles
             this.online_metadata = settings.enableOnlineMetadata
+            this.share_base_url = settings.shareBaseUrl ?? ''
 
             this.lastfm_api_key = settings.lastfmApiKey
             this.lastfm_api_secret = settings.lastfmApiSecret
@@ -231,6 +236,14 @@ export default defineStore('settings', {
         },
         toggleSeasonalSchemes() {
             this.use_seasonal_schemes = !this.use_seasonal_schemes
+            // A preview overrides the calendar, so end it before its control becomes inactive.
+            if (!this.use_seasonal_schemes) setSeasonPreview(null)
+        },
+        toggleSeasonSnow() {
+            this.use_season_snow = !this.use_season_snow
+        },
+        toggleSeasonFigures() {
+            this.use_season_figures = !this.use_season_figures
         },
         toggleStarSnowflakes() {
             this.use_star_snowflakes = !this.use_star_snowflakes
@@ -478,6 +491,24 @@ export default defineStore('settings', {
         },
         async toggleOnlineMetadata() {
             return await this.genericToggleSetting('enableOnlineMetadata', !this.online_metadata, 'online_metadata')
+        },
+        /**
+         * Saves the public share address. The server normalises it (trim, no trailing
+         * slash) and answers 400 `{ msg }` for anything but `http(s)://host[:port]`
+         * or empty: the message is shown, the stored value stays as it was.
+         */
+        async setShareBaseUrl(value: string) {
+            const res = await updateConfig('shareBaseUrl', value)
+
+            if (res.status !== 200) {
+                const msg = res.data?.msg
+                if (typeof msg === 'string' && msg) useToast().showError(msg)
+                else useToast().showGenericError()
+                return false
+            }
+
+            this.share_base_url = typeof res.data?.shareBaseUrl === 'string' ? res.data.shareBaseUrl : value
+            return true
         },
         async setLastfmApiKey(key: string) {
             return await this.genericToggleSetting('lastfmApiKey', key, 'lastfm_api_key')

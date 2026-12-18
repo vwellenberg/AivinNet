@@ -7,6 +7,7 @@ paths:
   - "src/utils/audio/storyAudio.ts"
   - "src/views/Rewind/**"
   - "src/utils/rewindVideo/**"
+  - "src/share/**"
 ---
 
 # Rewind als Story
@@ -79,6 +80,8 @@ und wie sie aussehen.
   die Rollen sonst kühl um und das Play-Dreieck geht unter. Nur die Streifen fallen ohne
   Motiv weg. Dreieck und Sticker öffnen gemeinsam die Story (`button.rewind-play`,
   `aria-label="Play the story"`), ohne Story steht dort `.rewind-side` („Side A“ und Jahr).
+  Auf dem Telefon liegen die Streifen ganz im Band, weil ein waagerechter Schnitt mitten in der
+  Platte wie ein Bruch aussah (2026-12-16); nur links und rechts laufen sie aus der Platte.
   Nur `.rewind-hero-art` clippt, sonst schneidet die Platte den Sticker im Anflug ab.
   Am Handy (`rewind-page` ≤ 34rem) liegt die Kunst als Band zwischen Zahlen und Knöpfen.
   ⚠️ `grid-area: auto` zurücksetzen — ein absolut positioniertes Grid-Kind nimmt sonst seine
@@ -185,3 +188,49 @@ Zahlen und Texte, aus `rewindSlides.ts`), nur als Standbilder mit Überblendung.
   Encoder wird abgebrochen (`cancel`), nicht abgeschlossen.
 - Die Pfad-Liste in `client/CLAUDE.md` und in `.claude/INDEX.md` nennt `src/utils/rewindVideo/**`;
   `contextDocs.test.ts` prüft, dass beide zur `paths:`-Angabe oben passen.
+
+## Teilen-Link
+
+Der Besitzer teilt ein Jahr als Link (`/share/<token>`, Server: `api/share.py`, Modell:
+`lib/rewind_share.py`). Wer ihn öffnet, sieht dieselbe Story aus einem eingefrorenen Stand, ohne
+Konto. Die Seite ist ein **eigener Vite-Einstieg** (`client/share.html` + `src/share/main.ts`):
+
+- ⚠️ **Der Schlüssel des App-Einstiegs bleibt `index`** (`build.rollupOptions.input` in
+  `vite.config.ts`). Er benennt den Einstiegs-Chunk, und `scripts/auto-deploy.sh` und der
+  Docker-Smoke-Test suchen genau `assets/index-<hash>.js`. Unter `main` baute alles fehlerfrei,
+  und beide Prüfungen fielen durch (`shareEntry.test.ts`).
+
+- **Ohne Stores, Router und Axios.** Der Player-Store baut beim Import Audio-Elemente, und ein
+  401 in `useAxios` öffnet den Anmelde-Dialog. Die Seite holt ihre Daten mit plainem `fetch`
+  (`ShareApp.vue`). Sie darf keinen Store importieren: `shareSound.ts` hängt nur an
+  `storyAudio.ts`, und `shareSound.test.ts` prüft das am Quelltext.
+- **Die Story bekommt ihre Außenwelt vom Gastgeber.** `RewindStory` nimmt `sound` als Prop
+  (die App: `useStorySound()` aus `views/Rewind/main.vue`; die Seite: `createShareSound(token)`,
+  Lautstärke 1, keine Gruppe, Ton von `/share/<token>/clip/<trackhash>`) und `shared` (kein
+  `seen`, am Endbild nur „Watch again“, kein Weg zurück zum Bericht). Der Typ `StorySound` ist
+  ein reiner Typimport, damit der Rahmen die Komposable nicht lädt.
+- **Bilder über `paths.images`.** `pointImagesAt` (`shareImages.ts`) biegt jeden `/img/…`-Pfad auf
+  `/share/<token>/img/…` um, die Folien rufen unverändert `paths.images.*` auf. Die Funktion ist
+  idempotent.
+- **Owner-Seiten nur mit `!shared`.** `EndSlide.vue` lädt `ShareVideo` und `ShareLink` mit
+  `defineAsyncComponent`: Die Seite wertet sie nie aus (ShareVideo zieht die Einstellungen und
+  damit den Player).
+- **Owner-UI (`parts/ShareLink.vue`):** „Share link“ (Pille, 13 rem), danach ein Feld mit der
+  URL, Kopieren und — wo es das gibt — das Teilen-Blatt, eine Zeile in fester Höhe. Mit `manage`
+  (nur im Bericht) die aktiven Links des Jahres mit „expires“ und „Revoke“. Requests in
+  `src/requests/rewindShare.ts`, im Vertrags-Test.
+- **Eine Zelle, in jedem Zustand gleich groß.** `.share-link` ist `display: contents`: Die Zeile
+  ist eine Zelle der Knopfreihe (13 rem, wo die Zellen ihren Inhalt messen; die Spalte, wo ein
+  Grid sie vorgibt), das Feld schrumpft (`flex-basis: 0`, eigene Breite 0), die Icon-Knöpfe
+  (44 px) bleiben daneben. Die Liste der aktiven Links nimmt eine eigene Zeile unter den
+  Knöpfen (`flex-basis: 100%` bzw. `grid-column: 1 / -1`). Als eigener Kasten zog sie die Zeile
+  in die Höhe, und die Knöpfe daneben rutschten nach unten (gemessen am Bericht, Desktop).
+- **Der Ton des Links ist ein 30-s-Schnipsel, der schon an der richtigen Stelle beginnt.** Der Server
+  schneidet ihn beim Anlegen ab `Dauer × STORY_START_AT` (`api-endpoints.md`), also spielt
+  `createShareSound` ab 0 (`startAt`) und in Schleife (`loop`): Ein Bild, das auf einen Tipp wartet,
+  dauert länger als 30 s. Ohne die beiden Deps spielt `createStoryAudio` wie in der App.
+  `STORY_START_AT` hat einen Zwilling auf dem Server (`lib/rewind_share_clips.py`), beide Tests
+  lesen ihn. Ein Stück ohne Schnipsel (OGG, FLAC, M4A) antwortet 404 und bleibt stumm.
+- **Absolute Links:** Mit „Public share address“ (Settings → General, nur Admin) nennt der Server
+  eine absolute `url`. `utils/shareUrl.ts` lässt sie stehen und setzt `location.origin` nur vor eine
+  relative.

@@ -104,6 +104,7 @@ export interface DBSettings {
   writeCoverToFiles: boolean;
   writeRatingsToFiles: boolean;
   enableOnlineMetadata: boolean;
+  shareBaseUrl: string;
   plugins: Plugin[];
   version: string;
   lastfmApiKey: string;

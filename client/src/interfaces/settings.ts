@@ -18,6 +18,8 @@ export interface Setting {
   show_if?: () => boolean;
   experimental?: boolean;
   new?: boolean;
+  // SettingType.textinput: what the empty field shows.
+  placeholder?: string;
   // SettingType.range: the slider's bounds and how its value is printed. A
   // `default` is marked on the track and gets a Reset button.
   range?: { min: number; max: number; step: number; default?: number; format?: (value: number) => string };
