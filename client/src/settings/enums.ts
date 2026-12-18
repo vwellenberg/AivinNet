@@ -21,6 +21,8 @@ export enum SettingType {
   about,
   backup,
   secretinput,
+  // A plain text field with a Save button (Settings → General: the public share address).
+  textinput,
   // Settings → Home: show, hide and order the rows (#532).
   home_rows,
   // Settings → Home: the albums and artists marked "Not interested" (#531).

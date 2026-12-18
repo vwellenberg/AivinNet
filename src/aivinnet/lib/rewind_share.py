@@ -7,7 +7,7 @@ change when the owner plays more. The frozen copy has three parts:
 * `public`: the payload without any `filepath` or `folder`, at any depth. This
   is what the recipient's page reads.
 * `files`: trackhash -> filepath for the tracks the story plays. Only the
-  server reads it; the audio endpoint looks a file up here by hash.
+  main app reads it to cut the previews.
 * `images`: the cover names the story draws, query cut off. The image
   endpoints answer only for these.
 

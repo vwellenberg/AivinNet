@@ -508,9 +508,9 @@
     }
   },
   "GET /share/{token}": {},
-  "GET /share/{token}/audio/{trackhash}": {},
+  "GET /share/{token}/clip/{trackhash}": {},
   "GET /share/{token}/data": {},
-  "GET /share/{token}/img/{imgpath}": {
+  "GET /share/{token}/img/{route}/{name}": {
     "query": {
       "allowed": [
         "fb",

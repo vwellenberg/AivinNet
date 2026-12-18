@@ -6,6 +6,10 @@ the owner's user is switched by `handle.userid`, the recipient sends no login.
 """
 
 import json
+import shutil
+import sqlite3
+import threading
+import time
 from datetime import datetime
 
 import pytest
@@ -28,9 +32,25 @@ def share(rewind_api, api_client, monkeypatch):  # noqa: F811 - the imported fix
     return handle
 
 
-def create(handle, year: int = LAST) -> dict:
+def join_workers():
+    for thread in threading.enumerate():
+        if thread.name == "rewind-share":
+            thread.join(5)
+            assert not thread.is_alive()
+
+
+def media(token):
+    from aivinnet.lib.rewind_share_store import folder
+    from aivinnet.settings import Paths
+
+    return folder(Paths().config_dir, token)
+
+
+def create(handle, year: int = LAST, *, wait=True) -> dict:
     res = handle.post(f"{SHARE}?year={year}")
     assert res.status_code == 200, res.text
+    if wait:
+        join_workers()
     return res.get_json()
 
 
@@ -88,7 +108,8 @@ def test_the_list_shows_the_active_links_newest_first(share):
     links = share.get("/logger/rewind/shares").get_json()["links"]
 
     assert [link["token"] for link in links] == [second["token"], first["token"]]
-    assert set(links[0]) == {"token", "year", "created", "expires"}
+    assert set(links[0]) == {"token", "year", "created", "expires", "url"}
+    assert links[0]["url"] == second["url"]
     assert links[0]["year"] == LAST
 
 
@@ -105,11 +126,13 @@ def test_revoke_takes_the_link_away_from_the_list_and_the_recipient(share):
     a_years_worth()
     token = create(share)["token"]
     assert data(share, token).status_code == 200
+    assert (media(token) / "manifest.json").is_file()
 
     res = share.delete(f"/logger/rewind/share/{token}")
 
     assert res.status_code == 200
     assert res.get_json() == {"ok": True}
+    assert not media(token).exists()
     assert share.get("/logger/rewind/shares").get_json() == {"links": []}
     assert data(share, token).status_code == 404
 
@@ -198,54 +221,36 @@ def test_an_unknown_token_answers_the_same_as_a_revoked_one(share):
     assert res.get_json() == {"error": "gone"}
 
 
-def test_audio_of_a_named_track_is_sent_with_range(share, tmp_path):
-    a_years_worth()
-    track_file = tmp_path / "obsession.mp3"
-    track_file.write_bytes(bytes(range(256)) * 4)
-    TRACKS[(FNM, 1)].filepath = track_file.as_posix()
-    token = create(share)["token"]
-
-    whole = share.get(f"/share/{token}/audio/{th(FNM, 1)}")
-    assert whole.status_code == 200
-    assert whole.data == track_file.read_bytes()
-    assert whole.mimetype == "audio/mpeg"
-
-    part = share.get(f"/share/{token}/audio/{th(FNM, 1)}", headers={"Range": "bytes=10-19"})
-    assert part.status_code == 206
-    assert part.data == track_file.read_bytes()[10:20]
-
-
-def test_audio_names_no_file(share, tmp_path):
-    """The file name is part of the path: inline, no name, in the header either."""
-    a_years_worth()
+def make_mp3(tmp_path, monkeypatch):
     track_file = tmp_path / "private rip name.mp3"
-    track_file.write_bytes(b"x" * 64)
-    TRACKS[(FNM, 1)].filepath = track_file.as_posix()
-    token = create(share)["token"]
-
-    res = share.get(f"/share/{token}/audio/{th(FNM, 1)}")
-
-    assert res.status_code == 200
-    assert res.headers["Content-Disposition"] == "inline"
-    assert "rip" not in str(res.headers)
+    frame = bytes.fromhex("fffb9000") + bytes(range(200)) * 2 + bytes(13)
+    track_file.write_bytes(frame * 7656)
+    monkeypatch.setattr(TRACKS[(FNM, 1)], "filepath", track_file.as_posix())
+    return track_file, frame * (30 * 44100 // 1152)
 
 
-def test_audio_of_an_unnamed_track_is_not_found(share, tmp_path):
+def test_clip_is_frozen_bounded_and_supports_range(share, tmp_path, monkeypatch):
     a_years_worth()
+    track_file, expected = make_mp3(tmp_path, monkeypatch)
     token = create(share)["token"]
-
-    assert share.get(f"/share/{token}/audio/{th(MILES, 1)}").status_code == 404
-
-
-def test_audio_is_gone_with_the_link(share, tmp_path):
-    a_years_worth()
-    track_file = tmp_path / "obsession.mp3"
-    track_file.write_bytes(b"x" * 64)
-    TRACKS[(FNM, 1)].filepath = track_file.as_posix()
-    token = create(share)["token"]
-    share.delete(f"/logger/rewind/share/{token}")
-
-    assert share.get(f"/share/{token}/audio/{th(FNM, 1)}").status_code == 404
+    key = th(FNM, 1)
+    track_file.unlink()
+    url = f"/share/{token}/clip/{key}"
+    with share.get(url) as whole:
+        assert whole.status_code == 200
+        assert whole.data == expected
+        assert whole.mimetype == "audio/mpeg"
+        assert whole.headers["Content-Disposition"] == "inline"
+        assert "rip" not in str(whole.headers)
+    with share.get(url, headers={"Range": "bytes=10-19"}) as part:
+        assert part.status_code == 206
+        assert part.data == expected[10:20]
+    assert share.get(f"/share/{token}/audio/{key}").status_code == 404
+    assert share.get(f"/share/{token}/clip/{th(MILES, 1)}").status_code == 404
+    (media(token) / "manifest.json").unlink()
+    assert share.get(url).status_code == 404
+    share.delete(f"{SHARE}/{token}")
+    assert share.get(url).get_json() == {"error": "gone"}
 
 
 def test_images_the_story_names_are_served(share):
@@ -257,10 +262,13 @@ def test_images_the_story_names_are_served(share):
     (thumbs / f"{RHCP}.webp").write_bytes(b"RIFFtest")
     token = create(share)["token"]
 
+    (thumbs / f"{RHCP}.webp").unlink()
     res = share.get(f"/share/{token}/img/thumbnail/{RHCP}.webp?pathhash=ph-blood")
 
     assert res.status_code == 200
     assert res.data == b"RIFFtest"
+    res.close()
+    assert share.get(f"/share/{token}/img/thumbnail/small/{RHCP}.webp").status_code == 404
 
 
 def test_an_image_the_story_does_not_name_is_not_found(share):
@@ -333,7 +341,7 @@ def open_app(built_app):
 
 def test_the_recipient_needs_no_login(open_app):
     assert open_app.get("/share/no-such-token/data").status_code == 404
-    assert open_app.get("/share/no-such-token/audio/abc").status_code == 404
+    assert open_app.get("/share/no-such-token/clip/abc").status_code == 404
     assert open_app.get("/share/no-such-token/img/thumbnail/x.webp").status_code == 404
     assert open_app.get("/share/no-such-token").status_code != 401
 
@@ -361,3 +369,183 @@ def test_a_share_link_reads_the_rewind_clock_at_call_time(share, monkeypatch):
     made = create(share, this)
 
     assert made["url"] == f"/share/{made['token']}"
+
+
+def test_revoke_during_freeze_never_republishes(share, monkeypatch):
+    from aivinnet import rewind_share_jobs as jobs
+    from aivinnet.settings import Paths
+
+    a_years_worth()
+    entered = threading.Event()
+    release = threading.Event()
+    original = jobs.freeze_media
+
+    def blocked(*args):
+        entered.set()
+        release.wait(5)
+        original(*args)
+
+    assets = Paths().assets_path
+    assets.mkdir(exist_ok=True)
+    (assets / "track.webp").write_bytes(b"placeholder")
+    monkeypatch.setattr(jobs, "freeze_media", blocked)
+    token = create(share, wait=False)["token"]
+    try:
+        assert entered.wait(2)
+        assert not (media(token) / "manifest.json").exists()
+        with share.get(f"/share/{token}/img/thumbnail/{RHCP}.webp?fb=track") as response:
+            assert response.headers["X-Aivinnet-Placeholder"] == "track"
+        assert share.delete(f"{SHARE}/{token}").status_code == 200
+    finally:
+        release.set()
+        join_workers()
+    assert not media(token).exists()
+
+
+def test_reconcile_backfills_and_reaps(share):
+    from aivinnet.db.userdata import ShareLinkTable
+    from aivinnet.rewind_share_jobs import reconcile
+
+    a_years_worth()
+    active, revoked, expired = [create(share)["token"] for _ in range(3)]
+    shutil.rmtree(media(active))
+    ShareLinkTable.revoke(1, revoked)
+    from sqlalchemy import update
+
+    from aivinnet.db.engine import DbEngine
+
+    with DbEngine.manager(commit=True) as db:
+        db.execute(update(ShareLinkTable).where(ShareLinkTable.token == expired).values(expires=int(time.time()) - 1))
+    media("unknown").mkdir(exist_ok=True)
+    reconcile()
+    assert (media(active) / "manifest.json").is_file()
+    assert all(not media(token).exists() for token in (revoked, expired, "unknown"))
+
+
+def test_public_address(share, api_client, monkeypatch):
+    from aivinnet.config import UserConfig
+
+    a_years_worth()
+    config = UserConfig()
+    monkeypatch.setattr(config, "shareBaseUrl", "")
+    admin = api_client("aivinnet.api.settings")
+
+    def save(value):
+        return admin.put("/notsettings/update", json={"key": "shareBaseUrl", "value": value})
+
+    monkeypatch.setattr("aivinnet.api.auth.current_user", {"roles": []})
+    base = "https://example.invalid:10000"
+    assert save(base).status_code == 403
+    monkeypatch.setattr("aivinnet.api.auth.current_user", {"roles": ["admin"]})
+    assert save(f" {base}/// ").get_json() == {"shareBaseUrl": base}
+    made = create(share)
+    assert made["url"] == f"{base}/share/{made['token']}"
+    assert share.get(f"{SHARE}s").get_json()["links"][0]["url"] == made["url"]
+    for bad in (
+        False,
+        42,
+        "/",
+        "ftp://example.invalid",
+        "https://",
+        "http://bad host",
+        "https://x@x",
+        "http://x:65536",
+        "http://x:",
+        "http://x\\x",
+        base + "/path",
+        base + "?",
+        base + "#x",
+    ):
+        assert save(bad).status_code == 400
+        assert config.shareBaseUrl == base
+    assert save(" ").status_code == 200
+    assert share.get(f"{SHARE}s").get_json()["links"][0]["url"] == f"/share/{made['token']}"
+
+
+def test_standalone_reads_frozen_media_without_stores(share, tmp_path, monkeypatch):
+    from aivinnet import share_server
+    from aivinnet.settings import Paths
+    from aivinnet.store.albums import AlbumStore
+    from aivinnet.store.tracks import TrackStore
+
+    a_years_worth()
+    source, expected = make_mp3(tmp_path, monkeypatch)
+    thumb = Paths().lg_thumb_path / f"{RHCP}.webp"
+    thumb.write_bytes(b"RIFFcover")
+    token = create(share)["token"]
+    source.unlink()
+    thumb.unlink()
+    key = th(FNM, 1)
+    monkeypatch.setattr(TrackStore, "trackhashmap", {})
+    monkeypatch.setattr(AlbumStore, "albummap", {})
+    monkeypatch.setattr(Paths(), "client_path", tmp_path)
+    (tmp_path / "assets").mkdir()
+    for name in (
+        "share.html",
+        "index.html",
+        "assets/test.js",
+        "registerSW.js",
+        "favicon.png",
+        "sw.js",
+        "manifest.webmanifest",
+    ):
+        (tmp_path / name).write_bytes(name.encode())
+    app = share_server.build()
+    client = app.test_client()
+    root = f"/share/{token}"
+    for path in (
+        "/",
+        "/index.html",
+        "/share.html",
+        "/auth/login",
+        "/logger/rewind/shares",
+        "/notsettings",
+        "/file/a",
+        "/img/thumbnail/x",
+        "/openapi",
+        "/openapi/openapi.json",
+        "/docs",
+        "/assets/../index.html",
+        root + "/audio/" + key,
+    ):
+        response = client.get(path)
+        assert response.status_code == 404, path
+        assert response.headers["X-Frame-Options"] == "DENY"
+    for path in (
+        root,
+        root + "/data",
+        "/assets/test.js",
+        "/registerSW.js",
+        "/favicon.png",
+        "/sw.js",
+        "/manifest.webmanifest",
+    ):
+        with client.get(path) as response:
+            assert response.status_code == 200, path
+            assert response.headers["X-Robots-Tag"] == "noindex, nofollow"
+            assert response.headers["Referrer-Policy"] == "no-referrer"
+            assert response.headers["X-Content-Type-Options"] == "nosniff"
+            assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
+    with client.get(root + "/clip/" + key) as response:
+        assert response.data == expected
+    with client.get(root + f"/img/thumbnail/{RHCP}.webp") as response:
+        assert response.data == b"RIFFcover"
+    assert client.head(root + "/data").status_code == 200
+    for method in ("POST", "PUT", "DELETE", "OPTIONS"):
+        assert client.open(root + "/data", method=method).status_code == 404
+    share.delete(f"{SHARE}/{token}")
+    assert client.get(root + "/data").get_json() == {"error": "gone"}
+
+
+def test_share_server_missing_db_or_table_creates_nothing(tmp_path):
+    from aivinnet import share_server
+
+    app = share_server.build()
+    db = tmp_path / "missing.db"
+    app.config["SHARE_DB"] = db
+    client = app.test_client()
+    assert client.get("/share/unknown/data").get_json() == {"error": "gone"}
+    assert not db.exists()
+    sqlite3.connect(db).close()
+    assert client.get("/share/unknown/data").get_json() == {"error": "gone"}
+    assert db.stat().st_size == 0

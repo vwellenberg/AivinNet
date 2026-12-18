@@ -512,6 +512,8 @@ class Paths(metaclass=Singleton):
         self,
         config_parent: Path | None = None,
         client_dir: Path | None = None,
+        *,
+        read_only: bool = False,
     ):
         """
         Create config-folder structure and check permissions.
@@ -544,8 +546,9 @@ class Paths(metaclass=Singleton):
             # directories — otherwise a fresh, empty `aivinnet` folder appears
             # next to the real data and the library looks lost. MainProcess only:
             # two processes renaming the same directory is a race with no winner.
-            legacy_paths.migrate_config_dir(self.config_parent, dotted=self.config_parent == self.USER_HOME_DIR)
-            legacy_paths.migrate_db_files(self.config_dir)
+            if not read_only:
+                legacy_paths.migrate_config_dir(self.config_parent, dotted=self.config_parent == self.USER_HOME_DIR)
+                legacy_paths.migrate_db_files(self.config_dir)
 
             # INFO: Setup client path
             env_client_dir = legacy_paths.read_env(legacy_paths.CLIENT_DIR_ENV)
@@ -555,6 +558,9 @@ class Paths(metaclass=Singleton):
                 self.client_path = Path(env_client_dir).resolve()
             else:
                 self.client_path = self.config_dir / "client"
+
+            if read_only:
+                return
 
             # Path copy only on MainProcess
             if not self.config_dir.exists():

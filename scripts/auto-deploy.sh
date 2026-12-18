@@ -40,6 +40,10 @@ CLIENT_DEPLOY="${CLIENT_DEPLOY:-REPO=$(printf %q "$REPO/client") BACKEND=$(print
 BACKEND_SYNC="${BACKEND_SYNC:-"$UV" sync --frozen}"
 # Without `.service`: the sudoers rule names the unit exactly (client/CLAUDE.md).
 RESTART="${RESTART:-sudo systemctl restart $SERVICE}"
+# The public share server (scripts/systemd/aivinnet-share.service) runs the same
+# code from the same checkout. A user unit; try-restart is a no-op where it is not
+# installed or not running.
+SHARE_RESTART="${SHARE_RESTART:-systemctl --user try-restart aivinnet-share.service}"
 # A deadline on every request: bjoern serves one request at a time, and a
 # handler that hangs would hold this run until systemd's own timeout. Never
 # through a proxy: the question is what THIS box serves.
@@ -170,6 +174,9 @@ deploy() {
 		fi
 		# From here on the new code is live: no undo, only a clear report.
 		wait_up || { log "the backend was restarted on $to and does not answer"; return 1; }
+		# Only reported: the app itself is up, and a share server that did not
+		# restart keeps serving the code before this deploy.
+		run "$SHARE_RESTART" || log "the share server did not restart: systemctl --user status aivinnet-share"
 	fi
 	if has client; then
 		run "$CLIENT_DEPLOY" || { log "the client build or its gates failed; files may already be live"; return 1; }

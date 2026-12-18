@@ -62,6 +62,8 @@ export default defineStore('settings', {
         write_cover_to_files: true,
         write_ratings_to_files: false,
         online_metadata: false,
+        // Admin's public address for Rewind share links; empty = the address AivinNet was opened with.
+        share_base_url: '',
         separators: <string[]>[],
 
         // client
@@ -158,6 +160,7 @@ export default defineStore('settings', {
             this.write_cover_to_files = settings.writeCoverToFiles
             this.write_ratings_to_files = settings.writeRatingsToFiles
             this.online_metadata = settings.enableOnlineMetadata
+            this.share_base_url = settings.shareBaseUrl ?? ''
 
             this.lastfm_api_key = settings.lastfmApiKey
             this.lastfm_api_secret = settings.lastfmApiSecret
@@ -478,6 +481,24 @@ export default defineStore('settings', {
         },
         async toggleOnlineMetadata() {
             return await this.genericToggleSetting('enableOnlineMetadata', !this.online_metadata, 'online_metadata')
+        },
+        /**
+         * Saves the public share address. The server normalises it (trim, no trailing
+         * slash) and answers 400 `{ msg }` for anything but `http(s)://host[:port]`
+         * or empty: the message is shown, the stored value stays as it was.
+         */
+        async setShareBaseUrl(value: string) {
+            const res = await updateConfig('shareBaseUrl', value)
+
+            if (res.status !== 200) {
+                const msg = res.data?.msg
+                if (typeof msg === 'string' && msg) useToast().showError(msg)
+                else useToast().showGenericError()
+                return false
+            }
+
+            this.share_base_url = typeof res.data?.shareBaseUrl === 'string' ? res.data.shareBaseUrl : value
+            return true
         },
         async setLastfmApiKey(key: string) {
             return await this.genericToggleSetting('lastfmApiKey', key, 'lastfm_api_key')

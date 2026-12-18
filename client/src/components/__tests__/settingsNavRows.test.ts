@@ -41,6 +41,7 @@ describe("the settings pane list", () => {
     expect(ENTRIES.map((entry) => entry.title)).toEqual([
       "Appearance",
       "Layout",
+      "Sharing",
       "Shortcuts",
       "Home",
       "Profile",

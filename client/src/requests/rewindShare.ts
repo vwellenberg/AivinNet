@@ -12,6 +12,8 @@ export interface ActiveShareLink {
     year: number
     created: number
     expires: number
+    /** Absolute when the admin set a public share address, else relative (`/share/<token>`). */
+    url?: string
 }
 
 /** Makes a link for one year of the story. The year freezes as it is now. 200 → `{ token, url, expires }`. */

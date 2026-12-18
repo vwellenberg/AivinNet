@@ -271,7 +271,7 @@ PUBLIC_ENDPOINTS = frozenset(
         # that is unknown, expired or revoked. Owner routes stay behind the login.
         "share.share_page",
         "share.share_data",
-        "share.share_audio",
+        "share.share_clip",
         "share.share_image",
     }
 )

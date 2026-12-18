@@ -1,0 +1,19 @@
+# The public side of Rewind share links: `aivinnet --share-server`, a second
+# process that serves only /share/<token> (the page, its data, frozen snippets
+# and covers) and nothing else of AivinNet. It listens on 127.0.0.1:1971; Tailscale
+# Funnel (or another reverse proxy) puts it on the internet. A user unit —
+# install steps in scripts/systemd/README.md, the whole setup in docs/remote-access.md.
+[Unit]
+Description=AivinNet: public Rewind share links
+
+[Service]
+# The checkout the app runs from. Adjust if it is not ~/AivinNet. Give the same
+# --config and --client as the app if it runs with them.
+WorkingDirectory=%h/AivinNet
+# --frozen: the deploy syncs the environment; this unit only runs it.
+ExecStart=%h/.local/bin/uv run --frozen aivinnet --share-server
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
