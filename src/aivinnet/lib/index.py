@@ -106,7 +106,8 @@ def index_if_read_before_artist_rule() -> bool:
     references follow a changed hash in the same transaction, and every row it
     writes carries the mark of the new rule, so the next start finds none. A
     file that is not there (an offline share) is not counted: the scan would
-    keep its row as it is, and every start would scan again.
+    keep its row as it is, and every start would scan again. One that is there
+    but cannot be read keeps its row too, and the next start tries it again.
     """
     stale = sum(
         1

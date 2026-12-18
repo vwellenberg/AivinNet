@@ -357,7 +357,7 @@ def test_queue_follows_two_scans_until_the_old_hash_returns(old_song):
     assert _track(file).trackhash == current_trackhash(old.trackhash) == old.trackhash
 
 
-def test_a_play_from_only_one_copy_cannot_decide_a_split(library):
+def test_a_play_follows_its_own_file_when_a_hash_splits(library):
     from mutagen.easyid3 import EasyID3
 
     from aivinnet.db.engine import DbEngine
@@ -383,7 +383,5 @@ def test_a_play_from_only_one_copy_cannot_decide_a_split(library):
         tags.save()
     index._index_everything()
     assert _track(file).trackhash != _track(other).trackhash
-    index.carry_orphaned_plays()  # as at the next start, without the scan's before map
     with DbEngine.manager() as session:
-        assert session.scalar(select(ScrobbleTable.trackhash)) == old
-        assert session.scalar(select(ScrobbleTable.extra))["filepath"] == file.as_posix()
+        assert session.scalar(select(ScrobbleTable.trackhash)) == _track(file).trackhash

@@ -39,21 +39,6 @@ from aivinnet.lib.rescan_remap import remap_pairs
 log = logging.getLogger(__name__)
 
 
-def mark_split_plays(hashes: set[str], session: Any) -> None:
-    """One played copy cannot decide where a split hash goes, even on the next start."""
-    from sqlalchemy import func, update
-
-    from aivinnet.db.userdata import ScrobbleTable as T
-
-    keys = list(hashes)
-    for start in range(0, len(keys), 500):
-        session.execute(
-            update(T)
-            .where(T.trackhash.in_(keys[start : start + 500]), func.json_extract(T.extra, "$.filepath").is_not(None))
-            .values(extra=func.json_set(T.extra, "$.split_hash", T.trackhash))
-        )
-
-
 def carry_orphaned_plays(tracks: Iterable[Any] | None = None) -> int:
     """
     Move the references of every orphaned play to its file's current hash.
@@ -86,9 +71,7 @@ def _carry(tracks: Iterable[Any] | None) -> int:
 
     with DbEngine.manager() as session:
         logged = session.execute(
-            select(ScrobbleTable.trackhash, func.json_extract(ScrobbleTable.extra, "$.filepath"))
-            .where(func.json_extract(ScrobbleTable.extra, "$.split_hash").is_distinct_from(ScrobbleTable.trackhash))
-            .distinct()
+            select(ScrobbleTable.trackhash, func.json_extract(ScrobbleTable.extra, "$.filepath")).distinct()
         ).all()
 
     orphaned = [(path, trackhash) for trackhash, path in logged if path and trackhash not in present]

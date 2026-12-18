@@ -39,8 +39,8 @@ Daraus folgt beides, und beides ist wichtig:
 Transaktion** (`lib/tagger.py::_apply_scan`). Wer vorher löscht, verliert bei Abbruch den
 einzigen dauerhaften Beleg für den alten Hash. Bei Lesefehlern bleibt die Zeile stehen.
 Maßgeblich sind die bereinigten Modell-Hashes je Pfad. Noch belegte Hashes bleiben, bei einer
-Aufteilung folgt ein Track keinem Ziel, ein Album der größten Gruppe (`lib/rescan_remap.py`). Bei einer Aufteilung verhindert `scrobble.extra.split_hash`,
-dass die Reparatur unten aus nur einer gespielten Kopie doch ein Ziel ableitet.
+Aufteilung folgt ein Track keinem Ziel, ein Album der größten Gruppe (`lib/rescan_remap.py`).
+Plays mit Dateipfad ordnet danach die Reparatur unten ihrer Datei zu.
 
 **Was davor verwaiste, holt der Start zurück** (`lib/orphaned_plays.py`, nach `carry_cleaned_names`): Jeder Play speichert seinen Dateipfad (`extra.filepath`). Ein Play auf einem Hash, den keine Datei mehr trägt, zieht samt Playlists, Favoriten und Bewertungen auf den heutigen Hash der Datei an diesem Pfad um, nach denselben Regeln (`rescan_remap.remap_pairs`). Live lagen am 2026-11-20 **1199 Plays von 269 Tracks** so, alle aus der Reparaturrunde Ende Juli 2026 (Platzhalter-Tags, Album-Umbenennung vor #442). „Almost complete“ zeigte deshalb gehörte Songs als offen. Prüfen: `scripts/diag_almost_complete.py` (`!!` = gehört, aber unter anderem Hash). Ein Fallback auf den Pfad in `heard_trackhashes_of` wäre das Pflaster: Playlists und Favoriten hängen am selben Hash.
 

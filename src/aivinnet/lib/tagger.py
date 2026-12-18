@@ -6,7 +6,6 @@ from multiprocessing import Pool, cpu_count
 from aivinnet import settings
 from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
-from aivinnet.lib.orphaned_plays import mark_split_plays
 from aivinnet.lib.reference_migration import migrate_identity_references, migrate_track_references_many
 from aivinnet.lib.rescan_remap import hashes_by_path, remap_albums_by_path, remap_by_path
 from aivinnet.lib.taglib import extract_thumb, get_tags, read_before_artist_rule
@@ -39,8 +38,6 @@ def _apply_scan(
     before = hashes_by_path(TrackStore.trackhashmap)
     old_albums = {t.filepath: t.albumhash for t in TrackStore.get_flat_list()}
     mapping = remap_by_path(before, tracks)
-    # A retired hash with surviving files but no unique target has split.
-    split = {old for path, old in before.items() if path in tracks} - set(tracks.values()) - mapping.keys()
     album_mapping = remap_albums_by_path(old_albums, albums)
 
     # The scrobble UPDATE binds three variables per hash. Unlike a batch
@@ -48,8 +45,6 @@ def _apply_scan(
     pairs = list(mapping.items())
 
     def carry(session):
-        if split:
-            mark_split_plays(split, session)
         for start in range(0, len(pairs), 1000):
             migrate_track_references_many(dict(pairs[start : start + 1000]), session)
         if album_mapping:
@@ -149,7 +144,7 @@ class IndexTracks:
 
             try:
                 changed = track.last_mod != round(os.path.getmtime(track.filepath))
-            except FileNotFoundError:
+            except (FileNotFoundError, NotADirectoryError):
                 to_remove.add(track.filepath)
                 del tracks[track.filepath], albums[track.filepath]
                 continue
