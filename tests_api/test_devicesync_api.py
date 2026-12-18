@@ -85,6 +85,16 @@ def test_register_returns_200_and_upserts(ds):
     assert any(d["device_id"] == "dev-a" for d in ds.manager.snapshot(USERID, "dev-a", 0)["devices"])
 
 
+def test_an_automated_browser_is_online_but_not_remembered(ds):
+    """Each test run is a new device; they had pushed the user's own out of the registry."""
+    body = {"device_id": "dev-bot", "name": "Chrome on Linux", "type": "desktop", "remember": False}
+    assert ds.client.post("/devicesync/register", json=body).status_code == 200
+
+    assert ds.calls["upsert"] == []
+    # Online all the same: the group tests run two of them against each other.
+    assert [d["device_id"] for d in _poll(ds, "dev-bot")["devices"]] == ["dev-bot"]
+
+
 # --- 2. poll with no session --------------------------------------------------
 
 

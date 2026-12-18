@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // A transport command carries a deadline, and the calls that run on their own
 // (poll once a second, register, commands, the calibration log) do not flip
@@ -48,5 +48,23 @@ describe('device-sync requests', () => {
 
         await sync.joinGroup('d')
         expect(start).toHaveBeenCalledTimes(1)
+    })
+
+    describe('an automated browser', () => {
+        const drive = (webdriver: boolean) =>
+            Object.defineProperty(navigator, 'webdriver', { value: webdriver, configurable: true })
+        afterEach(() => void Reflect.deleteProperty(navigator, 'webdriver'))
+
+        // Every test run is a new device; 32 of them had pushed the listener's
+        // own devices out of the registry, and their plays read "other device".
+        it('registers as online only; a listener\'s browser is remembered', async () => {
+            await sync.registerDevice('d', 'n', 'desktop')
+            drive(false)
+            await sync.registerDevice('d', 'n', 'desktop')
+            drive(true)
+            await sync.registerDevice('d', 'n', 'desktop')
+
+            expect(sent.map(config => config.data.remember)).toEqual([true, true, false])
+        })
     })
 })

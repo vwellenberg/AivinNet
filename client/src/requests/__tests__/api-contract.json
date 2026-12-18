@@ -816,6 +816,7 @@
       "allowed": [
         "device_id",
         "name",
+        "remember",
         "type"
       ],
       "required": [
