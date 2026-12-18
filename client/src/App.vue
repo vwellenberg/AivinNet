@@ -4,14 +4,20 @@
     <QuickPlay />
     <ShortcutsHelp />
     <Notification />
-    <!-- A few flakes fall in front of the tiles alongside the seasonal crossers. -->
-    <SeasonParticles :season="season" :navigation="navigations" :star-flakes="settings.use_star_snowflakes" />
+    <!-- Snow and figures are independent. The front layer also carries the drift above the player. -->
+    <SeasonParticles
+        :season="season"
+        :navigation="navigations"
+        :snow="settings.use_season_snow"
+        :figures="settings.use_season_figures"
+        :star-flakes="settings.use_star_snowflakes"
+    />
     <!-- Christmas: snow on the top edge of plates and buttons (components/SeasonSnowCaps.vue). -->
-    <SeasonSnowCaps v-if="season === 'christmas'" />
+    <SeasonSnowCaps v-if="season === 'christmas' && settings.use_season_snow" />
     <!-- The season on the page: emoji on the cover tiles, and a figure peeking over one
          (the vampire at Halloween, the snowman at Christmas, the party-goer on New Year's Eve). -->
-    <SeasonTileEmojis v-if="season" :season="season" />
-    <SeasonVampire v-if="season" :season="season" />
+    <SeasonTileEmojis v-if="season && settings.use_season_figures" :season="season" />
+    <SeasonVampire v-if="season && settings.use_season_figures" :season="season" />
     <!-- The seasonal logos' contour filter, `url(#logo-rim)` (components/LogoRimFilter.vue). -->
     <LogoRimFilter />
     <!-- The logo's easter egg: seven clicks, one find (components/SignalFind.vue, #828). -->
@@ -30,7 +36,14 @@
         <NavBar />
         <div id="acontent" ref="contentEl">
             <!-- Most flakes fall behind the tiles, over the grid paper. -->
-            <SeasonParticles layer="ground" :season="season" :star-flakes="settings.use_star_snowflakes" />
+            <SeasonParticles
+                v-if="season === 'christmas' && settings.use_season_snow"
+                layer="ground"
+                :season="season"
+                :snow="settings.use_season_snow"
+                :figures="false"
+                :star-flakes="settings.use_star_snowflakes"
+            />
             <div id="contentresizer" ref="appcontent"></div>
             <!-- `meta.remount`: routes that SHARE a component but must not share
                  an instance (Albums / Artists) get their own key, so switching
@@ -213,7 +226,7 @@ watch(
         for (const [cls, on] of Object.entries(paletteHtmlClasses(look, palette))) {
             document.documentElement.classList.toggle(cls, on);
         }
-        // Snow sprinkles instead of the Memphis ones (Global/_seasons.scss).
+        // Christmas lights follow the look even when snow is off (Global/_seasons.scss).
         document.documentElement.classList.toggle("season-christmas", christmas);
         // The Halloween cover emoji and their rules (Global/_seasons.scss).
         document.documentElement.classList.toggle("season-halloween", halloween);

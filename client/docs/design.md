@@ -12,6 +12,11 @@
   Stream ist nur dunkel und überschreibt den gespeicherten Modus nicht.
 - **Farbschema:** Memphis · Lagune · Terrakotta · Eierschale, pro Gerät gespeichert. Ein Schema
   ist nur ein Satz Property-Werte (`palettes` in `brand-colors.json`).
+- **Settings → Seasons** folgt auf Appearance. **Seasonal look** (an) schaltet in Memphis
+  die gesamte Saison mit Farben, Logo und Lichterkette. **Snow** (an) lässt zu Weihnachten
+  Schnee fallen und auf Platten und über dem Player liegen. Nur dann erscheint **Snowflakes**
+  für die Flockenform. **Figures and emoji** (auf Nutzerwunsch vom 16.12.2026 aus) schaltet
+  die Figuren, Kachel-Emojis, Querläufer, Hänger und Silvesterpartikel aller drei Saisons.
 - **Form und Farbe sind Laufzeit-Tokens:** Farben `--mem-*`, Form `--shape-*` (Schatten, Press,
   Radien, Sprinkle, Doodles). Im Code immer über die Sass-Namen (`$mem-teal`, `mem-shadow()` …),
   nie Literale.

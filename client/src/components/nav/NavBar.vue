@@ -102,7 +102,7 @@ const { registerClick } = useLogoSignal()
 const logoSrc = useSeasonLogo()
 // The plain planet gets a true circle as outline (see Logo.vue, `.logo-round`).
 const logoIsRound = useLogoIsRound()
-// The season App.vue provides (the date, or the Appearance preview): the New Year's pill follows it.
+// The season App.vue provides (the date, or the season preview): the New Year's pill follows it.
 const season = inject(SEASON_KEY, ref(null))
 
 function onLogoTap(e: MouseEvent) {

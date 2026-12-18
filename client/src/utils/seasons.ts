@@ -6,7 +6,8 @@
  *
  * The date only paints OVER the user's choice. The stored colour scheme
  * (utils/theme.ts) is never written here, so it comes back the next day, and
- * the switch in Settings → Appearance turns the whole overlay off.
+ * Seasonal look in Settings → Seasons controls the overlay (on by default).
+ * App.vue gates Christmas snow (on) and figures and emoji (off) separately.
  */
 import { ref } from 'vue'
 import { lookHasPalettes, type Look, type Palette } from './theme'
@@ -14,7 +15,7 @@ import { lookHasPalettes, type Look, type Palette } from './theme'
 export type Season = 'halloween' | 'christmas' | 'newyear'
 
 /**
- * The season Settings → Appearance forces for this tab, in place of the date.
+ * The season Settings → Seasons forces for this tab, in place of the date.
  * Never stored: a reload clears it, and the stored scheme is not touched.
  */
 export const seasonPreview = ref<Season | null>(null)
