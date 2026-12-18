@@ -62,7 +62,10 @@ export default defineStore('musicbrainz', {
             try {
                 await Promise.all([
                     this.refreshCount(),
-                    getMusicBrainzStatus().then((status) => {
+                    // A successful count ends the initial load, so a failed
+                    // status request gets its one retry here.
+                    getMusicBrainzStatus().then(async (first) => {
+                        const status = first ?? (await getMusicBrainzStatus())
                         // A click may already have supplied a newer status.
                         if (!status?.in_progress || this.status) return
                         this.status = status

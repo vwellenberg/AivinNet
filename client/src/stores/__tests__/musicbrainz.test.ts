@@ -57,6 +57,13 @@ describe('missing covers setting after reload', () => {
         expect(getMissingCoverCount).toHaveBeenCalledTimes(1)
     })
 
+    it('asks for the status again when the first request fails', async () => {
+        vi.mocked(getMusicBrainzStatus).mockResolvedValueOnce(null).mockResolvedValueOnce(running)
+        label()
+        await flushPromises()
+        expect(label()).toBe('Loading… 40%')
+    })
+
     it('shares pending requests across renders', async () => {
         label()
         label()
@@ -68,6 +75,8 @@ describe('missing covers setting after reload', () => {
     it('does not invalidate the rendered label on failure but allows a later retry', async () => {
         vi.mocked(getMissingCoverCount).mockResolvedValueOnce(null)
         vi.mocked(getMusicBrainzStatus).mockResolvedValueOnce(null)
+        // Creating the store inside the computed would invalidate it once by itself.
+        useMusicBrainzStore()
         const rendered = computed(label)
         expect(rendered.value).toBe('Loading count…')
         await flushPromises()
