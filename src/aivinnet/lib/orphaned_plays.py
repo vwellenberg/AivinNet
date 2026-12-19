@@ -5,7 +5,7 @@ A play is counted under the trackhash its file had when it was logged, and a
 trackhash is made of title, album and artists. A tag change gives the file a
 new one. Today every path that changes a hash carries the references along
 (the tag editor and the album apply in `lib/reference_migration.py`, a rescan in
-`lib/index.py::_carry_references`, the name cleanup in `lib/name_cleanup.py`).
+`lib/tagger.py::IndexTracks`, the name cleanup in `lib/name_cleanup.py`).
 Plays from before those existed did not move: the repair round of July 2026
 (placeholder tags, the album rename after the folder that matched nothing until
 #442) left 1199 plays of 269 tracks on hashes no file carries any more. "Almost

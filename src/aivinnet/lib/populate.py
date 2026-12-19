@@ -4,6 +4,7 @@ import multiprocessing as mp
 import os
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
+from itertools import chain
 
 from requests import ConnectionError as RequestConnectionError
 from requests import ReadTimeout
@@ -21,6 +22,7 @@ from aivinnet.models.track import Track
 from aivinnet.request.artists import DeezerUnavailable, fetch_similar_artists
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistStore
+from aivinnet.store.tracks import TrackStore
 from aivinnet.utils.network import has_connection
 from aivinnet.utils.progressbar import tqdm
 
@@ -85,7 +87,8 @@ def get_image(tracks: list[Track], paths=None):
     for track in tracks:
         # By keyword: positionally it landed in `overwrite`, so every call
         # overwrote and built its own Paths() (#391).
-        extracted = extract_thumb(track.filepath, track.albumhash + ".webp", paths=paths)
+        name = track.albumhash + ".webp" if track.albumhash else track.image.partition("?")[0]
+        extracted = extract_thumb(track.filepath, name, paths=paths)
 
         if extracted:
             return
@@ -93,10 +96,10 @@ def get_image(tracks: list[Track], paths=None):
 
 class ProcessTrackThumbnails:
     """
-    Extracts the album art from all albums in album store.
+    Extract missing covers for albums and loose tracks.
     """
 
-    def extract(self, albums: list[Album]):
+    def extract(self, albums: list[Album], loose: dict[str, list[Track]]):
         """
         Extracts the album art with platform-specific logic.
         """
@@ -112,8 +115,8 @@ class ProcessTrackThumbnails:
 
             results = list(
                 tqdm(
-                    pool.imap_unordered(worker, albumsMap),
-                    total=len(albums),
+                    pool.imap_unordered(worker, chain(albumsMap, loose.values())),
+                    total=len(albums) + len(loose),
                     desc="Extracting track images",
                 )
             )
@@ -136,7 +139,15 @@ class ProcessTrackThumbnails:
         )
 
         albums = list(albums)
-        self.extract(albums)
+        # Loose tracks have no album entry. Several files can still share
+        # one image: try them together until one yields a cover.
+        loose: dict[str, list[Track]] = {}
+        for track in TrackStore.get_flat_list():
+            if not track.albumhash:
+                key = track.image.partition("?")[0].removesuffix(".webp")
+                if key not in processed:
+                    loose.setdefault(key, []).append(track)
+        self.extract(albums, loose)
 
 
 # This many artists in a row without reaching Deezer end the step for this scan:

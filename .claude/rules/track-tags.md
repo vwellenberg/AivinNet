@@ -35,10 +35,17 @@ Daraus folgt beides, und beides ist wichtig:
   Favoriten und Scrobbles zeigen danach ins Leere. Sie zählen weiter mit, lassen sich aber
   nicht mehr anzeigen — das ist genau die Orphan-Lücke aus `playlist-writes.md`.
 
-**Ein Rescan trägt die Referenzen selbst mit** (`lib/index.py::_carry_references`, #433): Er merkt
-sich vor dem Scan Pfad → Hash und zieht nach dem Laden die Referenzen um, wo der Hash einer Datei
-wechselte und kein anderes Stück ihn noch hält (`lib/rescan_remap.py`). Das deckt Tag-Änderungen
-von außen ab. Die Regel darunter beschreibt, was dieser Pfad im Kern tut:
+**Ein Rescan liest erst die Tags und schreibt dann Zeilen und Referenzen in einer
+Transaktion** (`lib/tagger.py::_apply_scan`). Wer vorher löscht, verliert bei Abbruch den
+einzigen dauerhaften Beleg für den alten Hash. Bei Lesefehlern bleibt die Zeile stehen.
+Maßgeblich sind die bereinigten Modell-Hashes je Pfad. Noch belegte Hashes bleiben, bei einer
+Aufteilung folgt ein Track keinem Ziel, ein Album der größten Gruppe (`lib/rescan_remap.py`).
+Der gemeinsame Album-Interpret steht **vor** dem Schreiben fest (`_settle_albums`): Danach
+angeglichen, sah eine Compilation kurz wie verschwunden aus, und ihr Favorit zog zum
+gleichnamigen Album eines einzelnen Interpreten. Cover kommen erst **nach** dem Laden der Stores,
+und „Remove missing tracks“ lehnt während eines Scans ab (409): Bis zum Laden kennt der Server
+die neuen Hashes nicht, die in den Playlists schon stehen.
+Plays mit Dateipfad ordnet danach die Reparatur unten ihrer Datei zu.
 
 **Was davor verwaiste, holt der Start zurück** (`lib/orphaned_plays.py`, nach `carry_cleaned_names`): Jeder Play speichert seinen Dateipfad (`extra.filepath`). Ein Play auf einem Hash, den keine Datei mehr trägt, zieht samt Playlists, Favoriten und Bewertungen auf den heutigen Hash der Datei an diesem Pfad um, nach denselben Regeln (`rescan_remap.remap_pairs`). Live lagen am 2026-11-20 **1199 Plays von 269 Tracks** so, alle aus der Reparaturrunde Ende Juli 2026 (Platzhalter-Tags, Album-Umbenennung vor #442). „Almost complete“ zeigte deshalb gehörte Songs als offen. Prüfen: `scripts/diag_almost_complete.py` (`!!` = gehört, aber unter anderem Hash). Ein Fallback auf den Pfad in `heard_trackhashes_of` wäre das Pflaster: Playlists und Favoriten hängen am selben Hash.
 
@@ -81,7 +88,7 @@ war einzeln verdrahtet, und jeder vergessene verlor lautlos: Home und die Sideba
 einen Hash, den sie nicht auflösen können. **Wer eine neue Stelle baut, die Album- oder
 Artist-Hashes speichert, hängt sie in diese Funktion.** Noch nicht drin: die Quellen `al:`/`ar:`
 der Scrobbles (Recently played, Continue listening). ⚠️ Ein Rescan nach einer Änderung **von
-außen** zieht nur Track-Referenzen um (`_carry_references`), nichts davon.
+außen** zieht Track- und Albumreferenzen um. Artist-Referenzen bleiben dabei stehen.
 
 ## ⚠️ Der Server bereinigt Titel und Interpreten beim LADEN — die Dateien bleiben, wie sie sind
 
@@ -143,7 +150,7 @@ Was daraus folgt:
   schrieb „50 - 049 Saint Wenceslaus Theme.mp3". Nur der Editor weiß, was der Mensch gesehen hat;
   Batch-Schreiber und MCP-Tools setzen weiter genau die Felder, die sie schicken.
 - **Gespeicherte Queues im Browser tragen die alten Hashes.** Der Umzug hält dafür seine eigene
-  Zuordnung alt → neu im RAM (`name_cleanup.current_trackhash`, bei jedem Laden neu gesetzt), und
+  Zuordnung alt → neu im RAM (`name_cleanup.current_trackhash`, einschließlich der Scans dieses Prozesses), und
   `/file/<hash>/legacy` wie `/logger/track/log` lösen einen alten Hash darüber auf: die Queue
   spielt weiter, und der Scrobble zählt gleich für den **neuen** Hash. Bewusst nicht über den
   Pfad — der kann inzwischen einen anderen Song tragen, und ein unbekannter kostete einen Lauf
@@ -345,10 +352,10 @@ siehe oben — die greift bei jedem Start). Der Scan liest eine Datei nur neu, w
 sich ihr `last_mod` ändert — die 455 Titel, die der Doppel-Schnitt verstümmelt hatte („090",
 „H.A.M"), standen nach dem Fix weiter so da. Bestand gezielt nachziehen, und zwar per
 `/metadata/album/apply` (Dateipfad): der neue Titel ändert den trackhash, der Weg zieht
-Playlists/Favoriten mit. Ein erzwungener Voll-Rescan täte das **nicht**.
+Playlists/Favoriten mit. Wer vorher die Tabelle leert, verliert diese Zuordnung.
 Ohne Handarbeit geht es, wenn der Parser jede Zeile, die er liest, **markiert** und sich an der
 Zeile erkennen lässt, wo die alte Regel anders entschieden haben kann. Dann liest `filter_modded`
-genau diese Zeilen neu, und ein einmaliger Scan beim Start zieht über `_carry_references` die
+genau diese Zeilen neu, und ein einmaliger Scan beim Start zieht über `_apply_scan` die
 Referenzen mit. Vorbild ist die Interpret-Regel unten (`read_before_artist_rule`,
 `index_if_read_before_artist_rule`).
 
@@ -419,7 +426,7 @@ Der Hash **ignoriert Satzzeichen und Groß-/Kleinschreibung** (`create_hash` wir
 Nicht-Alphanumerische weg). Ein fehlender Apostroph ist also harmlos, ein Buchstabendreher
 (`Josjua` vs `Joshua`) nicht.
 
-**Fehlt der Album-Artist-Tag, entscheidet das Album, nicht die Datei** (`lib/shared_album_artist.py`). Der Scanner füllt ihn pro Datei aus dem Interpreten, und so standen bei Seal *Hits* drei Songs mit „Seal feat. …" als eigene Alben da, *EVE Online OST* zerfiel in 9, *WoW Burning Crusade* in 12. Nach jedem Scan und bei jedem Start bekommen deshalb alle Dateien mit demselben Album-Tag im selben Ordner, deren Album-Artist fehlt oder nur den Interpreten wiederholt, einen gemeinsamen: den Namen, der auf mehr als der Hälfte steht („feat."-Gäste abgezogen), sonst „Various Artists". Die Zeile trägt danach `extra["albumartist_shared"]`, damit sie beim nächsten Mal wieder mitzählt, obwohl Album-Artist und Interpret jetzt verschieden sind. Nicht angefasst werden: ein Album-Artist-Tag, der etwas anderes sagt als der Interpret (der gilt), Dateien ohne Album-Tag (lose Dateien sind kein Album; erkennbar an `albumhash == album_hash(None, folder, albumartists)`) und gleichnamige Alben in verschiedenen Ordnern. Ein Tag-Edit übernimmt die Entscheidung der Geschwister; ändert er sie (kleine Gruppe, neuer Interpret), ziehen die Geschwister erst beim nächsten Scan oder Start nach.
+**Fehlt der Album-Artist-Tag, entscheidet das Album, nicht die Datei** (`lib/shared_album_artist.py`). Der Scanner füllt ihn pro Datei aus dem Interpreten, und so standen bei Seal *Hits* drei Songs mit „Seal feat. …" als eigene Alben da, *EVE Online OST* zerfiel in 9, *WoW Burning Crusade* in 12. Bei jedem Scan und jedem Start bekommen deshalb alle Dateien mit demselben Album-Tag im selben Ordner, deren Album-Artist fehlt oder nur den Interpreten wiederholt, einen gemeinsamen: den Namen, der auf mehr als der Hälfte steht („feat."-Gäste abgezogen), sonst „Various Artists". Die Zeile trägt danach `extra["albumartist_shared"]`, damit sie beim nächsten Mal wieder mitzählt, obwohl Album-Artist und Interpret jetzt verschieden sind. Nicht angefasst werden: ein Album-Artist-Tag, der etwas anderes sagt als der Interpret (der gilt), Dateien ohne Album-Tag (lose Dateien sind kein Album; erkennbar an `albumhash == album_hash(None, folder, albumartists)`) und gleichnamige Alben in verschiedenen Ordnern. Ein Tag-Edit übernimmt die Entscheidung der Geschwister; ändert er sie (kleine Gruppe, neuer Interpret), ziehen die Geschwister erst beim nächsten Scan oder Start nach.
 
 ## Lose Songs in Bibliothekswurzeln und Sammelordnern
 

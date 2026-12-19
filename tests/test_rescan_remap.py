@@ -95,3 +95,11 @@ class TestRemapPairs:
         after = {"/m/a.mp3": "a1", "/m/b.mp3": "b0"}
 
         assert remap_pairs(before.items(), after) == remap_by_path(before, after) == {"a0": "a1"}
+
+
+def test_only_retired_albums_follow_the_majority_of_their_files():
+    from aivinnet.lib.rescan_remap import remap_albums_by_path
+
+    before = {"a": "old", "b": "old", "c": "old", "d": "kept", "e": "gone", "f": ""}
+    after = {"a": "guest", "b": "main", "c": "main", "d": "main", "new": "kept", "f": "main"}
+    assert remap_albums_by_path(before, after) == {"old": "main"}

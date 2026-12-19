@@ -8,9 +8,9 @@ tracks by "Seal" and 3 by "Seal feat. …", and became four albums. "EVE Online
 OST" fell apart into 9 pieces, "World of Warcraft: Burning Crusade" into 12.
 
 The rule itself lives in `lib/albumhash.py` (pure, testable without a database).
-This module applies it to the library: after every scan and at every start it
-settles the rows of each (folder, album) group, and it moves the album
-references that followed the old hashes. The track edit adopts the decision of
+This module applies it to the library: a scan settles the rows of each (folder,
+album) group before it writes them (`lib/tagger.py`), every start settles what is
+stored, and the album references follow the old hashes. The track edit adopts the decision of
 its siblings for the one file it changes.
 """
 
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from typing import Any
 
 from aivinnet import settings
@@ -35,6 +36,45 @@ from aivinnet.lib.taglib import extract_thumb
 # does: the fast test lane mocks them, and this module is imported by the tag
 # edit, which that lane does load.
 log = logging.getLogger(__name__)
+
+
+def shared_album_changes(rows: Iterable[Any]) -> dict[str, dict[str, Any]]:
+    """
+    filepath -> the columns to change, so that every eligible group of files
+    names one album artist. `rows` are ALL rows of the library, as stored.
+    """
+    groups: dict[tuple[str, str], list[Any]] = defaultdict(list)
+    for row in rows:
+        if takes_shared_album_artist(
+            artists=row.artists,
+            albumartists=row.albumartists,
+            folder=row.folder,
+            albumhash=row.albumhash,
+            extra=row.extra,
+        ):
+            groups[(row.folder, row.album)].append(row)
+
+    config = UserConfig()
+    changes: dict[str, dict[str, Any]] = {}
+
+    for members in groups.values():
+        decided = shared_album_artist([m.artists for m in members], config)
+
+        if all(m.albumartists == decided for m in members):
+            continue
+
+        for m in members:
+            new_hash = album_hash(m.album, m.folder, decided)
+            if m.albumartists == decided and m.albumhash == new_hash:
+                continue
+
+            changes[m.filepath] = {
+                "albumartists": decided,
+                "albumhash": new_hash,
+                "extra": {**(m.extra or {}), SHARED_ALBUM_ARTIST_KEY: True},
+            }
+
+    return changes
 
 
 def settle_shared_album_artists() -> int:
@@ -66,43 +106,14 @@ def settle_shared_album_artists() -> int:
             )
         ).all()
 
-        groups: dict[tuple[str, str], list[Any]] = defaultdict(list)
-        for row in rows:
-            if takes_shared_album_artist(
-                artists=row.artists,
-                albumartists=row.albumartists,
-                folder=row.folder,
-                albumhash=row.albumhash,
-                extra=row.extra,
-            ):
-                groups[(row.folder, row.album)].append(row)
-
-        config = UserConfig()
-        writes: dict[int, dict[str, Any]] = {}
-        thumb_source: dict[str, str] = {}
-        changed_groups = 0
-
-        for members in groups.values():
-            decided = shared_album_artist([m.artists for m in members], config)
-
-            if all(m.albumartists == decided for m in members):
-                continue
-
-            changed_groups += 1
-            for m in members:
-                new_hash = album_hash(m.album, m.folder, decided)
-                if m.albumartists == decided and m.albumhash == new_hash:
-                    continue
-
-                writes[m.id] = {
-                    "albumartists": decided,
-                    "albumhash": new_hash,
-                    "extra": {**(m.extra or {}), SHARED_ALBUM_ARTIST_KEY: True},
-                }
-                thumb_source.setdefault(new_hash, m.filepath)
-
-        if not writes:
+        changes = shared_album_changes(rows)
+        if not changes:
             return 0
+
+        writes = {row.id: changes[row.filepath] for row in rows if row.filepath in changes}
+        thumb_source: dict[str, str] = {}
+        for filepath, values in changes.items():
+            thumb_source.setdefault(values["albumhash"], filepath)
 
         for row in rows:
             if row.id in writes:
@@ -126,7 +137,7 @@ def settle_shared_album_artists() -> int:
 
         relink_favorite_album_links(conn)
 
-    log.info("Settled the album artist of %d rows in %d albums", len(writes), changed_groups)
+    log.info("Settled the album artist of %d rows in %d albums", len(writes), len(thumb_source))
 
     _ensure_thumbnails(thumb_source)
     return len(writes)

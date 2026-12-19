@@ -355,6 +355,8 @@ def test_the_folder_view_finds_a_rescanned_file_under_its_new_hash(library, monk
 
 
 def test_a_rescan_rebuilds_the_folder_map_right_behind_the_track_store(monkeypatch):
+    from types import SimpleNamespace
+
     from aivinnet.lib import index
 
     calls = []
@@ -362,7 +364,8 @@ def test_a_rescan_rebuilds_the_folder_map_right_behind_the_track_store(monkeypat
     def step(name):
         return lambda *a, **k: calls.append(name)
 
-    monkeypatch.setattr(index, "IndexTracks", step("scan"))
+    scan = SimpleNamespace(remapped={}, covers=[], extract_thumb_with_overwrite=step("covers"))
+    monkeypatch.setattr(index, "IndexTracks", lambda: calls.append("scan") or scan)
     monkeypatch.setattr(index.TrackStore, "load_all_tracks", step("tracks"))
     monkeypatch.setattr(index.FolderStore, "load_filepaths", step("folders"))
     monkeypatch.setattr(index.AlbumStore, "load_albums", step("albums"))
@@ -374,6 +377,9 @@ def test_a_rescan_rebuilds_the_folder_map_right_behind_the_track_store(monkeypat
     index._index_everything()
 
     assert calls[:3] == ["scan", "tracks", "folders"]
+    # Minutes after a big retag, and until the load the server knows none of
+    # the new hashes the playlists already hold.
+    assert calls[-2:] == ["covers", "media"]
 
 
 class _GrowsWhenRead:

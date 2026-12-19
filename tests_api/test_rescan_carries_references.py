@@ -2,8 +2,7 @@
 
 `lib/rescan_remap.py` decides what moves; this checks the rescan actually calls
 it, against the real database. The scan itself (IndexTracks) is not run: the
-store is set to the state a scan leaves behind, and `_carry_references` runs
-on it.
+store holds the old hash and `_apply_scan` receives the prepared hashes.
 """
 
 from types import SimpleNamespace
@@ -36,7 +35,7 @@ def reference_db(playlist_db):
 def test_a_rescan_that_changed_a_hash_carries_the_favourite(reference_db, monkeypatch):
     from aivinnet.db.engine import DbEngine
     from aivinnet.db.userdata import FavoritesTable
-    from aivinnet.lib import index
+    from aivinnet.lib.tagger import _apply_scan
     from aivinnet.store.tracks import TrackStore
 
     with DbEngine.manager(commit=True) as session:
@@ -44,11 +43,10 @@ def test_a_rescan_that_changed_a_hash_carries_the_favourite(reference_db, monkey
             insert(FavoritesTable).values(hash=f"track_{OLD}", type="track", timestamp=1, userid=1, extra={})
         )
 
-    # The store after the scan: the same file, under the hash its new tags give.
-    after = {NEW: SimpleNamespace(tracks=[SimpleNamespace(filepath=FILE, trackhash=NEW)])}
-    monkeypatch.setattr(TrackStore, "trackhashmap", after)
+    before = {OLD: SimpleNamespace(tracks=[SimpleNamespace(filepath=FILE, trackhash=OLD, albumhash="album")])}
+    monkeypatch.setattr(TrackStore, "trackhashmap", before)
 
-    index._carry_references({FILE: OLD})
+    _apply_scan(set(), [], {FILE: NEW}, {FILE: "album"})
 
     with DbEngine.manager() as session:
         assert session.execute(select(FavoritesTable.hash)).scalars().all() == [f"track_{NEW}"]
@@ -57,7 +55,7 @@ def test_a_rescan_that_changed_a_hash_carries_the_favourite(reference_db, monkey
 def test_a_rescan_that_changed_nothing_touches_nothing(reference_db, monkeypatch):
     from aivinnet.db.engine import DbEngine
     from aivinnet.db.userdata import FavoritesTable
-    from aivinnet.lib import index
+    from aivinnet.lib.tagger import _apply_scan
     from aivinnet.store.tracks import TrackStore
 
     with DbEngine.manager(commit=True) as session:
@@ -65,10 +63,10 @@ def test_a_rescan_that_changed_nothing_touches_nothing(reference_db, monkeypatch
             insert(FavoritesTable).values(hash=f"track_{OLD}", type="track", timestamp=1, userid=1, extra={})
         )
 
-    same = {OLD: SimpleNamespace(tracks=[SimpleNamespace(filepath=FILE, trackhash=OLD)])}
+    same = {OLD: SimpleNamespace(tracks=[SimpleNamespace(filepath=FILE, trackhash=OLD, albumhash="album")])}
     monkeypatch.setattr(TrackStore, "trackhashmap", same)
 
-    index._carry_references({FILE: OLD})
+    _apply_scan(set(), [], {FILE: OLD}, {FILE: "album"})
 
     with DbEngine.manager() as session:
         assert session.execute(select(FavoritesTable.hash)).scalars().all() == [f"track_{OLD}"]

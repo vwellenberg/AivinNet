@@ -98,8 +98,11 @@ IndexTracks()                       lib/tagger.py
  ├ filter_modded(ScanScope)         mtime-Vergleich gegen TrackTable; fehlende Dateien,
  │                                  versteckte/AppleDouble-Pfade und Zeilen außerhalb der
  │                                  rootDirs/excludeDirs fliegen raus — nie unter einem
- │                                  Ordner, in dem der Scan nichts fand (offline)
- └ tag_untagged()                   Prozess-Pool (cpu/2) → get_tags() → TrackTable
+ │                                  Ordner, in dem der Scan nichts fand (offline). Plant nur
+ ├ tag_untagged()                   Prozess-Pool (cpu/2) → get_tags(), noch ohne DB
+ ├ _settle_albums()                 ein Album-Interpret pro Ordner und Album, noch ohne zu schreiben
+ └ _apply_scan()                    eine Transaktion: alte Zeilen raus, neue rein, Playlists,
+                                    Favoriten, Plays und Bewertungen auf die neuen Hashes
         ▼
 Stores neu laden, RecentlyAdded, Farb-/Favoriten-/Scrobble-Mapping
         ▼
