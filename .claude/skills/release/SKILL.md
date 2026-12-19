@@ -51,4 +51,4 @@ Ablauf für einen Release, der auf GitHub erscheinen soll. Die Fallen stehen in
    Branch entfernen.
 9. **Melden.** Dem User kurz Version, Inhalt und das verify-Ergebnis nennen.
 
-`verify` braucht nur curl, python3 und sha256sum, kein gh, und läuft auch ohne Claude.
+`verify` braucht Linux (es startet das Linux-Binary), curl, python3 und sha256sum, aber kein gh. Es läuft auch ohne Claude.
