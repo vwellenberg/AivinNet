@@ -399,6 +399,17 @@ describe('Christmas: the snow caps on plates and buttons', () => {
         expect(blockAfter(seasons, '.season-cap-layer.is-chrome {')).toMatch(/z-index:\s*51;/)
     })
 
+    it('places each blue row exactly 2 px above its matching white row', () => {
+        const cap = blockAfter(seasons, '.season-cap {')
+        for (const row of [1, 2]) {
+            const gradient = 'radial-gradient(ellipse 50% 100% at 50% 100%, '
+            const position = `92%, transparent) left var(--row${row}-x) bottom`
+            const size = `/ var(--row${row}-size) repeat-x`
+            expect(cap).toContain(`${gradient}#ffffff ${position} 0px ${size}`)
+            expect(cap).toContain(`${gradient}#9fc1e6 ${position} 2px ${size}`)
+        }
+    })
+
     it('draws the rim in the same snow shade as the drift', () => {
         expect(blockAfter(seasons, '.season-cap {')).toContain(driftRim)
     })

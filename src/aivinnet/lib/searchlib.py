@@ -342,12 +342,12 @@ class SearchFolders:
         choices = [_choice(name) for name, _ in self.folders]
         results = _rank(utils.default_process(self.query), choices, Cutoff.folders, limit)
 
-        # Only compute track counts for the matched folders (cheap, in-memory).
-        matched = [self.folders[index] for index, _score in results]
-        counts = FolderStore.count_tracks_containing_paths([path for _, path in matched])
-        count_map = {c["path"]: c["trackcount"] for c in counts}
-
-        return [Folder(name=name, path=path, trackcount=count_map.get(path, 0)) for name, path in matched]
+        # Index paths already have the scanner's spelling and trailing slash.
+        # Resolving each hit again would touch the filesystem on every search.
+        matched = (self.folders[index] for index, _score in results)
+        return [
+            Folder(name=name, path=path, trackcount=FolderStore.count_indexed_prefix(path)) for name, path in matched
+        ]
 
 
 _type = models.Track | models.Album | models.Artist

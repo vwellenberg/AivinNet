@@ -1,5 +1,4 @@
 import pathlib
-from concurrent.futures import ThreadPoolExecutor
 
 from sortedcontainers import SortedSet
 
@@ -42,7 +41,7 @@ class FolderStore:
         # cleared set made every folder count 0 during a rescan, and the map
         # was never cleared at all, so removed files stayed in it.
         # ⚠️ A SortedSet, like the class attribute: the folder counts bisect it
-        # (`get_index_of_first_match` indexes `paths[mid]`). A plain set here —
+        # (`_folder_bounds` uses `bisect_left`). A plain set here —
         # the store swap in 2026.10.2 — made every Home with a folder row, and
         # every folder count, answer 500.
         #
@@ -115,22 +114,14 @@ class FolderStore:
 
     @classmethod
     def count_tracks_containing_paths(cls, paths: list[str]):
-        """
-        Count the number of tracks in each directory.
+        """Resolve external paths like the scanner, including roots behind symlinks."""
+        return [{"path": path, "trackcount": cls.count_indexed_prefix(safe_dir_prefix(path))} for path in paths]
 
-        Uses a ThreadPoolExecutor to count the number of tracks
-        in each directory for fast execution time.
-        """
-
-        # Counted under the prefix the scanner stores beneath a folder:
-        # resolved (a root behind a symlink counted 0) and with its trailing
-        # `/` (`/music/Rock` counted `/music/Rock and Roll/` too) (#391).
-        prefixes = [safe_dir_prefix(path) for path in paths]
-        with ThreadPoolExecutor() as executor:
-            res = executor.map(count_filepaths_in_dir, ((prefix, FolderStore.filepaths) for prefix in prefixes))
-            results = [{"path": path, "trackcount": count} for path, count in zip(paths, res, strict=False)]
-
-        return results
+    @classmethod
+    def count_indexed_prefix(cls, prefix: str) -> int:
+        """Count a scanner-format folder prefix (POSIX with a trailing slash)."""
+        start, stop = _folder_bounds(cls.filepaths, prefix)
+        return stop - start
 
     @classmethod
     def newest_added(cls, paths: list[str]) -> dict[str, int]:
@@ -149,14 +140,10 @@ class FolderStore:
 
         for path in paths:
             prefix = safe_dir_prefix(path)
-            index = get_index_of_first_match(filepaths, prefix)
+            start, stop = _folder_bounds(filepaths, prefix)
             newest = 0
-
-            if index != -1:
-                for filepath in filepaths.islice(index):
-                    if not filepath.startswith(prefix):
-                        break
-                    newest = max(newest, added.get(filepath, 0))
+            for filepath in filepaths.islice(start, stop):
+                newest = max(newest, added.get(filepath, 0))
 
             result[path] = newest
 
@@ -210,57 +197,9 @@ class FolderStore:
         return roots
 
 
-def get_index_of_first_match(paths: list[str], prefix: str) -> int:
-    """
-    Find index of first match.
-    Uses binary search to speed up the search process.
-
-    :params paths: List of string to march.
-    :params prefix: Prefix to match against with `startswith`.
-    :returns: -1 if no element found, 0 if everything matches, else result > 0
-    """
-
-    left = 0
-    right = len(paths) - 1
-
-    while left <= right:
-        mid = (left + right) // 2
-
-        if paths[mid].startswith(prefix):
-            if mid == 0 or not paths[mid - 1].startswith(prefix):
-                return mid
-            right = mid - 1
-
-        elif paths[mid] < prefix:
-            left = mid + 1
-
-        else:
-            right = mid - 1
-
-    return -1
-
-
-def count_filepaths_in_dir(_map: tuple[str, SortedSet]):
-    """
-    Counts the number of filepaths that start with the given directory path.
-
-    Gets the index of the first path that starts with the given directory path,
-    then check each path after that to see if it starts with the given directory path.
-    """
-    dirpath, filepaths = _map
-    index = get_index_of_first_match(filepaths, dirpath)
-    if index == -1:
-        return 0
-
-    count = 0
-
-    # `islice`, not `filepaths[index:]`: a slice builds the whole tail as a
-    # list, so a root of 1000 folders over 200k paths took 578 ms instead of
-    # 11 on the single request thread (#391).
-    for path in filepaths.islice(index):
-        if path.startswith(dirpath):
-            count += 1
-        else:
-            break
-
-    return count
+def _folder_bounds(filepaths: SortedSet, prefix: str) -> tuple[int, int]:
+    """Half-open range of all stored paths starting with this directory prefix."""
+    # The final "/" is immediately followed by "0" in Unicode. Every path
+    # beneath "Rock/" therefore sorts before "Rock0", even for non-ASCII names.
+    # Two lookups suffice regardless of how many tracks the folder contains.
+    return filepaths.bisect_left(prefix), filepaths.bisect_left(prefix[:-1] + "0")

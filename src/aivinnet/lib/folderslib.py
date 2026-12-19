@@ -1,12 +1,14 @@
 import logging
+import os
 import pathlib
+import stat
 from pathlib import Path
 
 from aivinnet.lib.sortlib import folder_order, sort_folders, sort_tracks
 from aivinnet.models import Folder
 from aivinnet.serializers.track import serialize_tracks
 from aivinnet.store.folder import FolderStore
-from aivinnet.utils.filesystem import SUPPORTED_FILES
+from aivinnet.utils.filesystem import SUPPORTED_FILES, safe_dir_prefix
 
 log = logging.getLogger(__name__)
 
@@ -32,6 +34,23 @@ def get_folders(paths: list[str]):
     """
     folders = FolderStore.count_tracks_containing_paths(paths)
     return [create_folder(f["path"], f["trackcount"]) for f in folders if f["trackcount"] > 0]
+
+
+def _indexed_child(entry: os.DirEntry[str], parent: str) -> Folder | None:
+    """Count ordinary children under the resolved parent, links under their target."""
+    is_link = entry.is_symlink()
+    # Windows junctions redirect like symlinks but is_symlink() misses them.
+    # DirEntry already has the attributes from the directory listing.
+    if is_link or (
+        os.name == "nt" and entry.stat(follow_symlinks=False).st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        prefix = safe_dir_prefix(entry.path)
+    else:
+        prefix = parent + entry.name + "/"
+    count = FolderStore.count_indexed_prefix(prefix)
+    if not count:
+        return None
+    return Folder(name=entry.name, path=Path(entry.path).as_posix() + "/", is_sym=is_link, trackcount=count)
 
 
 def get_files_and_dirs(
@@ -68,23 +87,21 @@ def get_files_and_dirs(
     if not path.exists() or not path.is_dir():
         return {"path": path.as_posix(), "tracks": [], "folders": [], "total": 0}
 
-    # iter through all folders
-    # add files with supported suffix
-    # ignore hidden folder
-    dirs, files = [], []
-    for entry in path.iterdir():
-        ext = entry.suffix.lower()
-
-        if entry.is_dir() and not entry.stem.startswith("."):
-            dirs.append((entry / "").as_posix())
-            # only append as posix for FolderStore and sort_folder function
-            # TODO: rework everything to support pathlib
-            # add a trailing slash to the folder path
-            # to avoid matching a folder starting with the same name as the root path
-            # eg. .../Music and .../Music VideosI
-
-        elif entry.is_file() and ext in SUPPORTED_FILES:
-            files.append(entry)
+    folders, files = [], []
+    parent = safe_dir_prefix(path) if not tracks_only else None
+    with os.scandir(path) as entries:
+        for entry in entries:
+            # Keep pathlib's handling of dangling links and symlink loops.
+            item = Path(entry.path) if entry.is_symlink() else entry
+            if item.is_dir():
+                if parent and not entry.name.startswith("."):
+                    folder = _indexed_child(entry, parent)
+                    if folder:
+                        folders.append(folder)
+            elif item.is_file():
+                file = Path(entry.path)
+                if file.suffix.lower() in SUPPORTED_FILES:
+                    files.append(file.as_posix())
 
     # if supported files were found
     # convert files to tracks
@@ -95,13 +112,11 @@ def get_files_and_dirs(
 
         # only return tracks already indexed by us, in the folder's own order
         # (`folder_order`, shared with "Play" and "save as playlist")
-        tracks = sorted(FolderStore.get_tracks_by_filepaths([f.as_posix() for f in files]), key=folder_order)
+        tracks = sorted(FolderStore.get_tracks_by_filepaths(files), key=folder_order)
         tracks = sort_tracks(tracks, tracksortby, tracksort_reverse)
         tracks = tracks[start : start + limit]
 
-    folders = []
     if not tracks_only:
-        folders = get_folders(dirs)
         folders = sort_folders(folders, foldersortby, foldersort_reverse)
 
     if skip_empty_folders and len(folders) == 1 and len(tracks) == 0:

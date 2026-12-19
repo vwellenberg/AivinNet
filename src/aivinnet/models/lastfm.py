@@ -5,9 +5,6 @@ from dataclasses import dataclass
 class SimilarArtistEntry:
     artisthash: str
     name: str
-    weight: float
-    scrobbles: int
-    listeners: int
 
 
 @dataclass

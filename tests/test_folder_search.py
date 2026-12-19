@@ -62,3 +62,19 @@ def test_supports_multiple_roots():
 
     assert "/musicA/Album One/" in paths
     assert "/musicB/Album Two/" in paths
+
+
+def test_repeated_parents_keep_first_seen_order_even_with_interleaved_files():
+    files = [
+        "/music/Band/Live/01.flac",
+        "/music/Other/01.flac",
+        "/music/Band/02.flac",
+        "/music/Band/Live/03.flac",
+        "/music/Band/Live/Disc 2/04.flac",
+    ]
+    assert derive_folder_paths(files, ["/music"]) == [
+        ("Live", "/music/Band/Live/"),
+        ("Band", "/music/Band/"),
+        ("Other", "/music/Other/"),
+        ("Disc 2", "/music/Band/Live/Disc 2/"),
+    ]

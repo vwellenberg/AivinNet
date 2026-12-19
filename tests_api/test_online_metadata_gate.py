@@ -1,7 +1,7 @@
 """The switch that decides whether a scan may talk to the internet.
 
-Two outbound calls hang off it — artist images from Deezer, similar artists
-from Last.fm — and both are triggered by indexing rather than by a person, so
+Two outbound steps hang off it — artist images and similar artists, both from
+Deezer — and both are triggered by indexing rather than by a person, so
 the default has to be off and the gate has to be checked in the right order.
 """
 

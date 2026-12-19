@@ -44,6 +44,8 @@ import { DRIFT_SETTLE_S } from "@/utils/seasonParticles";
 import { isInPageContent } from "@/utils/seasonScrolled";
 import {
     CAP_RESYNC_MS,
+    CAP_MIN_WIDTH_PX,
+    capShape,
     CAP_SCROLL_SETTLE_MS,
     CAP_SETTLE_DELAY_MS,
     growthOf,
@@ -69,6 +71,7 @@ const chromeLayer = ref<HTMLElement | null>(null);
 
 // One span per host element, per layer. Keyed by the host, so a host keeps its span across syncs.
 const spans: Record<CapLayer, Map<Element, HTMLSpanElement>> = { chrome: new Map(), content: new Map() };
+const insets = new WeakMap<HTMLSpanElement, { left: number; right: number }>();
 
 // Two timers on purpose: the first one starts everything (both layers and the resync tick), the
 // second one only brings the content back after a page change. With one shared timer a page change
@@ -167,6 +170,11 @@ function sync(layer: CapLayer): void {
             // Creating the span starts its growth; a span that already exists is only moved.
             span = document.createElement("span");
             span.className = "season-cap";
+            if (box.drift === undefined) {
+                const { vars, left, right } = capShape();
+                for (const [name, value] of Object.entries(vars)) span.style.setProperty(name, String(value));
+                insets.set(span, { left, right });
+            }
             born.set(span, Date.now());
             root.appendChild(span);
             own.set(host, span);
@@ -175,9 +183,14 @@ function sync(layer: CapLayer): void {
         else if (span.dataset.drift !== String(box.drift)) span.dataset.drift = String(box.drift);
         // Read once here, not on every scroll event: whether the host rides the phone's floating top bar.
         span.toggleAttribute("data-floats", floatsWithPage(host, window));
-        setPx(span, "left", box.left);
+        // Keep the drawn box and the crumble origins together, even after a narrow resize.
+        const inset = insets.get(span);
+        const spare = box.width - CAP_MIN_WIDTH_PX;
+        const left = Math.min(inset?.left ?? 0, spare);
+        const right = Math.min(inset?.right ?? 0, spare - left);
+        setPx(span, "left", box.left + left);
         setPx(span, "top", box.top);
-        setPx(span, "width", box.width);
+        setPx(span, "width", box.width - left - right);
         setPx(span, "height", box.height);
         setPx(span, "--cap-h", box.capHeight);
     }
