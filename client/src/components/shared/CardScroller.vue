@@ -40,7 +40,7 @@
         <!-- The wrapper holds the row's arrows OUTSIDE the scroller, so they stay put
              while the cards move. Without `scroll` it is a plain block and changes
              nothing (the phone's swipe row included). -->
-        <div ref="wrap" class="recentwrap" :class="{ 'is-scrolling': scrolls }" :style="scrolls ? arrowStyle : undefined">
+        <div ref="wrap" class="recentwrap" :class="{ 'is-scrolling': scrolls, 'is-tight': scrolls && tight }" :style="scrolls ? arrowStyle : undefined">
             <button
                 v-if="scrolls && edges.canPrev.value"
                 type="button"
@@ -199,6 +199,10 @@ function onRowScroll() {
 const wrap = ref<HTMLElement | null>(null)
 const arrowMid = ref<number | null>(null)
 const arrowBottom = ref<number | null>(null)
+// A cover this low (px) has no room for an arrow BETWEEN the stamp in its top
+// corner and the play disc in the bottom one: 49 + 44 + 78. Small tile sizes.
+const TIGHT_COVER = 172
+const tight = ref(false)
 const arrowStyle = computed(() =>
     arrowMid.value === null ? undefined : { '--arrow-mid': `${arrowMid.value}px`, '--arrow-bottom': `${arrowBottom.value}px` }
 )
@@ -218,6 +222,7 @@ function measureArrows() {
 
     arrowMid.value = top + art.offsetHeight / 2
     arrowBottom.value = top + art.offsetHeight
+    tight.value = art.offsetHeight < TIGHT_COVER
 }
 
 const itemlist = computed(() => {
@@ -560,6 +565,9 @@ $row-caption-pad-y: 0.5rem;
             grid-auto-columns: calc((100% - (var(--cols) - 1) * #{$card-col-gap}) / var(--cols));
             overflow-x: auto;
             overflow-y: hidden;
+            // The stamps (z-index 2) stay under the arrows, which a small tile's
+            // stamp had hidden altogether (measured at 128px, 2026-12-19).
+            isolation: isolate;
             scroll-snap-type: x mandatory;
             // A tile stops where it stands at rest.
             scroll-padding-inline: var(--scroll-pad);
@@ -589,6 +597,20 @@ $row-caption-pad-y: 0.5rem;
             );
             bottom: auto;
             margin: -1.375rem 0 0;
+        }
+
+        // No room between stamp and disc: the cover's middle, pushed outwards
+        // into the page's gutter, so both keep all but a corner.
+        &.is-tight .rownav {
+            top: var(--arrow-mid, 50%);
+
+            &.prev {
+                left: -0.75rem;
+            }
+
+            &.next {
+                right: -0.75rem;
+            }
         }
     }
 

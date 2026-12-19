@@ -205,6 +205,21 @@ describe('a scroll row above the phone breakpoint', () => {
         const style = w.get('.recentwrap').attributes('style')
         expect(style).toContain('--arrow-mid: 132px')
         expect(style).toContain('--arrow-bottom: 228px')
+        expect(w.get('.recentwrap').classes()).not.toContain('is-tight')
+    })
+
+    it('moves the arrows out where a small cover has no room between stamp and play disc', async () => {
+        const w = mountRow()
+        const art = w.get('.card-art').element as HTMLElement
+        Object.defineProperties(art, {
+            offsetTop: { value: 36 },
+            offsetHeight: { value: 128 },
+            offsetParent: { value: w.get('.recentwrap').element },
+        })
+        resizeRow(w.get('.recentitems').element, 801)
+        await flushPromises()
+
+        expect(w.get('.recentwrap').classes()).toContain('is-tight')
     })
 })
 
@@ -277,6 +292,13 @@ describe('the scroll row style', () => {
     it('draws the arrows with the shared role, clear of the play disc', () => {
         expect(block).toContain('@include mem-edge-arrow;')
         expect(block).toMatch(/\$card-play-desk\} - #\{\$card-play-desk-inset\}/)
+    })
+
+    // The stamp has z-index 2 and the arrow 1: without its own stacking context
+    // the row painted "NEW" over the arrow of a small tile (2026-12-19).
+    it('keeps the stamps under the arrows', () => {
+        expect(block).toMatch(/\.recentitems \{[^}]*isolation: isolate;/)
+        expect(block).toMatch(/&\.is-tight \.rownav \{\s*top: var\(--arrow-mid, 50%\);/)
     })
 
     it('leaves the swipe block as it was', () => {

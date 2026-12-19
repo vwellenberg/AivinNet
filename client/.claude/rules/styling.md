@@ -1039,7 +1039,9 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   (ganze Kacheln, ein Verlauf läge auf der letzten), dafür Pfeile (`mem-edge-arrow`,
   `useScrollEdges.page`) in einem Wrapper **außerhalb** des Scrollers, nur wo es weitergeht, auf
   Höhe der **Cover**-Mitte (gemessen am ersten Cover, nicht an der Kachel: Typ-Etikett und
-  Namensplatte verschöben sie) und über der Play-Scheibe. `scroll-snap-type: x mandatory` mit
+  Namensplatte verschöben sie) und über der Play-Scheibe. ⚠️ Unter 172 px Coverhöhe (kleine Tile size)
+  ist zwischen Stempel und Scheibe kein Platz: Der „NEW“-Stempel (z-index 2) verdeckte den Pfeil ganz.
+  Deshalb `isolation: isolate` am Scroller, und `is-tight` rückt die Pfeile auf Cover-Mitte nach außen. `scroll-snap-type: x mandatory` mit
   `scroll-padding` = Polster: ein Klick landet auf einer Kachelkante. Neu messen bei Items, Spaltenzahl,
   **Breite der Zeile** (Seitenleiste ziehen schickt kein Window-Resize) und nach dem Webfont. Die
   Handy-Wischreihe bleibt, wie sie ist; der Wrapper ist dort ein einfacher Block.
