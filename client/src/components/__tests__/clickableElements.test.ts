@@ -49,6 +49,7 @@ const REGIONS: Record<string, string> = {
   "components/ShortcutsHelp.vue": "the backdrop closes the overlay (as components/QuickPlay.vue); the close button inside is the real control",
   "components/RewindStory/slides/MinutesSlide.vue": "a picture of the year's 365 days: a tap or hover names the day under the finger; the numbers button beside it is the way for keyboards and readers",
   "components/HomeView/RadioDial.vue": "the radio housing opens and closes on a click (user, 2026-11-15); the toggle <button> in it is the control for keyboards and readers",
+  "components/shared/FairyLights.vue": "Christmas decoration, aria-hidden: a tap pops a light for fun and does nothing else, so there is nothing for keyboards and readers to reach",
 };
 
 /** Genuine controls still to convert — with why each was not mechanical. */
