@@ -29,7 +29,7 @@ NOT_INTERESTED_ROWS = {"never_played": "album", "artists_you_might_like": "artis
 # row while the page is open ("Almost complete" counts down as a missing song
 # starts, client `noteStarted`), and the next ones must be there to move up.
 # The routine already caps the row (`ALMOST_ROW_LIMIT`).
-WHOLE_ROWS = {"almost_complete"}
+WHOLE_ROWS = {"almost_complete", "your_mixes"}
 
 
 def _card_hash(card: dict) -> str | None:
@@ -161,6 +161,9 @@ class HomepageStore:
 
         # Imported here: the calendar's routines import this module (see `crons`).
         cls.layouts.pop(userid, None)
+        mixes = cls.entries["your_mixes"]
+        mixes.mixes.pop(userid, None)
+        mixes.preferences.pop(userid, None)
         StationStore.forget_user(userid)
         first_play_cache.forget(userid)
         records.forget(userid)

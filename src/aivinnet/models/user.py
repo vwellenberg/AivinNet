@@ -11,7 +11,8 @@ HOME_LAYOUT_KEY = "home_layout"
 REWIND_SEEN_KEY = "rewind_seen"
 # The period key of the Home recap the user closed (#530), the same way.
 RECAP_DISMISSED_KEY = "recap_dismissed"
-PRIVATE_EXTRA_KEYS = frozenset({HOME_LAYOUT_KEY, REWIND_SEEN_KEY, RECAP_DISMISSED_KEY})
+MIX_PREFERENCES_KEY = "mix_preferences"
+PRIVATE_EXTRA_KEYS = frozenset({MIX_PREFERENCES_KEY, HOME_LAYOUT_KEY, REWIND_SEEN_KEY, RECAP_DISMISSED_KEY})
 
 
 @dataclass(slots=True)

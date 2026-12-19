@@ -47,6 +47,8 @@
             :items="rowItems(item)"
             :play-source="playSources.track"
             :route="item.path"
+            :always-see-all="item.key === 'your_mixes'"
+            :mix-settings="item.key === 'your_mixes' ? item.settings : undefined"
             :see-all-text="item.seeAllText"
             :card-menu="cardMenuOf(item)"
             :icon="rowIcon(item)"

@@ -49,6 +49,38 @@ export default async (playlist: Playlist, on_page = false) => {
     },
   };
 
+  if (playlist.home?.key) {
+    const { loggedInUserIsGuest } = await import("@/settings/utils");
+    if (loggedInUserIsGuest()) return [play, playNext, addToQueue];
+    const { changeMix } = await import("@/helpers/mixActions");
+    const { key, pinned, less } = playlist.home;
+    const save: Option = {
+      label: "Save as playlist",
+      icon: PlaylistIcon,
+      action: async () => {
+        const data = await getPlaylist(playlist.id, false, 0, -1);
+        if (!data?.tracks.length) {
+          const { useToast } = await import("@/stores/notification");
+          useToast().showError("This mix is no longer available.");
+          return;
+        }
+        modal.showNewPlaylistModal({
+          playlist_name: data.info.name,
+          trackhash: data.tracks.map(t => t.trackhash).join(","),
+        });
+      },
+    };
+    return [
+      play, playNext, addToQueue,
+      { ...(pinned ? { label: "Unpin from Home" } : { label: "Pin to Home" }), icon: PushPinIcon,
+        action: () => changeMix({ key, action: pinned ? "reset" : "pin" }) },
+      { label: "Refresh mix", action: () => changeMix({ key, action: "redraw" }) },
+      save,
+      { ...(less ? { label: "Show normally" } : { label: "Show less often" }),
+        action: () => changeMix({ key, action: less ? "reset" : "less" }) },
+    ];
+  }
+
   const pin: Option = {
     label: pinLabel(!!playlist.pinned),
     icon: PushPinIcon,

@@ -138,7 +138,22 @@ export interface Album {
     }
 }
 
+export interface MixSettings {
+    mode: 'familiar' | 'balanced' | 'adventurous'
+    reduce: boolean
+    specials: boolean
+    limit: number
+}
+
+export interface MixMeta {
+    key: string
+    pinned: boolean
+    less: boolean
+    day: number
+}
+
 export interface HomePageItem {
+    settings?: MixSettings
     position: number
     /** The row's key in the homepage response ("recently_played", "rediscover", …). */
     key?: string
@@ -199,6 +214,7 @@ export interface PlaylistSettings {
 }
 
 export interface Playlist {
+    home?: MixMeta
     id: number
     name: string
     image: string | FormData

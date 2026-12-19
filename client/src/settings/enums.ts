@@ -25,6 +25,7 @@ export enum SettingType {
   textinput,
   // Settings → Home: show, hide and order the rows (#532).
   home_rows,
+  mix_preferences,
   // Settings → Home: the albums and artists marked "Not interested" (#531).
   home_not_interested,
   // Settings → General: the keyboard shortcut list (the same one as the ? overlay).

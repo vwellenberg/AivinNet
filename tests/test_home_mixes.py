@@ -7,11 +7,13 @@ The module imports no database or store code, so these run in the fast lane.
 
 from collections import Counter
 from dataclasses import dataclass
+from itertools import pairwise
 
 from aivinnet.lib.home.discover import TrackFacts
 from aivinnet.lib.home.mixes import (
     MIX_LENGTH,
     MIX_PLAYLIST_IDS,
+    SPECIAL_IDS,
     Mix,
     MixReport,
     build_mixes,
@@ -284,8 +286,38 @@ class TestBuild:
         # Air and Daft Punk are only ever played with each other: a group of two.
         assert report.too_small == {"air": 2, "daft": 2}
 
-    def test_there_are_as_many_playlist_ids_as_mixes_can_be(self):
-        assert MIX_PLAYLIST_IDS == ("mix1", "mix2", "mix3", "mix4")
+    def test_more_slots_do_not_split_the_first_four_groups(self, monkeypatch):
+        # A fifth trio also plays with the first band in one session. Its
+        # lead can join that mix (affinity > .1) or lead its own (< .25).
+        plays = []
+        for i in range(6):
+            trio = [f"band{i}-{n}" for n in range(3)]
+            for artist in trio:
+                monkeypatch.setitem(ARTISTS, artist, (artist,))
+            for day in range(10 - i):
+                plays += session(NOW - (10 * i + day + 1) * DAY, *(f"{artist}/1" for artist in trio))
+        plays += session(NOW - 70 * DAY, "band0-0/1", "band4-0/1")
+
+        original = group_artists(plays, facts, NOW, count=4)
+        assert "band4-0" in original[0]
+        groups = group_artists(plays, facts, NOW)
+        assert groups[:4] == original
+        assert groups[4] == ["band5-0", "band5-1", "band5-2"]
+
+    def test_a_wide_row_has_a_playable_slot_for_each_group_up_to_the_client_limit(self, monkeypatch):
+        plays = []
+        for i in range(25):
+            trio = [f"band{i:02}-{n}" for n in range(3)]
+            for artist in trio:
+                monkeypatch.setitem(ARTISTS, artist, (artist,))
+            for day in range(3):
+                plays += session(NOW - (3 * i + day + 1) * DAY, *(f"{artist}/1" for artist in trio))
+
+        mixes = build_mixes(plays, facts, tracks_of, NOW, day=1)
+        assert len(mixes) == 24
+        assert len({artist for mix in mixes for artist in mix.artists}) == 72
+        assert len(place_mixes(mixes, [])) == len(mixes)
+        assert tuple(f"mix{i}" for i in range(1, 25)) + SPECIAL_IDS == MIX_PLAYLIST_IDS
 
 
 class TestRatings:
@@ -331,23 +363,23 @@ class TestPlaces:
     def test_a_mix_keeps_the_slot_its_core_had(self):
         jazz, funk = Mix(["miles"]), Mix(["rhcp"])
 
-        assert place_mixes([funk, jazz], ["miles", "rhcp"]) == [jazz, funk, None, None]
+        assert place_mixes([funk, jazz], ["miles", "rhcp"], slots=4) == [jazz, funk, None, None]
 
     def test_a_group_that_dropped_out_leaves_its_slot_empty(self):
         # Yesterday: funk, jazz, metal. Today jazz is gone; metal stays "Mix 3".
         funk, metal = Mix(["rhcp"]), Mix(["tool"])
 
-        assert place_mixes([funk, metal], ["rhcp", "miles", "tool"]) == [funk, None, metal, None]
+        assert place_mixes([funk, metal], ["rhcp", "miles", "tool"], slots=4) == [funk, None, metal, None]
 
     def test_new_mixes_fill_the_free_slots_in_order(self):
         funk, electro, jazz = Mix(["rhcp"]), Mix(["daft"]), Mix(["miles"])
 
-        assert place_mixes([funk, electro, jazz], [None, "rhcp"]) == [electro, funk, jazz, None]
+        assert place_mixes([funk, electro, jazz], [None, "rhcp"], slots=4) == [electro, funk, jazz, None]
 
     def test_a_first_run_is_strongest_first(self):
         funk, jazz = Mix(["rhcp"]), Mix(["miles"])
 
-        assert place_mixes([funk, jazz], []) == [funk, jazz, None, None]
+        assert place_mixes([funk, jazz], [], slots=4) == [funk, jazz, None, None]
 
 
 def _resolved(plays):
@@ -387,3 +419,26 @@ def test_a_never_played_track_rated_high_comes_first_among_the_fresh():
     got = mix_tracks(["A"], {"A": {}}, set(), facts, lambda a: lib[a], seed=3, ratings={"a7": 5})
 
     assert got[0] == "a7"
+
+
+def test_personal_mix_balances_familiar_returning_and_unheard_and_avoids_yesterdays_tracks():
+    from aivinnet.lib.home.mixes import MixPool, Pick
+
+    songs = [Pick(str(i), str(i), str(i % 7), i // 100, 1, False) for i in range(300)]
+    pool = MixPool("a", "Jazz", "Trio", songs, 11)
+    first = pool.draw("balanced", True)
+    assert Counter(int(t) // 100 for t in first) == {0: 18, 1: 6, 2: 6}
+    assert all(int(x) % 7 != int(y) % 7 for x, y in pairwise(first))
+    assert len(set(first) & set(pool.draw("balanced", True, previous=set(first)))) <= 12
+    assert sum(int(t) >= 200 for t in pool.draw("adventurous", True)) > 6
+    assert sum(int(t) >= 200 for t in pool.draw("familiar", True)) < 6
+
+
+def test_mix_cooldown_excludes_recent_when_it_can_and_relaxes_for_small_libraries():
+    from aivinnet.lib.home.mixes import MixPool, Pick
+
+    songs = [Pick(str(i), str(i // 4), str(i % 5), 0, 1, i < 10) for i in range(60)]
+    pool = MixPool("a", "Jazz", "Trio", songs, 11)
+    assert all(int(t) >= 10 for t in pool.draw("balanced", True))
+    pool.songs = songs[:12]
+    assert len(pool.draw("balanced", True)) == 9

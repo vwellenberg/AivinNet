@@ -21,6 +21,7 @@
                 />
                 <!-- A row's own action (Home's "Surprise me"), next to the caption. -->
                 <slot name="actions" />
+                <SeeAll v-if="mixSettings && route && swipes" class="mix-see-all" :route="route" />
             </div>
             <div v-if="description" class="rdesc">
                 <RouterLink :to="route || ''">
@@ -55,6 +56,8 @@
 </template>
 
 <script setup lang="ts">
+import type { MixSettings } from '@/interfaces'
+import { mixRow } from '@/utils/mixRow'
 import { playSources } from '@/enums'
 import { isSmallPhone, maxAbumCards } from '@/stores/content-width'
 import useScrollEdges from '@/composables/useScrollEdges'
@@ -92,6 +95,7 @@ const props = defineProps<{
     // otherwise four favourite albums looked like the whole list with no hint
     // that the caption leads anywhere (reported 2026-10-04).
     alwaysSeeAll?: boolean
+    mixSettings?: MixSettings
     // Entries this row adds to its cards' menus (Home's "Not interested",
     // utils/cardMenu.ts).
     cardMenu?: CardMenuExtras
@@ -173,7 +177,10 @@ const itemlist = computed(() => {
  * the rows around it showed six (#227). Filtering first means a type the
  * client does not know costs nothing but itself.
  */
-const renderable = computed(() => itemlist.value.filter(i => getComponent(i.type) !== undefined))
+const renderable = computed(() => {
+    const cards = itemlist.value.filter(i => getComponent(i.type) !== undefined)
+    return props.mixSettings ? mixRow(cards, columns.value, props.mixSettings) : cards
+})
 const visible = computed(() => renderable.value.slice(0, columns.value))
 watch(
     [() => visible.value.length, swipes],
@@ -514,6 +521,11 @@ $row-caption-pad-y: 0.5rem;
             .rdesc,
             .see-all {
                 display: none;
+            }
+
+            .rtitle .mix-see-all {
+                display: inline-flex;
+                margin-left: auto;
             }
 
             .rinfo .rtitle {

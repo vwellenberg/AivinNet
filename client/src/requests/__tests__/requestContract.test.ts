@@ -206,6 +206,8 @@ const CALLS: Record<string, unknown[]> = {
     'home/getSurpriseAlbum': [],
     'home/getSignalFind': ['0123456789abcdef'],
     'home/getStations': ['christmas'],
+    'home/getMixes': [],
+    'home/updateMixes': [{ mode: 'balanced', reduce: true, limit: 6, specials: true }],
     'home/getHomeLayout': [],
     'home/setHomeLayout': [['continue_listening', 'recently_played'], ['rediscover']],
     'home/getNotInterested': [],

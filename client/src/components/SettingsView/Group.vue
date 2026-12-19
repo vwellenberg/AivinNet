@@ -102,6 +102,7 @@
                 <Accounts v-if="setting.type === SettingType.accounts" />
                 <About v-if="setting.type === SettingType.about" />
                 <Pairing v-if="setting.type === SettingType.pairing" />
+                <MixPreferences v-if="setting.type === SettingType.mix_preferences" />
                 <HomeRows v-if="setting.type === SettingType.home_rows" />
                 <NotInterested v-if="setting.type === SettingType.home_not_interested" />
                 <KeyboardShortcuts v-if="setting.type === SettingType.keyboard_shortcuts" />
@@ -142,6 +143,7 @@ import Switch from './Components/Switch.vue'
 
 import Profile from '../modals/settings/Profile.vue'
 import Accounts from '../modals/settings/custom/Accounts.vue'
+import MixPreferences from '../modals/settings/custom/MixPreferences.vue'
 import HomeRows from '../modals/settings/custom/HomeRows.vue'
 import NotInterested from '../modals/settings/custom/NotInterested.vue'
 import KeyboardShortcuts from '../modals/settings/custom/KeyboardShortcuts.vue'
@@ -175,6 +177,7 @@ const PANEL_TYPES = [
     SettingType.separators_input,
     SettingType.secretinput,
     SettingType.textinput,
+    SettingType.mix_preferences,
     SettingType.home_rows,
     SettingType.home_not_interested,
     SettingType.keyboard_shortcuts,

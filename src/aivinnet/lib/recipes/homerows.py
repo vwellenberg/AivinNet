@@ -14,6 +14,9 @@ All are per user and purely local (scrobbles + own library).
 """
 
 import logging
+import random
+from collections import Counter, defaultdict
+from datetime import datetime
 
 import pendulum
 from pendulum.tz import local_timezone
@@ -69,7 +72,17 @@ from aivinnet.lib.home.homerows import (
     rank_rediscover,
     rediscover_item,
 )
-from aivinnet.lib.home.mixes import MIX_COUNT, MIX_NAMED_ARTISTS, MIX_PLAYLIST_IDS, MixReport, build_mixes, place_mixes
+from aivinnet.lib.home.mixes import (
+    MIX_COUNT,
+    MIX_MIN_TRACKS,
+    MIX_NAMED_ARTISTS,
+    MixPool,
+    MixReport,
+    Pick,
+    build_mixes,
+    place_mixes,
+    play_weight,
+)
 from aivinnet.lib.home.toprated import (
     TOP_RATED_MIN,
     TOP_RATED_PLAYLIST_LIMIT,
@@ -757,19 +770,130 @@ class YourMixes(HomepageRoutine):
             previous = [slot["core"] if slot else None for slot in entry.mixes.get(userid, [])]
             slots = place_mixes(mixes or [], previous)
 
-            # The playlists before the cards: a reader in between must not
-            # open "Mix 1" and find the previous run's tracks under new names.
-            entry.mixes[userid] = [
-                {"name": f"Mix {i + 1}", "core": m.artists[0], "trackhashes": m.tracks} if m else None
-                for i, m in enumerate(slots)
-            ]
-            entry.items[userid] = [
-                {
-                    "type": "playlist",
-                    "hash": MIX_PLAYLIST_IDS[i],
-                    "is_custom": True,
-                    "help_text": ", ".join(n for n in map(name_of, m.artists[:MIX_NAMED_ARTISTS]) if n),
-                }
-                for i, m in enumerate(slots)
-                if m
-            ]
+            pools = _mix_pools(userid, slots, scrobbles, now, name_of) if mixes is not None else []
+            if not _stopping():
+                entry.publish(userid, pools)
+
+
+def _mix_pools(userid, slots, plays, now, name_of):
+    """One library pass per user, shared by every mix and all eight time windows."""
+    day = now.date().toordinal()
+    stamp = now.timestamp()
+    week = (day - 1) // 7
+    last = {}
+    counts = Counter()
+    rotation = Counter()
+    by_slot = defaultdict(Counter)
+    for play in plays:
+        t = play.trackhash
+        last[t] = max(last.get(t, 0), play.timestamp)
+        counts[t] += play_weight(play)
+        if stamp - play.timestamp < 180 * 86400:
+            by_slot[time_slot(datetime.fromtimestamp(play.timestamp, now.tzinfo))][t] += play_weight(play)
+        if stamp - play.timestamp < 14 * 86400:
+            rotation[t] += play_weight(play)
+
+    membership = {a: i for i, mix in enumerate(slots) if mix for a in mix.artists}
+    genres = Counter()
+    for t, n in counts.items():
+        group = TrackStore.trackhashmap.get(t)
+        if group and group.tracks:
+            for genre in group.tracks[0].genrehashes:
+                genres[genre] += n
+    top = {genre for genre, _ in genres.most_common(5)}
+    neighbours = set()
+    for playlist in PlaylistTable.get_all(current_user=False):
+        if playlist.userid == userid and any(t in last for t in playlist.trackhashes):
+            neighbours.update(playlist.trackhashes)
+
+    personal = defaultdict(list)
+    labels = defaultdict(Counter)
+    specials = defaultdict(list)
+    clock = defaultdict(list)
+    wild = ("Long songs", "Recently added & unplayed", "The other side")[day % 3]
+    for t, group in list(TrackStore.trackhashmap.items()):
+        if not group.tracks:
+            continue
+        track = group.tracks[0]
+        rating = track.rating_of(userid)
+        if rating == 1:
+            continue
+        artists = [a["artisthash"] for a in track.albumartists if a["artisthash"] not in PLACEHOLDER_ARTIST_HASHES]
+        artists = artists or [a for a in track.artisthashes if a not in PLACEHOLDER_ARTIST_HASHES]
+        if not artists:
+            continue
+        artist = next((a for a in artists if a in membership), artists[0])
+        age = (stamp - last.get(t, 0)) / 86400
+        category = 2 if t not in last else int(age >= 60)
+        liked = userid in track.fav_userids or (rating or 0) >= 4
+        weight = (1 + counts[t]) ** 0.5 * (3 if liked else 1)
+        pick = Pick(t, track.albumhash or t, artist, category, weight, age < 2)
+        if artist in membership:
+            i = membership[artist]
+            personal[i].append(pick)
+            for genre in track.genres or ():
+                labels[i][genre["name"].title()] += 1
+        if category == 2 and (artist in membership or top.intersection(track.genrehashes) or t in neighbours):
+            specials["mixhidden"].append(pick)
+        if category == 1 and counts[t] >= 2:
+            specials["mixpast"].append(pick)
+        if liked or counts[t] >= 5:
+            specials["mixfavorites"].append(pick)
+        if rotation[t]:
+            specials["mixrotation"].append(Pick(t, pick.album, artist, category, rotation[t], False))
+        if (
+            (day % 3 == 0 and track.duration >= 420)
+            or (day % 3 == 1 and category == 2 and stamp - track.added <= 90 * 86400)
+            or (day % 3 == 2 and artist in membership and counts[t] <= 1)
+        ):
+            specials["mixwild"].append(pick)
+        if t in last:
+            for slot, tally in by_slot.items():
+                if tally[t]:
+                    clock[slot].append(Pick(t, pick.album, artist, category, tally[t], age < 2))
+
+    # Keep a bounded reserve per category for changes of mode and manual draws.
+    def sample(songs, seed):
+        rng = random.Random(seed)
+        return sorted(sorted(songs, key=lambda s: s.track), key=lambda s: rng.random() ** (1 / s.weight), reverse=True)[
+            :90
+        ]
+
+    pools = []
+    used_names = set()
+    for i, mix in enumerate(slots):
+        if not mix:
+            pools.append(None)
+            continue
+        key = mix.artists[0]
+        names = [name_of(a) for a in mix.artists[:MIX_NAMED_ARTISTS] if name_of(a)]
+        common = labels[i].most_common(2)
+        title = ""
+        if common and common[0][1] >= len(personal[i]) * 0.55:
+            title = common[0][0]
+        elif len(common) == 2 and sum(n for _, n in common) >= len(personal[i]) * 0.7:
+            title = " & ".join(g for g, _ in common)
+        if not title or title in used_names:
+            title = f"{names[0]} Mix" if names else f"Mix {i + 1}"
+        if title in used_names:
+            title = f"{title} · {i + 1}"
+        used_names.add(title)
+        songs = [s for c in range(3) for s in sample([s for s in personal[i] if s.category == c], day)]
+        # Keep the qualified group's minimum even for a very large catalogue.
+        reserve = set(mix.tracks) - {s.track for s in songs}
+        songs.extend(s for s in personal[i] if s.track in reserve)
+        pools.append(MixPool(key, title, ", ".join(names), songs, day, tuple(mix.artists[:3])))
+
+    for slot, songs in clock.items():
+        pools.append(MixPool("mixnow", slot_title(slot), "Right now", sample(songs, day), day, slot=slot))
+    for key, title, label in (
+        ("mixhidden", "Hidden Gems", "Unheard · weekly"),
+        ("mixpast", "Time Machine", "Old favourites · away for 60 days"),
+        ("mixfavorites", "All-Time Favorites", "Loved and often played"),
+        ("mixrotation", "Current Rotation", "The last 14 days"),
+        ("mixwild", wild, "Wildcard · changes daily"),
+    ):
+        seed = week if key == "mixhidden" else day
+        if len(specials[key]) >= MIX_MIN_TRACKS:
+            pools.append(MixPool(key, title, label, sample(specials[key], seed), seed))
+    return pools

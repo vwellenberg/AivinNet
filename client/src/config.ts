@@ -148,6 +148,7 @@ export const paths = {
         download: '/download',
         home: {
             base: '/nothome',
+            get mixes() { return this.base + '/mixes' },
             get recentlyAdded() {
                 return this.base + '/recents/added'
             },
