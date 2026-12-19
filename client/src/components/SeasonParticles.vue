@@ -1,6 +1,7 @@
 <template>
     <div
         v-if="!lessMotion && shown.length > 0"
+        ref="layerEl"
         class="season-particles"
         :class="{ 'is-paused': visibility === 'hidden', 'is-snowfield': ground, 'is-star': starFlakes }"
         :style="layerVars"
@@ -52,7 +53,7 @@
 
 <script setup lang="ts">
 // @libraries
-import { useDocumentVisibility, useEventListener, useResizeObserver } from "@vueuse/core";
+import { useDocumentVisibility, useResizeObserver } from "@vueuse/core";
 import { useLessMotion } from "@/composables/useLessMotion";
 import { computed, onMounted, ref, watch } from "vue";
 
@@ -86,13 +87,14 @@ const lessMotion = useLessMotion();
 // A hidden tab stops its particles (the class below), not just its frames.
 const visibility = useDocumentVisibility();
 
-// Where the player bar really starts, in px from the bottom of the window. The
+// The drift is positioned from the bottom of its fixed layer, so measure from there. The
 // `$bottombarheight*` tokens are the bar's nominal height, but on a phone the bar
 // also carries the navigation row and the home-indicator inset (measured 167 px
 // against a 152 px token at 390 × 844), so the snow drift sat behind the bar.
 // Unset until measured: the CSS falls back to the token.
 const barHeight = ref<number | null>(null);
 const bar = ref<HTMLElement | null>(null);
+const layerEl = ref<HTMLElement | null>(null);
 // The playlist edit mode hides the bar on a phone (app-grid.scss): no bar, no snow on it.
 const barHidden = ref(false);
 
@@ -100,8 +102,9 @@ function measureBar(): void {
     const el = bar.value;
     if (!el) return;
     barHidden.value = getComputedStyle(el).display === "none";
+    if (!layerEl.value) return;
     const top = el.getBoundingClientRect().top;
-    barHeight.value = top > 0 ? Math.max(0, window.innerHeight - top) : null;
+    barHeight.value = top > 0 ? Math.max(0, layerEl.value.getBoundingClientRect().bottom - top) : null;
 }
 
 onMounted(() => {
@@ -150,8 +153,10 @@ watch(
     () => props.navigation,
     () => scroll?.reset(),
 );
-useResizeObserver(bar, measureBar);
-useEventListener(window, "resize", measureBar, { passive: true });
+
+// Watch the layer too: after rotation a briefly wider page makes the phone zoom out.
+// innerHeight and the fixed layer grow, then shrink back without a window resize.
+if (!ground.value) useResizeObserver([bar, layerEl], measureBar);
 
 const layerVars = computed<Record<string, string>>(() => {
     const vars: Record<string, string> = {};

@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CLUMP_LIFE_MS } from '@/utils/seasonSnowCaps'
@@ -454,26 +454,6 @@ describe('SeasonParticles: a shooting star, and the snow drift on the bar', () =
         reduced.unmount()
     })
 
-    it('draws no drift and no snow edge while the player bar is hidden (playlist edit mode on a phone)', async () => {
-        const bar = document.createElement('div')
-        bar.className = 'b-bar'
-        document.body.appendChild(bar)
-        const wrapper = mount(SeasonParticles, { props: { season: 'christmas' } })
-        await wrapper.vm.$nextTick()
-        expect(wrapper.find('.season-drift-fall').exists()).toBe(true)
-        bar.style.display = 'none'
-        window.dispatchEvent(new Event('resize'))
-        await wrapper.vm.$nextTick()
-        expect(wrapper.find('.season-drift-fall').exists()).toBe(false)
-        expect(document.documentElement.classList.contains('season-snow-edge')).toBe(false)
-        bar.style.display = ''
-        window.dispatchEvent(new Event('resize'))
-        await wrapper.vm.$nextTick()
-        expect(wrapper.find('.season-drift-fall').exists()).toBe(true)
-        wrapper.unmount()
-        bar.remove()
-    })
-
     it('crumbles grown snow above the player and cleans up on expiry and removal', async () => {
         vi.useFakeTimers()
         const wrapper = mount(SeasonParticles, { props: { season: 'christmas' } })
@@ -524,5 +504,121 @@ describe('SeasonParticles: a shooting star, and the snow drift on the bar', () =
         const stop = scrollWatch.stop
         wrapper.unmount()
         expect(stop).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('SeasonParticles: the drift follows the player bar', () => {
+    const observers: RecordingObserver[] = []
+    class RecordingObserver {
+        targets = new Set<Element>()
+        callback: () => void
+
+        constructor(callback: () => void) {
+            this.callback = callback
+            observers.push(this)
+        }
+
+        observe(target: Element) {
+            this.targets.add(target)
+        }
+
+        disconnect() {
+            this.targets.clear()
+        }
+    }
+
+    async function resize(target: Element) {
+        const watching = observers.filter((observer) => observer.targets.has(target))
+        expect(watching.length).toBeGreaterThan(0)
+        for (const observer of watching) observer.callback()
+        await flushPromises()
+    }
+
+    function mountParticles(layer: 'over' | 'ground' = 'over') {
+        return mount(SeasonParticles, { props: { season: 'christmas', layer } })
+    }
+
+    let wrapper: ReturnType<typeof mountParticles>
+    let bar: HTMLElement
+    let bottom: number
+
+    function fixedLayer() {
+        const layer = wrapper.get('.season-particles').element as HTMLElement
+        layer.getBoundingClientRect = () => new DOMRect(0, 0, 915, bottom)
+        return layer
+    }
+
+    beforeEach(() => {
+        vi.stubGlobal('ResizeObserver', RecordingObserver)
+        vi.stubGlobal('innerHeight', 464)
+        bottom = 464
+        bar = document.createElement('div')
+        bar.className = 'b-bar'
+        bar.getBoundingClientRect = () => new DOMRect(0, 352, 915, 60)
+        document.body.appendChild(bar)
+    })
+
+    afterEach(() => {
+        wrapper.unmount()
+        bar.remove()
+        observers.length = 0
+        vi.unstubAllGlobals()
+    })
+
+    it('follows the shrinking layer after rotation without a window resize or a change to the bar', async () => {
+        wrapper = mountParticles()
+        await flushPromises()
+        const layer = fixedLayer()
+        await resize(bar)
+        expect(layer.style.getPropertyValue('--season-bar-h')).toBe('112px')
+
+        bottom = 412
+        vi.stubGlobal('innerHeight', 412)
+        await resize(layer)
+        expect(layer.style.getPropertyValue('--season-bar-h')).toBe('60px')
+    })
+
+    it('measures from the bottom of the layer even when the window is taller', async () => {
+        wrapper = mountParticles()
+        await flushPromises()
+        bottom = 412
+        const layer = fixedLayer()
+        await resize(bar)
+        expect(layer.style.getPropertyValue('--season-bar-h')).toBe('60px')
+    })
+
+    it('observes the new layer when the season returns', async () => {
+        wrapper = mountParticles()
+        await flushPromises()
+        const old = fixedLayer()
+        await wrapper.setProps({ season: null })
+        expect(wrapper.find('.season-particles').exists()).toBe(false)
+        expect(observers.some((observer) => observer.targets.has(old))).toBe(false)
+
+        await wrapper.setProps({ season: 'christmas' })
+        const layer = fixedLayer()
+        expect(layer).not.toBe(old)
+        await resize(layer)
+        expect(layer.style.getPropertyValue('--season-bar-h')).toBe('112px')
+    })
+
+    it('observes nothing on the ground layer', async () => {
+        wrapper = mountParticles('ground')
+        await flushPromises()
+        expect(wrapper.find('.season-particles').exists()).toBe(true)
+        expect(observers.flatMap((observer) => [...observer.targets])).toHaveLength(0)
+    })
+
+    it('draws no drift and no snow edge while the player bar is hidden (playlist edit mode on a phone)', async () => {
+        wrapper = mountParticles()
+        await flushPromises()
+        expect(wrapper.find('.season-drift-fall').exists()).toBe(true)
+        bar.style.display = 'none'
+        await resize(bar)
+        expect(wrapper.find('.season-drift-fall').exists()).toBe(false)
+        expect(document.documentElement.classList.contains('season-snow-edge')).toBe(false)
+        bar.style.display = ''
+        await resize(bar)
+        expect(wrapper.find('.season-drift-fall').exists()).toBe(true)
     })
 })
