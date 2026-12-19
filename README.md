@@ -51,7 +51,9 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
 - Reads the tags into albums, artists and tracks; artist pages split the
   discography by type and collect guest appearances. A folder browser walks the
   tree as it is on disk, for when the tags are not the truth.
-- Search over tracks, albums and artists, and an A–Z band for browsing.
+- Search over tracks, albums and artists, narrowed to one genre if you like, and
+  an A–Z band for browsing. **Genre pages** show each genre's top artists, albums
+  and songs.
   **Quick play** (Ctrl/Cmd+P) starts a song by typing part of its title, and
   `?` lists every keyboard shortcut.
 - Fix tags in the app, give an album a cover (upload, search online, or write it
@@ -68,9 +70,11 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
 - **AivinNet FM** is a radio you switch on under Settings → Home (per device): a
   dial that tunes between your mixes, genres, decades and seasonal stations
   (Christmas, a New Year's Eve countdown).
-- A recap card on Mondays and on the 1st, an Advent calendar in December, and
-  **Rewind**, your year in music, which you can save as a story image. Seven
-  clicks on the logo hand you a find from your own library.
+- A recap card on Mondays and on the 1st, and an Advent calendar in December.
+  Seven clicks on the logo hand you a find from your own library.
+- **Rewind**, your year in music, opens on December 2: a full-screen story with
+  sound from your own songs. Share it as a picture, as a video made on your
+  device, or as a link that works without an account.
 
 **Ratings**
 - Rate tracks from 1 to 5 stars: in Now Playing, from a song's menu, by
