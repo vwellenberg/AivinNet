@@ -43,6 +43,7 @@ const NOT_ON_THE_GROUND: Record<string, string> = {
   "components/modals/RootDirsPrompt.vue": "inside a modal",
   "components/modals/SongDuplicates.vue": "on the file group's candy panel inside the modal",
   "views/PairView.vue": "on the pairing plate",
+  "components/HomeView/RewindCard.vue": "on the solid Rewind tile, outside the striped illustration",
   // The overlay's heading sits on its candy panel (candy-white), not on the ground.
   "components/ShortcutsHelp.vue": "on the candy panel of the shortcut overlay",
   // The list is rendered inside the overlay panel or the settings panel, never on the ground.

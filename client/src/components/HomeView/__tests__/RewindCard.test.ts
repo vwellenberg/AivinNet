@@ -41,6 +41,20 @@ describe('RewindCard on Home (#572)', () => {
         })
     })
 
+    it('pairs the fresh tape with a single labelled play link over the four stripes', async () => {
+        const w = await card(2026, new Date(2026, 11, 19))
+        const tape = w.get('.rs-tape')
+        expect(tape.text()).toContain('Rewind 2026')
+        expect(tape.attributes('aria-hidden')).toBe('true')
+        expect(tape.find('.rs-loop').exists()).toBe(false)
+        expect(w.findAll('.rewind-stripes i')).toHaveLength(4)
+        expect(w.findAll('a')).toHaveLength(1)
+        const play = w.get('a.rewind-play')
+        expect(play.attributes('aria-label')).toBe('Play the story for your 2026 Rewind')
+        expect(play.find('.rewind-play-mark svg').exists()).toBe(true)
+        expect(play.get('.rewind-play-caption').text()).toBe('Play the story')
+    })
+
     it('stands there from December on, for the year that is ending', async () => {
         const w = await card(2026, new Date(2026, 11, 2))
 

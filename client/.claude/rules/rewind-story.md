@@ -95,6 +95,12 @@ keine Story, landet `?story=1` von selbst auf dem Bericht.
   Am Handy (`rewind-page` ≤ 34rem) liegt die Kunst als Band zwischen Zahlen und Knöpfen.
   ⚠️ `grid-area: auto` zurücksetzen — ein absolut positioniertes Grid-Kind nimmt sonst seine
   Grid-Area als Bezugsrahmen. Zensus: `rewindHero.test.ts`.
+- **Home und Bericht** teilen sich `shared/RewindStripes.vue` und `shared/RewindPlayFace.vue`.
+  Der Wirt setzt `--rewind-play-size` und den zugänglichen Namen auf `.rewind-play` (Link auf
+  Home, Button im Bericht). Die Streusel liegen innerhalb des Dreiecks. Der Zuschnitt bezieht
+  sich auf die verkürzte ViewBox des Play-Icons und muss bei einem Icon-Wechsel mitgeprüft werden.
+  Auf Home bestimmt die Breite der Kachel den Winkel, damit die Streifen auch auf sehr breiten
+  Bildschirmen hinter der Kassette beginnen und bis zum rechten Rand reichen.
 - ⚠️ **Ebenen über dem ganzen Bild behalten ihre eigene Box.** Die Rahmen-Regel, die die Teile
   eines Bildes über die Formen hebt, nimmt `.rs-shapes` und `.rs-confetti` aus und steht in
   `:where()`. Bis PR 4 war sie ein nacktes `> *`: gleiche Spezifität wie der Baustein, später im
