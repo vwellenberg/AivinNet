@@ -21,7 +21,7 @@
       <!-- A playlist without its own picture shows the album collage, exactly
            like its card in the rows below (PlaylistCard.vue). -->
       <PlaylistImages v-if="collage.length" :images="collage" size="large" />
-      <img v-else-if="image" :src="image" alt="" />
+      <CoverImage v-else-if="image" :src="image" alt="" />
       <div v-else class="glyph" v-html="entry.type === 'album' ? AlbumIcon : PlaylistIcon"></div>
     </RouterLink>
     <!-- Three short lines (user, 2026-11-20): the card took a third of a phone's
@@ -82,6 +82,7 @@
 </template>
 
 <script setup lang="ts">
+import CoverImage from "@/components/shared/CoverImage.vue";
 import { computed, reactive, ref, watch } from "vue";
 
 import { paths } from "@/config";

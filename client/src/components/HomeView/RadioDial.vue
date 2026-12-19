@@ -70,7 +70,7 @@
               <div class="radio-spectrum is-live" aria-hidden="true">
                 <i v-for="n in SPECTRUM_BARS" :key="n"></i>
               </div>
-              <img v-if="nowCover" class="radio-now-cover" :src="nowCover" alt="" loading="lazy" aria-hidden="true" />
+              <CoverImage v-if="nowCover" class="radio-now-cover" :src="nowCover" alt="" loading="lazy" aria-hidden="true" />
               <div v-else class="radio-now-cover is-empty" aria-hidden="true"></div>
               <div class="radio-now-meta" aria-hidden="true">
                 <span class="radio-now-label">NOW PLAYING</span>
@@ -167,6 +167,7 @@
 </template>
 
 <script setup lang="ts">
+import CoverImage from '@/components/shared/CoverImage.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import ExpandSvg from '@/assets/icons/expand.svg'

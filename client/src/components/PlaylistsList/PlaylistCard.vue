@@ -19,7 +19,7 @@
       <PlayBtn :source="playSources.playlist" :playlist="playlist.id.toString()"/>
     </div>
     <div v-else class="image card-art">
-      <img :src="imguri + playlist.thumb" />
+      <CoverImage :src="imguri + playlist.thumb" />
       <PlayBtn :source="playSources.playlist" :playlist="playlist.id.toString()"/>
     </div>
     <div class="overlay card-plate">
@@ -36,6 +36,7 @@
 </template>
 
 <script setup lang="ts">
+import CoverImage from "@/components/shared/CoverImage.vue";
 import { ref } from "vue";
 import { paths } from "../../config";
 import { showPlaylistContextMenu } from "@/helpers/contextMenuHandler";

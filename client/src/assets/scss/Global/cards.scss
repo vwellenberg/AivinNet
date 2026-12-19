@@ -175,8 +175,6 @@ $card-cover-pad: 6px;
         width: 100%;
         height: 100%;
         object-fit: cover;
-        // The cover lands (see "THE COVER WAITS" below).
-        transition: opacity $motion-settle $motion-curve;
     }
 }
 
@@ -196,7 +194,16 @@ $card-cover-pad: 6px;
 // loading: under an opaque cover nobody sees it, and a waiting tile that left
 // with the loading flag would flip to panel just as the cover starts to fade.
 // ---------------------------------------------------------------------------
-.card-art[data-cover-loading] > img {
+// A late cover can arrive well after its card. Ease the picture in gently,
+// including its frame when the picture itself is a sleeve in a Browse fan.
+.card-art > img,
+img.landing-cover {
+    transition: opacity $motion-veil ease-in-out;
+}
+
+.card-art[data-cover-loading] > img,
+img.landing-cover[data-cover-loading],
+img.landing-cover[data-cover-failed] {
     opacity: 0;
     transition: none;
 }
