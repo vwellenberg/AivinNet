@@ -84,6 +84,8 @@ def run(*args, **kwargs):
 
 
 if __name__ == "__main__":
-    multiprocessing.freeze_support()
+    # First: some Python versions (3.13.12) fix the start method inside freeze_support(),
+    # and setting it after that raises.
     multiprocessing.set_start_method("spawn")
+    multiprocessing.freeze_support()
     run()
