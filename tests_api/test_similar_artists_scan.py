@@ -1,23 +1,28 @@
 """
-The scan step that stores similar artists (`lib/populate.py`), against the real
-table. Its filter was inverted: it asked only about artists that already had a
+Similar artists: the Deezer lookup (`request/artists.py`) and the scan step that
+stores its answers (`lib/populate.py`), against the real table.
+
+The step's filter was inverted: it asked only about artists that already had a
 row, and `save_similar_artists` returns early for exactly those, so nothing was
-ever fetched.
+ever fetched. The source behind it, Last.fm, was gone by then as well.
 """
 
-from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest
+import requests
 
 from aivinnet.lib import populate
 from aivinnet.models.lastfm import SimilarArtistEntry
+from aivinnet.request import artists as deezer
+from aivinnet.utils.hashing import create_hash
 
-SIMILAR = SimilarArtistEntry(artisthash="other", name="Other", weight=1.0, scrobbles=0, listeners=0)
+SIMILAR = SimilarArtistEntry(artisthash="other", name="Other")
+QUOTA = {"error": {"type": "Exception", "message": "Quota limit exceeded", "code": 4}}
 
 
 @pytest.fixture()
-def similar_table(monkeypatch):
+def similar_table():
     from sqlalchemy import delete
 
     from aivinnet.db import create_all_tables
@@ -25,9 +30,6 @@ def similar_table(monkeypatch):
     from aivinnet.db.userdata import SimilarArtistTable
 
     create_all_tables()
-
-    # A patched fetch does not reach a spawned worker process.
-    monkeypatch.setattr(populate, "ProcessPoolExecutor", ThreadPoolExecutor)
 
     yield SimilarArtistTable
 
@@ -46,17 +48,27 @@ def test_asks_only_about_artists_without_a_row(similar_table, monkeypatch):
     asked = []
     monkeypatch.setattr(populate, "fetch_similar_artists", lambda name: asked.append(name) or [SIMILAR])
 
-    populate.FetchSimilarArtistsLastFM()
+    populate.FetchSimilarArtists()
 
     assert asked == ["New"]
     assert similar_table.get_by_hash("new").get_artist_hash_set() == {"other"}
+
+
+def test_placeholder_names_are_not_sent(similar_table, monkeypatch):
+    _library(monkeypatch, "Unknown", "Various Artists")
+    asked = []
+    monkeypatch.setattr(populate, "fetch_similar_artists", lambda name: asked.append(name) or [SIMILAR])
+
+    populate.FetchSimilarArtists()
+
+    assert asked == []
 
 
 def test_no_answer_is_asked_again_next_scan(similar_table, monkeypatch):
     _library(monkeypatch, "New")
     monkeypatch.setattr(populate, "fetch_similar_artists", lambda name: None)
 
-    populate.FetchSimilarArtistsLastFM()
+    populate.FetchSimilarArtists()
 
     assert not similar_table.exists("new")
 
@@ -67,13 +79,74 @@ def test_one_failing_artist_does_not_end_the_step(similar_table, monkeypatch):
 
     def fetch(name):
         if name == "Artist 0":
-            raise ValueError("not JSON")
+            raise KeyError("name")
         return [SIMILAR]
 
     monkeypatch.setattr(populate, "fetch_similar_artists", fetch)
-    # One worker, so the artists behind the failing one are still queued.
-    monkeypatch.setattr(populate.os, "cpu_count", lambda: 2)
 
-    populate.FetchSimilarArtistsLastFM()
+    populate.FetchSimilarArtists()
 
     assert [n for n in names if not similar_table.exists(n.lower())] == ["Artist 0"]
+
+
+def _answers(monkeypatch, *replies):
+    """Serve `replies` in order; a reply that is an exception is raised."""
+    pending, urls = list(replies), []
+
+    def get(url, timeout):
+        urls.append(url)
+        reply = pending.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: reply)
+
+    monkeypatch.setattr(deezer.requests, "get", get)
+    monkeypatch.setattr(deezer.time, "sleep", lambda seconds: None)
+    return urls
+
+
+def _found(*hits: tuple[int, str]):
+    return {"data": [{"id": id_, "name": name, "type": "artist"} for id_, name in hits]}
+
+
+def test_related_artists_of_the_exact_name_match(monkeypatch):
+    urls = _answers(monkeypatch, _found((1, "AC/DC Tribute"), (115, "AC/DC")), _found((7, "Mötley Crüe")))
+
+    result = deezer.fetch_similar_artists("AC/DC")
+
+    assert urls == [
+        "https://api.deezer.com/search/artist?q=AC%2FDC",
+        "https://api.deezer.com/artist/115/related",
+    ]
+    # Hashed like a library artist, or it never matches one.
+    assert result == [SimilarArtistEntry(artisthash=create_hash("Mötley Crüe", decode=True), name="Mötley Crüe")]
+
+
+def test_an_artist_deezer_does_not_know_has_no_similar_artists(monkeypatch):
+    urls = _answers(monkeypatch, _found((1, "Somebody Else")))
+
+    assert deezer.fetch_similar_artists("Zzqxj") == []
+    assert len(urls) == 1
+
+
+def test_a_quota_answer_is_waited_out(monkeypatch):
+    _answers(monkeypatch, QUOTA, _found((399, "Radiohead")), QUOTA, _found((2, "Blur")))
+
+    assert [a.name for a in deezer.fetch_similar_artists("Radiohead")] == ["Blur"]
+
+
+@pytest.mark.parametrize(
+    "replies",
+    [
+        [QUOTA] * 5,
+        [{"error": {"type": "Exception", "message": "Service busy", "code": 700}}],
+        [requests.ConnectionError()],
+        [requests.Timeout()],
+        [_found((399, "Radiohead")), requests.HTTPError()],
+        [requests.exceptions.JSONDecodeError("Expecting value", "<html>", 0)],
+    ],
+)
+def test_no_usable_answer_is_not_stored(monkeypatch, replies):
+    _answers(monkeypatch, *replies)
+
+    assert deezer.fetch_similar_artists("Radiohead") is None

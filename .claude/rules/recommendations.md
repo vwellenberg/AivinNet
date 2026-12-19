@@ -337,8 +337,12 @@ sind. Die Reihen „Top artists this week/month“ sind von Home entfernt, die
 Stats-Seite hat eigene Charts (`utils/stats.py`, sortiert nach `playduration`).
 
 **Ähnliche Künstler auf Artist- und Album-Seiten** kommen aus `notlastfm_similar_artists`
-(`SimilarArtistTable`), gefüllt von Last.fm, aber **nur** mit `enableOnlineMetadata` (ab Werk
-aus). Auf Home erscheinen sie nicht.
+(`SimilarArtistTable`), gefüllt von Deezer (`/artist/{id}/related`, 20 je Artist, davon zeigt
+die App nur die in der Bibliothek), aber **nur** mit `enableOnlineMetadata` (ab Werk aus). Auf
+Home erscheinen sie nicht. Bis 2026-12-19 kam nie etwas an: Der Filter war invertiert, und die
+Quelle (`kerve.last.fm`) kappte inzwischen den TLS-Handshake; Last.fms `artist.getsimilar`
+verlangt für unseren Schlüssel ein Pro-Abo. ⚠️ Deezer meldet sein Limit (50 Anfragen je 5 s)
+mit HTTP 200 und `error.code 4`; so eine Antwort darf nie als „hat keine“ gespeichert werden.
 
 Das **Last.fm-Plugin** (`plugins/lastfm.py`) ist **nur** Scrobble-Export (optional), keine
 Empfehlungsquelle.
@@ -457,7 +461,7 @@ wird jede neue Quelle eingetragen:
 | `lrclib.net` | Titel + Artist im Klartext | Lyrics-Seite ohne lokale Lyrics (Neuinstallation: aus; Settings → Plugins). Bis 2026-10-28 Musixmatch |
 | `musicbrainz.org` / `coverartarchive.org` | Albumtitel + Album-Artist im Klartext | **nur auf Anforderung**: Cover holen, und seit #221 Titel/Nummern holen |
 | `musicbrainz.org` | Songtitel und optional Interpret aus den Suchfeldern | Songmenü → Find metadata online → Search MusicBrainz |
-| Deezer / Last.fm | Artist-Namen | nur mit `enableOnlineMetadata` (ab Werk **aus**) |
+| `api.deezer.com` | Artist-Namen | nur mit `enableOnlineMetadata` (ab Werk **aus**) |
 
 **Neue Artists ohne Bild?** Zuerst `enableOnlineMetadata` prüfen (Log: „Online metadata is off“).
 Deezer liefert die graue Silhouette auch unter echten Bild-Hashes. Der Scan überspringt

@@ -2,7 +2,7 @@ import functools
 import logging
 import multiprocessing as mp
 import os
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 
 from requests import ConnectionError as RequestConnectionError
@@ -13,6 +13,7 @@ from aivinnet.config import UserConfig
 from aivinnet.db.userdata import SimilarArtistTable
 from aivinnet.lib.artistlib import CheckArtistImages
 from aivinnet.lib.colorlib import ProcessAlbumColors, ProcessArtistColors
+from aivinnet.lib.placeholder_artists import is_placeholder_artist
 from aivinnet.lib.taglib import extract_thumb
 from aivinnet.models import Album, Artist
 from aivinnet.models.lastfm import SimilarArtist
@@ -69,7 +70,7 @@ class CordinateMedia:
 
         if may_fetch_online_metadata():
             print("Attempting to download similar artists...")
-            FetchSimilarArtistsLastFM()
+            FetchSimilarArtists()
 
 
 def get_image(tracks: list[Track], paths=None):
@@ -159,9 +160,9 @@ def save_similar_artists(artist: Artist):
         log.warning("Similar artists for %s failed: %s", artist.name, exc)
 
 
-class FetchSimilarArtistsLastFM:
+class FetchSimilarArtists:
     """
-    Fetches similar artists from LastFM using a thread pool.
+    Fetches similar artists for every artist that has none stored yet.
     """
 
     def __init__(self) -> None:
@@ -169,22 +170,19 @@ class FetchSimilarArtistsLastFM:
         storeArtists = ArtistStore.get_flat_list()
         processed = set(a.artisthash for a in SimilarArtistTable.get_all())
 
-        # filter out artists that already have similar artists
-        artists = [artist for artist in storeArtists if artist.artisthash not in processed]
-        cpus = max(1, os.cpu_count() // 2)
+        artists = [
+            artist
+            for artist in storeArtists
+            if artist.artisthash not in processed and not is_placeholder_artist(artist.name)
+        ]
 
-        with ProcessPoolExecutor(max_workers=cpus) as executor:
-            try:
-                results = list(
-                    tqdm(
-                        executor.map(save_similar_artists, artists),
-                        total=len(artists),
-                        desc="Fetching similar artists",
-                    )
+        # Threads, not processes: the step only waits for the network, and two
+        # of them stay close to Deezer's request quota.
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            list(
+                tqdm(
+                    executor.map(save_similar_artists, artists),
+                    total=len(artists),
+                    desc="Fetching similar artists",
                 )
-
-                list(results)
-            # any exception that can be raised by the pool
-            except Exception as e:
-                log.warning(e)
-                return
+            )

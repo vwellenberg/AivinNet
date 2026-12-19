@@ -107,7 +107,7 @@ CordinateMedia()                    lib/populate.py
  ├ ProcessTrackThumbnails           eingebettetes Cover → images/thumbnails/{xsmall,small,medium,large}
  ├ ProcessAlbumColors/ArtistColors  dominante Farbe je Bild → DB
  ├ CheckArtistImages                Künstlerbilder aus dem Netz
- └ FetchSimilarArtistsLastFM        ähnliche Artists → SimilarArtistTable
+ └ FetchSimilarArtists              ähnliche Artists (Deezer) → SimilarArtistTable
 ```
 
 ⚠️ **Es gibt keinen Datei-Watcher.** Der Upstream hatte einen (`lib/watchdogg.py`); in diesem
