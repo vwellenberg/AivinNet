@@ -72,12 +72,14 @@ export default async (playlist: Playlist, on_page = false) => {
     };
     return [
       play, playNext, addToQueue,
-      { ...(pinned ? { label: "Unpin from Home" } : { label: "Pin to Home" }), icon: PushPinIcon,
-        action: () => changeMix({ key, action: pinned ? "reset" : "pin" }) },
+      pinned
+        ? { label: "Unpin from Home", icon: PushPinIcon, action: () => changeMix({ key, action: "reset" }) }
+        : { label: "Pin to Home", icon: PushPinIcon, action: () => changeMix({ key, action: "pin" }) },
       { label: "Refresh mix", action: () => changeMix({ key, action: "redraw" }) },
       save,
-      { ...(less ? { label: "Show normally" } : { label: "Show less often" }),
-        action: () => changeMix({ key, action: less ? "reset" : "less" }) },
+      less
+        ? { label: "Show normally", action: () => changeMix({ key, action: "reset" }) }
+        : { label: "Show less often", action: () => changeMix({ key, action: "less" }) },
     ];
   }
 

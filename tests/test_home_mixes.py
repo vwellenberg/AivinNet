@@ -442,3 +442,27 @@ def test_mix_cooldown_excludes_recent_when_it_can_and_relaxes_for_small_librarie
     assert all(int(t) >= 10 for t in pool.draw("balanced", True))
     pool.songs = songs[:12]
     assert len(pool.draw("balanced", True)) == 9
+
+
+def test_previous_day_does_not_turn_a_familiar_mix_into_an_unheard_one():
+    from aivinnet.lib.home.mixes import MixPool, Pick
+
+    songs = [Pick(str(i), str(i), str(i % 5), 0 if i < 20 else 2, 1, False) for i in range(100)]
+    pool = MixPool("a", "Jazz", "Trio", songs, 11)
+    yesterday = {str(i) for i in range(20)}
+    today = pool.draw("familiar", True, previous=yesterday)
+    assert 8 <= len(set(today) & yesterday) <= 12
+
+
+def test_a_direct_play_counts_more_than_a_mix_play_for_the_core():
+    from types import SimpleNamespace
+
+    plays = [
+        SimpleNamespace(
+            trackhash=p.trackhash,
+            timestamp=p.timestamp,
+            source="pl:mix12" if p.trackhash.startswith("rhcp") else "al:chosen",
+        )
+        for p in two_tastes()
+    ]
+    assert group_artists(plays, facts, NOW)[0][0] == "miles"

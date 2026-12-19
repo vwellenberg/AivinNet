@@ -807,7 +807,12 @@ def test_mix_row_fills_wider_grids_and_plays_double_digit_slots(request, monkeyp
     assert home.put("/nothome/mixes", json={"action": "pin", "key": "missing"}).status_code == 409
     assert home.put("/nothome/mixes", json={"mode": "bad"}).status_code == 422
     assert home.put("/nothome/mixes", json={"mode": "familiar", "specials": False}).status_code == 200
-    assert home.get("/nothome/mixes").get_json()["settings"]["mode"] == "familiar"
+    overview = home.get("/nothome/mixes").get_json()
+    assert overview["settings"]["mode"] == "familiar"
+    assert "mixhidden" in {card["item"]["id"] for card in overview["items"]}
+    rows = home.get("/nothome/?limit=6").get_json()["rows"]
+    visible = next(row["your_mixes"]["items"] for row in rows if "your_mixes" in row)
+    assert len(visible) == 12
     assert home.get("/nothome/mixes").get_json()["items"][11]["item"]["home"]["pinned"]
     before = home.get("/playlists/mix12").get_json()["tracks"]
     assert home.put("/nothome/mixes", json={"action": "redraw", "key": key}).status_code == 200
@@ -828,3 +833,36 @@ def test_your_mixes_need_a_history(home, caplog):
     assert "too short a history for mixes" in caplog.text
     _, order = rows(home)
     assert "your_mixes" not in order
+
+
+def test_mix_time_windows_and_guest_controls(home, monkeypatch):
+    import aivinnet.api.home as home_api
+    import aivinnet.lib.home.onrepeat as onrepeat
+    from aivinnet.lib.recipes.homerows import YourMixes
+    from aivinnet.store.homepage import HomepageStore
+
+    monkeypatch.setattr(home_api, "get_current_userid", lambda: home.userid)
+    monkeypatch.setattr(onrepeat, "get_current_userid", lambda: home.userid)
+    morning = pendulum.datetime(2026, 12, 14, 9, tz="local")
+    night = morning.add(hours=14)
+    monkeypatch.setattr(pendulum, "now", lambda *args, **kwargs: night)
+    for week in range(4):
+        for when, start in ((morning, 1), (night, 3)):
+            listen(
+                int(when.subtract(weeks=week).timestamp()) - 2400,
+                *(th(a, n) for a in (RHCP, PRIMUS, FNM) for n in range(start, start + 3)),
+            )
+    YourMixes()
+
+    def now_tracks():
+        return {t["trackhash"] for t in home.get("/playlists/mixnow").get_json()["tracks"]}
+
+    assert now_tracks() == {th(a, n) for a in (RHCP, PRIMUS, FNM) for n in (3, 4, 5)}
+    monkeypatch.setattr(pendulum, "now", lambda *args, **kwargs: morning)
+    assert now_tracks() == {th(a, n) for a in (RHCP, PRIMUS, FNM) for n in (1, 2, 3)}
+    monkeypatch.setattr(home_api, "_is_guest", lambda userid: True)
+    assert home.put("/nothome/mixes", json={"limit": 4}).status_code == 403
+    entry = HomepageStore.entries["your_mixes"]
+    HomepageStore.forget_user(home.userid)
+    assert home.userid not in entry.preferences
+    assert now_tracks() == set()

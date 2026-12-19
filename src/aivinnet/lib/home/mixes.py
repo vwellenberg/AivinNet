@@ -7,8 +7,8 @@ The signal is the one "Like <artist>" uses: artists played in the
 same session belong together. Here it is not one seed against the rest but the
 whole picture — the most played artists that do NOT go together become the
 cores, every other artist joins the core it is played with most, and each
-group is a mix: tracks the user knows, alternating with ones they have never
-played, artist by artist.
+group supplies a pool of familiar, rediscovered and unheard tracks. MixPool
+draws the final playlist according to the user's preferences.
 
 Pure rules like `discover.py` (no database, no stores): the routine in
 `lib/recipes/homerows.py` hands in the plays, the facts of a track and the
@@ -462,17 +462,22 @@ class MixPool:
             target = cycle[len(chosen) % len(cycle)]
             lead = self.leads[len(chosen)] if len(chosen) < len(self.leads) else ""
 
+            # Allow up to a third of yesterday's tracks to preserve the
+            # listening profile. A manual refresh favours change immediately.
+            avoid_repeat = nonce > 0 or bool(previous and len(previous.intersection(chosen)) >= MIX_LENGTH // 3)
+
             def rank(
-                s: Pick, last: str = last, lead: str = lead, target: int = target
-            ) -> tuple[bool, bool, bool, bool, bool, bool, float]:
+                s: Pick, last: str = last, lead: str = lead, target: int = target, avoid: bool = avoid_repeat
+            ) -> tuple[bool, bool, bool, bool, bool, bool, bool, float]:
                 recent, repeated, elsewhere, score = scores[s.track]
                 return (
                     s.artist == last,
                     recent and not lead,
-                    repeated,
+                    repeated and avoid,
                     elsewhere,
                     bool(lead and lead != s.artist),
                     bool(self.key not in SPECIAL_IDS and target != s.category),
+                    repeated,
                     -score,
                 )
 

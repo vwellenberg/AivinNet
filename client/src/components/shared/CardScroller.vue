@@ -15,13 +15,13 @@
                 </b>
                 <!-- INFO: This SEE ALL is shown when there's no description. Eg. in favorites page -->
                 <SeeAll
-                    v-if="!description && route && (alwaysSeeAll || itemlist.length >= maxAbumCards)"
+                    v-if="(!description || (mixSettings && swipes)) && route && (alwaysSeeAll || itemlist.length >= maxAbumCards)"
+                    :class="{ 'mix-see-all': mixSettings && swipes }"
                     :route="route"
                     :text="seeAllText"
                 />
                 <!-- A row's own action (Home's "Surprise me"), next to the caption. -->
                 <slot name="actions" />
-                <SeeAll v-if="mixSettings && route && swipes" class="mix-see-all" :route="route" />
             </div>
             <div v-if="description" class="rdesc">
                 <RouterLink :to="route || ''">
