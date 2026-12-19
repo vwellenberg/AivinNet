@@ -119,4 +119,12 @@
         animation-duration: 0.7s !important;
         animation-delay: 0s !important;
     }
+
+    // Die Scherben einer angetippten Lichterkette (shared/FairyLights.vue): aus
+    // demselben Grund wie der Planet. Ohne die Ausnahme verschwindet die Birne im
+    // Energiesparmodus einfach. Dauer wie in _seasons.scss.
+    :root:not(.motion-full) .fairy-shard {
+        animation-duration: $motion-veil * 2 !important;
+        animation-delay: 0s !important;
+    }
 }

@@ -85,12 +85,8 @@ html.season-christmas.season-scrolled .season-tile-emoji {
 }
 
 // ----------------------------------------------------------------------------
-// Christmas, the top bar: fairy lights along its lower edge. Twelve small bulbs
-// (markup in components/shared/FairyLights.vue, placed by NavBar.vue) in the Memphis accents,
-// each twinkling on its own phase (`--light-i` staggers the delay). They are drawn
-// absolutely inside the bar, so they take no room and no pointer. Under "reduce
-// motion" the global policy (motion-policy.scss) runs each twinkle straight to its
-// end frame, which is fully lit (opacity 1): static lights, with no rule of their own.
+// Christmas, the top bar: fairy lights along its lower edge. Only the glass
+// twinkles. Under "reduce motion" the twinkle ends lit; the pop keeps its flight (motion-policy.scss).
 // ----------------------------------------------------------------------------
 
 .topnav .fairy-lights {
@@ -98,6 +94,8 @@ html.season-christmas.season-scrolled .season-tile-emoji {
     position: absolute;
     inset: auto 0 0 0;
     height: 0;
+    // No layer of its own, so a single light can rise above the sidebar (see .fairy-broken).
+    z-index: auto;
     pointer-events: none;
 }
 
@@ -116,34 +114,23 @@ html.season-snow-edge .b-bar {
 html.season-christmas .fairy-lights {
     display: block;
 
-    // The bulb: its body is the line colour, the glass (`::after`) lies in it with a rim
-    // all round, and the socket (`::before`) sits on the bar's line. Only the glass
-    // twinkles: a fading rim would let the bar's line show through it.
     i {
-        --bulb-rim: #{$mem-hairline-w * 2};
         position: absolute;
-        // Hung from the bar's lower edge, and no longer than this: on desktop the page's
-        // plates start a few px below the bar.
         bottom: 0;
-        // Kept off the ends: the screen edge on a phone.
-        left: calc(8% + var(--light-i) * 7.6%);
+        z-index: 1;
+        left: var(--light-x);
         width: $mem-hairline-w * 10;
         height: $mem-hairline-w * 13;
-        border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%;
-        background: $mem-line;
         translate: -50% 75%;
 
         @include allPhones {
             translate: -50% 100%;
         }
 
-        &::before,
-        &::after {
+        // The socket stays on the strand when the bulb breaks.
+        &::before {
             content: '';
             position: absolute;
-        }
-
-        &::before {
             left: 50%;
             bottom: calc(100% - #{$mem-hairline-w});
             width: $mem-hairline-w * 6;
@@ -156,13 +143,48 @@ html.season-christmas .fairy-lights {
             }
         }
 
-        &::after {
-            inset: var(--bulb-rim);
-            border-radius: inherit;
-            background: var(--light-colour);
-            animation: season-light-twinkle ($motion-settle * 8) ease-in-out infinite;
-            animation-delay: calc(var(--light-i) * #{$motion-stagger} * -5);
+        // Extend down into the page, never up over the controls.
+        &:not(.fairy-broken)::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 25%;
+            translate: -50% 0;
+            width: 24px;
+            height: 24px;
+            pointer-events: auto;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+
+            @include allPhones {
+                top: 0;
+                width: 32px;
+                height: 32px;
+            }
         }
+    }
+
+    // Over the sidebar (z-index 2) while the shards fall, and only then: an intact light up
+    // there would take the sidebar's clicks.
+    i.fairy-broken {
+        z-index: 3;
+    }
+
+    .fairy-broken .fairy-bulb {
+        transform: scale(0);
+        transition: none;
+    }
+
+    .fairy-shard {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 5px;
+        height: 7px;
+        border: $mem-hairline-w solid $mem-line;
+        background: var(--light-colour);
+        opacity: 0;
+        animation: fairy-scatter ($motion-veil * 2) linear;
     }
 
     i:nth-child(5n + 1) {
@@ -179,6 +201,50 @@ html.season-christmas .fairy-lights {
     }
     i:nth-child(5n + 5) {
         --light-colour: #{$mem-pink};
+    }
+}
+
+// Match app-grid.scss: an explicit auto would override the hidden bar's none.
+@include allPhones {
+    html.season-christmas .topnav[data-away]:not(:has(:focus-visible)) .fairy-lights i::after {
+        pointer-events: none;
+    }
+}
+
+// Keep html out of this selector: the dark shadow mixin prepends body.
+.fairy-lights .fairy-bulb {
+    @include candy-tile-shadow(2px);
+    --bulb-rim: #{$mem-hairline-w * 2};
+    position: absolute;
+    inset: 0;
+    border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%;
+    background: $mem-line;
+    transform-origin: top center;
+    transition: transform $motion-ripple $motion-curve-overshoot;
+
+    &::after {
+        content: '';
+        position: absolute;
+        inset: var(--bulb-rim);
+        border-radius: inherit;
+        background: var(--light-colour);
+        animation: season-light-twinkle ($motion-settle * 8) ease-in-out infinite;
+        animation-delay: calc(var(--light-i) * #{$motion-stagger} * -5);
+    }
+}
+
+@keyframes fairy-scatter {
+    from {
+        transform: translate(-50%, -50%);
+        opacity: 1;
+    }
+    35% {
+        transform: translate(var(--fairy-x), var(--fairy-y)) rotate(calc(var(--fairy-turn) * 0.4));
+        opacity: 1;
+    }
+    to {
+        transform: translate(calc(var(--fairy-x) * 1.6), calc(var(--fairy-y) + 60px)) rotate(var(--fairy-turn));
+        opacity: 0;
     }
 }
 

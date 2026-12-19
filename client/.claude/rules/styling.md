@@ -1082,6 +1082,16 @@ Bis 2026-12-04 kosteten Pille, Punktestreifen und Leiste dauerhaft 265 von 844 p
   ist keine.
 - Die Lichterkette sitzt mobil direkt in `.right`. Der Abstand zur äußeren `.topnav`
   ändert sich im Querformat. Die Fassungen überbrücken den Schatten der Pille.
+  - Die Pille ist schmaler als der Bildschirm. Für rund 64 px Abstand die Kette selbst messen
+    (`useElementSize`), bei Breite null keine Lampen zeichnen.
+  - Ein eigenes `pointer-events: auto` überstimmt das geerbte `none`. Nur intakte Lampen
+    bekommen eine Trefferfläche nach unten. Mobil gibt sie bei `[data-away]:not(:has(:focus-visible))`
+    wie die Leiste den Inhalt frei.
+  - Nur das Glas flimmert. Der runde Körper trägt `candy-tile-shadow` außerhalb des
+    `html`-Selektors, weil das Mixin für den Dunkelmodus `body` voranstellt.
+  - Die Seitenleiste (z 2) liegt über der Top-Bar und schnitt die Scherben ab. Nur die geplatzte
+    Lampe steigt auf z 3. Die ganze Kette dort oben nähme der Seitenleiste Klicks weg.
+
   Tests in `phoneChrome.test.ts`, `seasonStyleCensus.test.ts`. Die Schatten von
   App-Icon und Profilbild gehören zur gemeinsamen Abnahme beider Bildschirmgrößen.
 
