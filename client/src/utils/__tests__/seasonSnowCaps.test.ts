@@ -9,6 +9,7 @@ import {
     CAP_ROUND_INSET_SHARE,
     CAP_SCROLL_SETTLE_MS,
     capGeometry,
+    capShape,
     clipRectFor,
     crumbleBatch,
     driftClumps,
@@ -32,6 +33,25 @@ import { SCROLL_SETTLE_MS } from '@/utils/seasonScrolled'
 
 const WIDE: Rect = { left: 0, top: 0, right: 1000, bottom: 1000 }
 const BOX = { left: 10, top: 50, right: 110, bottom: 94 } // 100 x 44
+
+describe('capShape', () => {
+    it('varies both rows and the ends while keeping a full-height crest', () => {
+        expect(capShape(() => 0)).not.toEqual(capShape(() => 1))
+        for (const draw of [0, 0.49, 0.5, 1]) {
+            const { vars, left, right } = capShape(() => draw)
+            const heights = [vars['--cap-h1'], vars['--cap-h2']]
+            expect(Math.max(...heights)).toBe(1)
+            expect(Math.min(...heights)).toBeGreaterThanOrEqual(0.6)
+            expect(vars['--cap-w1']).toBeCloseTo(2.5 + draw * 2.5)
+            expect(vars['--cap-w2']).toBeCloseTo(5 + draw * 3)
+            expect(vars['--cap-x1']).toBe(draw * 5)
+            expect(vars['--cap-x2']).toBe(draw * 8)
+            expect(vars['--cap-left']).not.toBe(vars['--cap-right'])
+            expect(Math.min(left, right)).toBeGreaterThanOrEqual(0)
+            expect(Math.max(left, right)).toBeLessThanOrEqual(3)
+        }
+    })
+})
 
 describe('snow on the player bar', () => {
     it('scales the bounded full count by the growth', () => {
