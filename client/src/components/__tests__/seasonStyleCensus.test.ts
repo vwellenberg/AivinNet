@@ -442,22 +442,53 @@ describe('Christmas: the fairy lights', () => {
     const navbar = read('src/components/nav/NavBar.vue')
     const bottombar = read('src/components/BottomBar/BottomBar.vue')
 
+    const strand = blockAfter(seasons, 'html.season-christmas .fairy-lights {')
+    const light = blockAfter(strand, 'i {')
+    const bulb = blockAfter(seasons, '.fairy-lights .fairy-bulb {')
+    const glass = blockAfter(bulb, '&::after {')
+
     it('reads the lights markup and stylesheet (parser guard)', () => {
         expect(lightsSrc).toContain('class="fairy-lights"')
         expect(seasons).toContain('@keyframes season-light-twinkle')
     })
 
-    it('is decoration: hidden from assistive tech, and takes no pointer', () => {
+    it('keeps the strand decorative and only intact Christmas bulbs clickable', () => {
         expect(lightsSrc).toMatch(/class="fairy-lights"\s+aria-hidden="true"/)
         expect(blockAfter(seasons, '.topnav .fairy-lights {')).toContain('pointer-events: none')
-        expect(blockAfter(seasons, 'html.season-christmas .fairy-lights')).toContain('display: block')
+        expect(lightsSrc).not.toMatch(/<button|tabindex/i)
+        expect(blockAfter(seasons, '.topnav .fairy-lights {')).toContain('display: none')
+        expect(strand).toContain('display: block')
+        const target = blockAfter(light, '&:not(.fairy-broken)::after {')
+        expect(target).toContain('pointer-events: auto')
+        expect(target).toContain('width: 24px')
+        expect(blockAfter(target, '@include allPhones')).toContain('width: 32px')
+        expect(strand.match(/pointer-events:\s*auto/g)).toHaveLength(1)
+    })
+
+    it('releases taps when the phone bar is away unless keyboard focus reveals it', () => {
+        const away = '[data-away]:not(:has(:focus-visible))'
+        const grid = read('src/assets/scss/Global/app-grid.scss')
+        expect(blockAfter(grid, `&${away} {`)).toContain('pointer-events: none')
+        const selector = `html.season-christmas .topnav${away} .fairy-lights i::after`
+        expect(seasons).toContain(`@include allPhones {\n    ${selector}`)
+        expect(blockAfter(seasons, selector)).toContain('pointer-events: none')
+    })
+
+    it('lifts only a broken light over the sidebar, so the shards are not cut off', () => {
+        const z = (block: string) => Number(/z-index:\s*(\d+)/.exec(block)?.[1])
+        const sidebar = z(blockAfter(read('src/components/LeftSidebar/index.vue'), '\n.l-sidebar {'))
+        expect(blockAfter(seasons, '.topnav .fairy-lights {')).toContain('z-index: auto')
+        expect(z(light)).toBeLessThan(sidebar)
+        expect(z(blockAfter(strand, 'i.fairy-broken {'))).toBeGreaterThan(sidebar)
     })
 
     it('anchors to the pill on phones and the full bar on desktop', () => {
         expect(navbar).toContain('<FairyLights v-if="!isMobile" />')
         expect(navbar).toMatch(/class="right">\s*<FairyLights v-if="isMobile" \/>/)
         expect(seasons).toContain('.topnav > .right > .fairy-lights')
-        expect(seasons).toContain('translate: -50% 100%;')
+        expect(light).toContain('left: var(--light-x)')
+        expect(light).toContain('translate: -50% 75%;')
+        expect(blockAfter(light, '@include allPhones')).toContain('translate: -50% 100%;')
         expect(bottombar).not.toContain('FairyLights')
         expect(seasons).not.toContain('.player-card > .fairy-lights')
     })
@@ -469,22 +500,44 @@ describe('Christmas: the fairy lights', () => {
     })
 
     it('twinkles on a staggered phase, with motion tokens only', () => {
-        const dot = blockAfter(seasons, 'html.season-christmas .fairy-lights {')
-        expect(dot).toContain('--light-i')
-        expect(dot).toMatch(/animation-delay:\s*calc\(var\(--light-i\)/)
-        expect(dot).toMatch(/\$motion-settle\s*\*\s*8/)
-        expect(dot).not.toMatch(/\d(\.\d+)?m?s\b/)
+        expect(lightsSrc).toContain("'--light-i': String(i)")
+        expect(glass).toMatch(/animation-delay:\s*calc\(var\(--light-i\)/)
+        expect(glass).toMatch(/\$motion-settle\s*\*\s*8/)
+        expect(strand + bulb).not.toMatch(/\d(\.\d+)?m?s\b/)
     })
 
     it('is a bulb with a solid rim: only the glass twinkles, the body and socket stay', () => {
-        const bulb = blockAfter(blockAfter(seasons, 'html.season-christmas .fairy-lights {'), 'i {')
-        // The last one: the first `::after` is the rule it shares with the socket.
-        const glass = blockAfter(bulb.slice(bulb.lastIndexOf('&::after {')), '&::after {')
+        expect(bulb).toContain('border-radius: 50%')
+        expect(bulb).toContain('@include candy-tile-shadow(2px)')
+        expect(bulb).toContain('background: $mem-line')
+        expect(strand + bulb).not.toMatch(/\bfilter\s*:/)
+        expect(glass).not.toContain('shadow')
         expect(glass).toContain('season-light-twinkle')
         expect(glass).toContain('inset: var(--bulb-rim)')
         expect(glass).toContain('var(--light-colour)')
-        expect(bulb.split('season-light-twinkle')).toHaveLength(2)
-        expect(blockAfter(bulb, '&::before {')).toContain('background: $mem-line')
+        expect((strand + bulb).split('season-light-twinkle')).toHaveLength(2)
+        expect(blockAfter(light, '&::before {')).toContain('background: $mem-line')
+    })
+
+    it('breaks instantly, grows back and ends the shard flight invisible', () => {
+        const broken = blockAfter(strand, '.fairy-broken .fairy-bulb {')
+        expect(broken).toContain('transform: scale(0)')
+        expect(broken).toContain('transition: none')
+        expect(bulb).toContain('transition: transform $motion-')
+        const shard = blockAfter(strand, '.fairy-shard {')
+        expect(shard).toContain('background: var(--light-colour)')
+        expect(shard).toContain('animation: fairy-scatter')
+        expect(shard).not.toContain('infinite')
+        expect(blockAfter(blockAfter(seasons, '@keyframes fairy-scatter'), 'to {')).toContain('opacity: 0')
+    })
+
+    it('still shows the pop under "reduce motion": it answers a tap (battery saver sets it on phones)', () => {
+        const policy = read('src/assets/scss/Global/motion-policy.scss')
+        const exception = blockAfter(policy, ':root:not(.motion-full) .fairy-shard {')
+        const duration = /animation: fairy-scatter \((.+?)\)/.exec(strand)?.[1]
+        expect(duration).toBeTruthy()
+        expect(exception).toContain(`animation-duration: ${duration} !important`)
+        expect(exception).toContain('animation-delay: 0s !important')
     })
 
     it('stays lit under "reduce motion" without a rule of its own: its end frame is fully lit', () => {
