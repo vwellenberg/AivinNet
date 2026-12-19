@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest'
 // The play triangle disappeared against cool stripes, and clipping the whole
 // plate cut off the arriving sticker. jsdom can't show either regression.
 const source = readFileSync('src/views/Rewind/main.vue', 'utf-8').replace(/<!--[\s\S]*?-->/g, '')
-const styles = source.split('<style')[1].replace(/\/\/[^\n]*/g, '')
+const print = readFileSync('src/components/shared/RewindStripes.vue', 'utf-8')
+const face = readFileSync('src/components/shared/RewindPlayFace.vue', 'utf-8')
+const styles = [source, print, face].map(s => s.split('<style')[1].replace(/\/\/[^\n]*/g, '')).join('\n')
 
 // Collect repeated rules (including animation delays) and comma-separated
 // selectors. Look ahead to the matching indent so nested rules stay in reach.
@@ -21,15 +23,16 @@ function rules(selector: string, scss = styles) {
 
 describe('Rewind cassette label', () => {
     it('prints four warm Memphis colours even in a cool scheme', () => {
-        expect(source).toMatch(/<i v-for="stripe in 4" :key="stripe"><\/i>/)
-        const stripes = rules('.rewind-hero-stripes')
+        expect(source).toContain('<RewindStripes class="rewind-hero-stripes" />')
+        expect(print).toMatch(/<i v-for="stripe in 4" :key="stripe"><\/i>/)
+        const stripes = rules('.rewind-stripes')
         const fills = [...stripes.matchAll(/i:nth-child\((\d+)\)\s*\{\s*background-color: map-get\(\$mem-palette-static, "(\w+)"\);/g)]
         expect(fills.map(m => m.slice(1))).toEqual([['1', 'yellow'], ['2', 'coral'], ['3', 'pink'], ['4', 'kraft']])
         expect(stripes).not.toMatch(/var\(--mem-|\$mem-(teal|blue|sea|lavender)/)
     })
 
     it('only hides the stripes in a look without motifs', () => {
-        expect(rules('.rewind-hero-stripes')).toMatch(/display:\s*var\(--shape-motif,\s*grid\)/)
+        expect(rules('.rewind-stripes')).toMatch(/display:\s*var\(--shape-motif,\s*grid\)/)
         const play = rules('.rewind-play')
         expect(play).not.toContain('@include btn-primary')
         expect(play).not.toContain('--shape-motif')
@@ -52,7 +55,10 @@ describe('Rewind cassette label', () => {
         expect(button![1]).toContain('type="button"')
         expect(button![1]).toContain('aria-label="Play the story"')
         expect(button![1]).toContain('@click="openStory"')
-        expect(button![2]).toMatch(/<PlaySvg\b[^>]*aria-hidden="true"[^>]*\/>\s*<span class="rewind-play-caption" aria-hidden="true">Play the story<\/span>/)
+        expect(button![2]).toContain('<RewindPlayFace />')
+        expect(face).toContain('<PlaySvg viewBox="6 5 14 14" />')
+        expect(face).toContain('<span class="rewind-play-caption" aria-hidden="true">Play the story</span>')
+        expect(rules('.rewind-play-mark')).toContain('@include mem-sprinkle(')
         expect(rules('.rewind-play-caption')).not.toMatch(/transform:|pointer-events:\s*none/)
     })
 

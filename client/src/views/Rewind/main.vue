@@ -49,14 +49,10 @@
 
                     <!-- Only the printed stripes disappear in a look without motifs. -->
                     <div class="rewind-hero-art">
-                        <div class="rewind-hero-stripes" aria-hidden="true">
-                            <i v-for="stripe in 4" :key="stripe"></i>
-                        </div>
+                        <RewindStripes class="rewind-hero-stripes" />
                         <div class="rewind-hero-disc">
                             <button v-if="slides" type="button" class="rewind-play" aria-label="Play the story" @click="openStory">
-                                <!-- Crop the transport icon's padding to size the triangle itself. -->
-                                <PlaySvg viewBox="6 5 14 14" aria-hidden="true" />
-                                <span class="rewind-play-caption" aria-hidden="true">Play the story</span>
+                                <RewindPlayFace />
                             </button>
                             <div v-else class="rewind-side" aria-hidden="true">
                                 <small>Side A</small>
@@ -196,7 +192,8 @@
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import PlaySvg from '@/assets/icons/play.svg'
+import RewindPlayFace from '@/components/shared/RewindPlayFace.vue'
+import RewindStripes from '@/components/shared/RewindStripes.vue'
 import SaveSvg from '@/assets/icons/save.svg'
 import ShareSvg from '@/assets/icons/share.svg'
 
@@ -599,31 +596,15 @@ watch(
         border-radius: 0 calc(#{$candy-radius} - #{$candy-border-w}) calc(#{$candy-radius} - #{$candy-border-w}) 0;
     }
 
-    // Four stripes across the art, like a cassette label's. An illustration:
-    // ink frames in both themes, like the story's shapes.
     .rewind-hero-stripes {
-        position: absolute;
         inset: -45% -35% -45% 4%;
-        display: var(--shape-motif, grid);
-        align-content: center;
         gap: 7cqmin;
         transform: rotate(-22deg);
         @include mem-motif-pop;
-        transform-origin: center;
 
         i {
-            display: block;
             height: 15cqmin;
-            border: $candy-border-w solid $mem-ink;
-            box-shadow: mem-shadow(3px, 3px);
         }
-
-        // Printed ink stays warm: schemes can turn even yellow and coral
-        // into mint and blue, losing the play colour against the stripes.
-        i:nth-child(1) { background-color: map-get($mem-palette-static, "yellow"); }
-        i:nth-child(2) { background-color: map-get($mem-palette-static, "coral"); }
-        i:nth-child(3) { background-color: map-get($mem-palette-static, "pink"); }
-        i:nth-child(4) { background-color: map-get($mem-palette-static, "kraft"); }
     }
 
     .rewind-hero-disc {
@@ -635,55 +616,8 @@ watch(
     }
 
     .rewind-play {
-        // Like the story's cassette, the illustration itself is the button.
-        background: none;
-        border: none;
-        padding: 0;
-        cursor: pointer;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        min-width: 44px;
-        min-height: 44px;
-        color: var(--look-play-fill, #{$mem-teal});
-        transition: transform $motion-press $motion-curve;
-        @include focus-ring;
+        --rewind-play-size: min(60cqmin, 9rem);
         @include mem-motif-pop;
-
-        svg {
-            width: min(60cqmin, 9rem);
-            height: min(60cqmin, 9rem);
-            overflow: visible;
-            filter: drop-shadow(mem-shadow(4px, 4px));
-
-            path {
-                stroke: $mem-ink;
-                stroke-width: $candy-border-w;
-                vector-effect: non-scaling-stroke;
-                stroke-linejoin: round;
-            }
-        }
-
-        @media (hover: hover) {
-            &:hover {
-                color: var(--mem-hover);
-                transform: scale(1.06);
-            }
-        }
-
-        &:active {
-            transform: scale(0.98);
-        }
-    }
-
-    .rewind-play-caption {
-        @include mem-sticker($fill: $mem-paper);
-        // The sticker's arrival owns transform. Flex keeps it centred throughout.
-        rotate: 4deg;
-        white-space: nowrap;
-        font-size: 0.95rem;
-        font-weight: 800;
-        color: $mem-ink;
     }
 
     // A year without a story: the disc is the label, "Side A" and the year.
