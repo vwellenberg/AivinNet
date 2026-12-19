@@ -2,6 +2,7 @@ from aivinnet.db.userdata import CollectionTable, NotInterestedTable, UserTable
 from aivinnet.lib import first_play_cache
 from aivinnet.lib.home.discover import NEVER_CHIP_MIN
 from aivinnet.lib.home.layout import COLLECTIONS, Layout, make_layout
+from aivinnet.lib.home.mixes import SPECIAL_IDS
 from aivinnet.lib.home.signal import SIGNAL_POOL, SIGNAL_ROWS
 from aivinnet.lib.pagelib import recover_page_items
 from aivinnet.lib.recipes import records
@@ -28,8 +29,9 @@ NOT_INTERESTED_ROWS = {"never_played": "album", "artists_you_might_like": "artis
 # Rows sent whole, not cut to the cards the window fits: their cards leave the
 # row while the page is open ("Almost complete" counts down as a missing song
 # starts, client `noteStarted`), and the next ones must be there to move up.
-# The routine already caps the row (`ALMOST_ROW_LIMIT`).
-WHOLE_ROWS = {"almost_complete"}
+# Mixes also need the whole set to pick pins and specials by measured width.
+# The routines cap both collections.
+WHOLE_ROWS = {"almost_complete", "your_mixes"}
 
 
 def _card_hash(card: dict) -> str | None:
@@ -161,6 +163,9 @@ class HomepageStore:
 
         # Imported here: the calendar's routines import this module (see `crons`).
         cls.layouts.pop(userid, None)
+        mixes = cls.entries["your_mixes"]
+        mixes.mixes.pop(userid, None)
+        mixes.preferences.pop(userid, None)
         StationStore.forget_user(userid)
         first_play_cache.forget(userid)
         records.forget(userid)
@@ -222,6 +227,9 @@ class HomepageStore:
         # its routine runs again and leaves them out itself.
         row = entry.get_items(userid, None if key in WHOLE_ROWS else limit + len(skip))
 
+        if key == "your_mixes" and not row["settings"]["specials"]:
+            # The separate /mixes overview still offers every special.
+            row["items"] = [card for card in row["items"] if card["item"]["id"] not in SPECIAL_IDS]
         if kind:
             # The client offers "Not interested" on the rows that say so.
             row["markable"] = kind

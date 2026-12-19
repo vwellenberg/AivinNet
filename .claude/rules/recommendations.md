@@ -26,7 +26,7 @@ und leert die `mix:`-Quellen der Scrobbles. Die Scrobbles selbst bleiben, denn d
 Plays.
 
 Seit #526 gibt es wieder Mixes, diesmal **lokal** („Your mixes“, unten). Sie heißen als
-Playlist `mix1` … `mix4`, nicht `mix:` — diese Quelle leert `drop_mixes.py` bei jedem Start.
+Playlist `mix1` … `mix24` und die sechs `SPECIAL_IDS`, nicht `mix:` — diese Quelle leert `drop_mixes.py` bei jedem Start.
 
 **Lehre daraus, Kriterium für #138:** Kein externer Dienst darf die einzige Quelle einer Zeile
 sein. Die Zeilen liefen noch Wochen nach dem Tod des Dienstes, weil sie vom Zwischenspeicher
@@ -111,38 +111,30 @@ Regeln in `lib/home/discover.py` (ebenfalls frei von DB und Stores, strikt unter
 in `lib/recipes/homerows.py`. Reihenfolge auf Home: Continue → **Your mixes** → **Like <Artist>** → **On repeat** → Recently played → **Weekday evenings** → **Never played** → **Artists you might
 like** → **Deep cuts** → **Forgotten favorites** → **Top rated** → Rediscover → **Almost complete** → On this day → Collections → Recently added.
 
-- **„Your mixes“** (alle 6 h, #526; Regeln in `lib/home/mixes.py`, ebenfalls pur und strikt):
-  bis zu vier Playlist-Karten „Mix 1“ … aus den Sitzungen der letzten 180 Tage (ab 50 Plays).
-  Gleiches Signal wie „Like <Artist>“, aber über alle Artists: Kante = gemeinsame
-  Sitzungen (Gewicht 1/√(Artists der Sitzung − 1)), **Nähe** = Kante / √(Sitzungen a ·
-  Sitzungen b). Kerne sind die meistgehörten Artists (≥ 3 Plays), die einander **nicht** nahe
-  sind (Nähe < 0,25); jeder andere Artist geht zum Kern, dem er am nächsten ist — erst ab Nähe
-  0,1 (`MIX_MIN_MEMBER_AFFINITY`; ein einziger Tages-Shuffle liegt bei ~0,01). Ein Kern, dessen
-  Gruppe unter 3 Artists bleibt, gibt seinen Platz ab und die Kerne werden neu gewählt —
-  sonst blockierte er einen der vier Plätze. Ein Kern, dessen Mix unter 8 Tracks bleibt, gibt
-  seinen Platz **genauso** ab (`_groups(accept=…)`): Bis 2026-11 fiel so ein Mix einfach weg, die
-  nächste Gruppe rückte nie nach, und Home zeigte zwei oder drei Mixes, wo vier gingen. Sind es
-  weniger als vier, sagt die Routine im Log, warum (`MixReport`: Plays im Fenster, Kandidaten,
-  Kerne mit zu wenigen Artists, Kerne mit zu kurzem Mix) — „nur zwei Mixes“ ist ohne diese Zeile
-  nicht zu klären, weil es an den Hördaten hängt und synthetische Daten immer vier ergeben. Ein Mix nimmt die
-  Artists reihum: ein bekannter Track (aus den **180 Tagen**, täglich neu gezogen, gewichtet nach Plays mit √Plays;
-  Bewertung 4–5 zuerst), dann ein nie gespielter (täglich neu gemischt; „nie“ heißt über die ganze
-  Historie), höchstens 3 pro Album (Album immer aus `track_facts`), 30 Tracks. Warum: Vorher war die
-  Reihenfolge der bekannten Tracks fix — bei durchgehörten Artists blieben 21–23 von 30 Tracks täglich
-  gleich, und das Cover (die ersten vier) nie anders. Die Karte nennt die drei stärksten Artists
-  (`help_text`). Platzhalter und Artists ohne Seite sind nie Teil einer Gruppe, Sampler zählen
-  für ihre Track-Artists.
-  **Ein Mix wird über seinen Platz ausgeliefert** (`mix2` = zweiter Platz, `MixesEntry.mixes`
-  pro User, `onrepeat.get_mix_playlist`) und **behält ihn, solange sein Kern bleibt**
-  (`mixes.place_mixes`, Kern im Slot gespeichert) — sonst rückte nach einer weggefallenen
-  Gruppe alles auf, und „Mix 2“ spielte unter altem Namen die Musik von „Mix 3“. Ein Platz ohne
-  Mix ist ein **leerer** „Mix n“, kein 404. Nach einem Neustart (RAM leer) gilt wieder
-  „stärkster zuerst“. Alle vier Ids stehen in `DATED_PLAYLISTS` (täglich neu gemischt).
-  **Bewertungen (#788):** `build_mixes(…, ratings=)` gibt sie an `mix_tracks` weiter (die Routine liest
-  sie aus dem RAM, `TrackStore.ratings_of`; `/ratings` hält `rated_by` aktuell). Tracks mit **4–5**
-  kommen auf beiden Seiten zuerst, bekannt wie nie gespielt (bewerten geht ohne Play); Tracks mit **1**
-  fallen aus beiden Seiten — nie im Mix. Ohne Bewertungen ist die Ziehung exakt die alte: Ein leerer
-  Teil-Liste mischt nichts aus `rng`, und ein Golden-Test hält die Ziehung von vor #788 fest.
+- **„Your mixes“** (alle 6 h, `lib/home/mixes.py` und `lib/recipes/homerows.py`). Ab 50 Plays in
+  180 Tagen entstehen bis zu 24 persönliche Gruppen. Gemeinsame Sitzungen zählen mit
+  1/√(Artists der Sitzung − 1), die Nähe ist die Summe geteilt durch √(Sitzungen a · Sitzungen b).
+  Kerne brauchen ≥ 3 Plays und untereinander Nähe < 0,25. Mitglieder brauchen Nähe ≥ 0,1.
+  **Warum Vierergruppen?** Mehr Kerne auf einmal ziehen den bestehenden Gruppen Mitglieder ab.
+  Erst vier abschließen, dann weitere aus den übrigen Artists bilden. Unter 3 Artists oder
+  8 geeigneten Tracks wird der Platz neu vergeben. `MixReport` erklärt Lücken im Log.
+  `place_mixes` hält den Platz eines Kerns im RAM stabil. Ein verwaister Platz spielt leer.
+  Die Kennung fürs Anheften ist der Kern, weil sich Plätze nach einem Neustart ändern können.
+  - Der Cron baut in einem gemeinsamen Bibliotheksdurchlauf die Vorräte für `MixPool.draw`.
+    Die ausgewogene Auswahl strebt 60 % vertraute, 20 % länger als 60 Tage nicht gehörte und
+    20 % ungehörte Titel an (8–30, höchstens 3 je Album). Bewertung 1 scheidet aus, Favoriten
+    und 4–5 Sterne erhalten mehr Gewicht. Plays aus Mixes zählen mit 0,35, damit sich die
+    Auswahl weniger selbst verstärkt. Mit genug Alternativen werden die letzten 48 Stunden,
+    andere Mixes und nach einem Drittel auch Wiederholungen vom Vortag gemieden. Der Vergleich
+    mit dem Vortag und manuelle Neuziehungen leben nur im RAM.
+  - Für „Right now“ werden acht Zeitfenster vorbereitet. Beim Lesen zählt das aktuelle Fenster
+    (Werktag/Wochenende × Tageszeit). Dazu kommen Hidden Gems (wöchentlicher Seed), Time Machine,
+    All-Time Favorites, Current Rotation (14 Tage) und eine täglich wechselnde Wildcard.
+  - Home liefert über `WHOLE_ROWS` alle erlaubten Karten. Erst `client/src/utils/mixRow.ts`
+    kennt die tatsächliche Spaltenzahl und wählt Pins, persönliche und wechselnde Mixes aus.
+    `GET /nothome/mixes` zeigt auch zurückgestellte und auf Home ausgeblendete Specials.
+    `PUT` speichert die Optionen in `User.extra` (privat) oder zieht aus dem Vorrat neu.
+    Die Liste der generierten Playlists und `DATED_PLAYLISTS` nutzen `MIX_PLAYLIST_IDS`.
 - **„Like <Artist>“** (alle 6 h): Seed ist der Album-Artist mit den meisten
   Plays der letzten 7 Tage, sonst der letzten 30 (Platzhalter wie „Various Artists“ nie).
   „Ähnlich“ heißt: **lief in derselben Hörsitzung** (Pause > 30 min = neue Sitzung). Jede Sitzung
@@ -315,7 +307,7 @@ Knopftext als „Play all“ braucht noch `PLAY_BUTTONS` in `client/src/utils/ho
 Play daraus eine „Recently played“-Karte, die morgen etwas anderes spielt. Das gilt für
 `onthisday` (ein Tag), `becauseyoulistened` (der Seed der Woche; die Karte hieße
 „Like Primus“ und spielte nach dem nächsten Lauf einen anderen Artist) und
-`mix1` … `mix4` (täglich neu gemischt).
+`mix1` … `mix24` und die sechs `SPECIAL_IDS` (wechselnde Inhalte).
 
 ⚠️ **Eine Routine, die über User läuft, fragt zwischen ihnen `crons.cron_stopping()`** (Import in
 der Funktion, sonst zirkulär). `stop_cron_jobs` wartet nur begrenzt; ein Job, der beim Schließen

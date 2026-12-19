@@ -8,7 +8,7 @@ Home rows that are also playlists, served like "recentlyplayed":
   plays) in the order it was heard — "Play that day".
 - "becauseyoulistened": one track per album of "Like <artist>"
   — "Play mix".
-- "mix1" … "mix4": the cards of "Your mixes", by position.
+- "mix1" … "mix24": the cards of "Your mixes", by position.
 - "genre1" … "genre4" and "decade1" … "decade4": the subspace radio's stations (#640).
 - "almostcomplete": the songs never played of "Almost complete", album after
   album in album order — "Play the rest".
@@ -91,11 +91,14 @@ def get_mix_playlist(position: int):
     The user's mix at `position`. A position the user has no mix for is an
     empty "Mix <n>" rather than a 404: a card or a queue can outlive the mix.
     """
-    mixes = HomepageStore.entries["your_mixes"].mixes.get(get_current_userid(), [])
-    mix = mixes[position] if position < len(mixes) else None
+    from aivinnet.lib.home.mixes import MIX_COUNT, MIX_PLAYLIST_IDS
+
+    entry = HomepageStore.entries["your_mixes"]
+    playlistid = MIX_PLAYLIST_IDS[position]
+    mix = next((m for m in entry.current(get_current_userid()) if m["id"] == playlistid), None)
     if mix is None:
-        mix = {"name": f"Mix {position + 1}", "trackhashes": []}
-    return _playlist(f"mix{position + 1}", mix["name"], mix["trackhashes"])
+        return _playlist(playlistid, f"Mix {position + 1}" if position < MIX_COUNT else playlistid, [])
+    return _playlist(playlistid, mix["name"], mix["trackhashes"])
 
 
 def get_station_playlist(playlistid: str):

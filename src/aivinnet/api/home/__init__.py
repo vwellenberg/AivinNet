@@ -18,7 +18,7 @@ from aivinnet.lib.home.recover_items import recover_items
 from aivinnet.lib.home.signal import pick_find
 from aivinnet.lib.home.stations import station_listing
 from aivinnet.lib.placeholder_artists import is_placeholder_artist
-from aivinnet.models.user import RECAP_DISMISSED_KEY
+from aivinnet.models.user import MIX_PREFERENCES_KEY, RECAP_DISMISSED_KEY
 from aivinnet.settings import Defaults
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistStore
@@ -139,6 +139,52 @@ def _is_guest(userid: int) -> bool:
     # One guest account is shared by every guest: what it saves would be every
     # guest's Home. The other per-account writes refuse it too.
     return UserTable.is_guest(userid)
+
+
+@api.get("/mixes")
+def get_mixes():
+    """All available mixes, including ones demoted on Home."""
+    return HomepageStore.entries["your_mixes"].get_items(get_current_userid())
+
+
+class MixOptions(JsonBodyModel):
+    mode: Literal["familiar", "balanced", "adventurous"] | None = None
+    limit: int | None = Field(default=None, ge=0, le=24)
+    reduce: bool | None = None
+    specials: bool | None = None
+    action: Literal["pin", "less", "reset", "redraw"] | None = None
+    key: str | None = Field(default=None, max_length=64)
+
+
+@api.put("/mixes")
+def update_mixes(body: MixOptions):
+    """Update only supplied preferences, or act on a stable artist/special key."""
+    userid = get_current_userid()
+    if _is_guest(userid):
+        return {"msg": "Guests share the default mixes"}, 403
+    entry = HomepageStore.entries["your_mixes"]
+    changes = body.model_dump(exclude_none=True, exclude={"action", "key"})
+    if body.key and not body.action:
+        return {"msg": "Choose a mix action"}, 400
+    if body.action:
+        if changes or not body.key:
+            return {"msg": "Choose one mix action"}, 400
+        if not any(m["core"] == body.key for m in entry.current(userid)):
+            return {"msg": "This mix changed. Reload your mixes."}, 409
+    prefs = {**entry.settings(userid), **changes}
+    if body.action in ("pin", "less", "reset"):
+        for field in ("pinned", "less"):
+            prefs[field] = [k for k in prefs[field] if k != body.key]
+        if body.action != "reset":
+            field = "pinned" if body.action == "pin" else "less"
+            prefs[field] = [*prefs[field][-23:], body.key]
+    if body.action != "redraw":
+        UserTable.set_extra(userid, MIX_PREFERENCES_KEY, prefs)
+        entry.preferences[userid] = prefs
+    if body.action == "redraw" or "mode" in changes or "reduce" in changes:
+        pools = [m["pool"] if m else None for m in entry.mixes.get(userid, [])]
+        entry.publish(userid, pools, body.key)
+    return get_mixes()
 
 
 def _not_interested_item(type: str, hash: str, timestamp: int) -> dict:

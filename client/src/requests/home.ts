@@ -1,5 +1,5 @@
 import { paths } from '@/config'
-import type { Album, HomePageItem, Track } from '@/interfaces'
+import type { Album, HomePageItem, MixSettings, Track } from '@/interfaces'
 import type { StationEntry } from '@/utils/radioDial'
 import type { RewindYears } from './stats'
 import useAxios from './useAxios'
@@ -97,6 +97,16 @@ export async function getSignalFind(skip?: string): Promise<SignalFind | null> {
     // the plate would claim the whole library is heard when the server is down.
     if (error) throw new Error(error)
     return data?.find ?? null
+}
+
+export type MixChange = Partial<MixSettings> | { key: string; action: 'pin' | 'less' | 'reset' | 'redraw' }
+
+export async function getMixes() {
+    return useAxios({ url: paths.api.home.mixes, method: 'GET' })
+}
+
+export async function updateMixes(change: MixChange) {
+    return useAxios({ url: paths.api.home.mixes, method: 'PUT', props: change })
 }
 
 /** One Home row as the settings list it (#532). */

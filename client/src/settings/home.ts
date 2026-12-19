@@ -37,6 +37,12 @@ export default <SettingCategory>{
                     action: () => useSettings().toggleShowAdvent(),
                 },
                 {
+                    type: SettingType.mix_preferences,
+                    title: 'Your mixes',
+                    desc: 'Choose what plays and how many mixes appear on Home.',
+                    show_if: ownAccount,
+                },
+                {
                     type: SettingType.home_rows,
                     show_if: ownAccount,
                 },

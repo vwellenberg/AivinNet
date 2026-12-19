@@ -252,6 +252,7 @@ const Pair = {
 const routes = [
     folder,
     playlists,
+    { path: '/mixes', name: 'Mixes', component: () => import('@/views/Mixes.vue') },
     playlistView,
     smartPlaylistView,
     albumView,

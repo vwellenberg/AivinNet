@@ -11,7 +11,7 @@
         <div class="glyph">
             <component :is="GLYPHS[type]" />
         </div>
-        <div class="label">{{ LABELS[type] }}</div>
+        <div class="label">{{ caption || LABELS[type] }}</div>
     </div>
 </template>
 
@@ -42,6 +42,7 @@ const LABELS = CARD_TYPE_LABELS
 
 defineProps<{
     type: CardType
+    caption?: string
 }>()
 </script>
 

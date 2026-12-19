@@ -417,6 +417,7 @@
   },
   "GET /nothome/advent": {},
   "GET /nothome/layout": {},
+  "GET /nothome/mixes": {},
   "GET /nothome/not-interested": {},
   "GET /nothome/recap": {},
   "GET /nothome/recents/added": {
@@ -1384,6 +1385,20 @@
       "allowed": [
         "hidden",
         "order"
+      ],
+      "required": [],
+      "type": "json"
+    }
+  },
+  "PUT /nothome/mixes": {
+    "body": {
+      "allowed": [
+        "action",
+        "key",
+        "limit",
+        "mode",
+        "reduce",
+        "specials"
       ],
       "required": [],
       "type": "json"

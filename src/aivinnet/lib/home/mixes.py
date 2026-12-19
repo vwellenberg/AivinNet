@@ -1,5 +1,5 @@
 """
-"Your mixes" (#526): two to four playlists cut from the user's own listening
+"Your mixes" (#526): playlists cut from the user's own listening
 sessions, the local successor of the cloud mixes that died with
 `smcloud.mungaist.com` (#76/#77).
 
@@ -7,8 +7,8 @@ The signal is the one "Like <artist>" uses: artists played in the
 same session belong together. Here it is not one seed against the rest but the
 whole picture — the most played artists that do NOT go together become the
 cores, every other artist joins the core it is played with most, and each
-group is a mix: tracks the user knows, alternating with ones they have never
-played, artist by artist.
+group supplies a pool of familiar, rediscovered and unheard tracks. MixPool
+draws the final playlist according to the user's preferences.
 
 Pure rules like `discover.py` (no database, no stores): the routine in
 `lib/recipes/homerows.py` hands in the plays, the facts of a track and the
@@ -38,7 +38,10 @@ from aivinnet.lib.home.discover import (
 MIX_DAYS = 180
 # Below this many plays in that time there are no sessions to read groups from.
 MIX_MIN_HISTORY = 50
-MIX_COUNT = 4
+# Home requests up to MAX_FETCH_CARDS (client/src/stores/content-width.ts).
+MIX_COUNT = 24
+# Keep the original four intact before grouping the remaining artists.
+MIX_BATCH_SIZE = 4
 # Played this often in the window, an artist takes part at all.
 MIX_MIN_ARTIST_PLAYS = 3
 # A mix of one or two artists is an artist page, not a mix.
@@ -56,7 +59,14 @@ MIX_MAX_PER_ALBUM = 3
 MIX_NAMED_ARTISTS = 3
 
 # The generated playlists the mixes are served as (`generated_playlists`).
-MIX_PLAYLIST_IDS = tuple(f"mix{n}" for n in range(1, MIX_COUNT + 1))
+SPECIAL_IDS = ("mixnow", "mixhidden", "mixpast", "mixfavorites", "mixrotation", "mixwild")
+MIX_PLAYLIST_IDS = tuple(f"mix{n}" for n in range(1, MIX_COUNT + 1)) + SPECIAL_IDS
+
+
+def play_weight(play: Play) -> float:
+    # A mix must not become its own strongest recommendation.
+    source = getattr(play, "source", "") or ""
+    return 0.35 if source.startswith("pl:") and source[3:] in MIX_PLAYLIST_IDS else 1.0
 
 
 @dataclass
@@ -149,8 +159,11 @@ def _groups(
         return None
 
     plays_of: Counter[str] = Counter()
+    interest: defaultdict[str, float] = defaultdict(float)
     for r in window:
-        plays_of.update(_artists(r.facts, skip))
+        for artist in _artists(r.facts, skip):
+            plays_of[artist] += 1
+            interest[artist] += play_weight(r.play)
 
     sessions = [{a for r in session for a in _artists(r.facts, skip)} for session in _sessions(window)]
     seen, together = _affinities(sessions)
@@ -162,7 +175,7 @@ def _groups(
         return (pairs.get(b, 0.0) if pairs else 0.0) / math.sqrt(seen[a] * seen[b])
 
     # Most played first; ties by hash, so a run does not depend on dict order.
-    candidates = sorted((a for a, n in plays_of.items() if n >= min_artist_plays), key=lambda a: (-plays_of[a], a))
+    candidates = sorted((a for a, n in plays_of.items() if n >= min_artist_plays), key=lambda a: (-interest[a], a))
     if report is not None:
         report.candidates = len(candidates)
 
@@ -170,19 +183,23 @@ def _groups(
     # ordinary candidate, and the cores are picked again: otherwise it held one
     # of the `count` places, and a valid fourth group was never looked at.
     not_a_core: set[str] = set()
-    while True:
+    result: list[list[str]] = []
+    while len(result) < count:
+        batch_size = min(MIX_BATCH_SIZE, count - len(result))
         cores: list[str] = []
         for artist in candidates:
             if artist in not_a_core:
                 continue
             if all(affinity(artist, core) < max_core_affinity for core in cores):
                 cores.append(artist)
-            if len(cores) >= count:
+            if len(cores) >= batch_size:
                 break
+        if not cores:
+            break
 
         members: dict[str, list[tuple[float, str]]] = {core: [] for core in cores}
         for artist in candidates:
-            if artist in members or not cores:
+            if artist in members:
                 continue
             best = max(cores, key=lambda core: affinity(artist, core))
             closeness = affinity(artist, best)
@@ -199,15 +216,23 @@ def _groups(
 
         groups = []
         for core in cores:
-            ranked = sorted(members[core], key=lambda m: (-m[0], -plays_of[m[1]], m[1]))
+            ranked = sorted(members[core], key=lambda m: (-m[0], -interest[m[1]], m[1]))
             groups.append([core, *(artist for _, artist in ranked)])
 
         too_short = {group[0]: n for group in groups if (n := accept(group)) is not None}
-        if not too_short:
-            return groups
-        if report is not None:
-            report.too_few_tracks.update(too_short)
-        not_a_core.update(too_short)
+        if too_short:
+            if report is not None:
+                report.too_few_tracks.update(too_short)
+            not_a_core.update(too_short)
+            continue
+
+        # Choosing every core at once would pull members out of earlier
+        # mixes. Only unassigned artists compete for the next batch.
+        result.extend(groups)
+        used = {artist for group in groups for artist in group}
+        candidates = [artist for artist in candidates if artist not in used]
+
+    return result
 
 
 def known_tracks(
@@ -384,3 +409,81 @@ def place_mixes(mixes: Sequence[Mix], previous_cores: Sequence[str | None], slot
         placed[slot] = mix
 
     return placed
+
+
+@dataclass(frozen=True, slots=True)
+class Pick:
+    track: str
+    album: str
+    artist: str
+    category: int  # familiar, away for 60 days, unheard
+    weight: float
+    recent: bool
+
+
+@dataclass
+class MixPool:
+    """Bounded selection prepared in the cron. Even a manual redraw stays RAM-only."""
+
+    key: str
+    name: str
+    subtitle: str
+    songs: list[Pick]
+    seed: int
+    leads: tuple[str, ...] = ()
+    slot: tuple[bool, str] | None = None
+
+    def draw(
+        self, mode: str, reduce: bool, previous: set[str] | None = None, other: set[str] | None = None, nonce: int = 0
+    ) -> list[str]:
+        # Quotas are soft. Prefer a different artist, relax the requested
+        # category if it would otherwise repeat one or leave the list short.
+        cycle = {
+            "familiar": (0, 0, 1, 0, 0, 0, 0, 2, 0, 0),
+            "balanced": (0, 0, 1, 0, 2),
+            "adventurous": (0, 2, 1, 2, 0, 2),
+        }[mode]
+        rng = random.Random(f"{self.key}/{self.seed}/{nonce}")
+
+        def priority(s: Pick) -> tuple[bool, bool, bool, float]:
+            return (
+                reduce and s.recent,
+                bool(previous and s.track in previous),
+                bool(other and s.track in other),
+                rng.random() ** (1 / s.weight),
+            )
+
+        scores = {s.track: priority(s) for s in self.songs}
+        remaining = list(self.songs)
+        chosen: list[str] = []
+        albums: Counter[str] = Counter()
+        last = ""
+        while remaining and len(chosen) < MIX_LENGTH:
+            target = cycle[len(chosen) % len(cycle)]
+            lead = self.leads[len(chosen)] if len(chosen) < len(self.leads) else ""
+
+            # Allow up to a third of yesterday's tracks to preserve the
+            # listening profile. A manual refresh favours change immediately.
+            avoid_repeat = nonce > 0 or bool(previous and len(previous.intersection(chosen)) >= MIX_LENGTH // 3)
+
+            def rank(
+                s: Pick, last: str = last, lead: str = lead, target: int = target, avoid: bool = avoid_repeat
+            ) -> tuple[bool, bool, bool, bool, bool, bool, bool, float]:
+                recent, repeated, elsewhere, score = scores[s.track]
+                return (
+                    s.artist == last,
+                    recent and not lead,
+                    repeated and avoid,
+                    elsewhere,
+                    bool(lead and lead != s.artist),
+                    bool(self.key not in SPECIAL_IDS and target != s.category),
+                    repeated,
+                    -score,
+                )
+
+            song = min(remaining, key=rank)
+            chosen.append(song.track)
+            last = song.artist
+            albums[song.album] += 1
+            remaining = [s for s in remaining if s.track != song.track and albums[s.album] < MIX_MAX_PER_ALBUM]
+        return chosen

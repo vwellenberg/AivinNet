@@ -1,11 +1,16 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
-from aivinnet.db.userdata import ContinueDismissTable
+import pendulum
+
+from aivinnet.db.userdata import ContinueDismissTable, UserTable
 from aivinnet.lib.first_play_cache import first_plays_of
+from aivinnet.lib.home.discover import time_slot
 from aivinnet.lib.home.homerows import CONTINUE_MAX_ITEMS
+from aivinnet.lib.home.mixes import MIX_COUNT, MIX_MIN_TRACKS, MIX_PLAYLIST_IDS
 from aivinnet.lib.home.recover_items import recover_items
 from aivinnet.lib.home.toprated import TOP_RATED_MIN, TOP_RATED_ROW_LIMIT
+from aivinnet.models.user import MIX_PREFERENCES_KEY
 
 
 class HomepageEntry(ABC):
@@ -249,3 +254,94 @@ class MixesEntry(GenericRecoverableEntry):
     def __init__(self, title: str, description: str = "", playlist: str | None = None):
         super().__init__(title, description, playlist)
         self.mixes = {}
+        self.preferences = {}
+
+    def settings(self, userid):
+        if userid not in self.preferences:
+            value = UserTable.get_extra(userid).get(MIX_PREFERENCES_KEY)
+            defaults = dict(mode="balanced", reduce=True, specials=True, limit=0, pinned=[], less=[])
+            if isinstance(value, dict):
+                for key, default in defaults.items():
+                    if type(value.get(key)) is type(default):
+                        defaults[key] = value[key]
+            if defaults["mode"] not in ("familiar", "balanced", "adventurous"):
+                defaults["mode"] = "balanced"
+            self.preferences.setdefault(userid, defaults)
+        return self.preferences[userid]
+
+    def publish(self, userid, pools, redraw=None):
+        """Swap a complete generation. The cron prepares pools, settings only reselect from them."""
+        prefs = self.settings(userid)
+        old = {(m["core"], m["pool"].slot): m for m in self.mixes.get(userid, []) if m and "pool" in m}
+        result = []
+        used = set()
+        for i, pool in enumerate(pools):
+            if not pool:
+                result.append(None)
+                continue
+            before = old.get((pool.key, pool.slot))
+            nonce = 0
+            previous = set()
+            if before:
+                if pool.seed == before["pool"].seed:
+                    nonce = before["nonce"]
+                    previous = before["previous"]
+                else:
+                    previous = set(before["trackhashes"])
+                if redraw == pool.key:
+                    nonce += 1
+                    previous = set(before["trackhashes"])
+                elif redraw:
+                    result.append(before)
+                    used.update(before["trackhashes"])
+                    continue
+            tracks = pool.draw(prefs["mode"], prefs["reduce"], previous, used, nonce)
+            if len(tracks) < MIX_MIN_TRACKS:
+                result.append(None)
+                continue
+            if not pool.slot:
+                used.update(tracks)
+            result.append(
+                dict(
+                    name=pool.name,
+                    core=pool.key,
+                    pool=pool,
+                    nonce=nonce,
+                    previous=previous,
+                    trackhashes=tracks,
+                    id=MIX_PLAYLIST_IDS[i] if i < MIX_COUNT else pool.key,
+                )
+            )
+        self.mixes[userid] = result
+
+    def current(self, userid):
+        slot = time_slot(pendulum.now())
+        return [m for m in self.mixes.get(userid, []) if m and (not m["pool"].slot or m["pool"].slot == slot)]
+
+    def get_items(self, userid, limit=None):
+        prefs = self.settings(userid)
+        cards = []
+        day = pendulum.today().date().toordinal()
+        for mix in self.current(userid):
+            key = mix["core"]
+            cards.append(
+                dict(
+                    type="playlist",
+                    hash=mix["id"],
+                    is_custom=True,
+                    help_text=mix["pool"].subtitle,
+                    home=dict(
+                        key=key,
+                        pinned=key in prefs["pinned"],
+                        less=key in prefs["less"],
+                        day=day,
+                    ),
+                )
+            )
+        return dict(
+            title=self.title,
+            description=self.description,
+            items=recover_items(cards[:limit]),
+            settings=prefs,
+            url="/mixes",
+        )
