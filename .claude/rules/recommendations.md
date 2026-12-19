@@ -100,6 +100,8 @@ legt sie dort an — der ist dann ohnehin neuer als die Entfernung.
   Play), also gibt es keine eigene Abfrage pro Aufruf. Der Stempel wird auf die **frisch
   zusammengesetzte** Karte gesetzt, nie auf die gespeicherten Items, sonst würde der Stempel eines
   Users für alle gelten.
+  Gerechnet wird pro Ordner, gezeigt **jedes Album, jeder Interpret einmal**, am Platz des neuesten
+  Ordners: Ein Album aus fünf Ordnern stand sonst fünfmal da (fiel erst bei 200 Karten auf).
   **200 Einträge werden gespeichert** (`RecentlyAdded.ITEM_LIMIT`), die Home-Zeile liefert
   **mindestens 30** (`RECENTLY_ADDED_ROW_MIN`, auch bei kleinerem `limit` des Clients), weil sie am
   Desktop seitlich scrollt; das globale `limit` der anderen Zeilen bleibt unberührt. „See all“ führt
