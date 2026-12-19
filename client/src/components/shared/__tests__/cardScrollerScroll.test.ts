@@ -297,7 +297,8 @@ describe('the scroll row style', () => {
     // The stamp has z-index 2 and the arrow 1: without its own stacking context
     // the row painted "NEW" over the arrow of a small tile (2026-12-19).
     it('keeps the stamps under the arrows', () => {
-        expect(block).toMatch(/\.recentitems \{[^}]*isolation: isolate;/)
+        const scroller = block.slice(block.indexOf('.recentitems {'), block.indexOf('.hlistitem {'))
+        expect(scroller).toContain('isolation: isolate;')
         expect(block).toMatch(/&\.is-tight \.rownav \{\s*top: var\(--arrow-mid, 50%\);/)
     })
 
