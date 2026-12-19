@@ -145,14 +145,18 @@ def save_similar_artists(artist: Artist):
     if SimilarArtistTable.exists(artist.artisthash):
         return
 
-    artists = fetch_similar_artists(artist.name)
+    try:
+        artists = fetch_similar_artists(artist.name)
 
-    # INFO: Nones mean there was a connection error
-    if artists is None:
-        return
+        # INFO: Nones mean there was a connection error
+        if artists is None:
+            return
 
-    artist_ = SimilarArtist(artist.artisthash, artists)
-    SimilarArtistTable.insert_one(asdict(artist_))
+        artist_ = SimilarArtist(artist.artisthash, artists)
+        SimilarArtistTable.insert_one(asdict(artist_))
+    except Exception as exc:
+        # An exception escaping a worker stops iteration over executor.map.
+        log.warning("Similar artists for %s failed: %s", artist.name, exc)
 
 
 class FetchSimilarArtistsLastFM:
@@ -165,21 +169,15 @@ class FetchSimilarArtistsLastFM:
         storeArtists = ArtistStore.get_flat_list()
         processed = set(a.artisthash for a in SimilarArtistTable.get_all())
 
-        # filter out artists that already have similar artists using generator
-        def artist_generator():
-            for artist in storeArtists:
-                if artist.artisthash in processed:
-                    yield artist
-
-        artists = list(artist_generator())
+        # filter out artists that already have similar artists
+        artists = [artist for artist in storeArtists if artist.artisthash not in processed]
         cpus = max(1, os.cpu_count() // 2)
 
         with ProcessPoolExecutor(max_workers=cpus) as executor:
             try:
-                # TODO: fix negative total length
                 results = list(
                     tqdm(
-                        executor.map(save_similar_artists, artist_generator()),
+                        executor.map(save_similar_artists, artists),
                         total=len(artists),
                         desc="Fetching similar artists",
                     )
