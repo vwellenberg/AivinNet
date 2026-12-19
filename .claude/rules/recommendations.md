@@ -343,6 +343,8 @@ Home erscheinen sie nicht. Bis 2026-12-19 kam nie etwas an: Der Filter war inver
 Quelle (`kerve.last.fm`) kappte inzwischen den TLS-Handshake; Last.fms `artist.getsimilar`
 verlangt für unseren Schlüssel ein Pro-Abo. ⚠️ Deezer meldet sein Limit (50 Anfragen je 5 s)
 mit HTTP 200 und `error.code 4`; so eine Antwort darf nie als „hat keine“ gespeichert werden.
+Der Schritt läuft unter dem Bibliotheks-Lock: nach 5 Artists in Folge ohne erreichbares Deezer
+bricht er ab und fragt beim nächsten Scan wieder.
 
 Das **Last.fm-Plugin** (`plugins/lastfm.py`) ist **nur** Scrobble-Export (optional), keine
 Empfehlungsquelle.

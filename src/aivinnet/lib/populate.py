@@ -18,7 +18,7 @@ from aivinnet.lib.taglib import extract_thumb
 from aivinnet.models import Album, Artist
 from aivinnet.models.lastfm import SimilarArtist
 from aivinnet.models.track import Track
-from aivinnet.request.artists import fetch_similar_artists
+from aivinnet.request.artists import DeezerUnavailable, fetch_similar_artists
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistStore
 from aivinnet.utils.network import has_connection
@@ -139,25 +139,35 @@ class ProcessTrackThumbnails:
         self.extract(albums)
 
 
-def save_similar_artists(artist: Artist):
+# This many artists in a row without reaching Deezer end the step for this scan:
+# it runs under the library lock, and each one waits for its timeouts.
+UNAVAILABLE_LIMIT = 5
+
+
+def save_similar_artists(artist: Artist) -> bool:
     """
     Downloads and saves similar artists to the database.
-    """
-    if SimilarArtistTable.exists(artist.artisthash):
-        return
 
+    False only when Deezer could not be reached.
+    """
     try:
+        if SimilarArtistTable.exists(artist.artisthash):
+            return True
+
         artists = fetch_similar_artists(artist.name)
 
-        # INFO: Nones mean there was a connection error
-        if artists is None:
-            return
-
-        artist_ = SimilarArtist(artist.artisthash, artists)
-        SimilarArtistTable.insert_one(asdict(artist_))
+        # None: no usable answer, the next scan asks again.
+        if artists is not None:
+            artist_ = SimilarArtist(artist.artisthash, artists)
+            SimilarArtistTable.insert_one(asdict(artist_))
+    except DeezerUnavailable as exc:
+        log.warning("Similar artists for %s failed: %s", artist.name, exc)
+        return False
     except Exception as exc:
         # An exception escaping a worker stops iteration over executor.map.
         log.warning("Similar artists for %s failed: %s", artist.name, exc)
+
+    return True
 
 
 class FetchSimilarArtists:
@@ -179,10 +189,14 @@ class FetchSimilarArtists:
         # Threads, not processes: the step only waits for the network, and two
         # of them stay close to Deezer's request quota.
         with ThreadPoolExecutor(max_workers=2) as executor:
-            list(
-                tqdm(
-                    executor.map(save_similar_artists, artists),
-                    total=len(artists),
-                    desc="Fetching similar artists",
-                )
-            )
+            unavailable = 0
+            for reached in tqdm(
+                executor.map(save_similar_artists, artists),
+                total=len(artists),
+                desc="Fetching similar artists",
+            ):
+                unavailable = 0 if reached else unavailable + 1
+                if unavailable == UNAVAILABLE_LIMIT:
+                    log.warning("Deezer is not answering. The next scan asks for similar artists again.")
+                    executor.shutdown(cancel_futures=True)
+                    break

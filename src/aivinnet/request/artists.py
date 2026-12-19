@@ -17,6 +17,10 @@ QUOTA_ATTEMPTS = 5
 QUOTA_WAIT_SECONDS = 5
 
 
+class DeezerUnavailable(Exception):
+    """Unreachable, or still over the quota: the next call would fare no better."""
+
+
 def _deezer_get(path: str) -> dict | None:
     """The answer to one API call, or None when there is none worth storing."""
     for _ in range(QUOTA_ATTEMPTS):
@@ -24,6 +28,8 @@ def _deezer_get(path: str) -> dict | None:
             response = requests.get(DEEZER_API + path, timeout=10)
             response.raise_for_status()
             data = response.json()
+        except (requests.ConnectionError, requests.Timeout) as e:
+            raise DeezerUnavailable(str(e)) from e
         except (requests.RequestException, ValueError):
             return None
 
@@ -35,7 +41,7 @@ def _deezer_get(path: str) -> dict | None:
 
         time.sleep(QUOTA_WAIT_SECONDS)
 
-    return None
+    raise DeezerUnavailable("request quota still exceeded")
 
 
 def fetch_similar_artists(name: str) -> list[SimilarArtistEntry] | None:

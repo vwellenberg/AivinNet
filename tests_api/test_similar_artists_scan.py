@@ -7,6 +7,7 @@ row, and `save_similar_artists` returns early for exactly those, so nothing was
 ever fetched. The source behind it, Last.fm, was gone by then as well.
 """
 
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -89,6 +90,42 @@ def test_one_failing_artist_does_not_end_the_step(similar_table, monkeypatch):
     assert [n for n in names if not similar_table.exists(n.lower())] == ["Artist 0"]
 
 
+def _asked_of_twenty(monkeypatch, reply):
+    """Run the step over 20 artists and return the names it got to."""
+    _library(monkeypatch, *[f"Artist {i}" for i in range(20)])
+    asked = []
+
+    def fetch(name):
+        asked.append(name)
+        time.sleep(0.05)  # a network call: the pool must not outrun the loop
+        return reply(name)
+
+    monkeypatch.setattr(populate, "fetch_similar_artists", fetch)
+    populate.FetchSimilarArtists()
+    return asked
+
+
+def _unreachable(name):
+    raise deezer.DeezerUnavailable
+
+
+def test_an_unreachable_deezer_ends_the_step(similar_table, monkeypatch):
+    # Every further artist would wait for its timeouts under the library lock.
+    assert len(_asked_of_twenty(monkeypatch, _unreachable)) < 12
+
+
+def test_answers_in_between_keep_the_step_going(similar_table, monkeypatch):
+    def every_third_answers(name):
+        return [SIMILAR] if int(name.split()[1]) % 3 == 0 else _unreachable(name)
+
+    assert len(_asked_of_twenty(monkeypatch, every_third_answers)) == 20
+
+
+def test_artists_without_a_usable_answer_do_not_end_the_step(similar_table, monkeypatch):
+    # They stay without a row and come first again: they must not block the rest.
+    assert len(_asked_of_twenty(monkeypatch, lambda name: None)) == 20
+
+
 def _answers(monkeypatch, *replies):
     """Serve `replies` in order; a reply that is an exception is raised."""
     pending, urls = list(replies), []
@@ -135,13 +172,18 @@ def test_a_quota_answer_is_waited_out(monkeypatch):
     assert [a.name for a in deezer.fetch_similar_artists("Radiohead")] == ["Blur"]
 
 
+@pytest.mark.parametrize("replies", [[QUOTA] * 5, [requests.ConnectionError()], [requests.Timeout()]])
+def test_deezer_not_answering_is_told_apart(monkeypatch, replies):
+    _answers(monkeypatch, *replies)
+
+    with pytest.raises(deezer.DeezerUnavailable):
+        deezer.fetch_similar_artists("Radiohead")
+
+
 @pytest.mark.parametrize(
     "replies",
     [
-        [QUOTA] * 5,
         [{"error": {"type": "Exception", "message": "Service busy", "code": 700}}],
-        [requests.ConnectionError()],
-        [requests.Timeout()],
         [_found((399, "Radiohead")), requests.HTTPError()],
         [requests.exceptions.JSONDecodeError("Expecting value", "<html>", 0)],
     ],
