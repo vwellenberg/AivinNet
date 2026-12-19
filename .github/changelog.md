@@ -99,6 +99,9 @@ Your year as a story, genre pages, and a Christmas look, on top of 2026.11.13.
 - **Find duplicate songs** (Settings) lists them and suggests which file to keep.
 - **Artists without a picture** show our own placeholder instead of an empty
   silhouette from the picture service.
+- **Similar artists are back** on the artist page. A library scan fetches them
+  from Deezer, and only if online metadata is switched on.
+- **Folders** open faster in a large library, and so does searching in them.
 - **Loose songs stay out of Albums**: untagged files in a music folder's top
   level, and any folder you mark with "Mark as loose tracks folder".
 - **Steadier tags.** An album without an album artist no longer falls apart by
@@ -116,7 +119,8 @@ Your year as a story, genre pages, and a Christmas look, on top of 2026.11.13.
 - **A new background** of bold 80s shapes, darker frames and shadows in dark
   mode, and icons on the buttons.
 - **On the phone** the top bar slides away while you scroll, and the Home rows
-  show a slice of the next tile.
+  show a slice of the next tile. Held sideways, the whole player bar stays on
+  screen.
 - **Page width** lets Home and the other pages fill a wide window, the settings
   have a search, and sliders a way back to their default.
 - **Animations: Always on** plays them even when your device asks for less
