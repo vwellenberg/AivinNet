@@ -134,19 +134,19 @@ const MIXIN_FILE = "src/assets/scss/_mixins.scss";
 const mixinSource = stripComments(readFileSync(MIXIN_FILE, "utf-8"));
 const mixinBody = innerOf(mixinSource, /@mixin\s+player-bar-reserve\b[^{]*\{/);
 const phoneTake = takeInclude(mixinBody, "allPhones");
-const shortTake = takeInclude(phoneTake?.rest ?? mixinBody, "shortViewport");
+const shortTake = takeInclude(phoneTake?.rest ?? mixinBody, "phoneRow");
 
 const PARTS = [
   { name: "base", body: shortTake?.rest ?? "", expected: "$bottombarheight" },
   { name: "allPhones", body: phoneTake?.inner ?? "", expected: "$bottombarheight-phone" },
-  { name: "shortViewport", body: shortTake?.inner ?? "", expected: "$bottombarheight-short" },
+  { name: "phoneRow", body: shortTake?.inner ?? "", expected: "$bottombarheight-short" },
 ];
 
 describe("player-bar-reserve sets scroll-padding from the same token as padding", () => {
   it("finds the mixin body and both breakpoint blocks", () => {
     expect(mixinBody.trim(), `@mixin player-bar-reserve not found in ${MIXIN_FILE}`).not.toBe("");
     expect(phoneTake, "@include allPhones block missing from the mixin").not.toBeNull();
-    expect(shortTake, "@include shortViewport block missing from the mixin").not.toBeNull();
+    expect(shortTake, "@include phoneRow block missing from the mixin").not.toBeNull();
   });
 
   it.each(PARTS.map((p) => [p.name, p.body, p.expected] as const))(

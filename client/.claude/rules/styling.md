@@ -1090,7 +1090,7 @@ Bis 2026-12-04 kosteten Pille, Punktestreifen und Leiste dauerhaft 265 von 844 p
 `#acontent` spannt die Grid-Zeilen 2–4 (`grid-row: 2 / 4`), damit der Memphis-Grund hinter der Bar
 durchläuft und die Seite nicht in einer Naht endet. Die Konsequenz: die Bar überdeckt den unteren
 Rand **jedes** Scroll-Containers, und jeder muss sich `$bottombarheight` (bzw.
-`$bottombarheight-phone`) selbst reservieren.
+`$bottombarheight-phone` im Stapel und `$bottombarheight-short` nur bei `phoneRow`) selbst reservieren.
 
 `.content-page` tat das seit jeher, `.v-scroll-page .scroller` nicht — 4rem Reserve gegen eine
 5,125rem hohe Bar, also lagen die letzten ~18 px der letzten Zeile darunter, auf dem Handy ~88 px
@@ -1122,7 +1122,7 @@ Drei Dinge, die daran hängen:
   über das Scroll-Ende hinaus. `#p-view` (Playlists) setzte 2rem per ID-Selektor gegen die
   Klassen-Reserve, `#lyricscontent` 4rem: die letzten Karten bzw. Zeilen blieben unter der Bar
   (Lyrics am Handy: 92 px). Ein `.content-page`-Wirt setzt nur die Seiten.
-- **Die Handy-Bar-Zeile ist `auto`, das Token also eine Messung** (heute 141 px)**.** `$bottombarheight-phone` stand
+- **Die gestapelte Handy-Bar im Standardlayout hat die Zeilenhöhe `auto`, das Token also eine Messung** (heute 141 px)**.** `$bottombarheight-phone` stand
   bei 164 px, die Bar maß damals 179 px (jede Breite 320–900, mit und ohne laufenden Titel): Die
   letzte Erhöhung war der Navigation gefolgt (+12 px), aber das Token lag schon vorher 15 px
   daneben. Ändert sich der Inhalt der Bar, neu messen: `innerHeight - .b-bar.top`.
@@ -1592,14 +1592,20 @@ Die Ausnahme ist ein Paar, und **beide Hälften müssen synchron bleiben**:
 Breiten-Spanne (834 px) und ist nicht niedrig — ohne die zweite Hälfte verlöre es seine Leiste
 mit. Der Test dazu (`stores/__tests__/shortViewport.test.ts`) prüft genau diesen Fall.
 
-Zwei Dinge, die daran hängen:
+Drei Dinge, die daran hängen:
 
-- **Die Leiste im kurzen Viewport ist die PHONE-Leiste.** Die Bedingung steht als `phoneBar`
-  einmal in `BottomBar/Left.vue` und wird dreimal gelesen. Wer nur einen der Zweige anfasst,
-  baut die stille Sackgasse aus #326 wieder auf: ein Gerät, das mit `Actions` die Lautstärke
-  verliert und den Unmute-Knopf nicht bekommt, ist stumm ohne Weg zurück.
+- **Höhe und Aufbau der Player-Leiste folgen ihrem MARKUP, und das hängt an der Breite.** Ab
+  901 px rendert `BottomBar.vue` die zweizeilige Desktop-Leiste, egal wie flach das Fenster ist.
+  Einzeilig (60 px) ist sie deshalb nur bei `phoneRow` (`allPhones` UND `shortViewport`).
+  `shortViewport` allein gab auch der Desktop-Leiste die 60-px-Zeile: Bei 915×412 endete der
+  Seek-Regler bei 425 von 412 px (#1043). Die Top-Bar hat überall dasselbe Markup und bleibt in
+  jedem kurzen Fenster kurz. Tests: `barRowHeight.test.ts`, im Browser `scripts/bar-fit.js`.
+- **Bis 900 px ist die Leiste im kurzen Viewport die PHONE-Leiste.** Die Bedingung steht als
+  `phoneBar` einmal in `BottomBar/Left.vue` und wird dreimal gelesen. Wer nur einen der Zweige
+  anfasst, baut die stille Sackgasse aus #326 wieder auf: ein Gerät, das mit `Actions` die
+  Lautstärke verliert und den Unmute-Knopf nicht bekommt, ist stumm ohne Weg zurück.
 - **Wer die Bar-Höhe ändert, ändert die Scroller-Reserve mit** (`$bottombarheight-short`) —
-  siehe die Regel weiter unten: `#acontent` läuft hinter der Bar, jeder Scroller reserviert sie
+  siehe die Reserve-Regel oben: `#acontent` läuft hinter der Bar, jeder Scroller reserviert sie
   selbst.
 
 ⚠️ **Ein Seitenraster neben der Sidebar fragt den Container, nicht das Fenster.** Rewind legt
@@ -2987,14 +2993,14 @@ Quelltext fest.
 
 ## Player-Leiste quer: Titel lesbar oder weg
 
-Die Landscape-Leiste (`shortViewport`, BottomBar.vue) hat 512 px feste Kosten, bevor Titel (~80),
+Die einzeilige Handy-Leiste (`phoneRow`, BottomBar.vue) hat 512 px feste Kosten, bevor Titel (~80),
 Devices (56) und Seek-Regler (112) etwas bekommen. `.left-group` darf deshalb **nie unter ihre
 eigenen Controls schrumpfen** (`min-width: 0` ließ sie auf den Regler überlaufen) — und wo Titel
 plus Regler nicht passen, weicht der Titel (`shortNarrowBar`, < 800 px) statt als ein Buchstabe
 stehen zu bleiben, darunter auch Devices (`shortNarrowestBar`, < 700 px). Die volle Aktionsgruppe
 (9 Controls) im Hochformat gibt es erst ab `RICH_BAR_MIN_WIDTH` (760 px) — ab 660 ließ sie dem
 Titel 20 px. Unter ~624 px quer passt es weiterhin nicht (568×320). Tests:
-`barLandscape.test.ts`, `shortViewport.test.ts`.
+`barLandscape.test.ts`, `barRowHeight.test.ts`, `shortViewport.test.ts`.
 
 ## ⚠️ Die Kachelgröße ist die Einstellung des Nutzers — und hat drei Stellen, die zusammenbewegen (Tile size)
 

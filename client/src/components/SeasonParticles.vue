@@ -277,7 +277,7 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
         bottom: calc(#{$bottombarheight-phone} + var(--season-lift, 0rem));
     }
 
-    @include shortViewport {
+    @include phoneRow {
         bottom: calc(#{$bottombarheight-short} + var(--season-lift, 0rem));
     }
 }
@@ -614,7 +614,7 @@ body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {
         right: calc(#{$small} + #{$candy-radius});
     }
 
-    @include shortViewport {
+    @include phoneRow {
         bottom: calc(var(--season-bar-h, #{$bottombarheight-short}) - 2px);
     }
 }
@@ -711,7 +711,7 @@ body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {
         --rocket-bar: #{$bottombarheight-phone};
     }
 
-    @include shortViewport {
+    @include phoneRow {
         --rocket-bar: #{$bottombarheight-short};
     }
 }

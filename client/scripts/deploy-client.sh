@@ -73,9 +73,8 @@ fi
 curl -s http://localhost:1970/ | grep -oE "index-[A-Za-z0-9_-]+\.(js|css)" | head -2
 
 # ---------------------------------------------------------------------------
-# Post-deploy gates. Both live HERE, not in Vitest, because jsdom has no layout
-# engine — and both answer a bug class that reached the user before it reached
-# a test:
+# Post-deploy gates live here because jsdom has no layout engine. Each checks
+# a bug that reached the user before it reached a test:
 #
 #   overflow-check  no phone width may force a wider layout viewport (#433, and
 #                   the same bar again at 360px because only 390 was measured)
@@ -83,8 +82,10 @@ curl -s http://localhost:1970/ | grep -oE "index-[A-Za-z0-9_-]+\.(js|css)" | hea
 #                   block it labels (#526, #528 — both reported from user
 #                   screenshots; padding from a mixin and Sass arithmetic are
 #                   invisible to the source censuses and obvious to a browser)
+#   menu-label-fit  context-menu labels must fit without ellipses (#549, #561)
+#   bar-fit         player controls and slider thumbs fit after rotation (#1043)
 #
-# A FAIL exits non-zero so it cannot be missed, and BOTH run before that exit:
+# A FAIL exits non-zero so it cannot be missed, and all gates run before that exit:
 # fixing one drift only to be told about the next on the following deploy is
 # how a gate becomes something people route around. The SKIP paths stay loud on
 # purpose — a gate that silently evaporates is how this class of bug shipped.
@@ -104,7 +105,7 @@ PY
     if [[ -n "$TOKEN" ]]; then
         gate_failed=0
 
-        # Both scripts share one contract: 0 clean · 1 finding · 2 harness
+        # All scripts share one contract: 0 clean · 1 finding · 2 harness
         # error. Reading "non-zero" as "finding" made a missing chromium abort
         # the deploy with "a phone width renders wider than its viewport" and
         # no FAIL lines above it — the conflation this block argues against,
@@ -157,6 +158,19 @@ PY
             # Not a red deploy (the harness, not the app, failed), but never an
             # OK either: until 2026-11-26 a run that opened 6 of 8 menus printed OK.
             *) echo "MENU_LABEL_FIT_INCOMPLETE (not every menu was measured — see the HARNESS lines above)" ;;
+        esac
+
+        set +e
+        NODE_PATH="$UITEST/node_modules" TOKEN="$TOKEN" node "$REPO/scripts/bar-fit.js"
+        bar_status=$?
+        set -e
+        case "$bar_status" in
+            0) echo "BAR_FIT_OK" ;;
+            1)
+                echo "BAR_FIT_FAIL — player controls clipped or unreachable, see FAIL lines above"
+                gate_failed=1
+                ;;
+            *) echo "BAR_FIT_SKIPPED (harness error — see the output above)" ;;
         esac
 
         if [[ "$gate_failed" -ne 0 ]]; then

@@ -120,7 +120,10 @@ describe('phone: the player card', () => {
         expect(px('$phone-nav-control')).toBe(44)
     })
 
-    it('phoneStack is the complement of shortViewport within allPhones', () => {
+    it('phoneStack and phoneRow partition allPhones', () => {
+        expect(block(MIXINS, '@mixin allPhones')).toContain('@media only screen and (max-width: 900px) {')
+        const row = block(MIXINS, '@mixin phoneRow')
+        expect(row.trim().replace(/\s+/g, ' ')).toBe('@media only screen and (max-width: 900px) and (max-height: 500px) and (orientation: landscape) { @content; }')
         const stack = block(MIXINS, '@mixin phoneStack')
         expect(stack).toMatch(/max-width: 900px\) and \(min-height: 500\.02px\)/)
         expect(stack).toMatch(/max-width: 900px\) and \(orientation: portrait\)/)

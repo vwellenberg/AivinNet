@@ -80,11 +80,20 @@
 }
 
 /* A phone held upright (or a window that narrow): the player bar stacks the
-   player card over the navigation. The exact complement of `shortViewport`
+   player card over the navigation. The exact complement of `phoneRow`
    within `allPhones`, where the same parts stand in one row. Synced with
    `isPhoneStack` in content-width.ts. */
 @mixin phoneStack {
   @media only screen and (max-width: 900px) and (min-height: 500.02px), only screen and (max-width: 900px) and (orientation: portrait) {
+    @content;
+  }
+}
+
+/* The other half of `allPhones` beside `phoneStack`. Use this for the player
+   bar's height and layout: `shortViewport` also matches windows above 900px,
+   where the desktop markup needs both rows (#1043). */
+@mixin phoneRow {
+  @media only screen and (max-width: 900px) and (max-height: 500px) and (orientation: landscape) {
     @content;
   }
 }
@@ -107,7 +116,7 @@
    ⚠️ Below ~624px (512 + 112) nothing is left to give and the row still runs
    over — a 568x320 landscape phone. Not solved here.
 
-   Nested in `shortViewport`, never used alone. See BottomBar.vue. */
+   Nested in `phoneRow`, never used alone. See BottomBar.vue. */
 @mixin shortNarrowBar {
   @media only screen and (max-width: 799px) {
     @content;
@@ -258,9 +267,9 @@ $card-play-desk-inset: 0.6rem;
     scroll-padding-bottom: calc($bottombarheight-phone + $bar-focus-clearance);
   }
 
-  // The reserve follows the bar: a landscape phone gets its 92px back in the
-  // one viewport where height is scarce.
-  @include shortViewport {
+  // The reserve follows the bar: a landscape phone has the one-row bar and gets
+  // the difference back where height is scarce.
+  @include phoneRow {
     padding-bottom: calc($extra + $bottombarheight-short);
     scroll-padding-bottom: calc($bottombarheight-short + $bar-focus-clearance);
   }

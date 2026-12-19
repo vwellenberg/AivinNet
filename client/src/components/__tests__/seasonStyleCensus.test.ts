@@ -47,7 +47,7 @@ describe('the ground lane stands on the player bar', () => {
         expect(rule).toContain('#{$bottombarheight} + var(--season-lift')
         expect(rule).toContain('@include allPhones')
         expect(rule).toContain('#{$bottombarheight-phone} + var(--season-lift')
-        expect(rule).toContain('@include shortViewport')
+        expect(rule).toContain('@include phoneRow')
         expect(rule).toContain('#{$bottombarheight-short} + var(--season-lift')
     })
 
@@ -268,7 +268,7 @@ describe('Christmas: the shooting star streaks with a gold trail, and the snow d
         expect(fall).toContain('bottom: calc(var(--season-bar-h, #{$bottombarheight}) - 2px)')
         expect(fall).toContain('@include allPhones')
         expect(fall).toContain('var(--season-bar-h, #{$bottombarheight-phone}) - 2px')
-        expect(fall).toContain('@include shortViewport')
+        expect(fall).toContain('@include phoneRow')
         expect(fall).toContain('var(--season-bar-h, #{$bottombarheight-short}) - 2px')
     })
 
