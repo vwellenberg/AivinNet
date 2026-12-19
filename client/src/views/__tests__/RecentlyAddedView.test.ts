@@ -137,4 +137,10 @@ describe('the page style', () => {
         expect(source).toMatch(/\.as-tracks \{\s*@include btn-pill;/)
         expect(source).toMatch(/@include btn-glyph-label;/)
     })
+
+    // Measured at 390px: the head ends with the pill, and its shadow touched the
+    // type labels of the first row (2026-12-19).
+    it('keeps the pill off the first row where the head has no title', () => {
+        expect(source).toMatch(/@include allPhones \{\s*\.generichead \{\s*padding-bottom: \$medium;/)
+    })
 })

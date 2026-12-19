@@ -118,6 +118,14 @@ const scrollerItems = computed(() => {
 .recentlyadded-view {
     height: 100%;
 
+    // Where the title gives way to the top bar the head is only the action, and
+    // has no bottom padding: the pill stood on the first row's type labels.
+    @include allPhones {
+        .generichead {
+            padding-bottom: $medium;
+        }
+    }
+
     // Beside the title on a desktop, alone in the head on a phone (the top bar
     // names the page there). A word with a glyph: the pill role, 44px.
     .as-tracks {
