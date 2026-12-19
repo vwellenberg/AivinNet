@@ -19,6 +19,32 @@ Innerhalb einer Minute danach baut der Server den Client, wenn sich `client/` ge
 startet das Backend neu, wenn sich `src/`, `pyproject.toml` oder `uv.lock` geändert haben.
 Danach prüft er, dass die ausgelieferte `index.html` das Entry-Skript dieses Builds lädt.
 
+## Zusehen nach einem Merge (vom Arbeitsrechner)
+
+`scripts/after-merge.sh <PR>` wartet, bis der PR gemergt und sein Commit ausgerollt ist, prüft die
+App und berichtet in höchstens 10 Zeilen. Gedacht für einen Hintergrundlauf, direkt nach
+`gh pr merge --auto`.
+
+```bash
+AIVINNET_TEST_HOST=user@host AIVINNET_TEST_KEY=~/.ssh/key bash scripts/after-merge.sh 123
+bash scripts/after-merge.sh 123 --probe mein-probe.js   # zusätzliches Skript, läuft auf dem Server
+```
+
+1. **Merge:** bricht sofort ab bei rotem Pflicht-Check (mit Namen), Konflikt, geschlossenem PR oder
+   ausgeschaltetem Auto-Merge.
+2. **Deploy:** wartet, bis `deployed` (im Zustandsordner unten) den Merge-Commit **enthält**, nicht
+   gleicht: Parallele Merges landen in einem Deploy. Gescheitert heißt: Das Signal zu diesem Commit
+   ist abgearbeitet und er steht nicht in `deployed`; dann folgen die letzten Zeilen des Dienstes.
+3. **Live:** Deploy-Dienst ruhig, App antwortet 200, `~/uitest/homeprobe.js` mit frisch geprägtem
+   Token, danach jedes `--probe`-Skript (`.js`, `.cjs`, `.mjs`, `.sh`, `.py`; bekommt `TOKEN`,
+   `BASE` und die Node-Module aus `~/uitest`, Arbeitsordner unter `/tmp`). Ein Skript, unter dem der nächste Deploy lief, wird einmal wiederholt.
+
+Exit 0 alles gut, 1 Merge oder Deploy gescheitert (oder nicht feststellbar), 2 ausgerollt, aber die
+App ist kaputt oder nicht prüfbar. Die letzte Zeile nennt die Logdatei mit allem Ausführlichen.
+Auf dem Server liest das Skript nur; schreiben können dort allein die Probe-Skripte selbst. Bricht
+die SSH-Verbindung ab, verbindet es sich einmal neu und meldet sonst die Verbindung, nicht den
+Deploy.
+
 ## Einmal einrichten (auf dem Server)
 
 Voraussetzungen: der Checkout liegt unter `~/AivinNet` (sonst in der `.service`-Datei anpassen),
