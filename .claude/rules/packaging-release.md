@@ -349,7 +349,12 @@ Das Skript prüft die Regeln selbst (Guards, siehe Kopf der Datei):
    verweigert es, wenn seit dem rc Code gemergt wurde; dann rc und test wiederholen.
 4. `bash scripts/release.sh cleanup 2026.10.4` zeigt nur, was weg soll. Mit `--yes` entfernt es den
    alten Release (Tag bleibt), die rc-Releases samt Tags und die älteren Images in ghcr.io.
+   `android-latest` bleibt immer: Daran hängt der Download der Android-App.
 5. `bash scripts/release.sh verify 2026.10.4` prüft ein veröffentlichtes Release ohne gh: Dateien, SHA256SUMS, Docker-Digest, Rauchtest des Linux-Binaries.
+   Läuft nur auf Linux, von Windows aus also auf dem Testhost.
+
+Fehlt einem Build nur das macOS-Binary (GitHub bricht den Job ab, wenn kein Rechner frei ist), meldet
+das Skript es und macht weiter. Der Lauf selbst steht bei GitHub trotzdem auf „failed“.
 
 Ohne Testhost bricht `test` ab. `status` zeigt die letzten Builds und Releases.
 

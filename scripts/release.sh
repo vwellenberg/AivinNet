@@ -43,9 +43,20 @@ dispatch() {  # tag prerelease is_latest
     id=$(gh run list --repo "$REPO" --workflow build.yml --limit 1 --json databaseId -q '.[0].databaseId')
     echo "$start" > "$STATE/$tag.start"
     say "build v$tag started (run $id), waiting…"
-    gh run watch "$id" --repo "$REPO" --exit-status >/dev/null 2>&1 \
-        || die "build failed — gh run view $id --repo $REPO --log-failed | tail -40"
+    if ! gh run watch "$id" --repo "$REPO" --exit-status >/dev/null 2>&1; then
+        only_macos_missing "$id" || die "build failed — gh run view $id --repo $REPO --log-failed | tail -40"
+        say "no macOS binary: GitHub had no machine free. Later: gh run rerun $id --repo $REPO --failed"
+    fi
     say "build v$tag finished"
+}
+
+# GitHub cancels the macOS job when no machine turns up, and the whole run counts as
+# failed for it. Everything else is built and uploaded then, so the release can go on.
+only_macos_missing() {  # run id
+    local bad
+    bad=$(gh run view "$1" --repo "$REPO" --json jobs \
+        -q '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.conclusion) \(.name)"')
+    [ -n "$bad" ] && ! printf '%s\n' "$bad" | grep -qv '^cancelled Build binary on macos'
 }
 
 # The release is published and carries the installer's checksum file.
@@ -122,25 +133,29 @@ cmd_final() {  # base
 }
 
 cmd_cleanup() {  # base, [--yes]
-    local base=$1 apply=${2:-} start rels ids t id
+    local base=$1 apply=${2:-} start rels rcs ids t id
     [ "$(gh api "repos/$REPO/releases/latest" -q .tag_name)" = "v$base" ] || die "v$base is not the latest release"
     start=$(cat "$STATE/$base.start" 2>/dev/null || true)
     [ -n "$start" ] || die "no build start time for $base on this machine — cleanup needs it"
-    rels=$(gh release list --repo "$REPO" --limit 100 --json tagName -q '.[].tagName' | grep -v -x "v$base" || true)
+    # Server releases only: `android-latest` holds the Android app's download (android.yml).
+    rels=$(gh release list --repo "$REPO" --limit 100 --json tagName -q '.[].tagName' \
+        | grep -E '^v[0-9]' | grep -v -x "v$base" || true)
+    # The Release workflow already removed the rc releases (prune-releases.sh), their tags stay behind.
+    rcs=$(git ls-remote --refs --tags origin 'refs/tags/v*-rc*' | sed 's#.*refs/tags/##')
     # Image versions pushed before the final build started. The final image
     # itself is never in this list: it was pushed after the start time.
     ids=$(gh api --paginate "users/$OWNER/packages/container/aivinnet/versions" \
         -q ".[] | select(.created_at < \"$start\" and ((.metadata.container.tags // []) | index(\"v$base\") | not)) | .id")
-    echo "releases to remove: ${rels:-none}"
+    echo "releases to remove: $(echo ${rels:-none})"
+    echo "rc tags to remove: $(echo ${rcs:-none})"
     echo "image versions to remove: $(printf '%s\n' "$ids" | sed '/^$/d' | wc -l)"
     if [ "$apply" != "--yes" ]; then say "dry run — add --yes to remove"; return 0; fi
 
     for t in $rels; do
-        if [[ $t == *-rc* ]]; then
-            gh release delete "$t" --repo "$REPO" --yes --cleanup-tag
-        else
-            gh release delete "$t" --repo "$REPO" --yes   # finals keep their tag
-        fi
+        gh release delete "$t" --repo "$REPO" --yes   # the tag stays; rc tags go below
+    done
+    for t in $rcs; do
+        gh api -X DELETE "repos/$REPO/git/refs/tags/$t" >/dev/null
     done
     for id in $ids; do
         gh api -X DELETE "users/$OWNER/packages/container/aivinnet/versions/$id" >/dev/null
@@ -259,6 +274,9 @@ verify_smoke() {  # tag, download base
 cmd_verify() {  # tag, e.g. 2026.11.11
     local tag=$1 api dl want a names rel latest flags extra x sums missing tok digest_v digest_l t d
     [[ $tag =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "verify: '$tag' is no tag like 2026.11.11"
+    # It starts the Linux binary. On Windows `python3` is a store stub, too.
+    [ "$(uname -s)" = Linux ] && python3 -I -c '' 2>/dev/null \
+        || die "verify needs Linux with python3 — run it there, e.g. on the test host"
     api=https://api.github.com/repos/$REPO
     dl=https://github.com/$REPO/releases/download/v$tag
     V_OK=0 V_FAIL=0 V_WAIT=0 V_MAC=0
