@@ -94,12 +94,21 @@ legt sie dort an — der ist dann ohnehin neuer als die Entfernung.
   (`recent_folders.fresh_batch`, ein Tag Spielraum); unter 3 davon und **immer** in einem
   Bibliotheks-Root werden es Track-Karten, nie eine Ordnerkarte.
   Die Zeile ist **für alle gleich** (gespeichert unter User 0), nur der Stempel „NEW · to you“
-  ist pro User (#533): `RecentlyAddedHomepageEntry.get_items` setzt `home: {unheard: true}` auf
+  ist pro User (#533): `RecentlyAddedHomepageEntry.get_row` setzt `home: {unheard: true}` auf
   jedes Album, von dem der User noch keinen Track gehört hat. Die Quelle ist derselbe
   Erst-Play-Cache wie bei „New to you“ auf Stats (`lib/first_play_cache.py`, gilt bis zum nächsten
   Play), also gibt es keine eigene Abfrage pro Aufruf. Der Stempel wird auf die **frisch
   zusammengesetzte** Karte gesetzt, nie auf die gespeicherten Items, sonst würde der Stempel eines
   Users für alle gelten.
+  **200 Einträge werden gespeichert** (`RecentlyAdded.ITEM_LIMIT`), die Home-Zeile liefert
+  **mindestens 30** (`RECENTLY_ADDED_ROW_MIN`, auch bei kleinerem `limit` des Clients), weil sie am
+  Desktop seitlich scrollt; das globale `limit` der anderen Zeilen bleibt unberührt. „See all“ führt
+  zur **Kachelseite** `/recentlyadded` (dieselben Karten, neueste zuerst), die Titelliste
+  (`/playlist/recentlyadded`) bleibt über „As tracks“ im Kopf erreichbar. Die Seite liest
+  `GET /nothome/recents/added`: fertige Karten **aus dem gespeicherten Eintrag** (`get_row`, genau
+  `limit`, mit dem Stempel des Users). Der Endpoint rechnete bis dahin im Request die ganze
+  Bibliothek neu durch, samt `Path.exists()` je Ordner — und bjoern bedient nur einen Request
+  gleichzeitig. Nichts in diesem Pfad darf die Bibliothek durchlaufen (`tests_api/test_recently_added_endpoint.py`).
 
 Die Regeln und Schwellen stehen in `lib/home/homerows.py`, absichtlich ohne DB- und
 Store-Imports, damit sie in der schnellen Testbahn testbar bleiben. Die Routinen dazu liegen in

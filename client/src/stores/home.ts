@@ -36,7 +36,8 @@ export default defineStore('homepage', () => {
     const routes = {
         recently_played: '/playlist/recentlyplayed',
         // top_streamed_weekly_artists: '',
-        recently_added: '/playlist/recentlyadded',
+        // The cards of the row as a grid; its tracks as a list are one click on from there.
+        recently_added: '/recentlyadded',
     }
 
     const seeAllTexts = {

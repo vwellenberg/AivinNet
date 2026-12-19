@@ -17,16 +17,19 @@
 </template>
 
 <script setup lang="ts">
-import { Album, Artist, Playlist } from '@/interfaces'
+import { playSources } from '@/enums'
+import { Album, Artist, Playlist, Track } from '@/interfaces'
 import AlbumCard from './AlbumCard.vue'
 import ArtistCard from './ArtistCard.vue'
+import FolderCard from './FolderCard.vue'
+import TrackCard from './TrackCard.vue'
 import PlaylistCard from '../PlaylistsList/PlaylistCard.vue'
 import { computed, ref, watch } from 'vue'
 import { rearrive } from '@/utils/arrivalLatch'
 import { cardItemKey } from '@/utils/cardItemKey'
 
 const props = defineProps<{
-    items: Album[] | Artist[] | Playlist[]
+    items: (Album | Artist | Playlist | Track | { type: 'folder'; path: string })[]
 }>()
 
 const items = computed(() => {
@@ -53,6 +56,21 @@ const items = computed(() => {
                 i.component = PlaylistCard
                 i.props = {
                     playlist: item,
+                }
+                break
+            // Tiles of a mixed list ("Recently added"): the item is flat, its
+            // `type` says what it is.
+            case 'track':
+                i.component = TrackCard
+                i.props = {
+                    track: item,
+                    playSource: playSources.track,
+                }
+                break
+            case 'folder':
+                i.component = FolderCard
+                i.props = {
+                    folder: item,
                 }
                 break
         }

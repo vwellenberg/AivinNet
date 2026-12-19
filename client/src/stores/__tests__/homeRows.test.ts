@@ -95,6 +95,16 @@ describe('home rows', () => {
         expect(path.rediscover).toBeUndefined()
     })
 
+    it('links "Recently added" to its grid of cards, not to the list of its tracks', async () => {
+        const home = useHome()
+        await home.fetchAll()
+
+        const path = Object.fromEntries(home.homepageItems.map(i => [i.key, i.path]))
+        expect(path.recently_added).toBe('/recentlyadded')
+        // Its sibling keeps the list it always had.
+        expect(path.recently_played).toBe('/playlist/recentlyplayed')
+    })
+
     it('has no card when the server sends nothing to continue', async () => {
         fetchHome.mockResolvedValue(response.slice(1))
         const home = useHome()

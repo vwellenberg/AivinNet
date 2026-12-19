@@ -16,7 +16,6 @@ ARTIST = "0123456789abcdef"
 def api(api_client, monkeypatch):
     import aivinnet.api.home as home
 
-    monkeypatch.setattr(home, "get_recently_added_items", lambda limit: [])
     monkeypatch.setattr(home, "get_recently_played", lambda limit: [])
     return api_client("aivinnet.api.home", "aivinnet.api.artist", "aivinnet.api.favorites", "aivinnet.api.playlist")
 

@@ -67,7 +67,11 @@ class RecentlyPlayed(HomepageRoutine):
 
 
 class RecentlyAdded(HomepageRoutine):
-    ITEM_LIMIT = 15
+    # What is kept is what "See all" shows (`GET /nothome/recents/added`, the
+    # tile page): that endpoint reads this stored list instead of walking the
+    # library in the request. Home's row takes the first
+    # `RECENTLY_ADDED_ROW_MIN` or more of it.
+    ITEM_LIMIT = 200
     store_key = "recently_added"
 
     @property

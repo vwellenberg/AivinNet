@@ -37,20 +37,48 @@
         </div>
         <!-- Between the caption and the cards: Home's genre chips. -->
         <slot name="chips" />
-        <div
-            ref="grid"
-            class="recentitems"
-            :class="{ 'has-prev': swipes && edges.canPrev.value, 'has-next': swipes && edges.canNext.value }"
-            @scroll.passive="onRowScroll"
-        >
-            <component
-                :is="getComponent(i.type)"
-                v-for="(i, n) in visible"
-                :key="keys[n]"
-                class="hlistitem"
-                v-bind="getProps(i)"
-                @playThis="() => $emit('playThis', itemlist.indexOf(i))"
-            ></component>
+        <!-- The wrapper holds the row's arrows OUTSIDE the scroller, so they stay put
+             while the cards move. Without `scroll` it is a plain block and changes
+             nothing (the phone's swipe row included). -->
+        <div ref="wrap" class="recentwrap" :class="{ 'is-scrolling': scrolls }" :style="scrolls ? arrowStyle : undefined">
+            <button
+                v-if="scrolls && edges.canPrev.value"
+                type="button"
+                class="rownav prev"
+                aria-label="Scroll left"
+                @click="edges.page(-1)"
+            >
+                <RightArrowSvg aria-hidden="true" />
+            </button>
+            <div
+                ref="grid"
+                class="recentitems"
+                :class="{
+                    'has-prev': swipes && edges.canPrev.value,
+                    'has-next': swipes && edges.canNext.value,
+                    'is-scrolling': scrolls,
+                }"
+                :style="scrolls ? { '--cols': measuredColumns } : undefined"
+                @scroll.passive="onRowScroll"
+            >
+                <component
+                    :is="getComponent(i.type)"
+                    v-for="(i, n) in visible"
+                    :key="keys[n]"
+                    class="hlistitem"
+                    v-bind="getProps(i)"
+                    @playThis="() => $emit('playThis', itemlist.indexOf(i))"
+                ></component>
+            </div>
+            <button
+                v-if="scrolls && edges.canNext.value"
+                type="button"
+                class="rownav next"
+                aria-label="Scroll right"
+                @click="edges.page(1)"
+            >
+                <RightArrowSvg aria-hidden="true" />
+            </button>
         </div>
     </div>
 </template>
@@ -59,11 +87,13 @@
 import type { MixSettings } from '@/interfaces'
 import { mixRow } from '@/utils/mixRow'
 import { playSources } from '@/enums'
+import RightArrowSvg from '@/assets/icons/right-arrow.svg'
 import { isSmallPhone, maxAbumCards } from '@/stores/content-width'
 import useScrollEdges from '@/composables/useScrollEdges'
 import useCardGridColumns from '@/helpers/useCardGridColumns'
 
-import { computed, provide, ref, watch } from 'vue'
+import { useElementSize } from '@vueuse/core'
+import { computed, nextTick, onMounted, provide, ref, watch } from 'vue'
 import type { Component } from 'vue'
 import { CARD_MENU_EXTRAS, CardMenuExtras } from '@/utils/cardMenu'
 import { cardKeys } from '@/utils/cardKeys'
@@ -105,6 +135,11 @@ const props = defineProps<{
     // A phone row swipes sideways: on a phone it renders every item, not the
     // columns' worth (see `visible`). Only Home passes it.
     swipe?: boolean
+    // A DESKTOP row scrolls sideways too: above the phone breakpoint it renders
+    // every item as a whole tile on the columns of the rows around it, with
+    // arrows for the mouse (Home's "Recently added", which keeps far more
+    // than a row holds). A phone keeps its swipe row, with or without this.
+    scroll?: boolean
 }>()
 
 provide(CARD_MENU_EXTRAS, card => props.cardMenu?.(card) ?? [])
@@ -139,7 +174,10 @@ const measuredColumns = useCardGridColumns(grid)
 // A swipe row on a phone has no column limit: it scrolls, so every card is in
 // it. Everywhere else the columns are the limit.
 const swipes = computed(() => !!props.swipe && isSmallPhone.value)
-const columns = computed(() => (swipes.value ? Infinity : measuredColumns.value))
+// A scroll row above the phone breakpoint: every card too, in the columns of
+// its neighbours (see the style block).
+const scrolls = computed(() => !!props.scroll && !isSmallPhone.value)
+const columns = computed(() => (swipes.value || scrolls.value ? Infinity : measuredColumns.value))
 
 // The edge where the row goes on fades out, as on /stats.
 const edges = useScrollEdges(grid)
@@ -151,6 +189,35 @@ let swipeLeft = 0
 function onRowScroll() {
     if (swipes.value && grid.value) swipeLeft = grid.value.scrollLeft
     edges.sync()
+}
+
+// The arrows stand on the middle of the covers, not of the whole tile (the type
+// label above and the name plate below would move them), and clear of the play
+// disc in the corner. The cover's place comes from the first card as it is laid
+// out: `offsetTop` ignores the arrival animation's transform, and the label's
+// height is whatever the font makes it.
+const wrap = ref<HTMLElement | null>(null)
+const arrowMid = ref<number | null>(null)
+const arrowBottom = ref<number | null>(null)
+const arrowStyle = computed(() =>
+    arrowMid.value === null ? undefined : { '--arrow-mid': `${arrowMid.value}px`, '--arrow-bottom': `${arrowBottom.value}px` }
+)
+
+function measureArrows() {
+    const box = wrap.value
+    const art = grid.value?.querySelector<HTMLElement>('.card-art')
+    if (!scrolls.value || !box || !art) return
+
+    let top = 0
+    let node: HTMLElement | null = art
+    while (node && node !== box) {
+        top += node.offsetTop
+        node = node.offsetParent as HTMLElement | null
+    }
+    if (node !== box) return
+
+    arrowMid.value = top + art.offsetHeight / 2
+    arrowBottom.value = top + art.offsetHeight
 }
 
 const itemlist = computed(() => {
@@ -191,6 +258,22 @@ watch(
     },
     { flush: 'post' }
 )
+// What the arrows and the edges know follows the row, not only the window: a
+// dragged sidebar changes the row's width with no resize event.
+const { width: gridWidth } = useElementSize(grid)
+watch(
+    [gridWidth, measuredColumns, scrolls, visible],
+    () => {
+        edges.sync()
+        measureArrows()
+    },
+    { flush: 'post' }
+)
+onMounted(() => {
+    nextTick(measureArrows)
+    // The type label's height is the font's: it changes once the web font is in.
+    document.fonts?.ready.then(measureArrows)
+})
 // By what a card shows, never by the item object: a refetch hands out new
 // objects for the same cards, and keyed by object every card was rebuilt
 // (utils/cardKeys.ts).
@@ -453,6 +536,59 @@ $row-caption-pad-y: 0.5rem;
             .rhelp .time {
                 display: block;
             }
+        }
+    }
+
+    // Scroll rows (Home's "Recently added", above the phone breakpoint). Every
+    // card is a whole tile, as wide as in the rows around it: the column width
+    // of the grid they share, (width - (n - 1) gaps) / n, with n from the same
+    // measurement the neighbours are cut by (`--cols`, set from `measuredColumns`).
+    // The percentage resolves against the grid's content box, which neither the
+    // padding nor the matching negative margins below change — so a row that
+    // fits looks exactly as before. No fade: whole tiles stand there, and a
+    // gradient would lie on the last one. The arrows snap to tile edges.
+    .recentwrap.is-scrolling {
+        // The arrows' frame. `flow-root`, so the grid's negative margins stay
+        // inside it and its top is the top of the tiles (the type label).
+        position: relative;
+        display: flow-root;
+
+        .recentitems {
+            --scroll-pad: #{$medium};
+            grid-template-columns: none;
+            grid-auto-flow: column;
+            grid-auto-columns: calc((100% - (var(--cols) - 1) * #{$card-col-gap}) / var(--cols));
+            overflow-x: auto;
+            overflow-y: hidden;
+            scroll-snap-type: x mandatory;
+            // A tile stops where it stands at rest.
+            scroll-padding-inline: var(--scroll-pad);
+            @include hideScrollbars;
+            // As in the swipe row: the scroller clips at its padding box, so the
+            // offset shadows (3px, 4px on hover), the stamps hanging over a cover
+            // and the focus ring get room, and equal negative margins take it
+            // back — the row is exactly as high and as wide as before.
+            margin-inline: calc(0rem - var(--scroll-pad));
+            margin-top: calc(0rem - #{$card-stamp-overhang} - #{$small});
+            margin-bottom: calc(0rem - #{$small});
+            padding: calc(#{$card-stamp-overhang} + #{$small}) var(--scroll-pad) $small;
+
+            .hlistitem {
+                scroll-snap-align: start;
+            }
+        }
+
+        // Over the covers' middle, outside the scroller. The measured middle
+        // (`--arrow-mid`) wins unless it would sit on the play disc in the
+        // corner of a small tile; before the first measurement: the tile's middle.
+        .rownav {
+            @include mem-edge-arrow;
+            top: min(
+                var(--arrow-mid, 50%),
+                calc(var(--arrow-bottom, 100%) - #{$card-play-desk} - #{$card-play-desk-inset} - 0.25rem - 1.375rem)
+            );
+            bottom: auto;
+            margin: -1.375rem 0 0;
         }
     }
 

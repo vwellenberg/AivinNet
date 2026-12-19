@@ -163,6 +163,7 @@ const mobileTitle = computed(() => {
         [Routes.Rewind]: 'Rewind',
         [Routes.genres]: 'Genres',
         [Routes.genre]: 'Genre',
+        [Routes.recentlyAdded]: 'Recently added',
     }
     return map[route.name as string] || ''
 })

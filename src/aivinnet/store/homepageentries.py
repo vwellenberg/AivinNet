@@ -78,6 +78,12 @@ class RecentlyPlayedHomepageEntry(HomepageEntry):
         return row
 
 
+# The Home row of "Recently added" scrolls sideways on a desktop, so it brings at
+# least this many cards however few the client asked for (it asks for as many as
+# fit the width). The other rows keep the limit they were asked for.
+RECENTLY_ADDED_ROW_MIN = 30
+
+
 class RecentlyAddedHomepageEntry(RecentlyPlayedHomepageEntry):
     """
     A homepage entry for recently added. The row is the same for everyone
@@ -85,7 +91,8 @@ class RecentlyAddedHomepageEntry(RecentlyPlayedHomepageEntry):
     every album they have not played a single track of.
     """
 
-    def get_items(self, userid: int, limit: int | None = None):
+    def get_row(self, userid: int, limit: int | None = None):
+        """The stored list as cards, newest first, exactly `limit` of them (Home's row and "See all")."""
         row = super().get_items(0, limit)
 
         played = first_plays_of(userid).albums
@@ -94,6 +101,10 @@ class RecentlyAddedHomepageEntry(RecentlyPlayedHomepageEntry):
                 card["item"]["home"] = {"unheard": True}
 
         return row
+
+    def get_items(self, userid: int, limit: int | None = None):
+        # Home's row: never fewer than the row scrolls through.
+        return self.get_row(userid, None if limit is None else max(limit, RECENTLY_ADDED_ROW_MIN))
 
 
 class GenericRecoverableEntry(RecentlyPlayedHomepageEntry):
