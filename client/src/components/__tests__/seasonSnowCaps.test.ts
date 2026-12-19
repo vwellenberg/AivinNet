@@ -102,12 +102,53 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+    vi.restoreAllMocks()
     vi.useRealTimers()
     document.body.innerHTML = ''
 })
 
 describe('SeasonSnowCaps: the caps appear after the page has settled', () => {
+    it('draws a shape per button and keeps it until fresh snow grows', () => {
+        const { nav } = fixture()
+        const button = document.createElement('button')
+        button.className = 'nav-home'
+        button.style.cssText = nav.style.cssText
+        button.getBoundingClientRect = () => rect(20, 300, 64, 344)
+        nav.replaceWith(button)
+        const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+        mount(SeasonSnowCaps, { attachTo: document.body })
+        vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
+        const first = chromeCaps()[0] as HTMLElement
+        const original = first.style.cssText
+        expect(first.style.getPropertyValue('--cap-w1')).toBe('2.5')
+        expect(contentCaps()[0].getAttribute('style')).not.toContain('--cap-w1')
+
+        const other = button.cloneNode() as HTMLElement
+        other.getBoundingClientRect = () => rect(80, 300, 124, 344)
+        document.body.appendChild(other)
+        random.mockReturnValue(0.99)
+        vi.advanceTimersByTime(CAP_RESYNC_MS)
+        const second = chromeCaps()[1] as HTMLElement
+        expect(second.style.getPropertyValue('--cap-w1')).not.toBe(first.style.getPropertyValue('--cap-w1'))
+        expect(second.style.left).toBe('89px')
+        expect(second.style.width).toBe('26px')
+        expect(first.style.cssText).toBe(original)
+
+        other.getBoundingClientRect = () => rect(80, 300, 116, 344)
+        window.dispatchEvent(new Event('resize'))
+        expect(second.style.width).toBe('24px')
+        expect(chromeCaps()[0]).toBe(first)
+        expect(first.style.cssText).toBe(original)
+
+        button.click()
+        vi.advanceTimersByTime(CAP_RESYNC_MS)
+        expect(first.isConnected).toBe(false)
+        const fresh = chromeCaps()[1] as HTMLElement
+        expect(fresh.style.getPropertyValue('--cap-w1')).toBe(second.style.getPropertyValue('--cap-w1'))
+    })
+
     it('draws nothing before the settle delay, then one cap in each layer, at the measured place', () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0) // no extra insets
         fixture()
         const wrapper = mount(SeasonSnowCaps, { attachTo: document.body })
         expect(contentCaps()).toHaveLength(0)
@@ -374,6 +415,7 @@ describe('SeasonSnowCaps: a leaving cap crumbles into falling clumps', () => {
 
 describe('SeasonSnowCaps: a late layout shift moves the cap, it does not recreate it', () => {
     it('moves the existing span on the resync tick', () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0)
         const { nav } = fixture()
         mount(SeasonSnowCaps, { attachTo: document.body })
         vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS)
@@ -419,6 +461,7 @@ describe('SeasonSnowCaps: a page change during the start does not cancel the chr
     // Regression: one shared timer let the initial navigation (a page change in the first
     // moments) cancel the start; the chrome caps and the resync tick never came.
     it('still draws the chrome cap and runs the resync tick after an early page change', () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0)
         const { nav } = fixture()
         mount(SeasonSnowCaps, { attachTo: document.body })
         vi.advanceTimersByTime(CAP_SETTLE_DELAY_MS / 3)

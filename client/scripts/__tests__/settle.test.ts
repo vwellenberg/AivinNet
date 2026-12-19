@@ -57,6 +57,40 @@ const anim = (name: string, endTime: number, playState = 'running'): FakeAnimati
 })
 
 describe('settle: gates measure the resting page', () => {
+    it('rests after the quiet window while Christmas snow keeps gathering', async () => {
+        const { env, elapsed } = fakeEnv(() => [anim('season-drift-settle', 210000), anim('season-cap-grow', 210000)])
+        expect(await untilPageRests({ timeout: 15000, quiet: 700 }, env)).toEqual({ settled: true, running: [] })
+        expect(elapsed()).toBe(700)
+    })
+
+    it('still waits for the sticker and the quiet window under the snow', async () => {
+        const { env, elapsed } = fakeEnv((t) => [
+            anim('season-cap-grow', 210000),
+            ...(t < 600 ? [anim('mem-sticker-slap', 600)] : []),
+        ])
+        expect(await untilPageRests({ timeout: 15000, quiet: 700 }, env)).toEqual({ settled: true, running: [] })
+        expect(elapsed()).toBe(1300)
+    })
+
+    it('keeps every animation timed by DRIFT_SETTLE_S under the season- prefix', () => {
+        const source = [
+            'src/components/SeasonParticles.vue',
+            'src/components/SeasonSnowCaps.vue',
+            'src/assets/scss/Global/_seasons.scss',
+        ]
+            .map((file) => readFileSync(file, 'utf8'))
+            .join('\n')
+        // Follow the duration from the Vue binding to the animation that consumes it.
+        const bindings = [...source.matchAll(/['"](--[\w-]+)['"]:\s*`\$\{DRIFT_SETTLE_S\}s`/g)]
+        expect(bindings.length).toBeGreaterThanOrEqual(2)
+        const animations = [...source.matchAll(/^\s*animation:\s*([^;]+);/gm)]
+        for (const [, duration] of bindings) {
+            const uses = animations.filter(([, value]) => value.includes(`var(${duration})`))
+            expect(uses.length, duration).toBeGreaterThan(0)
+            for (const [, value] of uses) expect(value).toMatch(/^season-/)
+        }
+    })
+
     it('waits until a running entrance animation has finished, then a quiet window', async () => {
         // The sticker slap runs until t=1200, then the page is still.
         const { env, elapsed } = fakeEnv((t) => (t < 1200 ? [anim('mem-sticker-slap', 600)] : []))

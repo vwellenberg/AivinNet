@@ -62,6 +62,8 @@ systemctl --user enable --now aivinnet-share
   ihn **nicht** jede Minute neu. Ursache beheben und den Knopf noch einmal drücken — auch für
   denselben Commit: Jeder Lauf des Workflows setzt einen neuen Signal-Commit (Elternteil = der
   Commit von `master`), und jedes neue Signal wird genau einmal bearbeitet.
+  Bei `stopped by a signal` hat SIGTERM den Deploy abgebrochen, etwa nach 20 Minuten
+  durch systemd. Der Abbruch löst kein `undo` aus. Checkout und laufender Stand können abweichen.
 - **`refusing`**: Der Checkout hat lokale Änderungen oder eigene Commits, oder der Commit liegt
   nicht auf `master`. Der Server überschreibt nie fremde Arbeit. Ebenso verweigert: ein Commit
   von **vor** dem Deploy-Knopf (ohne `scripts/auto-deploy.sh` würde der Timer sich selbst
