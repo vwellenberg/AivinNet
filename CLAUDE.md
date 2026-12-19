@@ -232,11 +232,12 @@ Bestehende Bereichsregeln (Backend und Client) stehen mit Kurzbeschreibung im
 `tests/test_context_index.py`); ohne `paths` lädt sie unbedingt und ist damit nur CLAUDE.md unter
 anderem Namen.
 
-**Aktiver Hook** (`.claude/settings.json`, mit `/hooks` einsehbar): Nach jedem Write/Edit an einer
-`.py` läuft `ruff check --fix` + `ruff format` auf genau dieser Datei (`--force-exclude`, damit
-das vendorte pydub ausgenommen bleibt). Das ist alles — ein Branch-Guard war kurzzeitig da und
-wurde wieder entfernt: Er hat mehr behindert als geschützt, und die Worktree-Regel unten wurde
-ohnehin nie gebrochen.
+**Aktiver Hook** (`.claude/settings.json`). Nach Write/Edit an einer `.py` laufen `ruff check --fix` und `ruff format` mit `--force-exclude`.
+Erst `python scripts/outline.py <Datei>`, dann mit Symbol wiederholen (Linux `python3`). Breite Suchen an Codex `quick` geben, wo vorhanden.
+Pipes und Befehlsketten entgingen der Befehlsprüfung meist (17 von 3.226 Aufrufen gestoppt). Deshalb begrenzt
+`bashOutputMaxChars` die Ausgabe. Über 10.000 Zeichen speichert Claude Code erfolgreiche Bash-Ausgaben vollständig
+in einer Datei und zeigt nur Pfad und Vorschau (bis 2.000 Zeichen). Die Vorschau reicht fürs Self-Review nicht aus.
+Dafür den Diff in eine Datei **außerhalb des Repos** schreiben und in Teilen vollständig lesen.
 
 ⚠️ Hooks greifen nur, wenn Claude Code **in diesem Verzeichnis** gestartet wurde — Projekt-Settings
 kommen aus dem Arbeitsverzeichnis, nicht aus Unterordnern.

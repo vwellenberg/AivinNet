@@ -2,7 +2,7 @@
 
 **Immer geladen** (per `@`-Import aus `CLAUDE.md`). Pro Datei: wann sie lädt und die
 Regeln, die man kennen muss, **bevor** man in dem Bereich etwas anfasst. Das Detail steht
-in der Datei. Gliederung holen: `grep -n '^## ' <datei>`, dann den Abschnitt lesen.
+in der Datei. Erst `python scripts/outline.py <Datei>`, dann mit Symbol oder Überschrift wiederholen (Linux `python3`).
 
 ⚠️ **Bereichsregeln laden nicht zuverlässig von selbst.** Ihr `paths:`-Frontmatter greift, wenn
 eine passende Datei mit dem **Read-Werkzeug** gelesen wird. `cat`, `sed` und `grep` per Bash lösen
