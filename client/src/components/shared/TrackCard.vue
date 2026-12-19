@@ -9,7 +9,7 @@
   >
     <CardTypeLabel type="track" />
     <div class="image card-art" :class="{ 'has-stamp': repeatFactor }">
-      <img :src="paths.images.thumb.large + track.image" />
+      <CoverImage :src="paths.images.thumb.large + track.image" />
       <!-- "On repeat": how many times the usual this week's plays are. Below
            one play a week there is no factor, and nothing is shown. -->
       <CardStamp v-if="repeatFactor" :value="`${repeatFactor}×`" caption="usual" />
@@ -27,6 +27,7 @@
 </template>
 
 <script setup lang="ts">
+import CoverImage from "@/components/shared/CoverImage.vue";
 import { paths } from "@/config";
 import { playSources } from "@/enums";
 import { Track } from "@/interfaces";

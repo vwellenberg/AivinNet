@@ -13,24 +13,29 @@ import { onMounted, ref, watch, type Ref } from 'vue'
 // `loading` is true from a `src` change (or the mount) until `load`/`error`,
 // and only when the picture is not there already: a cached cover never blinks.
 // The stylesheet (`[data-cover-loading]`, Global/cards.scss) hides the picture
-// meanwhile and fades it in when it lands.
+// meanwhile and fades it in when it lands. CoverImage also hides a broken
+// picture, so its frame never obscures the other sleeves in a fan.
 // ---------------------------------------------------------------------------
 
 export function useCoverLanding(img: Ref<HTMLImageElement | null>, src: () => string) {
     const loading = ref(false)
+    const failed = ref(false)
 
     function check() {
         const el = img.value
         loading.value = !!el && !el.complete
+        // A failed request can also be complete when the element mounts.
+        failed.value = !!el && el.complete && !el.naturalWidth
     }
 
-    function landed() {
+    function landed(event: Event) {
         loading.value = false
+        failed.value = event.type === 'error'
     }
 
     onMounted(check)
     // Post-flush: the new `src` is in the DOM, so `complete` answers for it.
     watch(src, check, { flush: 'post' })
 
-    return { loading, landed }
+    return { loading, failed, landed }
 }

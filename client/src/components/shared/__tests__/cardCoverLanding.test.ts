@@ -97,8 +97,8 @@ describe('the stylesheet half', () => {
     const cards = readFileSync('src/assets/scss/Global/cards.scss', 'utf8')
 
     it('hides the waiting picture at once and fades the landing one in', () => {
-        expect(cards).toMatch(/\.card-art\[data-cover-loading\] > img \{\s*opacity: 0;\s*transition: none;/)
-        expect(cards).toMatch(/> img \{[^}]*transition: opacity \$motion-settle/)
+        expect(cards).toMatch(/\.card-art\[data-cover-loading\] > img,\s*img\.landing-cover\[data-cover-loading\],\s*img\.landing-cover\[data-cover-failed\] \{\s*opacity: 0;\s*transition: none;/)
+        expect(cards).toMatch(/\.card-art > img,\s*img\.landing-cover \{\s*transition: opacity \$motion-veil ease-in-out;/)
     })
 
     it('keeps a calm tile under every cover, not only while it loads', () => {

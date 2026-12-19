@@ -152,6 +152,38 @@ describe('Browse Library', () => {
         expect(artists.findAll('.covers img')).toHaveLength(1)
     })
 
+    it('reveals each sleeve when ready without waiting for its neighbours', async () => {
+        const wrapper = mountBrowse()
+        await flushPromises()
+        const [first, second] = wrapper.findAll('.ent-album .covers img')
+        const waiting = (image: typeof first) => image.attributes('data-cover-loading') !== undefined
+        expect(waiting(first)).toBe(true)
+        expect(waiting(second)).toBe(true)
+        expect(first.attributes('loading')).toBe('lazy')
+        expect(first.attributes('style')).toContain('rotate(')
+
+        await second.trigger('load')
+        expect(waiting(second)).toBe(false)
+        expect(waiting(first)).toBe(true)
+        await first.trigger('error')
+        expect(first.attributes('data-cover-failed')).toBeDefined()
+        expect(wrapper.find('.ent-album .count').text()).toContain('albums')
+    })
+
+    it('uses a cached sleeve immediately', async () => {
+        const cached = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true)
+        const width = vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(320)
+        onTestFinished(() => {
+            cached.mockRestore()
+            width.mockRestore()
+        })
+        const wrapper = mountBrowse()
+        await flushPromises()
+        const sleeve = wrapper.get('.ent-album .covers img')
+        expect(sleeve.attributes('data-cover-loading')).toBeUndefined()
+        expect(sleeve.attributes('data-cover-failed')).toBeUndefined()
+    })
+
     it('renders at most twelve covers, even if the endpoint sends more', async () => {
         getAllItems.mockImplementation((type: string) =>
             Promise.resolve(type === 'albums' ? { status: 200, data: { total: 20, items: many(20) } } : ARTISTS)

@@ -2086,12 +2086,17 @@ Real passiert bei #240 — der ganze Staffel-Effekt aus #279 wäre still gestorb
   bekommt, per `rearrive()` aus der Sperre: Ihr `mem-step-in` läuft erneut, nach Spalte
   gestaffelt. Eine Kachel, die ihr Item behält (die letzte Reihe füllt sich beim Nachladen),
   bleibt stehen. (2) `useCoverLanding` blendet das Bild bis `load`/`error` **sofort** aus
-  (`[data-cover-loading]`, `transition: none`) und danach in `$motion-settle` ein — eine
+  (`[data-cover-loading]`, `transition: none`) und danach in `$motion-veil` ein — eine
   Farbblende, keine zweite Geste. Darunter wartet eine ruhige Fläche (`.lands-cover`:
   Entitäts-Pastell im Rahmen, beim Porträt die gerahmte Scheibe auf `::before`), und zwar
   **dauerhaft**: an das Lade-Flag gebunden kippte sie auf Panel, genau wenn das Cover zu
   blenden beginnt. Nachher: 0 fremde Cover, 0 Doppelstarts. Zensus:
   `cardRowRearrive.test.ts`, `cardCoverLanding.test.ts`, `arrivalLatch.test.ts`.
+- Für einzeln nachladende Cover auf Home und in Collagen übernimmt `CoverImage.vue`
+  dieselbe Blende. Das `img` muss die einzige Wurzel bleiben. Schon ein Kommentar
+  daneben erzeugte im Browser-Test ein Fragment, das `style` und `loading` nicht
+  weiterreichte. Die Hüllen der Browse-Kisten lagen dann alle ungedreht links
+  übereinander. Im Browser die Positionen **und** die Blende prüfen.
 - ⚠️ **Unter „weniger Bewegung" transitioniert JEDES Element JEDE Eigenschaft.** Die Policy
   (`motion-policy.scss`) setzt `transition-duration: 0.01ms !important` auf `*` — und ein Element
   ohne eigene Transition hat als Standard `transition-property: all`. Ein vererbtes `visibility`

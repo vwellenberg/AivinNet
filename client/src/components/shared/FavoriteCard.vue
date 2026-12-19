@@ -7,7 +7,7 @@
   <RouterLink :to="{ name: Routes.favorites }" class="favcard">
     <CardTypeLabel type="favorite" />
     <div class="card-art" :class="{ 'is-glyph': !favorite.image }">
-      <img v-if="favorite.image" :src="imguri + favorite.image" alt="" />
+      <CoverImage v-if="favorite.image" :src="imguri + favorite.image" alt="" />
       <BookmarkSvg v-else class="bg" />
       <PlayBtn :source="playSources.favorite" />
     </div>
@@ -22,6 +22,7 @@
 </template>
 
 <script setup lang="ts">
+import CoverImage from "@/components/shared/CoverImage.vue";
 import { paths } from "@/config";
 import { playSources } from "@/enums";
 import { Routes } from "@/router";

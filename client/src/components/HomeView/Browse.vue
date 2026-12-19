@@ -11,39 +11,45 @@
       >
         <div class="label">
           <span class="name">{{ crate.title }}</span>
-          <span v-if="crate.total !== null" class="count">{{ crate.countLabel }}</span>
+          <Transition name="crate-detail">
+            <span v-if="crate.total !== null" class="count">{{ crate.countLabel }}</span>
+          </Transition>
         </div>
         <!-- A fan of record sleeves standing in the crate, across the whole card
              (utils/crateFan.ts decides how many and where, from the card's measured
              size). Decoration — the card's name says where it goes, so the pictures
              carry no alt text. -->
-        <div
-          v-if="crate.images.length"
-          class="covers"
-          :class="{ round: crate.entity === 'artist', unmeasured: cardWidth === 0 }"
-          :style="{ height: crate.fan.size + 'px' }"
-          aria-hidden="true"
-        >
-          <img
-            v-for="(slot, i) in crate.fan.slots"
-            :key="i"
-            :src="crate.images[i]"
-            :style="{
-              left: slot.left + 'px',
-              bottom: slot.lift + 'px',
-              width: crate.fan.size + 'px',
-              height: crate.fan.size + 'px',
-              transform: `rotate(${slot.rotate}deg)`,
-            }"
-            alt=""
-            draggable="false"
-            loading="lazy"
-          />
-        </div>
+        <Transition name="crate-detail">
+          <div
+            v-if="crate.images.length"
+            class="covers"
+            :class="{ round: crate.entity === 'artist', unmeasured: cardWidth === 0 }"
+            :style="{ height: crate.fan.size + 'px' }"
+            aria-hidden="true"
+          >
+            <CoverImage
+              v-for="(slot, i) in crate.fan.slots"
+              :key="i"
+              :src="crate.images[i]"
+              :style="{
+                left: slot.left + 'px',
+                bottom: slot.lift + 'px',
+                width: crate.fan.size + 'px',
+                height: crate.fan.size + 'px',
+                transform: `rotate(${slot.rotate}deg)`,
+              }"
+              alt=""
+              draggable="false"
+              loading="lazy"
+            />
+          </div>
+        </Transition>
         <!-- The crate's front board: the label says what the row is. -->
-        <div v-if="crate.images.length" class="board" aria-hidden="true">
-          <span class="tag">{{ crate.tag }}</span>
-        </div>
+        <Transition name="crate-detail">
+          <div v-if="crate.images.length" class="board" aria-hidden="true">
+            <span class="tag">{{ crate.tag }}</span>
+          </div>
+        </Transition>
       </RouterLink>
     </div>
   </div>
@@ -102,6 +108,7 @@ import { useElementSize } from "@vueuse/core";
 import { computed, onMounted, ref, watch } from "vue";
 
 import { paths } from "@/config";
+import CoverImage from "@/components/shared/CoverImage.vue";
 import { getAllItems } from "@/requests/getall";
 import { getGenres } from "@/requests/genres";
 import { Routes } from "@/router";
@@ -410,6 +417,16 @@ onMounted(() => {
       border-radius: $candy-radius-pill;
       background-color: $mem-panel-static;
       color: $mem-ink;
+    }
+
+    // Only details added after mount fade in. On a return to Home the
+    // cached label and board arrive with the card, without a second gesture.
+    .crate-detail-enter-active {
+      transition: opacity $motion-settle $motion-curve;
+    }
+
+    .crate-detail-enter-from {
+      opacity: 0;
     }
 
     // The fan of record sleeves: each one is positioned and tilted inline

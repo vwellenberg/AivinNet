@@ -209,6 +209,9 @@ Vollbild über allem (Ebene 80), Regeln: [`.claude/rules/rewind-story.md`](../.c
 ## Bewegung
 
 - Der Grund steht still, nur der Inhalt wandert beim Seitenwechsel.
+- Eine Karte kommt als Ganzes an. Später geladene Cover blenden sich an ihrem Platz
+  über 400 ms ein. Die Hüllen in „Browse Library“ warten dabei nicht aufeinander.
+  Bereits verfügbare Bilder bleiben beim Zurückkehren sichtbar.
 - Daueranimationen müssen aufhören können (das Lauflicht pausiert ohne Wiedergabe).
 - `prefers-reduced-motion` beachten, außer der Nutzer hat „Animations: Always on“ gewählt (`:root:not(.motion-full)`, siehe styling.md).
 

@@ -20,7 +20,7 @@
                     class="advent-cover card-art"
                     :aria-label="stage.album.title"
                 >
-                    <img :src="coverUri(stage.album.image)" alt="" />
+                    <CoverImage :src="coverUri(stage.album.image)" alt="" />
                     <span class="advent-bow" aria-hidden="true">🎀</span>
                     <PlayBtn
                         :source="playSources.album"
@@ -57,7 +57,7 @@
                         :aria-label="doorLabel(door)"
                         @click="openDoor(door)"
                     >
-                        <img
+                        <CoverImage
                             v-if="isOpened(door) && thumbOf(door)"
                             class="advent-door-art"
                             :src="thumbOf(door)"
@@ -72,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import CoverImage from '@/components/shared/CoverImage.vue'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 

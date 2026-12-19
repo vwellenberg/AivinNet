@@ -1,15 +1,16 @@
 <template>
     <div v-if="collage" class="playlist-collage no-scroll">
-        <img
+        <CoverImage
             v-for="(img, i) in collage"
             :key="`${i}-${img}`"
             :src="dense ? densePlaceholder(tileBase + img) : tileBase + img"
         />
     </div>
-    <img v-else-if="first" :src="dense ? densePlaceholder(base + first) : base + first" />
+    <CoverImage v-else-if="first" :src="dense ? densePlaceholder(base + first) : base + first" />
 </template>
 
 <script setup lang="ts">
+import CoverImage from '@/components/shared/CoverImage.vue'
 import { computed } from 'vue'
 
 import { paths } from '@/config'
