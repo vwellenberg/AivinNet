@@ -141,12 +141,20 @@ class HomepageStore:
     # The default order and the rules live in `lib/home/layout.py`.
     layouts: dict[int, Layout] = {}
 
+    # The last Rewind each user opened, with the year and the plays it was built
+    # from — a year is one read of every play in it on the request thread. One
+    # per user, so switching through the years holds no more than one page. The
+    # years a Rewind opens for are cached alongside: grouping every play by year
+    # is a scan as well.
+    rewinds: dict[int, tuple[tuple, dict]] = {}
+    rewind_years: dict[int, tuple[tuple[tuple[int, bool], tuple[int, int]], list[int]]] = {}
+
     @classmethod
     def forget_user(cls, userid: int):
         """
-        Drop a deleted user's cached layout and first plays (the NEW stamps of
+        Drop a deleted user's Rewind, layout and first plays (the NEW stamps of
         "Recently added", #533). SQLite hands the id of the newest user to the
-        next one created after its deletion, and both would still be cached
+        next one created after its deletion, and the data would still be cached
         under it.
         """
         from aivinnet.lib.home.advent_calendar import forget as forget_advent_calendar
@@ -157,6 +165,8 @@ class HomepageStore:
         first_play_cache.forget(userid)
         records.forget(userid)
         forget_advent_calendar(userid)
+        cls.rewinds.pop(userid, None)
+        cls.rewind_years.pop(userid, None)
 
     @classmethod
     def add_new_user(cls, userid: int):

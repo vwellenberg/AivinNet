@@ -34,8 +34,11 @@ def _lookup(route: str, name: str, pathhash: str) -> Path | None:
             write_thumbnails(Path(found.directory) / found.name, found.cache_as)
         except (OSError, ValueError):
             log.warning("Could not make a thumbnail for a shared cover", exc_info=True)
-        else:
-            found = artwork.find_image(sources[route], name, pathhash) or found
+            return None
+        found = artwork.find_image(sources[route], name, pathhash)
+        if found and found.cache_as is not None:
+            # Even a successful call may leave only the original with its metadata.
+            return None
     return Path(found.directory) / found.name if found else None
 
 
@@ -91,7 +94,9 @@ def reconcile():
     root = config / "rewind-share"
     # Enumerate before the SELECT so an overlapping POST cannot look orphaned.
     existing = list(root.iterdir()) if root.is_dir() else []
-    live = {folder(config, token): token for token in ShareLinkTable.live_tokens(int(time.time()))}
+    now = int(time.time())
+    ShareLinkTable.purge_dead(now)
+    live = {folder(config, token): token for token in ShareLinkTable.live_tokens(now)}
     for path in existing:
         if WRITERS.stopping():
             return

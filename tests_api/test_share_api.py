@@ -136,6 +136,9 @@ def test_revoke_takes_the_link_away_from_the_list_and_the_recipient(share):
 
     assert res.status_code == 200
     assert res.get_json() == {"ok": True}
+    from aivinnet.db.userdata import ShareLinkTable
+
+    assert ShareLinkTable.by_token(token) is None
     assert not media(token).exists()
     assert share.get("/logger/rewind/shares").get_json() == {"links": []}
     assert data(share, token).status_code == 404
@@ -175,6 +178,53 @@ def test_an_unknown_token_cannot_be_revoked(share):
 
 
 # ---------------------------------------------------------------- recipient
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_public_fields(share, monkeypatch, legacy):
+    from aivinnet.api import scrobble
+    from aivinnet.db.userdata import ShareLinkTable
+
+    a_years_worth()
+    build = scrobble._build_rewind
+
+    def enriched(*args):
+        payload = build(*args)
+        story = payload["story"]
+        story.update(playlist_share=0.01, playlists=[{"name": "private"}])
+        story["albums"][0].update(rating=5, is_favorite=True, future=True)
+        for sample in story["samples"].values():
+            sample.update(extra={"comment": "private"}, rating=4, favorite=True)
+        return payload
+
+    if legacy:
+        token = "old-snapshot"
+        snapshot = {"public": enriched(1, LAST, [LAST])}
+        ShareLinkTable.add(token, 1, LAST, 1, int(time.time()) + 600, snapshot)
+    else:
+        monkeypatch.setattr(scrobble, "_build_rewind", enriched)
+        token = create(share)["token"]
+
+    response = data(share, token)
+    assert response.status_code == 200
+    payload = response.get_json()["payload"]
+    story = payload["story"]
+    allowed = """
+        year until plays seconds days first_track timestamp busiest_day date listener kind share story
+        day_seconds month_seconds weekday_seconds hour_seconds counts tracks albums artists worlds playlists
+        root name sample alternatives title image albumartists names new songs trackhash artist album first
+        month_plays best_day mosaic playlist_share release median covered years finished sources obsession
+        previous first_ever first_day samples
+    """
+    assert keys_of(payload) <= set(allowed.split()) | set(story["day_seconds"]) | set(story["samples"])
+    assert all(sample["trackhash"] == key for key, sample in story["samples"].items())
+    assert all(datetime.fromisoformat(key) for key in story["day_seconds"])
+    assert "years" not in payload
+    assert story["playlists"] == []
+    assert story["songs"][0]["title"]
+    assert story["samples"][story["first"]]["trackhash"] == story["first"]
+    if not legacy:
+        assert ShareLinkTable.by_token(token)["snapshot"]["public"] == payload
 
 
 def test_the_data_is_the_frozen_payload_and_has_no_path_in_it(share):
@@ -413,17 +463,19 @@ def test_reconcile_backfills_and_reaps(share):
     a_years_worth()
     active, revoked, expired = [create(share)["token"] for _ in range(3)]
     shutil.rmtree(media(active))
-    ShareLinkTable.revoke(1, revoked)
     from sqlalchemy import update
 
     from aivinnet.db.engine import DbEngine
 
     with DbEngine.manager(commit=True) as db:
+        db.execute(update(ShareLinkTable).where(ShareLinkTable.token == revoked).values(revoked=True))
         db.execute(update(ShareLinkTable).where(ShareLinkTable.token == expired).values(expires=int(time.time()) - 1))
     media("unknown").mkdir(exist_ok=True)
     reconcile()
     join_workers()
     assert (media(active) / "manifest.json").is_file()
+    assert ShareLinkTable.by_token(expired) is None
+    assert ShareLinkTable.by_token(revoked) is None
     assert all(not media(token).exists() for token in (revoked, expired, "unknown"))
 
 
@@ -518,8 +570,9 @@ def test_an_album_folder_cover_is_frozen_as_its_thumbnail(share, tmp_path, monke
 
     (cached / "abc.webp").unlink()
     monkeypatch.setattr(rewind_share_jobs, "write_thumbnails", broken)
-    # A cover Pillow cannot read is still the cover: frozen as it is, under its own extension.
-    assert rewind_share_jobs._lookup("thumbnail", "abc.webp", "ph") == original
+    assert rewind_share_jobs._lookup("thumbnail", "abc.webp", "ph") is None
+    monkeypatch.setattr(rewind_share_jobs, "write_thumbnails", lambda *_: None)
+    assert rewind_share_jobs._lookup("thumbnail", "abc.webp", "ph") is None
 
 
 def test_standalone_reads_frozen_media_without_stores(share, tmp_path, monkeypatch):

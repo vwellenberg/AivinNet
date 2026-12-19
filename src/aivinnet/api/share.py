@@ -28,7 +28,7 @@ from aivinnet.api.imgserver import ImageQuery, send_fallback_img, thumbnail_fall
 from aivinnet.api.scrobble import RewindQuery
 from aivinnet.config import UserConfig
 from aivinnet.db.userdata import ScrobbleTable, ShareLinkTable
-from aivinnet.lib.rewind_share import MAX_LIVE_LINKS, SHARE_DAYS, budget_ok, freeze, new_token
+from aivinnet.lib.rewind_share import MAX_LIVE_LINKS, SHARE_DAYS, budget_ok, freeze, new_token, public_payload
 from aivinnet.lib.rewind_share_store import ROUTES, folder, manifest
 from aivinnet.settings import Paths
 from aivinnet.utils.auth import get_current_userid
@@ -156,7 +156,7 @@ def share_data(path: ShareTokenPath):
         return {"error": "gone"}, 404
     if not _spend(path.token):
         return {"error": "Too many requests"}, 429
-    return {"payload": link["snapshot"]["public"], "expires": link["expires"]}, 200
+    return {"payload": public_payload(link["snapshot"]["public"]), "expires": link["expires"]}, 200
 
 
 @public_api.get("/<token>/clip/<trackhash>")

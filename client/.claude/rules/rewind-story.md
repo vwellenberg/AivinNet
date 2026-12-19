@@ -28,7 +28,7 @@ und wie sie aussehen.
 | `components/RewindStory/parts/*.vue` | Bausteine: Formen, Kassette, Balken, Konfetti. ⚠️ Die Kassette (`StoryTape.vue`) zeichnet auch die Rewind-Karte auf /stats (`Stats/RewindLink.vue`, ruhend per `spinning: false`) — eine Änderung dort mitprüfen |
 | `views/Rewind/main.vue` | lädt wie immer, öffnet die Story bei `?story=1`; die Tür „Play the story“ öffnet sie per `push`, Schließen geht dann `back()`, sonst **ersetzt** es die Adresse |
 
-- **Eine Schwelle steht nur in `rewindSlides.ts`.** Ein Bild, das selbst entscheidet, ob es etwas
+- **Im Client steht jede Schwelle nur in `rewindSlides.ts`.** Ein Bild, das selbst entscheidet, ob es etwas
   zu sagen hat, macht die Kennungen falsch: Fehlt ein Bild, rücken die anderen auf (kein A1 → A3),
   und das weiß nur die Liste.
 - **Neues Bild:** Bedingung in `hasSlide`, Schritte in `stepsOf`, Datei unter `slides/`, Eintrag in
@@ -199,6 +199,11 @@ Zahlen und Texte, aus `rewindSlides.ts`), nur als Standbilder mit Überblendung.
   `contextDocs.test.ts` prüft, dass beide zur `paths:`-Angabe oben passen.
 
 ## Teilen-Link
+
+Der Server gibt nur die Felder für die geteilten Folien, Zahlenblätter und den Ton frei
+(`lib/rewind_share.py::public_payload`, auch für alte Links). Neue Felder dort gezielt ergänzen.
+`PLAYLIST_MIN_SHARE` auf beiden Seiten gleich halten, damit eine unsichtbare Playlist-Karte keine
+Namen verrät. `shareSound` spielt fertig geschnittene Clips mit Gain 1, ohne `extra` oder Dauer.
 
 Der Besitzer teilt ein Jahr als Link (`/share/<token>`, Server: `api/share.py`, Modell:
 `lib/rewind_share.py`). Wer ihn öffnet, sieht dieselbe Story aus einem eingefrorenen Stand, ohne

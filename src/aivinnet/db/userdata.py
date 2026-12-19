@@ -15,6 +15,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     and_,
+    case,
     delete,
     false,
     func,
@@ -50,6 +51,26 @@ from aivinnet.models.enums import FavType
 from aivinnet.utils.auth import get_current_userid, hash_password
 
 
+class TokenSequence(Base):
+    """One persistent counter, independent of SQLite's reusable user ids."""
+
+    __tablename__ = "token_sequence"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    version: Mapped[int]
+
+    @classmethod
+    def allocate(cls, session) -> int:
+        # Legacy tokens are nonnegative. Reserve a fresh negative value even
+        # on logout, so no account can ever bump into another's old version.
+        session.execute(
+            sqlite_insert(cls)
+            .values(id=1, version=-1)
+            .on_conflict_do_update(index_elements=[cls.id], set_={"version": cls.version - 1})
+        )
+        return session.execute(select(cls.version).where(cls.id == 1)).scalar_one()
+
+
 class UserTable(Base):
     __tablename__ = "user"
 
@@ -72,6 +93,13 @@ class UserTable(Base):
 
         for i in result.scalars():
             yield user_to_dataclass(i)
+
+    @classmethod
+    def insert_one(cls, item: dict[str, Any]):
+        # Admin, guest and regular account creation all come through here.
+        with DbEngine.manager(commit=True) as session:
+            version = TokenSequence.allocate(session)
+            return session.execute(insert(cls).values(**item, token_version=version))
 
     @classmethod
     def insert_default_user(cls, password: str):
@@ -149,16 +177,16 @@ class UserTable(Base):
         """
         End every session this account has open.
 
-        Incremented in SQL rather than read-then-written, so two requests
-        revoking at the same time cannot land on the same number and leave one
-        of the two sets of tokens alive.
+        Legacy counters advance in SQL. New accounts take the next sequence
+        value in the same transaction, so simultaneous revocations stay distinct.
         """
-        return next(
-            cls.execute(
-                update(cls).where(cls.id == userid).values(token_version=cls.token_version + 1),
-                commit=True,
+        with DbEngine.manager(commit=True) as session:
+            version = TokenSequence.allocate(session)
+            return session.execute(
+                update(cls)
+                .where(cls.id == userid)
+                .values(token_version=case((cls.token_version < 0, version), else_=cls.token_version + 1))
             )
-        )
 
     @classmethod
     def remove_by_username(cls, username: str):
@@ -1722,6 +1750,12 @@ class ShareLinkTable(Base):
         )
 
     @classmethod
+    def purge_dead(cls, now: int) -> None:
+        # Older versions kept revoked snapshots, including the source paths.
+        with DbEngine.manager(commit=True) as session:
+            session.execute(delete(cls).where(cls.revoked.is_(True) | (cls.expires <= now)))
+
+    @classmethod
     def live_tokens(cls, now: int) -> list[str]:
         rows = next(cls.execute(select(cls.token).where(cls.revoked.is_(False), cls.expires > now)))
         return list(rows.scalars())
@@ -1770,7 +1804,5 @@ class ShareLinkTable(Base):
     def revoke(cls, userid: int, token: str) -> bool:
         """Revoke the user's own link. False when the token is not theirs (or does not exist)."""
         with DbEngine.manager(commit=True) as session:
-            result = session.execute(
-                update(cls).where(and_(cls.token == token, cls.userid == userid)).values(revoked=True)
-            )
+            result = session.execute(delete(cls).where(cls.token == token, cls.userid == userid))
             return result.rowcount > 0
