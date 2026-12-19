@@ -175,16 +175,19 @@ def get_recently_added_items(limit: int = 7):
     grouplist = sorted(grouplist, key=lambda group: group["time"], reverse=True)
 
     recent_items = []
+    # One card per album, artist, track or folder, where its newest folder puts
+    # it: a card is made per folder, and an album of five discs came five times.
+    seen = set()
     roots = root_prefixes(UserConfig().rootDirs, pathlib.Path.home())
 
     for group in grouplist:
-        item = check_folder_type(group, roots)
+        found = check_folder_type(group, roots) or []
 
-        if item not in recent_items:
-            if not item:
-                continue
-
-            (recent_items.append(item) if isinstance(item, dict) else recent_items.extend(item))
+        for item in [found] if isinstance(found, dict) else found:
+            identity = (item["type"], item["hash"])
+            if identity not in seen:
+                seen.add(identity)
+                recent_items.append(item)
 
         if len(recent_items) >= limit:
             break

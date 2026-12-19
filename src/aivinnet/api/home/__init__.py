@@ -13,7 +13,6 @@ from aivinnet.lib.home.advent_calendar import advent_calendar
 from aivinnet.lib.home.get_recently_played import get_recently_played
 from aivinnet.lib.home.layout import PINNED, Layout
 from aivinnet.lib.home.recap import RECAP_KEY_PATTERN, RecapPeriod, has_plays, is_news, recap_period
-from aivinnet.lib.home.recentlyadded import get_recently_added_items
 from aivinnet.lib.home.recover_items import recover_items
 from aivinnet.lib.home.signal import pick_find
 from aivinnet.lib.home.stations import station_listing
@@ -46,8 +45,13 @@ class RecentsQuery(GenericLimitSchema):
 def get_recently_added(query: RecentsQuery):
     """
     Get recently added
+
+    The cards of Home's "Recently added" row (albums, artists, folders and single
+    tracks, newest first, the user's own NEW stamps), `limit` of them, from the
+    list the routine keeps (up to 200). Read from RAM: the library is not walked
+    here, the server answers one request at a time.
     """
-    return {"items": get_recently_added_items(query.limit)}
+    return {"items": HomepageStore.entries["recently_added"].get_row(get_current_userid(), query.limit)["items"]}
 
 
 @api.get("/recents/played")

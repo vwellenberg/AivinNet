@@ -35,6 +35,7 @@ const RewindView = () => import('@/views/Rewind/main.vue')
 const PairView = () => import('@/views/PairView.vue')
 const GenreListView = () => import('@/views/GenreListView.vue')
 const GenreView = () => import('@/views/GenreView.vue')
+const RecentlyAddedView = () => import('@/views/RecentlyAddedView.vue')
 
 const folder = {
     path: '/folder/:path',
@@ -241,6 +242,14 @@ const genre = {
     component: GenreView,
 }
 
+// Home's "See all" for the "Recently added" row: the same cards as the row, as a
+// grid. The tracks alone stay one click away at /playlist/recentlyadded.
+const recentlyAdded = {
+    path: '/recentlyadded',
+    name: 'RecentlyAddedView',
+    component: RecentlyAddedView,
+}
+
 // QR deep-link pairing target. Reachable without login (there is no router
 // auth guard; auth is cookie-based) — the view redeems the code itself.
 const Pair = {
@@ -275,6 +284,7 @@ const routes = [
     Pair,
     genres,
     genre,
+    recentlyAdded,
 ]
 
 const Routes = {
@@ -302,6 +312,7 @@ const Routes = {
     Pair: Pair.name,
     genres: genres.name,
     genre: genre.name,
+    recentlyAdded: recentlyAdded.name,
 }
 
 const router = createRouter({

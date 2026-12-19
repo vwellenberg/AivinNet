@@ -1030,6 +1030,21 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   eine Karte hinausragt, braucht dort Polster. Die Stempel („3 · to go“) hängen
   `$card-stamp-overhang` über dem Cover und waren am Handy oben abgeschnitten (gemessen: 6 px,
   2026-11-28). Wer einer Karte etwas Überstehendes gibt, misst es im Wisch-Scroller nach.
+- **Ausnahme am Desktop: „Recently added“ ist eine Scrollreihe** (`scroll` am `CardScroller`, nur
+  diese Zeile; Nutzer, 2026-12-19). Über 660 px rendert sie **alle** Karten als ganze Kacheln, so
+  breit wie in den Nachbarzeilen: `grid-auto-columns: (100% − (n−1)·Gap) / n`, `n` = `measuredColumns`
+  als `--cols`. Das Prozent löst gegen die **Content-Box** auf, und `useElementSize` misst dieselbe:
+  Polster plus gleich große negative Margins (Schatten, Stempel, Fokusring) ändern also weder die
+  Spaltenzahl noch die Zeilenhöhe — passen alle Karten, sieht die Zeile aus wie vorher. Kein Fade
+  (ganze Kacheln, ein Verlauf läge auf der letzten), dafür Pfeile (`mem-edge-arrow`,
+  `useScrollEdges.page`) in einem Wrapper **außerhalb** des Scrollers, nur wo es weitergeht, auf
+  Höhe der **Cover**-Mitte (gemessen am ersten Cover, nicht an der Kachel: Typ-Etikett und
+  Namensplatte verschöben sie) und über der Play-Scheibe. ⚠️ Unter 172 px Coverhöhe (kleine Tile size)
+  ist zwischen Stempel und Scheibe kein Platz: Der „NEW“-Stempel (z-index 2) verdeckte den Pfeil ganz.
+  Deshalb `isolation: isolate` am Scroller, und `is-tight` rückt die Pfeile auf Cover-Mitte nach außen. `scroll-snap-type: x mandatory` mit
+  `scroll-padding` = Polster: ein Klick landet auf einer Kachelkante. Neu messen bei Items, Spaltenzahl,
+  **Breite der Zeile** (Seitenleiste ziehen schickt kein Window-Resize) und nach dem Webfont. Die
+  Handy-Wischreihe bleibt, wie sie ist; der Wrapper ist dort ein einfacher Block.
 - **Am Handy (≤ 460 px) stehen ZWEI Kacheln in einer Reihe** (Nutzer, 2026-11-28): Mindestbreite
   7rem (7/12 der Kachelgröße) und Spaltenabstand `$card-col-gap-phone` (12 px).
   Vorher 9rem plus 32 px Abstand: Von 320 bis ~390 px passte nur **eine** Kachel, ein Cover so

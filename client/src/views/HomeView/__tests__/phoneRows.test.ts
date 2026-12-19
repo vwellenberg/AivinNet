@@ -81,7 +81,6 @@ function setWidth(px: number) {
 }
 
 async function mountHome() {
-    getHomePageData.mockResolvedValueOnce(answer)
     const w = mount(HomeView)
     await flushPromises()
     return w
@@ -89,7 +88,11 @@ async function mountHome() {
 
 beforeEach(() => {
     setActivePinia(createPinia())
-    getHomePageData.mockReset()
+    // For every fetch, not once: the width changes below make Home ask again
+    // 300 ms later (`refetchIfWider`). On a slow machine that lands inside a
+    // test, got `undefined` for an answer and failed the whole run as an
+    // unhandled rejection with every test green (2026-12-19).
+    getHomePageData.mockReset().mockResolvedValue(answer)
 })
 
 afterEach(() => setWidth(1024))

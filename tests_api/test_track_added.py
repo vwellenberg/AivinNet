@@ -350,3 +350,38 @@ def test_a_retagged_folder_is_not_recently_added(tmp_path, monkeypatch):
 
     # The "Recently Added" playlist reads the same list.
     assert recentlyadded.get_recently_added_tracks(limit=1)[0].folder == f"{album.as_posix()}/"
+
+
+def test_an_album_in_several_folders_is_one_card(tmp_path, monkeypatch):
+    """One card per folder put an album of five discs on "See all" five times (2026-12-19)."""
+    from aivinnet.lib.home import recentlyadded
+    from aivinnet.store.albums import AlbumMapEntry
+    from aivinnet.store.tracks import TrackStore
+
+    monkeypatch.setattr(TrackStore, "trackhashmap", {})
+    albums = {"discs00000000000": ["CD1", "CD2", "CD3"], "other00000000000": ["Other"]}
+    added = {"CD1": LONG_AGO, "CD2": LAST_WEEK, "CD3": LONG_AGO + 60, "Other": LONG_AGO + 30}
+    rowid = 0
+    for albumhash, folders in albums.items():
+        for folder in folders:
+            path = tmp_path / folder
+            path.mkdir()
+            for n in range(2):
+                rowid += 1
+                when = added[folder]
+                row = _row(f"{path.as_posix()}/{n}.mp3", when, title=f"{folder} {n}", added=when, albumhash=albumhash)
+                TrackStore.add_track(_live(row, rowid))
+    monkeypatch.setattr(
+        recentlyadded.AlbumStore,
+        "albummap",
+        {h: AlbumMapEntry(SimpleNamespace(created_date=LONG_AGO), set()) for h in albums},
+    )
+
+    items = recentlyadded.get_recently_added_items(limit=200)
+
+    # Where its newest folder stands, and the further ones take no place of the limit.
+    assert [(i["hash"], i["timestamp"]) for i in items] == [
+        ("discs00000000000", LAST_WEEK),
+        ("other00000000000", LONG_AGO + 30),
+    ]
+    assert len(recentlyadded.get_recently_added_items(limit=2)) == 2
