@@ -97,13 +97,15 @@ Your year as a story, genre pages, and a Christmas look, on top of 2026.11.13.
 - **Find metadata online for a single song**, from its menu. You review the
   tags before anything is saved.
 - **Find duplicate songs** (Settings) lists them and suggests which file to keep.
+- **Artists without a picture** show our own placeholder instead of an empty
+  silhouette from the picture service.
 - **Loose songs stay out of Albums**: untagged files in a music folder's top
   level, and any folder you mark with "Mark as loose tracks folder".
 - **Steadier tags.** An album without an album artist no longer falls apart by
   track artist, a song's artist no longer depends on the order of its tags, and
   a file without a year shows none instead of a made-up one. The first start
-  after the update may read your library once more for this; playlists,
-  favorites and plays follow.
+  after the update may read your library once more for this. Playlists,
+  favorites and plays follow, and stopping it half way loses nothing.
 
 **Looks**
 
