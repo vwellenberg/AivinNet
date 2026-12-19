@@ -34,6 +34,16 @@ bjoern ist evented und single-threaded. Im Handler deshalb **nichts Blockierende
   `Content-Encoding` nur bei `Accept-Encoding: gzip`). Vorbild `api/genres.py::_streamed`;
   Tests vergleichen den Stream mit der Antwort in einem Stück.
 
+## Ordneransicht und Ordnersuche
+
+Bei vielen Unterordnern kostet schon `Path.resolve()` pro Treffer mehr als das Zählen.
+Die Suche hat die POSIX-Präfixe mit abschließendem `/` bereits aus dem Index. In der
+Ordneransicht genügt für normale Einträge aus `os.scandir` der aufgelöste Elternpfad.
+Symlinks, Windows-Junctions und externe Pfade weiter einzeln mit `safe_dir_prefix`
+auflösen, sonst findet die Ansicht die unter dem Ziel gespeicherten Dateien nicht.
+`FolderStore.count_indexed_prefix` zählt den Bereich im sortierten Index mit zwei
+binären Suchen. Der abschließende Schrägstrich bestimmt die obere Grenze des Bereichs.
+
 ## ⚠️ Welche Formate wo abspielen — der Server transkodiert nicht
 
 `/file/<hash>/legacy` schickt die Datei, wie sie auf der Platte liegt (Transkodierung entfernt in

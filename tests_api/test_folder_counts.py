@@ -60,6 +60,81 @@ def test_a_folder_with_nothing_in_it_counts_zero(stored, tmp_path):
     assert [c["trackcount"] for c in store.count_tracks_containing_paths([f"{base}/Z"])] == [0]
 
 
+def test_count_uses_index_bounds_without_walking_the_files(stored, tmp_path, monkeypatch):
+    base = tmp_path.resolve().as_posix()
+    store = stored(f"{base}/A/曲/1.mp3", f"{base}/A/2.mp3", f"{base}/A0/3.mp3", f"{base}/A./4.mp3")
+    monkeypatch.setattr(store.filepaths, "islice", lambda *args: pytest.fail("walked the matching tracks"))
+
+    folders = [f"{base}/A", base, f"{base}/A/", f"{base}/B"]
+    assert [c["trackcount"] for c in store.count_tracks_containing_paths(folders)] == [2, 4, 2, 0]
+
+
+def test_folder_search_counts_from_the_index_without_resolving_hits(stored, tmp_path, monkeypatch, api_client):
+    from aivinnet.store import folder
+
+    base = tmp_path.resolve().as_posix()
+    store = stored(f"{base}/Rock/Live/1.mp3", f"{base}/Rock/2.mp3", f"{base}/Rock0/3.mp3")
+    monkeypatch.setattr(store, "_resolve_root_dirs", staticmethod(lambda: [base]))
+    monkeypatch.setattr(store, "_folder_index", [])
+    monkeypatch.setattr(store, "_folder_index_key", ())
+    monkeypatch.setattr(folder, "safe_dir_prefix", lambda path: pytest.fail("resolved an indexed path"))
+    api = api_client("aivinnet.api.search")
+
+    res = api.get("/search/", query_string={"itemtype": "folders", "q": "rock"})
+
+    assert res.status_code == 200
+    assert [(f["path"], f["trackcount"]) for f in res.get_json()["results"]] == [
+        (f"{base}/Rock/", 2),
+        (f"{base}/Rock0/", 1),
+    ]
+
+
+def test_listing_resolves_only_the_parent_for_ordinary_subfolders(stored, tmp_path, monkeypatch, api_client):
+    from pathlib import Path
+
+    from aivinnet.api import folder
+
+    base = tmp_path.resolve().as_posix()
+    for name in ("Rock", "Rock0", "Empty", ".hidden"):
+        (tmp_path / name).mkdir()
+    stored(f"{base}/Rock/Album/a.mp3", f"{base}/Rock0/b.mp3", f"{base}/.hidden/c.mp3")
+    monkeypatch.setattr(folder, "UserConfig", lambda: SimpleNamespace(rootDirs=[base]))
+    api = api_client("aivinnet.api.folder")
+    resolve = Path.resolve
+    resolved = []
+
+    def counted(path, *args, **kwargs):
+        resolved.append(path)
+        return resolve(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", counted)
+    res = api.post("/folder", json={"folder": base})
+
+    assert res.status_code == 200
+    assert [(f["name"], f["trackcount"]) for f in res.get_json()["folders"]] == [("Rock", 1), ("Rock0", 1)]
+    assert not [path for path in resolved if path.parent == Path(base)]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks need privileges on Windows")
+def test_listing_counts_a_link_under_its_target_and_keeps_its_name(stored, tmp_path, monkeypatch, api_client):
+    from aivinnet.api import folder
+
+    base = tmp_path.resolve().as_posix()
+    (tmp_path / "Rock").mkdir()
+    (tmp_path / "Alias").symlink_to(tmp_path / "Rock", target_is_directory=True)
+    stored(f"{base}/Rock/a.mp3")
+    monkeypatch.setattr(folder, "UserConfig", lambda: SimpleNamespace(rootDirs=[base]))
+    api = api_client("aivinnet.api.folder")
+
+    res = api.post("/folder", json={"folder": base})
+
+    assert res.status_code == 200
+    assert [(f["name"], f["is_sym"], f["trackcount"]) for f in res.get_json()["folders"]] == [
+        ("Alias", True, 1),
+        ("Rock", False, 1),
+    ]
+
+
 def _track(title, artists):
     return SimpleNamespace(title=title, artists=artists, albumartists=artists, album="A", albumhash="a")
 

@@ -15,7 +15,7 @@ def derive_folder_paths(filepaths: Iterable[str], root_posix_paths: list[str]) -
     given root directories. Pure function over filepaths — no filesystem access.
 
     Walks each filepath's ancestors upward, stopping at (and excluding) the root
-    dir. A ``seen`` set makes this O(number of unique directories): once a
+    dir. A ``seen`` set makes this O(files + unique directories): once a
     directory has been visited, all of its ancestors have been too.
 
     :param filepaths: All indexed track filepaths.
@@ -29,6 +29,10 @@ def derive_folder_paths(filepaths: Iterable[str], root_posix_paths: list[str]) -
     folders: list[tuple[str, str]] = []
 
     for filepath in filepaths:
+        # Stored paths use POSIX separators even on Windows. Skip the rest
+        # of an album before constructing a Path for each track.
+        if filepath.rpartition("/")[0] in seen:
+            continue
         parent = pathlib.Path(filepath).parent
 
         while True:
