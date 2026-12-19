@@ -1,7 +1,7 @@
 """
 Artist names that stand for "nobody in particular" — and must never get a face.
 
-The online artist-image lookup (`artistlib.get_artist_image_link`) accepts a
+The online artist-image lookup (`artistlib.get_artist_image_links`) accepts a
 Deezer result whenever its name hashes like ours. For a placeholder name that
 check is worthless: Deezer has an artist literally called "Unknown", and its
 picture is the cover of a Chinese compilation CD. A library whose tags say

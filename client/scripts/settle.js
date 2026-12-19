@@ -13,13 +13,16 @@
 // because what was still arriving depended on the load at that moment.
 //
 // "At rest" therefore means BOTH, for a quiet window:
-//   - no finite animation or transition running or about to start, and
+//   - no finite non-decorative animation or transition running or about to start, and
 //   - no node added or removed anywhere in the document.
 // The second matters as much as the first: under load the section mounts
 // AFTER an animation-only check has already seen a still page, and its
 // sticker then starts from keyframe 0 right before the measurement.
 // Infinite animations (the marquee, the season particles) never end and do
 // not move a layout into place, so they are ignored.
+// 2026-12-18: season-* decoration is outside the page flow even when finite.
+// Snow drifts and caps grow for 210 s (DRIFT_SETTLE_S), exhausting the 15 s
+// wait on all 24 pages and costing six minutes of the deploy's time limit.
 //
 // If the page does not rest in time, the finite animations still in flight
 // are FINISHED and the wait runs again — finishing the page's own entrance
@@ -56,6 +59,7 @@ async function untilPageRests(options, env) {
 
   const busyNow = () =>
     getAnimations().filter((animation) => {
+      if (animation.animationName?.startsWith("season-")) return false;
       const timing = animation.effect && animation.effect.getComputedTiming();
       const finite = Boolean(timing) && Number.isFinite(timing.endTime);
       return finite && (animation.playState === "running" || animation.pending === true);
