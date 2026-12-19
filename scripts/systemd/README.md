@@ -37,7 +37,7 @@ bash scripts/after-merge.sh 123 --probe mein-probe.js   # zusätzliches Skript, 
    ist abgearbeitet und er steht nicht in `deployed`; dann folgen die letzten Zeilen des Dienstes.
 3. **Live:** Deploy-Dienst ruhig, App antwortet 200, `~/uitest/homeprobe.js` mit frisch geprägtem
    Token, danach jedes `--probe`-Skript (`.js`, `.cjs`, `.mjs`, `.sh`, `.py`; bekommt `TOKEN`,
-   `BASE` und die Node-Module aus `~/uitest`, Arbeitsordner unter `/tmp`).
+   `BASE` und die Node-Module aus `~/uitest`, Arbeitsordner unter `/tmp`). Ein Skript, unter dem der nächste Deploy lief, wird einmal wiederholt.
 
 Exit 0 alles gut, 1 Merge oder Deploy gescheitert (oder nicht feststellbar), 2 ausgerollt, aber die
 App ist kaputt oder nicht prüfbar. Die letzte Zeile nennt die Logdatei mit allem Ausführlichen.

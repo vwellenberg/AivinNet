@@ -213,23 +213,30 @@ remote() {
 		say "✅ Deploy: ausgerollt nach $(took) (Stand ${deployed:0:7})"
 	fi
 
-	# The next merge may be deploying already, and it restarts the app.
-	for ((i = 0; i < tries; i++)); do
-		case "$(prop ActiveState)" in
-		activating | deactivating) sleep "$interval" ;;
-		*) break ;;
-		esac
-	done
-	for ((i = 0; i < 30; i++)); do
-		code=$(curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "$url/")
-		[ "$code" = 200 ] && break
-		sleep 5
-	done
-	if [ "$code" != 200 ]; then
+	# The next merge may be deploying already, and that restarts the app: wait
+	# until the deploy unit is idle and the app answers.
+	settle() {
+		local i
+		for ((i = 0; i < tries; i++)); do
+			case "$(prop ActiveState)" in
+			activating | deactivating) sleep "$interval" ;;
+			*) break ;;
+			esac
+		done
+		for ((i = 0; i < 30; i++)); do
+			code=$(curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "$url/")
+			[ "$code" = 200 ] && return 0
+			sleep 5
+		done
+		return 1
+	}
+	local waited="" asked=$SECONDS
+	if ! settle; then
 		say "❌ App: HTTP $code"
 		end 2
 	fi
-	say "✅ App: HTTP 200"
+	if ((SECONDS - asked >= 60)); then waited=" (nach weiteren $(((SECONDS - asked) / 60)) min für den nächsten Deploy)"; fi
+	say "✅ App: HTTP 200$waited"
 
 	# Signed by hand with the server's own secret, as client/docs/verification.md
 	# describes: no app import, so nothing on the server is touched.
@@ -242,7 +249,8 @@ body = {"sub": {"id": 1}, "iat": now, "nbf": now, "exp": now + 900, "type": "acc
 signed = enc(json.dumps({"alg": "HS256", "typ": "JWT"}).encode()) + "." + enc(json.dumps(body).encode())
 sys.stdout.write(signed + "." + enc(hmac.new(cfg["serverId"].encode(), signed.encode(), hashlib.sha256).digest()))
 ')
-	code=$(curl -s --noproxy '*' --max-time 10 -o /dev/null -w '%{http_code}' -H "Cookie: access_token_cookie=$token" "$url/auth/user")
+	# The header on stdin: an argument would show the token in the process list.
+	code=$(curl -s --noproxy '*' --max-time 10 -o /dev/null -w '%{http_code}' -H @- "$url/auth/user" <<<"Cookie: access_token_cookie=$token")
 	if [ "$code" != 200 ]; then
 		say "❌ Home-Prüfung: nicht gelaufen (Token abgelehnt, HTTP $code)"
 		end 2
@@ -255,20 +263,36 @@ sys.stdout.write(signed + "." + enc(hmac.new(cfg["serverId"].encode(), signed.en
 	# The line of a probe's output that says most about its failure.
 	why() {
 		local line
-		line=$(grep -E '=NO|5xx responses: [^n]|console errors: [^n]|Error' <<<"$1" | head -n 1)
+		line=$(grep -E '=NO|5xx responses: |console errors: |Error' <<<"$1" | grep -v ': none$' | head -n 1)
 		[ -n "$line" ] || line=$(tail -n 1 <<<"$1")
 		line=${line//"$token"/<token>}
 		printf '%s' "${line:0:160}"
 	}
 
-	out=$(cd "$HOME/uitest" && TOKEN=$token timeout 300 node homeprobe.js 2>&1)
-	rc=$?
-	printf '%s\n' "${out//"$token"/<token>}"
+	# Runs a probe in a folder, leaving `out` and `rc`.
+	probe() {
+		local folder=$1 before attempt
+		shift
+		for attempt in 1 2; do
+			before=$(cat "$state/signal" "$state/deployed" 2>/dev/null)
+			out=$(cd "$folder" && TOKEN=$token BASE=$url NODE_PATH=$HOME/uitest/node_modules timeout 300 "$@" 2>&1)
+			rc=$?
+			printf '%s\n' "${out//"$token"/<token>}"
+			[ "$rc" != 0 ] && [ "$attempt" = 1 ] || return 0
+			# Red while a deploy ran under it says nothing: once more, after it.
+			[ "$(cat "$state/signal" "$state/deployed" 2>/dev/null)" != "$before" ] ||
+				[ "$(prop ActiveState)" = activating ] || return 0
+			echo "a deploy ran during the probe, trying once more"
+			settle
+		done
+	}
+
+	probe "$HOME/uitest" node homeprobe.js
 	if [ "$rc" = 0 ]; then
 		say "✅ Home-Prüfung: OK"
 	else
 		bad=1
-		say "❌ Home-Prüfung: $(why "$out")"
+		say "❌ Home-Prüfung: $(why "$out") (Exit $rc)"
 	fi
 
 	if [ "${#probe_names[@]}" -gt 0 ]; then
@@ -281,10 +305,10 @@ sys.stdout.write(signed + "." + enc(hmac.new(cfg["serverId"].encode(), signed.en
 			*.py) runner=python3 ;;
 			*) runner=node ;;
 			esac
-			out=$(cd "$dir" && TOKEN=$token BASE=$url NODE_PATH=$HOME/uitest/node_modules timeout 300 "$runner" "./$name" 2>&1)
-			rc=$?
+			echo "--- $name"
+			probe "$dir" "$runner" "./$name"
+			echo "--- $name ended with $rc"
 			rm -f "$dir/$name"
-			printf '%s\n' "--- $name (exit $rc)" "${out//"$token"/<token>}"
 			if [ "$rc" = 0 ]; then
 				passed+=("$name")
 				continue
@@ -292,7 +316,7 @@ sys.stdout.write(signed + "." + enc(hmac.new(cfg["serverId"].encode(), signed.en
 			bad=1
 			failures=$((failures + 1))
 			# Two in full, then a count: the report stays within ten lines.
-			if [ "$failures" -le 2 ]; then say "❌ Probe $name: $(why "$out")"; fi
+			if [ "$failures" -le 2 ]; then say "❌ Probe $name: $(why "$out") (Exit $rc)"; fi
 		done
 		if [ "$failures" -gt 2 ]; then say "❌ $((failures - 2)) weitere Probes rot (Log)"; fi
 		if [ "${#passed[@]}" -gt 0 ]; then say "✅ Probes: ${passed[*]}"; fi
@@ -306,7 +330,8 @@ payload() {
 	local probe
 	declare -f remote
 	echo 'probe_names=(); probe_data=()'
-	for probe in "${probes[@]}"; do
+	# `+`: an empty array is "unbound" to bash 3.2 (macOS) under `set -u`.
+	for probe in ${probes[@]+"${probes[@]}"}; do
 		printf 'probe_names+=(%q); probe_data+=(%q)\n' "$(basename "$probe")" "$(base64 <"$probe" | tr -d '\r\n')"
 	done
 	printf 'remote %q %q %q\n' "$SHA" "$INTERVAL" "$DEPLOY_TIMEOUT"

@@ -90,6 +90,7 @@ esac
     "node": r"""
 name=$(basename "$1")
 echo "$name TOKEN=$TOKEN NODE_PATH=$NODE_PATH" >> "$HOME/node.log"
+[ -f "$HOME/$name.hook" ] && . "$HOME/$name.hook"
 cat "$HOME/$name.out" 2>/dev/null || echo "result: OK"
 exit "$(cat "$HOME/$name.rc" 2>/dev/null || echo 0)"
 """,
@@ -316,6 +317,26 @@ def test_a_red_home_probe_means_live_is_broken(box):
     assert result.returncode == 2, result.stdout + result.stderr
     assert "❌ Home" in result.stdout
     assert "Recently played=NO" in result.stdout
+
+
+def test_a_probe_that_ran_into_the_next_deploy_is_run_again(box):
+    signal = (box.home / ".local" / "state" / "aivinnet-deploy" / "signal").as_posix()
+    write(
+        box.home / "homeprobe.js.hook",
+        f'[ -f "$HOME/ran" ] || {{ : > "$HOME/ran"; echo {box.signal(box.later)} > "{signal}"; exit 1; }}\n',
+    )
+    result = box.run()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (box.home / "node.log").read_text().count("homeprobe.js") == 2
+
+
+def test_the_reason_names_a_console_error_and_the_exit_code(box):
+    write(box.home / "homeprobe.js.out", "5xx responses: none\nconsole errors: net::ERR_FAILED\nresult: FAIL\n")
+    write(box.home / "homeprobe.js.rc", "1")
+    result = box.run()
+    assert "net::ERR_FAILED (Exit 1)" in result.stdout, result.stdout
+    # Nothing changed on the server, so it ran once.
+    assert (box.home / "node.log").read_text().count("homeprobe.js") == 1
 
 
 def test_an_app_that_does_not_answer_means_live_is_broken(box):
