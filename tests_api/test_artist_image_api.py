@@ -116,7 +116,7 @@ class TestPipeline:
 
         artist_image.remove_artist_image(ARTIST_HASH)
         looked_up = []
-        monkeypatch.setattr(artistlib, "get_artist_image_link", looked_up.append)
+        monkeypatch.setattr(artistlib, "get_artist_image_links", looked_up.append)
 
         artistlib.CheckArtistImages.download_image(SimpleNamespace(name="Some Band", artisthash=ARTIST_HASH))
 
@@ -219,7 +219,7 @@ class TestOnlineArtistImages:
             {"name": "Daft Punk", "picture_big": self.photo + "?later"},
         ]
         monkeypatch.setattr(artistlib.requests, "get", lambda *a, **kw: SimpleNamespace(json=lambda: {"data": hits}))
-        assert artistlib.get_artist_image_link("Daft Punk") == self.photo
+        assert artistlib.get_artist_image_links("Daft Punk") == [self.photo, self.photo + "?later"]
 
     def test_empty_avatar_leaves_no_files(self, monkeypatch, artist_files):
         from aivinnet.lib import artistlib
@@ -231,7 +231,7 @@ class TestOnlineArtistImages:
         monkeypatch.setattr(artistlib.requests, "get", lambda *a, **kw: response)
         artistlib.CheckArtistImages.download_image(artist)
         assert not any(path.exists() for path in files)
-        assert artistlib.get_artist_image_link(artist.name) is None
+        assert artistlib.get_artist_image_links(artist.name) == []
 
     @pytest.mark.parametrize("failure", ["network", "save"])
     def test_worker_warns_and_next_scan_can_retry(self, monkeypatch, artist_files, caplog, failure):
@@ -239,7 +239,7 @@ class TestOnlineArtistImages:
 
         files, _ = artist_files
         artist = SimpleNamespace(name="Daft Punk", artisthash=ARTIST_HASH)
-        monkeypatch.setattr(artistlib, "get_artist_image_link", lambda name: self.photo)
+        monkeypatch.setattr(artistlib, "get_artist_image_links", lambda name: [self.photo])
         response = SimpleNamespace(content=_image_bytes())
         monkeypatch.setattr(artistlib.requests, "get", lambda *a, **kw: response)
         save = artistlib.Image.Image.save
@@ -270,3 +270,82 @@ class TestOnlineArtistImages:
         assert not any(path.exists() for path in files)
         artistlib.CheckArtistImages.download_image(artist)
         assert all(path.exists() for path in files)
+
+    def test_background_colour_alone_is_not_the_avatar(self):
+        from PIL import Image
+
+        from aivinnet.lib import artistlib
+
+        assert not artistlib._is_deezer_avatar(Image.new("RGB", (500, 500), (234, 231, 238)))
+
+    @pytest.mark.parametrize("has_photo", [False, True])
+    def test_silhouette_behind_real_hash(self, monkeypatch, artist_files, has_photo):
+        from PIL import Image, ImageDraw
+
+        from aivinnet.lib import artistlib
+
+        # Approximate the outline independently and re-encode it as a JPEG.
+        avatar = Image.new("RGB", (500, 500), (234, 231, 238))
+        draw = ImageDraw.Draw(avatar)
+        ink = (194, 192, 197)
+        draw.ellipse((198, 125, 301, 229), outline=ink, width=21)
+        draw.line(
+            [
+                (145, 354),
+                (146, 309),
+                (155, 286),
+                (190, 270),
+                (250, 260),
+                (310, 270),
+                (345, 286),
+                (354, 309),
+                (355, 354),
+                (145, 354),
+            ],
+            fill=ink,
+            width=21,
+            joint="curve",
+        )
+        buffer = io.BytesIO()
+        avatar.save(buffer, "JPEG", quality=65)
+
+        files, _ = artist_files
+        artist = SimpleNamespace(name="Donald Griffin", artisthash=ARTIST_HASH)
+        hidden = self.photo.replace("abcd", "def0")
+        urls = [self.empty, hidden]
+        if has_photo:
+            urls.extend([self.photo, self.photo + "?later"])
+        downloads = []
+
+        def get(url, **kwargs):
+            if url.startswith("https://api.deezer.com/"):
+                return SimpleNamespace(json=lambda: {"data": [{"name": artist.name, "picture_big": u} for u in urls]})
+            downloads.append(url)
+            return SimpleNamespace(content=buffer.getvalue() if url == hidden else _image_bytes())
+
+        monkeypatch.setattr(artistlib.requests, "get", get)
+        artistlib.CheckArtistImages.download_image(artist)
+        if has_photo:
+            assert downloads == [hidden, self.photo]
+            assert all(path.exists() for path in files)
+            with Image.open(files[0]) as saved:
+                assert saved.getpixel((0, 0))[1] < 50
+        else:
+            assert not any(path.exists() for path in files)
+            artistlib.CheckArtistImages.download_image(artist)
+            assert downloads == [hidden, hidden]
+
+    def test_failed_download_does_not_fall_back_to_a_namesake(self, monkeypatch, artist_files):
+        from aivinnet.lib import artistlib
+
+        files, _ = artist_files
+        artist = SimpleNamespace(name="Gabrielle", artisthash=ARTIST_HASH)
+        urls = [self.photo, self.photo + "?namesake"]
+        monkeypatch.setattr(artistlib, "get_artist_image_links", lambda name: urls)
+        downloads = []
+        monkeypatch.setattr(artistlib.DownloadImage, "download", downloads.append)
+
+        artistlib.CheckArtistImages.download_image(artist)
+
+        assert downloads == [self.photo]
+        assert not any(path.exists() for path in files)

@@ -75,6 +75,29 @@ export const CAP_RESYNC_MS = 1000
 /** Still this long after the last scroll: rebuild. At least the shared scroll settle time. */
 export const CAP_SCROLL_SETTLE_MS = Math.max(SCROLL_SETTLE_MS, 800)
 
+/** Row dimensions and offsets in multiples of the fill height. Insets are extra pixels. */
+export function capShape(rand: () => number = Math.random) {
+    const firstFull = rand() < 0.5
+    const shorter = 0.6 + rand() * 0.35
+    const wideEndLeft = rand() < 0.5
+    const wide = 1.2 + rand() * 0.8
+    const narrow = 0.4 + rand() * 0.5
+    return {
+        vars: {
+            '--cap-w1': 2.5 + rand() * 2.5,
+            '--cap-w2': 5 + rand() * 3,
+            '--cap-x1': rand() * 5,
+            '--cap-x2': rand() * 8,
+            '--cap-h1': firstFull ? 1 : shorter,
+            '--cap-h2': firstFull ? shorter : 1,
+            '--cap-left': wideEndLeft ? wide : narrow,
+            '--cap-right': wideEndLeft ? narrow : wide,
+        },
+        left: Math.round(rand() * 3),
+        right: Math.round(rand() * 3),
+    }
+}
+
 /**
  * Where a cap goes over a host, or null when it cannot be drawn there: too narrow once
  * the corners are inset and the clip is applied, or not wholly inside the clip vertically.

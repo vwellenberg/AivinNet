@@ -220,12 +220,17 @@ html.season-christmas .fairy-lights {
 .season-cap {
     position: fixed;
     // same drawing as the drift (SeasonParticles.vue): two rows of humps, the snow-shade rim 2 px above
+    --row1-x: calc(var(--cap-h) * var(--cap-x1, 0));
+    --row2-x: calc(var(--cap-h) * var(--cap-x2, 1.73));
+    --row1-size: calc(var(--cap-h) * var(--cap-w1, 4.27)) calc(var(--cap-h) * var(--cap-h1, 1));
+    --row2-size: calc(var(--cap-h) * var(--cap-w2, 6.8)) calc(var(--cap-h) * var(--cap-h2, 1));
     background:
-        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) 0 2px / calc(var(--cap-h) * 4.27) var(--cap-h) repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) calc(var(--cap-h) * 1.73) 2px / calc(var(--cap-h) * 6.8) var(--cap-h) repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) 0 0 / calc(var(--cap-h) * 4.27) var(--cap-h) repeat-x,
-        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) calc(var(--cap-h) * 1.73) 0 / calc(var(--cap-h) * 6.8) var(--cap-h) repeat-x;
-    border-radius: var(--cap-h) var(--cap-h) 0 0 / var(--cap-h) var(--cap-h) 0 0;
+        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) left var(--row1-x) bottom 0px / var(--row1-size) repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #ffffff 92%, transparent) left var(--row2-x) bottom 0px / var(--row2-size) repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) left var(--row1-x) bottom 2px / var(--row1-size) repeat-x,
+        radial-gradient(ellipse 50% 100% at 50% 100%, #9fc1e6 92%, transparent) left var(--row2-x) bottom 2px / var(--row2-size) repeat-x;
+    border-radius: calc(var(--cap-h) * var(--cap-left, 1)) calc(var(--cap-h) * var(--cap-right, 1)) 0 0 /
+        var(--cap-h) var(--cap-h) 0 0;
     transform-origin: 50% 100%;
     animation: season-cap-grow var(--season-cap-dur) ease-out both;
 }

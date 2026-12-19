@@ -2202,6 +2202,8 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
   Solange die Wehe sichtbar ist, ersetzt `season-snow-edge` die dunkle Kante durch Weiß mit
   festem blauem Saum darüber (bei `phoneStack` bleibt der Kartenrahmen). Beim Scrollstart
   fallen nur die Klümpchen vor dem Player (51), die Hügel tauchen hinter ihm ab.
+- **Knopfhauben** ziehen `capShape()` nur beim Anlegen des Spans, sonst springt die Kontur im Sekundentakt.
+  Weiß und Blau teilen sich die Hügelmaße ab Unterkante, die Einzüge stecken für die Klümpchen im Span-Rechteck.
 - **Klick auf einen verschneiten Knopf:** `click` in der Capture-Phase erreicht auch Tastaturaktivierung
   und läuft vor `@click.stop`. Der erste Wirt im `composedPath()` verliert seine Kappe sofort, damit
   ein anschließender Seitenwechsel denselben Schnee kein zweites Mal fallen lässt.
