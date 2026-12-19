@@ -8,7 +8,7 @@ import useSettingsStore from '@/stores/settings'
 // description says exactly what leaves the machine.
 const online_metadata: Setting = {
     title: 'Artist images and similar artists',
-    desc: 'During a scan, send every artist name to Deezer (images) and Last.fm (similar artists). Applies from the next scan.',
+    desc: 'During a scan, send every artist name to Deezer for artist images and similar artists. Applies from the next scan.',
     type: SettingType.binary,
     state: () => useSettingsStore().online_metadata,
     action: () => useSettingsStore().toggleOnlineMetadata(),
