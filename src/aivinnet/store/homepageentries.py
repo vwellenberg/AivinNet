@@ -1,9 +1,10 @@
 from abc import ABC, abstractmethod
+from threading import Lock
 from typing import Any
 
 import pendulum
 
-from aivinnet.db.userdata import ContinueDismissTable, UserTable
+from aivinnet.db.userdata import ContinueDismissTable, MixSnapshotTable, UserTable
 from aivinnet.lib.first_play_cache import first_plays_of
 from aivinnet.lib.home.discover import time_slot
 from aivinnet.lib.home.homerows import CONTINUE_MAX_ITEMS
@@ -266,6 +267,7 @@ class MixesEntry(GenericRecoverableEntry):
         super().__init__(title, description, playlist)
         self.mixes = {}
         self.preferences = {}
+        self._commit = Lock()
 
     def settings(self, userid):
         if userid not in self.preferences:
@@ -280,10 +282,38 @@ class MixesEntry(GenericRecoverableEntry):
             self.preferences.setdefault(userid, defaults)
         return self.preferences[userid]
 
-    def publish(self, userid, pools, redraw=None):
+    def restore(self, userid):
+        """Only the first generation needs the on-disk slots. Never serve them before rebuilding pools."""
+        return [] if userid in self.mixes else MixSnapshotTable.load(userid)
+
+    @staticmethod
+    def _snapshot(mixes):
+        # Preserve empty slots. The library, scores and artist labels are rebuilt on every launch.
+        return [
+            dict(
+                core=m["core"],
+                slot=list(m["pool"].slot) if m["pool"].slot else None,
+                seed=m["pool"].seed,
+                nonce=m["nonce"],
+                previous=sorted(m["previous"]),
+                trackhashes=m["trackhashes"],
+            )
+            if m and "pool" in m
+            else None
+            for m in mixes
+        ]
+
+    def publish(self, userid, pools, redraw=None, *, restored=None, reselect=False):
         """Swap a complete generation. The cron prepares pools, settings only reselect from them."""
+        current = self.mixes.get(userid)
+        if current is None and (redraw or reselect):
+            # A preference edit before the startup job finishes must not erase the saved selection.
+            return
         prefs = self.settings(userid)
-        old = {(m["core"], m["pool"].slot): m for m in self.mixes.get(userid, []) if m and "pool" in m}
+        if restored is None:
+            restored = self.restore(userid)
+        last = self._snapshot(current) if current is not None else restored
+        old = {(m["core"], tuple(m["slot"]) if m["slot"] else None): m for m in last if m}
         result = []
         used = set()
         for i, pool in enumerate(pools):
@@ -293,20 +323,23 @@ class MixesEntry(GenericRecoverableEntry):
             before = old.get((pool.key, pool.slot))
             nonce = 0
             previous = set()
+            tracks = None
             if before:
-                if pool.seed == before["pool"].seed:
+                if pool.seed == before["seed"]:
                     nonce = before["nonce"]
-                    previous = before["previous"]
+                    previous = set(before["previous"])
+                    # A restart or a refresh of another mix keeps the exact order, but
+                    # only if the tracks still qualify for this particular pool.
+                    if (current is None or redraw) and redraw != pool.key:
+                        if set(before["trackhashes"]).issubset(s.track for s in pool.songs):
+                            tracks = before["trackhashes"]
                 else:
                     previous = set(before["trackhashes"])
                 if redraw == pool.key:
                     nonce += 1
                     previous = set(before["trackhashes"])
-                elif redraw:
-                    result.append(before)
-                    used.update(before["trackhashes"])
-                    continue
-            tracks = pool.draw(prefs["mode"], prefs["reduce"], previous, used, nonce)
+            if tracks is None:
+                tracks = pool.draw(prefs["mode"], prefs["reduce"], previous, used, nonce)
             if len(tracks) < MIX_MIN_TRACKS:
                 result.append(None)
                 continue
@@ -323,7 +356,14 @@ class MixesEntry(GenericRecoverableEntry):
                     id=MIX_PLAYLIST_IDS[i] if i < MIX_COUNT else pool.key,
                 )
             )
-        self.mixes[userid] = result
+        snapshot = self._snapshot(result)
+        with self._commit:
+            # A manual refresh may have overtaken the background draw.
+            if self.mixes.get(userid) is not current and not (redraw or reselect):
+                return
+            if snapshot != last:
+                MixSnapshotTable.save(userid, snapshot)
+            self.mixes[userid] = result
 
     def current(self, userid):
         slot = time_slot(pendulum.now())

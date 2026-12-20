@@ -1447,6 +1447,31 @@ class DeviceTable(Base):
         )
 
 
+class MixSnapshotTable(Base):
+    """One replaceable set of playlist selections per user. Never part of User.extra or a JWT."""
+
+    __tablename__ = "mix_snapshot"
+
+    userid: Mapped[int] = mapped_column(ForeignKey("user.id", ondelete="cascade"), primary_key=True)
+    slots: Mapped[list[dict[str, Any] | None]] = mapped_column(JSON())
+
+    @classmethod
+    def load(cls, userid: int) -> list[dict[str, Any] | None]:
+        return cls.rows(select(cls.slots).where(cls.userid == userid)).scalar() or []
+
+    @classmethod
+    def save(cls, userid: int, slots: list[dict[str, Any] | None]) -> None:
+        if not any(slots):
+            next(cls.execute(delete(cls).where(cls.userid == userid), commit=True))
+            return
+        stmt = sqlite_insert(cls).values(userid=userid, slots=slots)
+        next(
+            cls.execute(
+                stmt.on_conflict_do_update(index_elements=["userid"], set_={"slots": stmt.excluded.slots}), commit=True
+            )
+        )
+
+
 class ContinueDismissTable(Base):
     """
     "Remove from Continue listening" (#776, the ✕ on a card): the album or

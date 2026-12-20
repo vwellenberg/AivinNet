@@ -423,7 +423,7 @@ class Pick:
 
 @dataclass
 class MixPool:
-    """Bounded selection prepared in the cron. Even a manual redraw stays RAM-only."""
+    """Bounded selection prepared in the cron. A manual redraw uses only these candidates."""
 
     key: str
     name: str
