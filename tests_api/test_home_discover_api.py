@@ -765,7 +765,15 @@ def test_a_mix_keeps_the_slot_its_core_had(home, monkeypatch):
     assert card["item"]["id"] == "mix2"
     assert card["item"]["name"] == "Funk Rock"
     assert home.get("/playlists/mix1").get_json()["tracks"] == []
-    assert len(home.get("/playlists/mix2").get_json()["tracks"]) == 9
+    before = home.get("/playlists/mix2").get_json()["tracks"]
+    assert len(before) == 9
+
+    # Restart with a fresh store and the same SQLite database. An empty
+    # first slot stays empty even when there is only one group left.
+    monkeypatch.setitem(HomepageStore.entries, "your_mixes", type(entry)("Your mixes"))
+    YourMixes()
+    assert home.get("/playlists/mix1").get_json()["tracks"] == []
+    assert home.get("/playlists/mix2").get_json()["tracks"] == before
 
 
 def test_mix_row_fills_wider_grids_and_plays_double_digit_slots(request, monkeypatch):
@@ -866,3 +874,155 @@ def test_mix_time_windows_and_guest_controls(home, monkeypatch):
     HomepageStore.forget_user(home.userid)
     assert home.userid not in entry.preferences
     assert now_tracks() == set()
+
+
+def test_mix_redraw_survives_restart_and_a_new_day_uses_it_as_history(home, monkeypatch):
+    import aivinnet.api.home as home_api
+    import aivinnet.lib.home.onrepeat as onrepeat
+    from aivinnet.lib.recipes.homerows import YourMixes
+    from aivinnet.store.homepage import HomepageStore
+    from aivinnet.store.homepageentries import MixesEntry
+
+    monkeypatch.setattr(home_api, "get_current_userid", lambda: home.userid)
+    monkeypatch.setattr(onrepeat, "get_current_userid", lambda: home.userid)
+    day = pendulum.datetime(2026, 12, 14, 14, tz="local")
+    monkeypatch.setattr(pendulum, "now", lambda *args, **kwargs: day)
+    for week in range(12):
+        listen(
+            int(day.subtract(weeks=week).timestamp()) - 4200,
+            th(RHCP, 1),
+            th(FNM, 1),
+            th(PRIMUS, 1),
+            th(RHCP, 2),
+            th(FNM, 2),
+            th(RHCP, 3),
+        )
+
+    def restart():
+        entry = MixesEntry("Your mixes")
+        monkeypatch.setitem(HomepageStore.entries, "your_mixes", entry)
+        YourMixes()
+        return entry
+
+    def tracks():
+        return [t["trackhash"] for t in home.get("/playlists/mix1").get_json()["tracks"]]
+
+    restart()
+    first = tracks()
+    assert len(first) == 9
+    action = {"key": artisthash(RHCP), "action": "redraw"}
+    assert home.put("/nothome/mixes", json=action).status_code == 200
+    redrawn = tracks()
+    assert redrawn != first
+    restart()
+    assert tracks() == redrawn
+    assert home.put("/nothome/mixes", json=action).status_code == 200
+    latest = tracks()
+    assert latest != redrawn
+    day = day.add(days=1)
+    current = restart()
+    assert current.mixes[1][0]["previous"] == set(latest)
+    today = tracks()
+    assert today != latest
+    YourMixes()
+    assert tracks() == today
+    assert restart().mixes[1][0]["previous"] == set(latest)
+    assert tracks() == today
+    assert home.get("/nothome/mixes").get_json()["items"]
+    home.userid = 2
+    assert tracks() == []
+
+
+def test_mix_all_windows_survive_restart_and_ineligible_tracks_are_replaced(home):
+    from aivinnet.lib.home.mixes import MIX_COUNT, MixPool, Pick
+    from aivinnet.store.homepageentries import MixesEntry
+
+    def clock(hour, seed, start=0):
+        songs = [Pick(str(i), str(i), str(i % 5), 0, 1, False) for i in range(start, start + 80)]
+        return MixPool("mixnow", hour, "", songs, seed, slot=(False, hour))
+
+    entry = MixesEntry("Your mixes")
+    entry.publish(1, [None] * MIX_COUNT + [clock("mornings", 90), clock("nights", 90, 100)])
+    morning, night = [m["trackhashes"] for m in entry.mixes[1] if m]
+    fresh = MixesEntry("Your mixes")
+    fresh.publish(1, [None] * MIX_COUNT + [clock("nights", 91, 100), clock("mornings", 91)])
+    after = [m for m in fresh.mixes[1] if m]
+    assert [m["previous"] for m in after] == [set(night), set(morning)]
+    excluded = after[0]["trackhashes"][0]
+    pool = clock("nights", 91, 100)
+    pool.songs = [s for s in pool.songs if s.track != excluded]
+    restarted = MixesEntry("Your mixes")
+    restarted.publish(1, [None] * MIX_COUNT + [pool])
+    assert len(restarted.mixes[1][-1]["trackhashes"]) == 30
+    assert excluded not in restarted.mixes[1][-1]["trackhashes"]
+
+
+def test_mix_restart_checks_eligibility_before_sampling_large_libraries(request, monkeypatch):
+    from aivinnet.lib.recipes.homerows import YourMixes
+    from aivinnet.store.homepage import HomepageStore
+    from aivinnet.store.homepageentries import MixesEntry
+
+    albums = [f"{i:016x}" for i in range(60)]
+    for i, album in enumerate(albums):
+        monkeypatch.setitem(ALBUMS, album, (f"Album {i}", f"Artist {i}", "Rock"))
+    request.getfixturevalue("home")
+    now = pendulum.datetime(2026, 12, 14, 14, tz="local")
+    monkeypatch.setattr(pendulum, "now", lambda *args, **kwargs: now)
+    for week in range(12):
+        listen(
+            int(now.subtract(weeks=week).timestamp()) - 4200,
+            th(RHCP, 1),
+            th(FNM, 1),
+            th(PRIMUS, 1),
+            th(RHCP, 2),
+            th(FNM, 2),
+            th(RHCP, 3),
+        )
+
+    def favorites():
+        entry = MixesEntry("Your mixes")
+        monkeypatch.setitem(HomepageStore.entries, "your_mixes", entry)
+        YourMixes()
+        return next(m["trackhashes"] for m in entry.current(1) if m["id"] == "mixfavorites")
+
+    for album in albums[:12]:
+        for n in range(1, 6):
+            TRACKS[album, n].fav_userids.append(1)
+    original = favorites()
+    assert len(original) == 30
+    # More eligible songs can push the saved tracks out of the 90 candidates,
+    # even with the same seed. The actual selection still fits.
+    for album in albums[12:]:
+        for n in range(1, 6):
+            TRACKS[album, n].fav_userids.append(1)
+    assert favorites() == original
+    rejected = next(t for t in TRACKS.values() if t.trackhash in original)
+    rejected.rated_by[1] = 1
+    assert rejected.trackhash not in favorites()
+
+
+def test_mix_snapshot_follows_account_lifetime_and_not_the_reused_number(home):
+    from aivinnet.db.userdata import MixSnapshotTable, UserTable
+    from aivinnet.lib.home.mixes import MixPool, Pick
+    from aivinnet.store.homepageentries import MixesEntry
+
+    UserTable.insert_one({"username": "mix-owner", "password": "x", "roles": ["user"]})
+    userid = UserTable.get_by_username("mix-owner").id
+    try:
+        pool = MixPool("a", "Jazz", "", [Pick(str(i), str(i), str(i), 0, 1, False) for i in range(10)], 1)
+        entry = MixesEntry("Your mixes")
+        entry.publish(userid, [pool])
+        assert MixSnapshotTable.load(userid)[0]["trackhashes"] == entry.mixes[userid][0]["trackhashes"]
+        assert MixSnapshotTable.load(1) == []
+        assert UserTable.get_extra(userid) == {}
+        # A settings request can arrive before startup has prepared any pools.
+        fresh = MixesEntry("Your mixes")
+        fresh.publish(userid, [], reselect=True)
+        assert fresh.restore(userid)
+        fresh.publish(userid, [])
+        assert not MixSnapshotTable.load(userid)
+        entry.publish(userid, [pool], redraw="a")
+        assert MixSnapshotTable.load(userid)
+    finally:
+        UserTable.remove_by_username("mix-owner")
+    assert MixSnapshotTable.load(userid) == []

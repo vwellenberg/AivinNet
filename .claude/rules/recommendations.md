@@ -129,15 +129,23 @@ like** → **Deep cuts** → **Forgotten favorites** → **Top rated** → Redis
   **Warum Vierergruppen?** Mehr Kerne auf einmal ziehen den bestehenden Gruppen Mitglieder ab.
   Erst vier abschließen, dann weitere aus den übrigen Artists bilden. Unter 3 Artists oder
   8 geeigneten Tracks wird der Platz neu vergeben. `MixReport` erklärt Lücken im Log.
-  `place_mixes` hält den Platz eines Kerns im RAM stabil. Ein verwaister Platz spielt leer.
-  Die Kennung fürs Anheften ist der Kern, weil sich Plätze nach einem Neustart ändern können.
+  `place_mixes` hält den Platz eines Kerns auch über Neustarts stabil. Ein verwaister Platz
+  spielt leer. Die Kennung fürs Anheften ist der Kern, denn ein freier Platz kann später
+  einer anderen Gruppe gehören.
   - Der Cron baut in einem gemeinsamen Bibliotheksdurchlauf die Vorräte für `MixPool.draw`.
     Die ausgewogene Auswahl strebt 60 % vertraute, 20 % länger als 60 Tage nicht gehörte und
     20 % ungehörte Titel an (8–30, höchstens 3 je Album). Bewertung 1 scheidet aus, Favoriten
     und 4–5 Sterne erhalten mehr Gewicht. Plays aus Mixes zählen mit 0,35, damit sich die
     Auswahl weniger selbst verstärkt. Mit genug Alternativen werden die letzten 48 Stunden,
-    andere Mixes und nach einem Drittel auch Wiederholungen vom Vortag gemieden. Der Vergleich
-    mit dem Vortag und manuelle Neuziehungen leben nur im RAM.
+    andere Mixes und nach einem Drittel auch Wiederholungen vom Vortag gemieden.
+  - Ein Neustart verlor bisher den letzten Stand und damit die Grundlage für die nächste Ziehung.
+    `MixSnapshotTable` speichert pro Konto eine ersetzbare Auswahl mit freien Plätzen, Zeitfenster,
+    Tages- bzw. Wochenschlüssel, Zähler der manuellen Aktualisierungen und beiden Titellisten.
+    Gleicher Zeitraum beim Start → Reihenfolge übernehmen, sofern alle Titel noch geeignet sind.
+    Ein Titel kann aus der Stichprobe der 90 Kandidaten fallen und trotzdem geeignet sein.
+    Deshalb die gespeicherte Auswahl nach den Filtern im gesamten Vorrat prüfen. Neuer Zeitraum
+    → letzte Auswahl als Vergleich verwenden. Die acht Zeitfenster von `mixnow` getrennt halten.
+    Der Fremdschlüssel löscht die Auswahl mit dem Konto. Home und Wiedergabe lesen weiter aus dem RAM.
   - Für „Right now“ werden acht Zeitfenster vorbereitet. Beim Lesen zählt das aktuelle Fenster
     (Werktag/Wochenende × Tageszeit). Dazu kommen Hidden Gems (wöchentlicher Seed), Time Machine,
     All-Time Favorites, Current Rotation (14 Tage) und eine täglich wechselnde Wildcard.

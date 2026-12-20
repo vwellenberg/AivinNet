@@ -767,15 +767,16 @@ class YourMixes(HomepageRoutine):
                 )
 
             # A mix keeps the slot its core had last run ("mix2" stays jazz).
-            previous = [slot["core"] if slot else None for slot in entry.mixes.get(userid, [])]
+            restored = entry.restore(userid)
+            previous = [slot["core"] if slot else None for slot in entry.mixes.get(userid, restored)]
             slots = place_mixes(mixes or [], previous)
 
-            pools = _mix_pools(userid, slots, scrobbles, now, name_of) if mixes is not None else []
+            pools = _mix_pools(userid, slots, scrobbles, now, name_of, restored) if mixes is not None else []
             if not _stopping():
-                entry.publish(userid, pools)
+                entry.publish(userid, pools, restored=restored)
 
 
-def _mix_pools(userid, slots, plays, now, name_of):
+def _mix_pools(userid, slots, plays, now, name_of, restored):
     """One library pass per user, shared by every mix and all eight time windows."""
     day = now.date().toordinal()
     stamp = now.timestamp()
@@ -853,11 +854,21 @@ def _mix_pools(userid, slots, plays, now, name_of):
                     clock[slot].append(Pick(t, pick.album, artist, category, tally[t], age < 2))
 
     # Keep a bounded reserve per category for changes of mode and manual draws.
-    def sample(songs, seed):
+    saved = {
+        (m["core"], tuple(m["slot"]) if m["slot"] else None, m["seed"]): set(m["trackhashes"]) for m in restored if m
+    }
+
+    def sample(songs, seed, key, slot=None):
         rng = random.Random(seed)
-        return sorted(sorted(songs, key=lambda s: s.track), key=lambda s: rng.random() ** (1 / s.weight), reverse=True)[
-            :90
-        ]
+        ranked = sorted(
+            sorted(songs, key=lambda s: s.track), key=lambda s: rng.random() ** (1 / s.weight), reverse=True
+        )
+        # New candidates may displace a saved song from the sample. Keep it
+        # only if it still passed this pool's eligibility and rating filters.
+        keep = saved.get((key, slot, seed))
+        if keep:
+            return ranked[:90] + [s for s in ranked[90:] if s.track in keep]
+        return ranked[:90]
 
     pools = []
     used_names = set()
@@ -878,14 +889,16 @@ def _mix_pools(userid, slots, plays, now, name_of):
         if title in used_names:
             title = f"{title} · {i + 1}"
         used_names.add(title)
-        songs = [s for c in range(3) for s in sample([s for s in personal[i] if s.category == c], day)]
+        songs = [s for c in range(3) for s in sample([s for s in personal[i] if s.category == c], day, key)]
         # Keep the qualified group's minimum even for a very large catalogue.
         reserve = set(mix.tracks) - {s.track for s in songs}
         songs.extend(s for s in personal[i] if s.track in reserve)
         pools.append(MixPool(key, title, ", ".join(names), songs, day, tuple(mix.artists[:3])))
 
     for slot, songs in clock.items():
-        pools.append(MixPool("mixnow", slot_title(slot), "Right now", sample(songs, day), day, slot=slot))
+        pools.append(
+            MixPool("mixnow", slot_title(slot), "Right now", sample(songs, day, "mixnow", slot), day, slot=slot)
+        )
     for key, title, label in (
         ("mixhidden", "Hidden Gems", "Unheard · weekly"),
         ("mixpast", "Time Machine", "Old favourites · away for 60 days"),
@@ -895,5 +908,5 @@ def _mix_pools(userid, slots, plays, now, name_of):
     ):
         seed = week if key == "mixhidden" else day
         if len(specials[key]) >= MIX_MIN_TRACKS:
-            pools.append(MixPool(key, title, label, sample(specials[key], seed), seed))
+            pools.append(MixPool(key, title, label, sample(specials[key], seed, key), seed))
     return pools

@@ -187,7 +187,7 @@ def update_mixes(body: MixOptions):
         entry.preferences[userid] = prefs
     if body.action == "redraw" or "mode" in changes or "reduce" in changes:
         pools = [m["pool"] if m else None for m in entry.mixes.get(userid, [])]
-        entry.publish(userid, pools, body.key)
+        entry.publish(userid, pools, body.key, reselect=True)
     return get_mixes()
 
 
