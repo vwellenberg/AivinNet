@@ -17,7 +17,10 @@
         <section v-else-if="state === 'ended'" class="share-plate">
             <h1>AivinNet Rewind</h1>
             <p>That was Rewind {{ year }}.</p>
-            <button type="button" class="btn-pill" @click="playAgain">Play again</button>
+            <button type="button" class="btn-primary btn-glyph-label" @click="playAgain">
+                <RepeatSvg aria-hidden="true" />
+                <span class="text">Play again</span>
+            </button>
         </section>
 
         <RewindStory v-else-if="state === 'playing' && payload && slides" :payload="payload" :slides="slides" :sound="sound" shared @close="state = 'ended'" />
@@ -32,6 +35,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 
+import RepeatSvg from '@/assets/icons/repeat.svg'
 import RewindStory from '@/components/RewindStory/RewindStory.vue'
 import { paths } from '@/config'
 import type { RewindPayload } from '@/utils/rewind'
@@ -82,8 +86,7 @@ onMounted(() => {
     display: grid;
     place-items: center;
     padding: $medium;
-    background-color: var(--mem-paper);
-    color: var(--mem-ink);
+    background-color: $mem-ground;
 }
 
 // Every line of text on the page sits on a plate (text on the Memphis grid needs one).
@@ -94,7 +97,8 @@ onMounted(() => {
     max-width: 28rem;
     padding: $medium;
     text-align: center;
-    background-color: var(--mem-veil);
+    background-color: $mem-panel;
+    color: $mem-text;
     border: $candy-border;
     border-radius: $candy-radius-sm;
 
