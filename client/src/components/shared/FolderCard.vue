@@ -78,7 +78,6 @@ const name = (path: string) => {
   .title {
     font-weight: 700;
     font-size: 0.95rem;
-    color: $candy-text;
   }
 
   svg.bg {
@@ -94,7 +93,7 @@ const name = (path: string) => {
   // (Global/cards.scss). Only the type stays here.
   .rtcount {
     font-size: 0.75rem;
-    color: $candy-text-muted;
+    color: var(--card-plate-muted);
   }
 }
 </style>

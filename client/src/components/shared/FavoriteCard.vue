@@ -48,12 +48,11 @@ defineProps<{
 .favcard {
   .title {
     font-weight: 700;
-    color: $candy-text;
   }
 
   .count {
     font-size: 0.75rem;
-    color: $candy-text-muted;
+    color: var(--card-plate-muted);
   }
 
   // The favourites section is a bookmark, never a heart — same glyph as its

@@ -59,6 +59,7 @@ defineProps<{
     pointer-events: none;
 
     background-color: $mem-panel;
+    color: $candy-text-muted;
     // NO hatch (#476). This is a LABEL — it even sets `pointer-events: none`,
     // so it could never be pressed — and the word ("Album", "Artist") fills it.
     // Stickers in this design are smooth for exactly that reason; the texture
@@ -112,7 +113,6 @@ defineProps<{
         letter-spacing: 0.06em;
         font-weight: 700;
         line-height: 1.2;
-        color: $candy-text-muted;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
