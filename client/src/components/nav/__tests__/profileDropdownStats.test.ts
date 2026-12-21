@@ -47,8 +47,11 @@ describe('Stats in the account menu', () => {
         expect(entry.text()).toBe('Your stats')
 
         await entry.trigger('click')
+        const selected = w.emitted<[() => void]>('select')
+        expect(selected).toHaveLength(1)
+        expect(push).not.toHaveBeenCalled()
+        selected![0][0]()
         expect(push).toHaveBeenCalledWith({ name: 'StatsView' })
-        expect(w.emitted('close')).toHaveLength(1)
     })
 
     it('stands first, before Settings', () => {

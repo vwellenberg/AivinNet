@@ -7,7 +7,6 @@ const getAllPlaylistsMock = vi.fn()
 vi.mock('@/requests/playlists', () => ({ getAllPlaylists: () => getAllPlaylistsMock() }))
 vi.mock('@/stores/modal', () => ({ default: () => ({ showNewPlaylistModal: vi.fn() }) }))
 vi.mock('@/stores/pages/artist', () => ({ default: () => ({ info: { name: '' } }) }))
-vi.mock('@/icons', () => ({ SearchIcon: {} }))
 
 import { getAddToPlaylistOptions } from '@/context_menus/utils'
 import { recordRecentPlaylist } from '@/utils/recentPlaylists'
@@ -27,6 +26,7 @@ describe('"Add to playlist" suggestions', () => {
 
         const options = await getAddToPlaylistOptions(() => {})
         expect(labels(options)).toEqual(['New playlist', '—', 'Road trip', 'Gym', '—', 'Chill', 'Gym', 'Road trip'])
+        expect(options.every(o => o.type === 'separator' || o.icon.includes('<svg'))).toBe(true)
     })
 
     it('offers "New playlist" alone when the playlists could not be loaded', async () => {

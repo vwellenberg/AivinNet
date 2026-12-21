@@ -6,6 +6,7 @@ import { nextTick } from 'vue'
 import ContextMenu from '../ContextMenu.vue'
 import ContextItem from '../Contextmenu/ContextItem.vue'
 import useContextStore from '@/stores/context'
+import { PlaylistIcon, PlusIcon } from '@/icons'
 
 // ---------------------------------------------------------------------------
 // The context menu, by keyboard (#137). Before this the `…` buttons were real
@@ -115,7 +116,12 @@ describe('a submenu', () => {
             props: {
                 option: {
                     label: 'Add to playlist',
-                    children: async () => [{ label: 'Mix' }, { type: 'separator' }, { label: 'Road trip', action: pick }],
+                    icon: PlusIcon,
+                    children: async () => [
+                        { label: 'Mix', icon: PlaylistIcon },
+                        { type: 'separator' },
+                        { label: 'Road trip', icon: PlaylistIcon, action: pick },
+                    ],
                 },
             },
         })
@@ -127,6 +133,8 @@ describe('a submenu', () => {
         await flush()
         expect(document.activeElement?.textContent).toContain('Mix')
         expect(item.getAttribute('aria-expanded')).toBe('true')
+        expect(wrapper.findAll('.children [role="menuitem"] > .icon > svg')).toHaveLength(2)
+        expect(wrapper.find('.children [role="separator"] > .icon').exists()).toBe(false)
 
         press(document.activeElement as Element, 'ArrowDown')
         expect(document.activeElement?.textContent).toContain('Road trip')

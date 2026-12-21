@@ -16,6 +16,7 @@ import AlbumCard from '@/components/shared/AlbumCard.vue'
 import ArtistCard from '@/components/shared/ArtistCard.vue'
 import CardScroller from '@/components/shared/CardScroller.vue'
 import vContextMenu from '@/directives/vContextMenu'
+import { NotInterestedIcon } from '@/icons'
 import { CARD_MENU_EXTRAS, CardMenuExtras } from '@/utils/cardMenu'
 
 const ALBUM = {
@@ -31,7 +32,7 @@ const ALBUM = {
 }
 const ARTIST = { artisthash: 'b0000000000000pr', name: 'Primus', image: 'b0000000000000pr.webp' }
 
-const NOT_INTERESTED = [{ label: 'Not interested' }]
+const NOT_INTERESTED = [{ label: 'Not interested', icon: NotInterestedIcon }]
 const extras: CardMenuExtras = card => (card.hash ? NOT_INTERESTED : [])
 
 function mountCard(component: Component, props: Record<string, unknown>, provide?: CardMenuExtras) {

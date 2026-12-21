@@ -27,6 +27,11 @@ beforeEach(() => {
     guest.mockReturnValue(false)
 })
 
+it.each([false, true])('supplies an icon for every mix action (show less: %s)', async less => {
+    const menu = await playlistMenu({ ...card, home: { ...card.home!, less } })
+    expect(menu.filter(option => !option.icon).map(option => option.label)).toEqual([])
+})
+
 it('pins and redraws by core, but saves the current playlist in track order', async () => {
     const menu = await playlistMenu(card)
     await click(menu, 'Pin to Home')

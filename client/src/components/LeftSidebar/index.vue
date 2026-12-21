@@ -203,7 +203,7 @@ import { PlaylistFolder } from "@/requests/playlistFolders";
 import { FromOptions, ContextSrc } from "@/enums";
 import { playFromAlbumCard, playFromFolderCard } from "@/helpers/usePlayFrom";
 import { showAlbumContextMenu, showFolderContextMenu } from "@/helpers/contextMenuHandler";
-import { AddToQueueIcon, DeleteIcon, PlayIcon, PlayNextIcon, PushPinIcon } from "@/icons";
+import { AddToQueueIcon, DeleteIcon, PencilIcon, PlayIcon, PlayNextIcon, PushPinIcon } from "@/icons";
 import { pinLabel } from "@/utils/pinLabel";
 import { getPlaylist } from "@/requests/playlists";
 import { useResizeObserver } from "@vueuse/core";
@@ -665,6 +665,7 @@ function onFolderContextMenu(e: MouseEvent, folder: PlaylistFolder) {
     },
     {
       label: "Rename",
+      icon: PencilIcon,
       action: () => modal.showFolderModal({ folder }),
     },
     {

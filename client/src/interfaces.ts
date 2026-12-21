@@ -194,12 +194,14 @@ export interface Artist {
     extra?: any
 }
 
-export interface Option {
-    type?: string
-    label?: string
+export type Option = ContextAction | { type: 'separator'; label?: never; icon?: never; action?: never }
+
+export interface ContextAction {
+    type?: 'album'
+    label: string
     action?: () => void
     children?: () => Promise<Option[] | false>
-    icon?: string
+    icon: string
     critical?: Boolean
     singleChild?: boolean
 }

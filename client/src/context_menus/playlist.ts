@@ -2,7 +2,10 @@ import { Option, Playlist } from "../interfaces";
 import { playFromPlaylist } from "@/helpers/usePlayFrom";
 import { togglePlaylistPin } from "@/helpers/pinPlaylist";
 import { pinLabel } from "@/utils/pinLabel";
-import { AddToQueueIcon, DeleteIcon, DownloadIcon, PencilIcon, PlayIcon, PlaylistIcon, PlayNextIcon, PushPinIcon } from "@/icons";
+import { AddToQueueIcon, DeleteIcon, DownloadIcon, FolderIcon, PencilIcon, PlayIcon, PlaylistIcon, PlayNextIcon, PlusIcon, PushPinIcon, ReloadIcon } from "@/icons";
+import CloseIcon from "@/assets/icons/close.svg?raw";
+import EyeIcon from "@/assets/icons/eye.svg?raw";
+import EyeSlashIcon from "@/assets/icons/eye.slash.svg?raw";
 import { getPlaylist } from "@/requests/playlists";
 import { getBaseUrl, paths } from "@/config";
 import { downloadTracksIndividually } from "@/helpers/downloadTracks";
@@ -18,7 +21,7 @@ import useTracklist from "@/stores/queue/tracklist";
  *   a playlist — offering it from the sidebar would edit whichever playlist
  *   happens to be open, not the one that was right-clicked.
  */
-export default async (playlist: Playlist, on_page = false) => {
+export default async (playlist: Playlist, on_page = false): Promise<Option[]> => {
   const modal = useModalStore();
 
   const play: Option = {
@@ -75,11 +78,11 @@ export default async (playlist: Playlist, on_page = false) => {
       pinned
         ? { label: "Unpin from Home", icon: PushPinIcon, action: () => changeMix({ key, action: "reset" }) }
         : { label: "Pin to Home", icon: PushPinIcon, action: () => changeMix({ key, action: "pin" }) },
-      { label: "Refresh mix", action: () => changeMix({ key, action: "redraw" }) },
+      { label: "Refresh mix", icon: ReloadIcon, action: () => changeMix({ key, action: "redraw" }) },
       save,
       less
-        ? { label: "Show normally", action: () => changeMix({ key, action: "reset" }) }
-        : { label: "Show less often", action: () => changeMix({ key, action: "less" }) },
+        ? { label: "Show normally", icon: EyeIcon, action: () => changeMix({ key, action: "reset" }) }
+        : { label: "Show less often", icon: EyeSlashIcon, action: () => changeMix({ key, action: "less" }) },
     ];
   }
 
@@ -143,22 +146,25 @@ export default async (playlist: Playlist, on_page = false) => {
 
   const moveToFolder: Option = {
     label: "Move to folder",
+    icon: FolderIcon,
     children: async () => {
       // Always offer to create a folder right here (so it works even with no
       // folders yet); the new folder immediately receives this playlist.
       const newFolder: Option = {
         label: "New folder…",
+        icon: PlusIcon,
         action: () => modal.showFolderModal({ movePlaylistId: playlist.id }),
       };
 
       const items: Option[] = [newFolder];
 
       if (folderStore.folderOf.has(playlist.id)) {
-        items.push({ label: "Remove from folder", action: () => folderStore.move(playlist.id, null) });
+        items.push({ label: "Remove from folder", icon: CloseIcon, action: () => folderStore.move(playlist.id, null) });
       }
 
       const folderOptions: Option[] = folderStore.sortedFolders.map((f) => ({
         label: f.name,
+        icon: FolderIcon,
         action: () => folderStore.move(playlist.id, f.id),
       }));
 

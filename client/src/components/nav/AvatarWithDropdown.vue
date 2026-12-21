@@ -1,5 +1,13 @@
 <template>
-    <div ref="avatarRef" class="avatar">
+    <div class="avatar" @keydown.esc="onEscape">
+        <button
+            v-if="isOpen"
+            class="profiledrop-backdrop"
+            type="button"
+            tabindex="-1"
+            aria-label="Close account menu"
+            @click="close()"
+        ></button>
         <button
             class="img circular"
             type="button"
@@ -14,14 +22,14 @@
             <Avatar :name="auth.user.username || ''" :size="44" :image="auth.user.image" />
         </button>
         <Transition name="profiledrop-fade">
-            <ProfileDropdown v-if="isOpen" @close="close" />
+            <ProfileDropdown v-if="isOpen" @select="close" />
         </Transition>
     </div>
 </template>
 
 <script setup lang="ts">
-import { onClickOutside } from '@vueuse/core'
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import useAuth from '@/stores/auth';
 const auth = useAuth()
@@ -30,21 +38,71 @@ import Avatar from '../shared/Avatar.vue';
 import ProfileDropdown from './ProfileDropdown.vue';
 
 const isOpen = ref(false)
-const avatarRef = ref<HTMLElement>()
+const router = useRouter()
+const navigation = router.options.history
+let closing = false
+let afterClose: (() => void) | undefined
+let wasListening: boolean | undefined
 
 function toggle() {
-    isOpen.value = !isOpen.value
+    if (isOpen.value) {
+        close()
+        return
+    }
+
+    // Give browser and hardware Back one step at the current URL. Use the
+    // router's history so its location and position stay in sync.
+    navigation.push(navigation.location, { aivinnetProfileMenu: true })
+    isOpen.value = true
 }
 
-function close() {
-    isOpen.value = false
+function close(action?: () => void) {
+    if (!isOpen.value || closing) return
+    closing = true
+    afterClose = action
+    navigation.go(-1, false)
 }
 
-// Tap/click anywhere outside the avatar closes the dropdown.
-// (Pure CSS :hover left the menu stuck open on touch devices, where it
-// overlapped the settings modal and blocked it from closing.)
-onClickOutside(avatarRef, () => {
-    isOpen.value = false
+function onEscape(event: KeyboardEvent) {
+    if (!isOpen.value) return
+    event.stopPropagation()
+    close()
+}
+
+function beforePopState(event: PopStateEvent) {
+    if (!isOpen.value && event.state?.aivinnetProfileMenu !== true) return
+    const previousUrl = new URL(navigation.createHref(navigation.location), location.href)
+    if (previousUrl.href !== location.href) return
+
+    // Vue Router runs navigation hooks even on a same-URL pop. Pause its
+    // router listener for this event so the view keeps its scroll and UI state.
+    // The underlying history listener still updates the router's position.
+    wasListening = router.listening
+    router.listening = false
+}
+
+function onPopState(event: PopStateEvent) {
+    if (wasListening !== undefined) {
+        router.listening = wasListening
+        wasListening = undefined
+    }
+    isOpen.value = event.state?.aivinnetProfileMenu === true
+    closing = false
+    const action = afterClose
+    afterClose = undefined
+    // Stats pushes a route and Settings pushes another overlay. Start either
+    // only once the account entry has been popped and other listeners have run.
+    if (action) setTimeout(action, 0)
+}
+
+onMounted(() => {
+    window.addEventListener('popstate', beforePopState, true)
+    window.addEventListener('popstate', onPopState)
+})
+onBeforeUnmount(() => {
+    window.removeEventListener('popstate', beforePopState, true)
+    window.removeEventListener('popstate', onPopState)
+    if (isOpen.value && !closing && history.state?.aivinnetProfileMenu) navigation.go(-1, false)
 })
 </script>
 
@@ -58,6 +116,20 @@ onClickOutside(avatarRef, () => {
     display: grid;
     place-items: center;
     border-radius: 40%;
+
+    // An outside tap dismisses the menu before the next page interaction.
+    // Letting the click reach a link would race the asynchronous history pop.
+    .profiledrop-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: default;
+    }
 
     // The quiet role, at the chrome footprint: the artwork covers the whole
     // control, so there is no plate to raise — but hover and press must be the
@@ -87,6 +159,11 @@ onClickOutside(avatarRef, () => {
             // the ring stays a light disc in dark (pairs with the paper border).
             background-color: $mem-panel-static;
         }
+    }
+
+    .img[aria-expanded='true'] {
+        position: relative;
+        z-index: 9999;
     }
 
     .profiledrop-fade-enter-active,

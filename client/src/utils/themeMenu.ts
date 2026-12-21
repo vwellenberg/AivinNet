@@ -1,5 +1,9 @@
 import { CheckIcon } from '@/icons'
 import type { Option } from '@/interfaces'
+import CalendarIcon from '@/assets/icons/calendar.svg?raw'
+import MoonIcon from '@/assets/icons/moon.svg?raw'
+import SunIcon from '@/assets/icons/sun.svg?raw'
+import TimerIcon from '@/assets/icons/timer.svg?raw'
 
 /** The slice of the settings store the theme menu reads and drives. */
 export interface ThemeMenuSettings {
@@ -19,19 +23,18 @@ export interface ThemeMenuSettings {
  */
 export function themeMenuOptions(settings: ThemeMenuSettings, openSettings: () => void): Option[] {
     const active = settings.auto_theme ? 'auto' : settings.theme
-    const icon = (choice: 'auto' | 'light' | 'dark') => (active === choice ? CheckIcon : undefined)
 
     return [
-        { label: 'Light', icon: icon('light'), action: () => settings.setThemeManually('light') },
-        { label: 'Dark', icon: icon('dark'), action: () => settings.setThemeManually('dark') },
+        { label: 'Light', icon: active === 'light' ? CheckIcon : SunIcon, action: () => settings.setThemeManually('light') },
+        { label: 'Dark', icon: active === 'dark' ? CheckIcon : MoonIcon, action: () => settings.setThemeManually('dark') },
         {
             label: 'Auto',
-            icon: icon('auto'),
+            icon: active === 'auto' ? CheckIcon : TimerIcon,
             action: () => {
                 if (!settings.auto_theme) settings.toggleAutoTheme()
             },
         },
         { type: 'separator' },
-        { label: 'Schedule…', action: () => openSettings() },
+        { label: 'Schedule…', icon: CalendarIcon, action: () => openSettings() },
     ]
 }

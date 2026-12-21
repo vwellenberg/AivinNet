@@ -21,6 +21,10 @@ import useSleepTimer from '@/stores/sleepTimer'
 import { SLEEP_MINUTES } from '@/utils/sleepTimer'
 
 import SleepSvg from '@/assets/icons/sleep.svg'
+import TimerIcon from '@/assets/icons/timer.svg?raw'
+import CloseIcon from '@/assets/icons/close.svg?raw'
+import NoteIcon from '@/assets/icons/note.svg?raw'
+import { AlbumIcon } from '@/icons'
 
 const sleep = useSleepTimer()
 const ds = useDeviceSync()
@@ -36,15 +40,15 @@ const title = computed(() =>
  */
 function options(): Option[] {
   const items: Option[] = []
-  if (sleep.active) items.push({ label: 'Off', action: () => sleep.cancel() })
+  if (sleep.active) items.push({ label: 'Off', icon: CloseIcon, action: () => sleep.cancel() })
 
   for (const minutes of SLEEP_MINUTES) {
-    items.push({ label: `${minutes} min`, action: () => sleep.arm({ kind: 'minutes', minutes }) })
+    items.push({ label: `${minutes} min`, icon: TimerIcon, action: () => sleep.arm({ kind: 'minutes', minutes }) })
   }
 
   if (!ds.joined || ds.isScrobbleLeader) {
-    items.push({ label: 'End of song', action: () => sleep.arm({ kind: 'song' }) })
-    items.push({ label: 'End of album', action: () => sleep.arm({ kind: 'album' }) })
+    items.push({ label: 'End of song', icon: NoteIcon, action: () => sleep.arm({ kind: 'song' }) })
+    items.push({ label: 'End of album', icon: AlbumIcon, action: () => sleep.arm({ kind: 'album' }) })
   }
   return items
 }
