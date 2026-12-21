@@ -1,7 +1,8 @@
 import modal from '@/stores/modal'
 import useArtist from '@/stores/pages/artist'
 
-import { SearchIcon } from '@/icons'
+import { PlaylistIcon, PlusIcon, SearchIcon } from '@/icons'
+import LinkIcon from '@/assets/icons/link.svg?raw'
 import { Album, Option, Playlist } from '@/interfaces'
 import { getAllPlaylists } from '@/requests/playlists'
 import { getRecentPlaylistIds } from '@/utils/recentPlaylists'
@@ -13,6 +14,7 @@ export const separator: Option = {
 export function get_new_playlist_option(new_playlist_modal_props: any = {}): Option {
     return {
         label: 'New playlist',
+        icon: PlusIcon,
         action: () => {
             modal().showNewPlaylistModal(new_playlist_modal_props)
         },
@@ -39,6 +41,7 @@ export async function getAddToPlaylistOptions(addToPlaylist: action, new_playlis
 
     const toOption = (playlist: Playlist): Option => ({
         label: playlist.name,
+        icon: PlaylistIcon,
         action: () => {
             addToPlaylist(playlist)
         },
@@ -68,7 +71,7 @@ export async function getAddToPlaylistOptions(addToPlaylist: action, new_playlis
  * @param new_playlist_modal_props Props to be passed to the modal when creating a new playlist
  * @returns A list of options to be used in a context menu
  */
-export const get_find_on_social = (page = 'album', query = '', album?: Album) => {
+export const get_find_on_social = (page = 'album', query = '', album?: Album): Option => {
     const is_album = page === 'album'
     const getAlbumSearchTerm = () => {
         return `${album?.title} - ${album?.albumartists.map(a => a.name).join(', ')}`
@@ -77,32 +80,38 @@ export const get_find_on_social = (page = 'album', query = '', album?: Album) =>
     // Encoded once: "&", "#", "+" or "/" in a name cut or bent every search URL.
     const term = encodeURIComponent(search_term)
 
-    return <Option>{
+    return {
         label: 'Search on',
         icon: SearchIcon,
         children: async () => [
             {
                 label: 'Google',
+                icon: LinkIcon,
                 action: () => window.open(`https://www.google.com/search?q=${term}`, '_blank'),
             },
             {
                 label: 'YouTube',
+                icon: LinkIcon,
                 action: () => window.open(`https://www.youtube.com/results?search_query=${term}`, '_blank'),
             },
             {
                 label: 'Tidal',
+                icon: LinkIcon,
                 action: () => window.open(`https://listen.tidal.com/search/${page}s?q=${term}`, '_blank'),
             },
             {
                 label: 'Apple Music',
+                icon: LinkIcon,
                 action: () => window.open(`https://music.apple.com/search?term=${term}`, '_blank'),
             },
             {
                 label: 'Deezer',
+                icon: LinkIcon,
                 action: () => window.open(`https://www.deezer.com/search/${term}/${page}`, '_blank'),
             },
             {
                 label: 'Wikipedia',
+                icon: LinkIcon,
                 action: () =>
                     window.open(`https://en.wikipedia.org/wiki/Special:Search?search=${term}`, '_blank'),
             },

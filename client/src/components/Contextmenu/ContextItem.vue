@@ -15,7 +15,7 @@
         @click="runAction"
         @keydown="onItemKey"
     >
-        <div class="icon image" v-html="option.icon"></div>
+        <div class="icon image" aria-hidden="true" v-html="option.icon"></div>
         <div class="label ellip">{{ option.label }}</div>
         <div v-if="hasChildren && !option.singleChild" class="more" v-html="ExpandIcon"></div>
         <div
@@ -38,6 +38,7 @@
                         @click="child.action && runChildAction(child.action)"
                         @keydown="onChildKey($event, child)"
                     >
+                        <div class="icon image" aria-hidden="true" v-html="child.icon"></div>
                         <div class="label ellip">
                             {{ child.label }}
                         </div>
@@ -53,11 +54,11 @@ import { createPopper, Instance, Modifier, Placement, Rect } from '@popperjs/cor
 import { computed, nextTick, ref } from 'vue'
 
 import { ExpandIcon } from '@/icons'
-import { Option } from '@/interfaces'
+import { ContextAction, Option } from '@/interfaces'
 import { focusWhenVisible } from '@/utils/focusWhenVisible'
 
 const props = defineProps<{
-    option: Option
+    option: ContextAction
 }>()
 
 const emit = defineEmits<{
@@ -302,7 +303,7 @@ function runChildAction(action: () => void) {
 
     .children {
         position: absolute;
-        width: 12rem;
+        width: min(14rem, calc(100vw - 2rem));
         z-index: 10;
         transform: scale(0);
         @include candy-box($candy-white, $candy-radius);
@@ -365,6 +366,7 @@ function runChildAction(action: () => void) {
     .icon {
         height: 1.25rem;
         width: 1.25rem;
+        flex-shrink: 0;
         margin-right: $small;
 
         svg {
@@ -388,7 +390,7 @@ function runChildAction(action: () => void) {
     }
 
     // add to queue icon
-    &:nth-child(2) .icon > svg {
+    &:nth-child(2) > .icon > svg {
         transform: scale(0.85);
     }
 
@@ -436,9 +438,13 @@ function runChildAction(action: () => void) {
             margin: auto 0;
         }
 
-        // The submenu: its own 3px frame, 4px padding and the wrapper's 4px.
-        .children .context-item:not(.separator) {
-            padding: 0 calc(#{$phone-list-inset} - #{$small} - #{$candy-border-w});
+        .children {
+            width: min(17.5rem, calc(100vw - 2rem));
+
+            // The submenu: its own 3px frame, 4px padding and the wrapper's 4px.
+            .context-item:not(.separator) {
+                padding: 0 calc(#{$phone-list-inset} - #{$small} - #{$candy-border-w});
+            }
         }
     }
 }

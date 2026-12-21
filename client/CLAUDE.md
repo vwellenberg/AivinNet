@@ -267,6 +267,13 @@ Kurzfassung: Vue 3 + Pinia + Vite, **Hash-Routing** (Deeplinks brauchen `#`), Wi
 
 ## Architektur-Hinweise
 
+- **Profilmenü und Zurück:** Beim Öffnen legt `AvatarWithDropdown.vue` einen Eintrag unter
+  der aktuellen URL an. Auch bei derselben URL ruft Vue Router die Navigations-Hooks auf,
+  die in `App.vue` den Scrollzustand zurücksetzen. Für diesen `popstate` pausiert das
+  Profilmenü die Router-Navigation. Menüaktionen wie Stats und Settings erst nach dem
+  Pop ausführen, sonst kann er den Verlaufseintrag der nächsten Route oder des nächsten
+  Dialogs erfassen.
+
 - **Wiederkehrendes UI-Element? → geteilte Komponente oder Rolle, nicht pro View kopieren.**
   **Verhalten + Markup** gehören in `src/components/shared/` (`PinButton.vue`, `HeartSvg.vue` =
   der Favoriten-Toggle, `PlayBtnRect.vue`); **Aussehen** in eine der fünf Rollen in

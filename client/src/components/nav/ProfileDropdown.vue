@@ -49,30 +49,23 @@ const modal = useModal()
 const router = useRouter()
 
 const emit = defineEmits<{
-    (e: 'close'): void
+    (e: 'select', action: () => void): void
 }>()
 
-// Each action closes the dropdown, so it never lingers on top of the
-// opened modal (z-index 9999 over the modal's 21) — the cause of the
-// settings modal being unclosable on touch devices.
 function onStats() {
-    router.push({ name: Routes.Stats })
-    emit('close')
+    emit('select', () => router.push({ name: Routes.Stats }))
 }
 
 function onScan() {
-    triggerScan()
-    emit('close')
+    emit('select', () => triggerScan())
 }
 
 function onSettings() {
-    modal.showSettingsModal()
-    emit('close')
+    emit('select', () => modal.showSettingsModal())
 }
 
 function onLogout() {
-    emit('close')
-    auth.logout()
+    emit('select', () => auth.logout())
 }
 </script>
 

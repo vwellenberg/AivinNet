@@ -17,6 +17,7 @@ import { loggedInUserIsAdmin } from '@/settings/utils'
 import { getAddToPlaylistOptions, get_find_on_social } from './utils'
 import { isStoredPlaylistId } from '@/utils/storedPlaylist'
 import useRatings from '@/stores/ratings'
+import CloseIcon from '@/assets/icons/close.svg?raw'
 
 /**
  * Returns a list of context menu items for a track.
@@ -40,18 +41,17 @@ export default async (track: Track): Promise<Option[]> => {
             return false
         }
 
-        return artists.map(artist => {
-            return <Option>{
-                label: artist.name,
-                action: () =>
-                    Router.push({
-                        name: Routes.artist,
-                        params: {
-                            hash: artist.artisthash,
-                        },
-                    }),
-            }
-        })
+        return artists.map((artist): Option => ({
+            label: artist.name,
+            icon: ArtistIcon,
+            action: () =>
+                Router.push({
+                    name: Routes.artist,
+                    params: {
+                        hash: artist.artisthash,
+                    },
+                }),
+        }))
     }
 
     const AddToPlaylistAction = (playlist: Playlist) => {
@@ -89,6 +89,7 @@ export default async (track: Track): Promise<Option[]> => {
             const starLabels = ['★', '★★', '★★★', '★★★★', '★★★★★']
             const stars: Option[] = starLabels.map((label, i) => ({
                 label,
+                icon: StarIcon,
                 action: () => {
                     ratings.rate(track.trackhash, i + 1, fallback)
                 },
@@ -97,6 +98,7 @@ export default async (track: Track): Promise<Option[]> => {
                 ...stars,
                 {
                     label: 'Remove rating',
+                    icon: CloseIcon,
                     action: () => {
                         ratings.rate(track.trackhash, null, fallback)
                     },

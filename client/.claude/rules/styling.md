@@ -2494,6 +2494,12 @@ wären beim Suchen nach dem sichtbaren Fehler durchgerutscht. Der Zensus dazu st
 `rowHover.test.ts` („track row hover is pointer-gated"): In den vier Track-Zeilen-Komponenten
 muss jede `:hover`-Regel innerhalb eines Gates liegen.
 
+## Icons in Kontextmenüs
+
+Jede Aktion im geteilten Kontextmenü, auch im Untermenü, braucht ein SVG-Icon. Der Typ
+`Option` verlangt es für Aktionen, Trennlinien haben keins. `ContextItem.vue` zeichnet
+beide Ebenen mit derselben Icon-Spalte.
+
 ## ⚠️ iOS feuert kein `contextmenu` — Menüs über `v-context-menu`, nie `@contextmenu` allein
 
 iOS Safari löst für einen langen Druck **kein** `contextmenu` aus (Android schon, Desktop per
