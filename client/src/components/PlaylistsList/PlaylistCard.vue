@@ -106,12 +106,11 @@ function showMenu(e: MouseEvent) {
   .overlay {
     .p-name {
       font-weight: 700;
-      color: $candy-text;
     }
 
     .p-count {
       font-size: 0.75rem;
-      color: $candy-text-muted;
+      color: var(--card-plate-muted);
     }
   }
 }

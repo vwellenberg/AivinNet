@@ -94,13 +94,12 @@ const showContextMenu = (e: MouseEvent) => {
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        color: $candy-text;
         font-weight: 700;
     }
 
     .racount {
         font-size: 12px;
-        color: $candy-text-muted;
+        color: var(--card-plate-muted);
     }
 }
 </style>

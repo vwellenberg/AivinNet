@@ -2336,6 +2336,12 @@ als *Fläche* gibt es sonst nirgends, deshalb liest es sich als Zustand statt al
 | `--mem-hover-text` | **alles darauf.** Die Fläche ist im hellen Theme dunkel; Ink darauf ist unsichtbar |
 | `--mem-hatch-hover` | die Textur: Paper-Striche auf der Ink-Platte, Ink-Striche auf der Paper-Platte |
 
+**Bei Kacheln bestimmt die Platte beide Textfarben.** Titel erben ihre Farbe, Metadaten
+lesen `--card-plate-muted`. Hover und offenes Kontextmenü setzen beide Farben in
+`Global/cards.scss` zusammen mit der Fläche. Die früheren lokalen Farben der Playlist-Kachel
+konnten beim Produktionsbuild den globalen Hover-Selektor überstimmen. So stand der Mix-Titel
+bei 1:1. Eigene Farbflächen auf der Kachel wie die Versionsmarke tragen ihre eigene Textfarbe.
+
 ⚠️ **Wer Ink auf gefüllten Zeilen pinnt, muss den Hover-Fall ausnehmen.** `SongItem.vue` hatte
 einen Block „Filled row states", der `:hover`, `.current` und `.contexton` gemeinsam auf Ink
 setzte — richtig, solange alle drei Füllungen hell waren. Seit die Hover-Füllung die dunkle ist,

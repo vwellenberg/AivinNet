@@ -68,13 +68,12 @@ defineEmits<{
   .ttitle {
     font-weight: 700;
     font-size: 0.95rem;
-    color: $candy-text;
   }
 
   .artist {
     font-size: 0.8rem;
     font-weight: 500;
-    color: $candy-text-muted;
+    color: var(--card-plate-muted);
   }
 }
 </style>

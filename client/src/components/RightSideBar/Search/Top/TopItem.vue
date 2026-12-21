@@ -133,13 +133,12 @@ function onContextMenu(e: MouseEvent) {
     .name {
         font-size: 1.15rem;
         font-weight: 700;
-        color: $candy-text;
     }
 
     .meta {
         font-size: 0.8rem;
         font-weight: 500;
-        color: $candy-text-muted;
+        color: var(--card-plate-muted);
     }
 
     // The album and track lines put ArtistName next to plain text. It renders

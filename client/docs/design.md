@@ -34,6 +34,8 @@
 
 - Akzentflächen sind in beiden Themes **dieselbe** Farbe ⇒ Schrift und Glyph darauf bleiben Ink.
 - Auf der gelben laufenden Zeile kein Teal oder Coral als Marke (1,24:1 bzw. 1,98:1), sondern Ink.
+- Kacheltitel erben die Textfarbe der Platte. Metadaten lesen `--card-plate-muted`.
+  Beim Hover und bei offenem Kontextmenü tauscht die Platte Vorder- und Hintergrund gemeinsam.
 - `$red` ist Tinte, keine Textfarbe (im Dark Mode unsichtbar). Alarm-Text: `$candy-text` + Gewicht.
 - **Dunkelmodus:** Grund dunkel reicht nicht, auch Tönungen, Stat-Kacheln und Doodles gehen runter.
 - **Text auf dem Grund braucht eine Platte** (`--mem-veil`); Überschriften sind **Sticker**

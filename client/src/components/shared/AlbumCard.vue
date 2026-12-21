@@ -161,7 +161,6 @@ function showMenu(e: MouseEvent) {
         font-size: 0.95rem;
         width: fit-content;
         position: relative;
-        color: $candy-text;
         font-weight: 700;
     }
 
@@ -169,7 +168,7 @@ function showMenu(e: MouseEvent) {
     // in Global/cards.scss), so it aligns to nothing; the plate decides.
     .artist {
         font-size: 0.8rem;
-        color: $candy-text-muted;
+        color: var(--card-plate-muted);
         font-weight: 500;
 
         a {

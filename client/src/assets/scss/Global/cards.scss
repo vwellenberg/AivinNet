@@ -97,6 +97,7 @@ $card-cover-pad: 6px;
     @include mem-arrival;
 
     @include card-play-btn;
+    @include focus-ring;
 
     // Hover belongs to the PLATES — there is no card surface left to tint. Both
     // answer together, so the tile still reads as one object. An open context
@@ -120,6 +121,7 @@ $card-cover-pad: 6px;
         // resting hatch is drawn in the surface's own contrast and would vanish
         // on the flipped fill. The type label stays smooth in both states.
         .card-plate {
+            --card-plate-muted: var(--mem-hover-text);
             background-image: var(--mem-hatch-hover);
             background-size: 38px 38px;
             // The sprinkles wake up (#143): the sprite shifts by a few pixels
@@ -128,24 +130,6 @@ $card-cover-pad: 6px;
             // card that moves under the pointer is noticed every single time,
             // a texture that stirs behind the text is not.
             background-position: $mem-hatch-stir;
-        }
-
-        // The card components pin their own text colours ($candy-text on the
-        // name, $candy-text-muted on the meta line), which outrank an inherited
-        // colour — every pinned child flips explicitly. The label's glyph cell
-        // stays out: it keeps its own static entity tint, so its ink glyph
-        // stays right without help.
-        .card-plate *,
-        .card-type-label .label {
-            color: var(--mem-hover-text);
-        }
-
-        // Same exemption as the glyph cell, one level deeper: a child that
-        // keeps a STATIC fill of its own (the album version badges) keeps the
-        // static ink that belongs on it — flipped, its text would sit
-        // paper-on-lavender.
-        .card-plate .master-flag {
-            color: $mem-ink;
         }
     }
 }
@@ -345,7 +329,11 @@ img.landing-cover[data-cover-failed] {
     // `--row-fill` is the single source both halves read — the surface here and
     // the covers below — so a hover can never flip one without the other.
     --row-fill: #{$mem-panel};
+    // Title and metadata follow the plate. A component selector can otherwise
+    // keep the resting foreground when the shared hover changes the fill.
+    --card-plate-muted: #{$candy-text-muted};
     background-color: var(--row-fill);
+    color: $candy-text;
     @include mem-hatch(38px, $on: surface);
     border: $candy-border;
     border-radius: $candy-radius;
@@ -422,6 +410,7 @@ img.landing-cover[data-cover-failed] {
     .rhelp {
         display: flex;
         min-width: 0;
+        color: var(--card-plate-muted);
     }
 
     .rhelp .help,
