@@ -2,33 +2,37 @@
     <section class="rs-end">
         <StoryShapes :shapes="SHAPES" />
         <StoryConfetti :count="48" :delay="350" />
-        <div class="rs-grow"></div>
-        <div class="rs-plate rs-jcard rs-in is-pop">
-            <div class="rs-jcard-head">
-                <h2>Rewind<br />{{ payload.year }}</h2>
-                <span>AivinNet<br />{{ hours }} h · C-90</span>
-            </div>
-            <div class="rs-jcard-stripes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-            <dl class="rs-jcard-list">
-                <div v-for="line in lines" :key="line.key">
-                    <i>{{ line.key }}</i>
-                    <dt>{{ line.label }}</dt>
-                    <dd>{{ line.value }}</dd>
+        <div class="rs-end-content" role="region" aria-label="Year summary" tabindex="0" data-ui @keydown.space.self.stop>
+            <div class="rs-plate rs-jcard rs-in is-pop">
+                <div class="rs-jcard-head">
+                    <h2>Rewind<br />{{ payload.year }}</h2>
+                    <span>AivinNet<br />{{ hours }} h · C-90</span>
                 </div>
-            </dl>
-        </div>
-        <div class="rs-grow"></div>
-        <div class="rs-end-actions rs-in" style="--d: 0.35s">
-            <!-- A shared story has no report to go back to (design: share link). -->
-            <button v-if="!shared" type="button" class="btn-primary" @click="emit('close')">
-                <span class="text">See everything</span>
-            </button>
-            <button type="button" class="btn-pill" @click="emit('again')">Watch again</button>
-            <!-- Owner actions only: the share page never loads them (their stores build the player). -->
-            <template v-if="!shared">
-                <ShareVideo :payload="payload" />
-                <ShareLink :payload="payload" />
-            </template>
+                <div class="rs-jcard-stripes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <dl class="rs-jcard-list">
+                    <div v-for="line in lines" :key="line.key">
+                        <i>{{ line.key }}</i>
+                        <dt>{{ line.label }}</dt>
+                        <dd>{{ line.value }}</dd>
+                    </div>
+                </dl>
+            </div>
+            <div class="rs-end-actions rs-in" style="--d: 0.35s">
+                <!-- A shared story has no report to go back to (design: share link). -->
+                <button v-if="!shared" type="button" class="btn-primary btn-glyph-label" @click="emit('close')">
+                    <ChartSvg aria-hidden="true" />
+                    <span class="text">See everything</span>
+                </button>
+                <button type="button" class="btn-pill btn-glyph-label" @click="emit('again')">
+                    <RepeatSvg aria-hidden="true" />
+                    <span class="text">Watch again</span>
+                </button>
+                <!-- Owner actions only: the share page never loads them (their stores build the player). -->
+                <template v-if="!shared">
+                    <ShareVideo :payload="payload" />
+                    <ShareLink :payload="payload" />
+                </template>
+            </div>
         </div>
     </section>
 </template>
@@ -36,6 +40,8 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent } from 'vue'
 
+import ChartSvg from '@/assets/icons/chart.svg'
+import RepeatSvg from '@/assets/icons/repeat.svg'
 import { endCard } from '@/utils/rewindSlides'
 
 import StoryConfetti from '../parts/StoryConfetti.vue'
@@ -64,6 +70,27 @@ const lines = computed(() => endCard(props.payload))
 
 <style lang="scss">
 .rewind-story .rs-end {
+    .rs-end-content {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: safe center;
+        gap: 0.9em;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+        // Keep the shadows and the pointer scale inside the scrollport.
+        margin-inline: -0.85rem;
+        padding: 0.5rem 0.85rem;
+        @include focus-ring;
+
+        > * {
+            flex-shrink: 0;
+        }
+    }
+
     .rs-jcard {
         overflow: hidden;
         background-color: $mem-paper;

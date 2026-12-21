@@ -76,6 +76,10 @@ keine Story, landet `?story=1` von selbst auf dem Bericht.
 - **Maß:** `1em = min(Bühnenbreite / 24, (Bühnenhöhe − Kopf − Fuß) / 37,5)`. Alles im Bild in
   `em`, damit jedes Bild ohne Scrollen passt; Kopf und Fuß in `rem`. Breite Fenster zeigen die
   Bühne als Hochkant-Karte (Container-Query auf `rs-root`), nie über `vh`.
+- **Die Schlussfolie scrollt Karte und Aktionen gemeinsam.** Die Aktionen brauchen bei jeder
+  Bühnenhöhe feste Touch-Ziele. Wenn die Liste dazukommt, kann die Bühne trotz passender
+  Schriftgröße zu kurz sein. Karte und Aktionen behalten deshalb ihre Höhe im fokussierbaren
+  Scrollbereich zwischen Kopf und Fuß. `safe center` lässt den Anfang beim Überlauf erreichbar.
 - **Grund:** hell ist das Bild seine Akzentfarbe (`--rs-accent`, eine `--mem-*`-Rolle aus
   `ACCENT`), dunkel ein Hauch davon auf dem Grund (`--rs-tint: 16%`). Text direkt auf dem Grund
   nur als Schlagzeile und kurzer Satz; alles Längere auf einer Platte (`rs-plate`).

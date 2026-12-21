@@ -349,12 +349,27 @@ describe('the Rewind story frame', () => {
         await toSlide(4)
         const [close, again] = document.querySelectorAll<HTMLButtonElement>('.rs-end-actions button')
         expect(close.textContent).toContain('See everything')
+        expect(close.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+        expect(again.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
         again.click()
         await flushPromises()
         expect(slideId()).toBe('start')
         await toSlide(4)
         document.querySelector<HTMLButtonElement>('.rs-end-actions .btn-primary')!.click()
         expect(wrapper!.emitted('close')).toHaveLength(1)
+    })
+
+    it('lets the focused end summary use Space for native scrolling', async () => {
+        await open()
+        await toSlide(4)
+        const summary = root().querySelector<HTMLElement>('[role="region"][aria-label="Year summary"]')!
+        expect(summary?.tabIndex).toBe(0)
+        summary.focus()
+        const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })
+        summary.dispatchEvent(space)
+        expect(document.activeElement).toBe(summary)
+        expect(space.defaultPrevented).toBe(false)
+        expect(playback().isPaused('user')).toBe(false)
     })
 
     it('Tab stays inside the story, skipping what is hidden', async () => {
