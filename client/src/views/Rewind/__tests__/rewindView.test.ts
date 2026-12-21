@@ -11,6 +11,7 @@ const back = vi.fn()
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ replace, push, back }) }))
 vi.mock('@/router', () => ({ Routes: { artist: 'ArtistView', album: 'AlbumView', Rewind: 'RewindView' } }))
 vi.mock('@/requests/stats', () => ({ getRewind: vi.fn(), markRewindSeen: vi.fn() }))
+vi.mock('@/helpers/usePlayFrom', () => ({ playAlbumAt: vi.fn() }))
 vi.mock('@/utils/updatePageTitle', () => ({ default: vi.fn() }))
 vi.mock('@/requests/rewindShare', () => ({
     createShareLink: vi.fn(),
@@ -43,6 +44,7 @@ vi.mock('@/utils/rewindStoryImage', () => ({
 
 import RewindView from '@/views/Rewind/main.vue'
 import { getRewind, markRewindSeen } from '@/requests/stats'
+import { playAlbumAt } from '@/helpers/usePlayFrom'
 import { listShareLinks } from '@/requests/rewindShare'
 import { canShareImage, renderStory, saveBlob, shareImage } from '@/utils/rewindStoryImage'
 import StoryStandIn from '@/components/RewindStory/RewindStory.vue'
@@ -71,12 +73,13 @@ const year2026 = {
         {
             title: 'Blue',
             trackhash: 't1',
+            albumhash: 'al1',
             artists: [{ name: 'The Artist', artisthash: 'ar3' }],
             seconds: 3 * 3600 + 5 * 60,
             plays: 12,
         },
     ],
-    summer_track: { track: { title: 'Summer', trackhash: 't2', artists: [{ name: 'Primus', artisthash: 'ar2' }] }, plays: 9 },
+    summer_track: { track: { title: 'Summer', trackhash: 't2', albumhash: 'al2', artists: [{ name: 'Primus', artisthash: 'ar2' }] }, plays: 9 },
     first_track: null,
     busiest_day: { date: '2026-05-02', seconds: 5 * 3600 },
     new_artists: 7,
@@ -113,6 +116,7 @@ describe('Rewind', () => {
         push.mockReset()
         back.mockReset()
         vi.mocked(getRewind).mockReset()
+        vi.mocked(playAlbumAt).mockReset()
     })
 
     it('lays the moments in one band, split evenly however many there are', async () => {
@@ -175,6 +179,28 @@ describe('Rewind', () => {
         const row = w.find('.rewind-list.is-numbered li')
         expect(row.text()).toContain('Blue — The Artist')
         expect(row.find('.rewind-time').text()).toBe('3 h 5 min')
+    })
+
+    it('plays the exact song from each track section without navigating away', async () => {
+        const first_track = {
+            track: { title: 'First', trackhash: 't0', albumhash: 'al0', artists: [] },
+            timestamp: 1_767_225_600,
+        }
+        vi.mocked(getRewind).mockResolvedValue({ status: 200, data: { ...year2026, first_track } } as any)
+        const w = page()
+        await flushPromises()
+
+        await w.get('button[aria-label="Play Blue — The Artist"]').trigger('click')
+        await w.get('button[aria-label="Play Summer — Primus"]').trigger('click')
+        await w.get('button[aria-label="Play First"]').trigger('click')
+
+        expect(vi.mocked(playAlbumAt).mock.calls).toEqual([
+            ['al1', undefined, 't1'],
+            ['al2', undefined, 't2'],
+            ['al0', undefined, 't0'],
+        ])
+        expect(push).not.toHaveBeenCalled()
+        expect(replace).not.toHaveBeenCalled()
     })
 
     it('saves the year as a story image, drawn from the page it shows', async () => {

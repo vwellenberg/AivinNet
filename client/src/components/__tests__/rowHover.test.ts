@@ -57,6 +57,7 @@ const PLATES = [
   // has nothing for it to mark. Recorded here so the exception stays a decision
   // instead of becoming the new default — the sidebar plates must keep it.
   { file: "/src/components/Stats/ChartItem.vue", selector: ".chartitem", hatch: false },
+  { file: "/src/views/Rewind/main.vue", selector: ".rewind-track", hatch: false },
   // The settings modal: its tab list navigates and its setting rows toggle, so
   // both are buttons by the #378 reading. They were the last flat rows in the
   // app, and the settings row was additionally the last place with 1px grey

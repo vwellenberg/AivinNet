@@ -137,6 +137,9 @@ keine Story, landet `?story=1` von selbst auf dem Bericht.
 
 ## Ton
 
+- **Song-Knöpfe im Bericht** starten den normalen Player an der gewählten Stelle im Album.
+  `playAlbumAt` bekommt dabei keinen Ersatzindex, damit ein inzwischen entfernter Titel
+  die Warteschlange nicht durch den Start eines anderen Songs ersetzt.
 - **Eigenes Element:** Die Story spielt auf zwei eigenen `<audio>`-Elementen aus
   `utils/audio/storyAudio.ts`, nie auf dem des Players. Warteschlange, Scrobbles und Medien-Sitzung
   bleiben unberührt; `storyAudio.ts` importiert bewusst keinen Store.
