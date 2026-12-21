@@ -316,6 +316,11 @@ def max_playduration(durations) -> int:
 # TODO: Refactor, group and clean up
 
 
+# Lifetime has no previous chart. An empty previous chart in a bounded period,
+# in contrast, legitimately marks each current entry as new.
+_NO_CHART_COMPARISON = {"trend": "stable", "is_new": False}
+
+
 @api.get("/top-tracks")
 def get_top_tracks(query: ChartItemsQuery):
     """
@@ -337,7 +342,11 @@ def get_top_tracks(query: ChartItemsQuery):
 
     response = []
     for track in top_tracks:
-        trend = calculate_track_trend(track, current_period_tracks, previous_period_tracks)
+        trend = (
+            _NO_CHART_COMPARISON
+            if query.duration == "alltime"
+            else calculate_track_trend(track, current_period_tracks, previous_period_tracks)
+        )
         serialized = serialize_track(track)
         track = {
             **serialized,
@@ -395,7 +404,11 @@ def get_top_artists(query: ChartItemsQuery):
 
     response = []
     for artist, db_artist in top_artists:
-        trend = calculate_artist_trend(artist, current_period_artists, previous_period_artists)
+        trend = (
+            _NO_CHART_COMPARISON
+            if query.duration == "alltime"
+            else calculate_artist_trend(artist, current_period_artists, previous_period_artists)
+        )
 
         artist = {
             **serialize_for_card(db_artist),
@@ -440,7 +453,11 @@ def get_top_albums(query: ChartItemsQuery):
 
     response = []
     for album in top_albums:
-        trend = calculate_album_trend(album, current_period_albums, previous_period_albums)
+        trend = (
+            _NO_CHART_COMPARISON
+            if query.duration == "alltime"
+            else calculate_album_trend(album, current_period_albums, previous_period_albums)
+        )
         album = {
             **serialize_for_album_card(album),
             "trend": trend,
@@ -454,7 +471,7 @@ def get_top_albums(query: ChartItemsQuery):
         "total": total,
         "max_playduration": max_playduration(a.playduration for a in sorted_albums),
         "scrobbles": {
-            "text": f"{new_albums} new album{'' if new_albums == 1 else 's'} played",
+            "text": f"{new_albums} {'new ' if query.duration != 'alltime' else ''}album{'' if new_albums == 1 else 's'} played",
             "trend": scrobble_trend,
             "dates": format_date(start_time, end_time),
         },
@@ -503,7 +520,11 @@ def get_top_playlists(query: ChartItemsQuery):
 
     response = []
     for entry, playlist in window:
-        trend = calculate_playlist_trend(entry, current_period_playlists, previous_period_playlists)
+        trend = (
+            _NO_CHART_COMPARISON
+            if query.duration == "alltime"
+            else calculate_playlist_trend(entry, current_period_playlists, previous_period_playlists)
+        )
 
         if not playlist.has_image:
             playlist.images = playlistlib.get_first_4_images(trackhashes=playlist.trackhashes)
