@@ -88,7 +88,7 @@ const year2026 = {
     time_of_day: { band: 'evenings', share: 0.5 },
 }
 
-const stubs = { RouterLink: { template: '<a><slot /></a>' } }
+const stubs = { RouterLink: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' } }
 
 // Every mounted page, unmounted after its test: the next test's route reset
 // would otherwise reach the old page's watcher.
@@ -168,6 +168,31 @@ describe('Rewind', () => {
         ])
         expect(w.text()).toContain('The album listener')
         expect(w.text()).toContain('Saturday, May 2')
+    })
+
+    it('links each ranked album, ranked artist and new artist to their own page', async () => {
+        const top_albums = [
+            ...year2026.top_albums,
+            { title: 'Sailing the Seas of Cheese', albumhash: 'al2', image: 'al2.webp?pathhash=p2', seconds: 3600 },
+        ]
+        const new_artists_top = [
+            { name: 'Primus', artisthash: 'ar2' },
+            { name: 'The Artist', artisthash: 'ar3' },
+        ]
+        vi.mocked(getRewind).mockResolvedValue({ status: 200, data: { ...year2026, top_albums, new_artists_top } } as any)
+        const w = page()
+        await flushPromises()
+
+        const links = w.findAll('a[data-to]').map(link => [link.text(), JSON.parse(link.attributes('data-to')!)])
+        expect(links).toEqual([
+            ['Red Hot Chili Peppers', { name: 'ArtistView', params: { hash: 'ar1' } }],
+            ['Primus', { name: 'ArtistView', params: { hash: 'ar2' } }],
+            ['Blood Sugar', { name: 'AlbumView', params: { albumhash: 'al1' } }],
+            ['Sailing the Seas of Cheese', { name: 'AlbumView', params: { albumhash: 'al2' } }],
+            ['Primus', { name: 'ArtistView', params: { hash: 'ar2' } }],
+            ['The Artist', { name: 'ArtistView', params: { hash: 'ar3' } }],
+        ])
+        expect(w.text()).toContain('Primus and The Artist')
     })
 
     it('shows the top tracks by the time they are ranked by, not by plays', async () => {

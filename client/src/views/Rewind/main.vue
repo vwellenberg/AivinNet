@@ -102,7 +102,15 @@
                         </div>
                         <ol class="rewind-list">
                             <li v-for="a in data.top_artists.slice(1)" :key="a.artisthash">
-                                <span>{{ a.name }}</span>
+                                <RouterLink
+                                    v-if="a.artisthash"
+                                    class="rewind-entity-link"
+                                    :to="{ name: Routes.artist, params: { hash: a.artisthash } }"
+                                    :title="a.name"
+                                >
+                                    {{ a.name }}
+                                </RouterLink>
+                                <span v-else>{{ a.name }}</span>
                                 <span class="rewind-time">{{ listened(a.seconds ?? 0) }}</span>
                             </li>
                         </ol>
@@ -121,7 +129,15 @@
                         </div>
                         <ol class="rewind-list">
                             <li v-for="a in data.top_albums.slice(1)" :key="a.albumhash">
-                                <span>{{ a.title }}</span>
+                                <RouterLink
+                                    v-if="a.albumhash"
+                                    class="rewind-entity-link"
+                                    :to="{ name: Routes.album, params: { albumhash: a.albumhash } }"
+                                    :title="a.title"
+                                >
+                                    {{ a.title }}
+                                </RouterLink>
+                                <span v-else>{{ a.title }}</span>
                                 <span class="rewind-time">{{ listened(a.seconds ?? 0) }}</span>
                             </li>
                         </ol>
@@ -190,8 +206,17 @@
                         <div class="rewind-label">
                             {{ data.new_artists === 1 ? 'artist' : 'artists' }} you had never played before
                         </div>
-                        <div v-if="data.new_artists_top.length" class="rewind-sub">
-                            Most of all {{ names(data.new_artists_top) }}
+                        <div v-if="newArtists.length" class="rewind-sub">
+                            Most of all
+                            <template v-for="(artist, i) in newArtists" :key="artist.artisthash ?? i">
+                                <template v-if="i">{{ i === newArtists.length - 1 ? ' and ' : ', ' }}</template>
+                                <RouterLink
+                                    v-if="artist.artisthash"
+                                    class="rewind-entity-link"
+                                    :to="{ name: Routes.artist, params: { hash: artist.artisthash } }"
+                                >{{ artist.name }}</RouterLink>
+                                <template v-else>{{ artist.name }}</template>
+                            </template>
                         </div>
                     </section>
 
@@ -246,7 +271,6 @@ import {
     listenerText,
     minutes,
     momentLabel,
-    names,
     percent,
     playCount,
     trackLine,
@@ -271,6 +295,7 @@ const shownYear = computed(() => data.value?.year ?? (Number(route.params.year) 
 
 const topArtist = computed(() => data.value?.top_artists[0])
 const topAlbum = computed(() => data.value?.top_albums[0])
+const newArtists = computed(() => data.value?.new_artists_top.filter(artist => artist.name) ?? [])
 const listener = computed(() => listenerText(data.value?.listener ?? null))
 const startingTrack = ref(false)
 
@@ -829,16 +854,29 @@ watch(
         li {
             display: flex;
             gap: $small;
-            align-items: baseline;
+            align-items: center;
 
-            > span:first-of-type {
+            > span:first-child,
+            > .rewind-entity-link {
                 flex: 1;
                 min-width: 0;
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
             }
+
+            > .rewind-entity-link {
+                min-height: 44px;
+                align-content: center;
+            }
         }
+    }
+
+    .rewind-entity-link {
+        color: inherit;
+        text-decoration: underline;
+        text-underline-offset: 0.18em;
+        overflow-wrap: anywhere;
     }
 
     .rewind-track {
