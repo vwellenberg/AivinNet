@@ -183,7 +183,10 @@ describe('Rewind', () => {
         const w = page()
         await flushPromises()
 
-        const links = w.findAll('a[data-to]').map(link => [link.text(), JSON.parse(link.attributes('data-to')!)])
+        const links = w.findAll('a[data-to]').map(link => [
+            link.find('.rewind-row-title').exists() ? link.get('.rewind-row-title').text() : link.text(),
+            JSON.parse(link.attributes('data-to')!),
+        ])
         expect(links).toEqual([
             ['Red Hot Chili Peppers', { name: 'ArtistView', params: { hash: 'ar1' } }],
             ['Primus', { name: 'ArtistView', params: { hash: 'ar2' } }],
@@ -192,6 +195,7 @@ describe('Rewind', () => {
             ['Primus', { name: 'ArtistView', params: { hash: 'ar2' } }],
             ['The Artist', { name: 'ArtistView', params: { hash: 'ar3' } }],
         ])
+        expect(w.findAll('a.rewind-entity-row').map(link => link.get('.rewind-time').text())).toEqual(['1 h', '1 h'])
         expect(w.text()).toContain('Primus and The Artist')
     })
 
