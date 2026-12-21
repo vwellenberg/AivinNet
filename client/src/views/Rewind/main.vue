@@ -104,14 +104,18 @@
                             <li v-for="a in data.top_artists.slice(1)" :key="a.artisthash">
                                 <RouterLink
                                     v-if="a.artisthash"
-                                    class="rewind-entity-link"
+                                    class="rewind-entity-row"
                                     :to="{ name: Routes.artist, params: { hash: a.artisthash } }"
                                     :title="a.name"
                                 >
-                                    {{ a.name }}
+                                    <span class="rewind-row-title">{{ a.name }}</span>
+                                    <span class="rewind-time">{{ listened(a.seconds ?? 0) }}</span>
+                                    <ExpandSvg class="rewind-chevron" aria-hidden="true" />
                                 </RouterLink>
-                                <span v-else>{{ a.name }}</span>
-                                <span class="rewind-time">{{ listened(a.seconds ?? 0) }}</span>
+                                <div v-else class="rewind-entity-row">
+                                    <span class="rewind-row-title">{{ a.name }}</span>
+                                    <span class="rewind-time">{{ listened(a.seconds ?? 0) }}</span>
+                                </div>
                             </li>
                         </ol>
                     </section>
@@ -131,14 +135,18 @@
                             <li v-for="a in data.top_albums.slice(1)" :key="a.albumhash">
                                 <RouterLink
                                     v-if="a.albumhash"
-                                    class="rewind-entity-link"
+                                    class="rewind-entity-row"
                                     :to="{ name: Routes.album, params: { albumhash: a.albumhash } }"
                                     :title="a.title"
                                 >
-                                    {{ a.title }}
+                                    <span class="rewind-row-title">{{ a.title }}</span>
+                                    <span class="rewind-time">{{ listened(a.seconds ?? 0) }}</span>
+                                    <ExpandSvg class="rewind-chevron" aria-hidden="true" />
                                 </RouterLink>
-                                <span v-else>{{ a.title }}</span>
-                                <span class="rewind-time">{{ listened(a.seconds ?? 0) }}</span>
+                                <div v-else class="rewind-entity-row">
+                                    <span class="rewind-row-title">{{ a.title }}</span>
+                                    <span class="rewind-time">{{ listened(a.seconds ?? 0) }}</span>
+                                </div>
                             </li>
                         </ol>
                     </section>
@@ -157,7 +165,7 @@
                                 >
                                     <span class="rewind-rank">{{ i + 1 }}.</span>
                                     <PlaySvg aria-hidden="true" />
-                                    <span class="rewind-track-title">{{ trackLine(t) }}</span>
+                                    <span class="rewind-row-title">{{ trackLine(t) }}</span>
                                     <span class="rewind-time">{{ listened(t.seconds ?? 0) }}</span>
                                 </button>
                             </li>
@@ -212,9 +220,11 @@
                                 <template v-if="i">{{ i === newArtists.length - 1 ? ' and ' : ', ' }}</template>
                                 <RouterLink
                                     v-if="artist.artisthash"
-                                    class="rewind-entity-link"
+                                    class="rewind-inline-link"
                                     :to="{ name: Routes.artist, params: { hash: artist.artisthash } }"
-                                >{{ artist.name }}</RouterLink>
+                                >
+                                    {{ artist.name }}<ExpandSvg class="rewind-chevron" aria-hidden="true" />
+                                </RouterLink>
                                 <template v-else>{{ artist.name }}</template>
                             </template>
                         </div>
@@ -247,6 +257,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import RewindPlayFace from '@/components/shared/RewindPlayFace.vue'
 import RewindStripes from '@/components/shared/RewindStripes.vue'
+import ExpandSvg from '@/assets/icons/expand.svg'
 import PlaySvg from '@/assets/icons/play.svg'
 import SaveSvg from '@/assets/icons/save.svg'
 import ShareSvg from '@/assets/icons/share.svg'
@@ -850,44 +861,45 @@ watch(
         &.is-numbered {
             margin-top: 0;
         }
+    }
 
-        li {
-            display: flex;
-            gap: $small;
-            align-items: center;
+    .rewind-inline-link {
+        overflow-wrap: anywhere;
 
-            > span:first-child,
-            > .rewind-entity-link {
-                flex: 1;
-                min-width: 0;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
+        .rewind-chevron {
+            display: inline-block;
+            vertical-align: middle;
+        }
+    }
+
+    .rewind-entity-row {
+        @include candy-row-base;
+
+        .rewind-row-title {
+            font-weight: 600;
+        }
+
+        &:focus-visible {
+            @include candy-row-hover;
+
+            .rewind-time {
+                color: inherit;
             }
+        }
 
-            > .rewind-entity-link {
-                min-height: 44px;
-                align-content: center;
+        @media (hover: hover) {
+            &:hover:any-link {
+                @include candy-row-hover;
+
+                .rewind-time {
+                    color: inherit;
+                }
             }
         }
     }
 
-    .rewind-entity-link {
-        color: inherit;
-        text-decoration: underline;
-        text-underline-offset: 0.18em;
-        overflow-wrap: anywhere;
-    }
-
     .rewind-track {
         @include mem-row-plate($hatch: false);
-        display: flex;
-        align-items: center;
-        gap: $small;
-        width: 100%;
-        min-width: 0;
-        min-height: 44px;
-        padding: $small;
         text-align: left;
         cursor: pointer;
 
@@ -912,12 +924,29 @@ watch(
         }
     }
 
+    .rewind-entity-row,
+    .rewind-track {
+        display: flex;
+        align-items: center;
+        gap: $small;
+        width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        padding: $small;
+    }
+
+    .rewind-chevron {
+        width: 1em;
+        height: 1em;
+        flex-shrink: 0;
+    }
+
     .rewind-rank {
         font-weight: 900;
         font-variant-numeric: tabular-nums;
     }
 
-    .rewind-track-title {
+    .rewind-row-title {
         flex: 1;
         min-width: 0;
         overflow: hidden;

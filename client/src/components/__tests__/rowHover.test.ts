@@ -29,6 +29,7 @@ const ROWS = [
   // The sort menus (Folders, Playlists, Albums, Artists): its options hovered
   // as a frameless pink bar (user, 2026-11-26).
   { file: "/src/components/shared/DropDown.vue", selector: ".option" },
+  { file: "/src/views/Rewind/main.vue", selector: ".rewind-entity-row" },
 ];
 
 /**
