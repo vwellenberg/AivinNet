@@ -15,9 +15,12 @@ vi.mock('@/requests/album', () => ({
 
 const setFromAlbum = vi.fn()
 vi.mock('@/stores/queue/tracklist', () => ({ default: () => ({ setFromAlbum }) }))
-vi.mock('@/stores/queue', () => ({ default: () => ({ playSource: vi.fn() }) }))
+const play = vi.fn()
+vi.mock('@/stores/queue', () => ({ default: () => ({ playSource: vi.fn(), play }) }))
+const showNotification = vi.fn()
+vi.mock('@/stores/notification', () => ({ useToast: () => ({ showNotification }) }))
 
-import { playFromAlbumCard } from '@/helpers/usePlayFrom'
+import { playAlbumAt, playFromAlbumCard } from '@/helpers/usePlayFrom'
 
 describe('playFromAlbumCard', () => {
     beforeEach(() => {
@@ -51,5 +54,26 @@ describe('playFromAlbumCard', () => {
         await playFromAlbumCard('al1', 'Kind of Blue', ['gone'])
 
         for (const call of setFromAlbum.mock.calls) expect(call[2]).toHaveLength(3)
+    })
+})
+
+describe('playAlbumAt', () => {
+    beforeEach(() => {
+        setFromAlbum.mockClear()
+        play.mockClear()
+        showNotification.mockClear()
+    })
+
+    it('starts on the selected track in album order', async () => {
+        await playAlbumAt('al1', undefined, 't2')
+        expect(setFromAlbum).toHaveBeenCalledOnce()
+        expect(play).toHaveBeenCalledExactlyOnceWith(1)
+    })
+
+    it('leaves the queue alone if the selected track is gone and there is no fallback', async () => {
+        await playAlbumAt('al1', undefined, 'gone')
+        expect(setFromAlbum).not.toHaveBeenCalled()
+        expect(play).not.toHaveBeenCalled()
+        expect(showNotification).toHaveBeenCalledOnce()
     })
 })

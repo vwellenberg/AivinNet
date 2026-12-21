@@ -130,23 +130,51 @@
                     <section v-if="data.top_tracks.length" class="rewind-plate is-top is-tracks">
                         <h2 class="section-title">Your top tracks</h2>
                         <ol class="rewind-list is-numbered">
-                            <li v-for="t in data.top_tracks" :key="t.trackhash">
-                                <span>{{ trackLine(t) }}</span>
-                                <!-- The measure they are ranked by, like the artists and albums beside them. -->
-                                <span class="rewind-time">{{ listened(t.seconds ?? 0) }}</span>
+                            <li v-for="(t, i) in data.top_tracks" :key="t.trackhash">
+                                <button
+                                    type="button"
+                                    class="rewind-track"
+                                    :disabled="!t.albumhash || !t.trackhash"
+                                    :title="`Play ${trackLine(t)}`"
+                                    :aria-label="`Play ${trackLine(t)}`"
+                                    @click="playTrack(t)"
+                                >
+                                    <span class="rewind-rank">{{ i + 1 }}.</span>
+                                    <PlaySvg aria-hidden="true" />
+                                    <span class="rewind-track-title">{{ trackLine(t) }}</span>
+                                    <span class="rewind-time">{{ listened(t.seconds ?? 0) }}</span>
+                                </button>
                             </li>
                         </ol>
                     </section>
 
                     <section v-if="data.summer_track" class="rewind-plate is-moment" :style="momentStyle(0)">
                         <h2 class="section-title">Song of your summer</h2>
-                        <div class="rewind-name">{{ trackLine(data.summer_track.track) }}</div>
+                        <button
+                            type="button"
+                            class="rewind-track rewind-name"
+                            :disabled="!data.summer_track.track.albumhash || !data.summer_track.track.trackhash"
+                            :aria-label="`Play ${trackLine(data.summer_track.track)}`"
+                            @click="playTrack(data.summer_track.track)"
+                        >
+                            <PlaySvg aria-hidden="true" />
+                            <span>{{ trackLine(data.summer_track.track) }}</span>
+                        </button>
                         <div class="rewind-label">{{ playCount(data.summer_track.plays) }} from June to August</div>
                     </section>
 
                     <section v-if="data.first_track" class="rewind-plate is-moment" :style="momentStyle(1)">
                         <h2 class="section-title">Where it started</h2>
-                        <div class="rewind-name">{{ trackLine(data.first_track.track) }}</div>
+                        <button
+                            type="button"
+                            class="rewind-track rewind-name"
+                            :disabled="!data.first_track.track.albumhash || !data.first_track.track.trackhash"
+                            :aria-label="`Play ${trackLine(data.first_track.track)}`"
+                            @click="playTrack(data.first_track.track)"
+                        >
+                            <PlaySvg aria-hidden="true" />
+                            <span>{{ trackLine(data.first_track.track) }}</span>
+                        </button>
                         <div class="rewind-label">your first play, {{ momentLabel(data.first_track.timestamp) }}</div>
                     </section>
 
@@ -194,6 +222,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import RewindPlayFace from '@/components/shared/RewindPlayFace.vue'
 import RewindStripes from '@/components/shared/RewindStripes.vue'
+import PlaySvg from '@/assets/icons/play.svg'
 import SaveSvg from '@/assets/icons/save.svg'
 import ShareSvg from '@/assets/icons/share.svg'
 
@@ -203,9 +232,11 @@ import { Routes } from '@/router'
 import ShareVideo from '@/components/RewindStory/parts/ShareVideo.vue'
 import ShareLink from '@/components/RewindStory/parts/ShareLink.vue'
 import useStorySound from '@/composables/useStorySound'
+import { playAlbumAt } from '@/helpers/usePlayFrom'
 import { useToast } from '@/stores/notification'
 import { brandGradient, BRAND_RED } from '@/utils/colortools/pageGradient'
 import {
+    RewindCard,
     RewindPayload,
     albumLine,
     bandPhrase,
@@ -241,6 +272,17 @@ const shownYear = computed(() => data.value?.year ?? (Number(route.params.year) 
 const topArtist = computed(() => data.value?.top_artists[0])
 const topAlbum = computed(() => data.value?.top_albums[0])
 const listener = computed(() => listenerText(data.value?.listener ?? null))
+const startingTrack = ref(false)
+
+async function playTrack({ albumhash, trackhash }: RewindCard) {
+    if (!albumhash || !trackhash || startingTrack.value) return
+    startingTrack.value = true
+    try {
+        await playAlbumAt(albumhash, undefined, trackhash)
+    } finally {
+        startingTrack.value = false
+    }
+}
 
 // The moments share one band, so they fill it however many there are: four
 // tiles a quarter wide, three a third, and so on (2026-11-25).
@@ -782,16 +824,6 @@ watch(
 
         &.is-numbered {
             margin-top: 0;
-            counter-reset: rank;
-
-            li::before {
-                counter-increment: rank;
-                content: counter(rank) '.';
-                font-weight: 900;
-                // Equal digits and one width, so the titles start on one line.
-                font-variant-numeric: tabular-nums;
-                min-width: 1.5em;
-            }
         }
 
         li {
@@ -799,7 +831,7 @@ watch(
             gap: $small;
             align-items: baseline;
 
-            span:first-of-type {
+            > span:first-of-type {
                 flex: 1;
                 min-width: 0;
                 overflow: hidden;
@@ -807,6 +839,52 @@ watch(
                 white-space: nowrap;
             }
         }
+    }
+
+    .rewind-track {
+        @include mem-row-plate($hatch: false);
+        display: flex;
+        align-items: center;
+        gap: $small;
+        width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        padding: $small;
+        text-align: left;
+        cursor: pointer;
+
+        @media (hover: hover) {
+            &:hover:enabled {
+                @include mem-row-plate-hover($hatch: false);
+
+                .rewind-time {
+                    color: inherit;
+                }
+            }
+        }
+
+        &:disabled {
+            cursor: default;
+        }
+
+        svg {
+            width: 1rem;
+            height: 1rem;
+            flex-shrink: 0;
+        }
+    }
+
+    .rewind-rank {
+        font-weight: 900;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rewind-track-title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .rewind-time {

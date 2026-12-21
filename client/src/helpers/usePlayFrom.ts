@@ -76,20 +76,29 @@ export function resumeIndex(tracks: Track[], trackhash: string | undefined, inde
 /**
  * Start an album at a given track — Home's "Continue listening" resumes the
  * track the user was on, not the album's first one.
+ * Without a fallback index, an explicit song selection must match exactly.
  */
-export async function playAlbumAt(albumhash: string, index: number, trackhash?: string) {
+export async function playAlbumAt(albumhash: string, index: number | undefined, trackhash?: string) {
     const queue = useQueue()
     const tracklist = useTracklist()
 
     const tracks = await getAlbumTracks(albumhash)
 
-    if (tracks.length === 0) {
+    if (!tracks?.length) {
         useToast().showNotification('Album tracks not found', NotifType.Error)
         return
     }
 
+    const start = index === undefined
+        ? tracks.findIndex(track => track.trackhash === trackhash)
+        : resumeIndex(tracks, trackhash, index)
+    if (start < 0) {
+        useToast().showNotification('Track not found in album', NotifType.Error)
+        return
+    }
+
     tracklist.setFromAlbum(tracks[0].album, albumhash, tracks)
-    queue.play(resumeIndex(tracks, trackhash, index))
+    queue.play(start)
 }
 
 /** Same as playAlbumAt, for a playlist. */
