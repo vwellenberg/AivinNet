@@ -8,7 +8,7 @@ from collections import defaultdict
 from typing import Any
 
 from flask_openapi3 import APIBlueprint, Tag
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from aivinnet.api.apischemas import (
     CARD_LIMIT_MAX,
@@ -19,6 +19,7 @@ from aivinnet.api.apischemas import (
 )
 from aivinnet.config import UserConfig
 from aivinnet.db.userdata import SimilarArtistTable
+from aivinnet.lib.artwork import album_has_artwork
 from aivinnet.lib.sortlib import sort_tracks
 from aivinnet.serializers.album import serialize_for_card_many
 from aivinnet.serializers.artist import serialize_for_card, serialize_for_cards
@@ -33,12 +34,38 @@ bp_tag = Tag(name="Artist", description="Single artist")
 api = APIBlueprint("artist", __name__, url_prefix="/artist", abp_tags=[bp_tag])
 
 
+# The most albums per group `artwork=true` answers for: each one without artwork
+# lists its folder on the one request thread (same bound as `/getall`).
+ARTWORK_LIMIT_MAX = 50
+
+
 class GetArtistAlbumsQuery(AlbumLimitSchema):
     all: bool = Field(description="Whether to ignore albumlimit and return all albums", default=False)
+    artwork: bool = Field(
+        description="Add `has_artwork` to the artist's own albums, singles and compilations: whether the "
+        "medium cover is real artwork rather than the placeholder. Not on `appearances`. Off by default, "
+        f"and only up to an albumlimit of {ARTWORK_LIMIT_MAX}",
+        default=False,
+    )
+
+    @model_validator(mode="after")
+    def _artwork_only_on_small_pages(self) -> "GetArtistAlbumsQuery":
+        if self.artwork and (self.all or self.artwork_limit > ARTWORK_LIMIT_MAX):
+            raise ValueError(f"artwork is only answered for an albumlimit of up to {ARTWORK_LIMIT_MAX}")
+        return self
+
+    @property
+    def artwork_limit(self) -> int:
+        """The album limit: `limit` here, `albumlimit` on the artist page's query."""
+        return self.limit
 
 
 class GetArtistQuery(TrackLimitSchema, GetArtistAlbumsQuery):
     albumlimit: int = Field(7, description="The number of albums to return", ge=0, le=CARD_LIMIT_MAX)
+
+    @property
+    def artwork_limit(self) -> int:
+        return self.albumlimit
 
 
 def genres_with_decade(artist) -> list[dict[str, str]]:
@@ -238,7 +265,12 @@ def get_artist_albums(path: ArtistHashSchema, query: GetArtistAlbumsQuery):
 
     # loop through the res dict and serialize the albums
     for key, value in res.items():
-        res[key] = serialize_for_card_many(value[:limit])
+        shown = value[:limit]
+        cards = serialize_for_card_many(shown)
+        if query.artwork and key != "appearances":
+            for album, card in zip(shown, cards, strict=True):
+                card["has_artwork"] = album_has_artwork(album.albumhash, album.pathhash)
+        res[key] = cards
 
     res["artistname"] = entry.artist.name
     return res

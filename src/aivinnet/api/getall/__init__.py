@@ -4,7 +4,7 @@ from flask_openapi3 import APIBlueprint, Tag
 from pydantic import BaseModel, Field, model_validator
 
 from aivinnet.api.apischemas import GenericLimitSchema
-from aivinnet.lib.artwork import find_image
+from aivinnet.lib.artwork import album_has_artwork, find_image
 from aivinnet.models.album import Album
 from aivinnet.models.artist import Artist
 from aivinnet.serializers.album import serialize_for_card as serialize_album
@@ -110,10 +110,9 @@ def _by_release_date(albums: list[Album], reverse: bool) -> list[Album]:
 
 def _has_artwork(item: Album | Artist) -> bool:
     """Whether `/img/thumbnail/medium/<image>` (album) or `/img/artist/medium/<image>` is real artwork."""
-    paths = Paths()
     if isinstance(item, Album):
-        return find_image(paths.md_thumb_path, f"{item.albumhash}.webp", item.pathhash) is not None
-    return find_image(paths.md_artist_img_path, f"{item.artisthash}.webp") is not None
+        return album_has_artwork(item.albumhash, item.pathhash)
+    return find_image(Paths().md_artist_img_path, f"{item.artisthash}.webp") is not None
 
 
 @api.get("/<itemtype>")

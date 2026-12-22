@@ -3,9 +3,9 @@ Which image the server answers an image request with: real artwork, or None
 for the placeholder.
 
 One decision for two readers. The image endpoints (`api/imgserver.py`) serve
-the file `find_image` finds, and `GET /getall/<type>?artwork=true` reports
-`has_artwork` from it, so a list cannot promise a cover the image server then
-answers with its placeholder, or the reverse. A file-check-only copy of this
+the file `find_image` finds, and `GET /getall/<type>?artwork=true` and
+`GET /artist/<hash>?artwork=true` report `has_artwork` from it, so a list cannot
+promise a cover the image server then answers with its placeholder, or the reverse. A file-check-only copy of this
 logic missed covers the server finds in the album's own folder ("Front
 Cover.jpg" beside "Back.jpg": names the scanner does not take as a cover).
 
@@ -131,6 +131,11 @@ class FoundImage(NamedTuple):
     # Set when the image is the album folder's own cover file: its thumbnails
     # get cached under this albumhash when it is served.
     cache_as: str | None = None
+
+
+def album_has_artwork(albumhash: str, pathhash: str) -> bool:
+    """Whether `/img/thumbnail/medium/<album.image>` is real artwork, not the placeholder."""
+    return find_image(Paths().md_thumb_path, f"{albumhash}.webp", pathhash) is not None
 
 
 def find_image(folder: Path | str, filename: str, pathhash: str = "") -> FoundImage | None:
