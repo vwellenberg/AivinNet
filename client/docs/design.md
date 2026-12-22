@@ -156,7 +156,7 @@ Ein Bauteil für alle (`Global/detail-head.scss`), nur die Aktionen unterscheide
 | Höhe | `$detail-head-h-wide` 16rem (256 px), fest | `$detail-head-h` 12rem (192 px), fest | Bildzeile `$detail-head-h-phone` 7.5rem, darunter die Aktionsleiste |
 | Bild | quadratisch, so groß wie die Innenhöhe (250 px) | dasselbe (186 px) | 120 × 120 px |
 | Text | `.dh-stack`: TYP · Titel · Meta | dasselbe | dasselbe |
-| Titel | eine Zeile, so groß wie der Platz, 33,6 bis 84 px (`DetailTitle.vue`) | eine Zeile, „…“ | eine Zeile, „…“ |
+| Titel | eine Zeile, so groß wie der Platz, 33,6 bis 64 px (`DetailTitle.vue`) | eine Zeile, „…“ | eine Zeile, „…“ |
 | Meta | eine Zeile, 16 px | eine Zeile, „…“ | höchstens zwei Zeilen |
 
 - **Play ist überall 6rem × 44 px** (96 px), auch am Handy, wo die Aktionsleiste nicht streckt.
