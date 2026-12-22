@@ -5,7 +5,8 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
+import { ref, watch } from 'vue'
 
 import { dotInk } from '@/utils/halftonePrint'
 
@@ -80,7 +81,11 @@ async function draw() {
     ctx.fill()
 }
 
-onMounted(draw)
+// Also the first draw. A look may hide the print (Boring) and Settings is a modal
+// over this page: it gets its size, and so its picture, when the look changes.
+useResizeObserver(canvas, ([entry]) => {
+    if (entry.contentRect.width) draw()
+})
 watch(
     () => props.src,
     () => {

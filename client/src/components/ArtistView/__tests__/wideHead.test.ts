@@ -57,6 +57,7 @@ describe('the artist head on a wide column', () => {
         store.albums = [
             album('al1', 'Live CD1', { color: 'rgb(60, 31, 14)' }),
             album('al2', 'No Cover', { has_artwork: false }),
+            album('al4', 'Not Looked Up', { has_artwork: undefined }),
             album('al3', 'Live CD2', { color: 'rgb(60, 31, 14)' }),
         ] as any
         store.singles = [album('si1', 'Single')] as any

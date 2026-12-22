@@ -416,12 +416,27 @@ def test_the_artist_page_has_no_flag_without_the_parameter(artist_page):
     assert all("has_artwork" not in a for a in body["albums"]["albums"])
 
 
-def test_the_artist_page_refuses_artwork_above_fifty_albums(artist_page):
-    page, albums = f"/artist/{ARTIST_MEDIUM}", f"/artist/{ARTIST_MEDIUM}/albums"
-    assert artist_page.get(f"{page}?albumlimit=51&artwork=true").status_code == 422
-    assert artist_page.get(f"{page}?albumlimit=50&artwork=true").status_code == 200
-    # `tracklimit` is another number: it must not count as the album limit.
-    assert artist_page.get(f"{page}?tracklimit=200&albumlimit=7&artwork=true").status_code == 200
-    assert artist_page.get(f"{albums}?albumlimit=51&artwork=true").status_code == 422
-    assert artist_page.get(f"{albums}?all=true&artwork=true").status_code == 422
-    assert artist_page.get(f"{albums}?all=true").status_code == 200
+@pytest.mark.parametrize(("real", "looked_up"), [(True, 8), (False, 24)])
+def test_the_artist_page_looks_up_a_bounded_number_of_covers(artist_page, monkeypatch, real, looked_up):
+    """Every album without artwork lists its folder on the one request thread."""
+    import aivinnet.api.artist as artist_module
+    from aivinnet.store.albums import AlbumStore
+    from aivinnet.store.artists import ArtistStore
+
+    many = {}
+    for i in range(60):
+        album = _album(f"artworkalbmany{i:02d}")
+        album.type = ("album", "single", "compilation")[i % 3]
+        album.artisthashes = [ARTIST_MEDIUM]
+        many[album.albumhash] = AlbumMapEntry(album=album, trackhashes=set())
+    monkeypatch.setattr(AlbumStore, "albummap", many)
+    ArtistStore.artistmap[ARTIST_MEDIUM].albumhashes = set(many)
+    asked = []
+    monkeypatch.setattr(artist_module, "album_has_artwork", lambda h, _p: asked.append(h) or real)
+
+    res = artist_page.get(f"/artist/{ARTIST_MEDIUM}?albumlimit=24&artwork=true")
+    assert res.status_code == 200
+    groups = res.json["albums"]
+    cards = groups["albums"] + groups["singles_and_eps"] + groups["compilations"]
+    assert len(cards) == 60
+    assert [c["albumhash"] for c in cards if "has_artwork" in c] == asked == [c["albumhash"] for c in cards[:looked_up]]

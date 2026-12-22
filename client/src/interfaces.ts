@@ -125,7 +125,7 @@ export interface Album {
     // "Almost complete" — how many songs were never played (#529).
     home?: { unheard?: boolean; first_heard?: number; missing?: number; rest?: string[] }
     is_favorite: boolean
-    /** Asked for by the artist page: the cover is real artwork, not the placeholder. Absent elsewhere. */
+    /** The artist page: the cover is real artwork, not the placeholder. Absent where the server did not look. */
     has_artwork?: boolean
     is_pinned?: boolean
     is_single?: boolean

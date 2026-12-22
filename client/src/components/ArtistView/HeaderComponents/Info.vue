@@ -79,7 +79,8 @@ const covers = computed(() => {
     const real = own.filter(a => {
         // CD 1 and CD 2 wear one sleeve, and the server read one colour off both.
         const sleeve = a.color || a.albumhash
-        if (!a.image || a.has_artwork === false || seen.has(sleeve)) return false
+        // Only what the server looked up: it stops once there is enough to show.
+        if (!a.image || !a.has_artwork || seen.has(sleeve)) return false
         return seen.add(sleeve)
     })
     return real.slice(0, fitCovers(width.value, nameEm.value, textEm(meta.value, family.value), real.length))
