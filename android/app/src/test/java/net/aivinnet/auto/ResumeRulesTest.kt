@@ -108,12 +108,12 @@ class QueueRecorderTest {
     }
 
     @Test
-    fun `music that goes on after another sign-in stays with the account that started it`() {
+    fun `the same list started by another account belongs to that account`() {
         val queue = listOf(entry("a"), entry("b"))
         recorder.onQueue(account, queue)
         recorder.onQueue("https://x|bob", queue)
 
-        assertEquals(account, recorder.at(1, 0)?.owner)
+        assertEquals("https://x|bob", recorder.at(1, 0)?.owner)
     }
 
     @Test

@@ -13,6 +13,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -507,12 +508,15 @@ class PlaybackService : MediaLibraryService() {
 
         private var saved: ResumeState? = null
 
+        /** Runs before [onEvents]. The timeline also changes when a track's length is known; that is no new queue. */
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
+            val entries = (0 until player.mediaItemCount).mapNotNull { player.getMediaItemAt(it).queueEntry() }
+            // Every item is built by BrowseItems. Should one not be, the positions would not match: no queue.
+            recorder.onQueue(api.store.accountKey, if (entries.size == player.mediaItemCount) entries else emptyList())
+        }
+
         override fun onEvents(player: Player, events: Player.Events) {
-            if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
-                val entries = (0 until player.mediaItemCount).mapNotNull { player.getMediaItemAt(it).queueEntry() }
-                // Every item is built by BrowseItems. Should one not be, the positions would not match: no queue.
-                recorder.onQueue(api.store.accountKey, if (entries.size == player.mediaItemCount) entries else emptyList())
-            }
             if (events.containsAny(
                     Player.EVENT_TIMELINE_CHANGED,
                     Player.EVENT_MEDIA_ITEM_TRANSITION,

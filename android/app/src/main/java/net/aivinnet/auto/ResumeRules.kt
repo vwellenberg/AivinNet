@@ -46,7 +46,6 @@ object ResumeRules {
  * one, and the position is translated back into it, for as long as the player plays the resumed queue.
  */
 class QueueRecorder {
-    private var playing: List<QueueEntry> = emptyList()
     private var stored: ResumeState? = null
     private var storedIndices: List<Int> = emptyList()
     private var resumed: Pair<ResumeState, ResumePlan>? = null
@@ -58,13 +57,11 @@ class QueueRecorder {
     }
 
     /**
-     * The player's queue is now [entries], started by [account]. An unchanged queue keeps the account it was
-     * started by: music can go on while another account signs in on the phone.
+     * The player was given the queue [entries] while [account] was signed in. Only for a queue that was set or
+     * changed: music can go on while another account signs in on the phone, and stays with the one that started it.
      */
     @Synchronized
     fun onQueue(account: String?, entries: List<QueueEntry>) {
-        if (entries == playing) return
-        playing = entries
         val (state, plan) = resumed?.takeIf { it.second.entries == entries } ?: (null to null)
         resumed = null
         stored = state ?: account?.takeIf { entries.isNotEmpty() }?.let { ResumeState(it, entries, 0, 0) }
