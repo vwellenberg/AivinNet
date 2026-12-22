@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
 import RewindStory from '../RewindStory.vue'
-import { rewindStoryOpen } from '@/stores/rewindStory'
+import { rewindStoryOpen, storyMode, toggleStoryMode } from '@/stores/rewindStory'
 import type { RewindPayload, RewindStory as Story, StorySample } from '@/utils/rewind'
 import { storySlides } from '@/utils/rewindSlides'
 
@@ -381,6 +381,36 @@ describe('the Rewind story frame', () => {
         expect(document.activeElement?.textContent).toContain('Press rewind')
         key('Tab', { shiftKey: true })
         expect(document.activeElement).toBe(close)
+    })
+
+    describe('light and dark', () => {
+        const toggle = () => document.querySelector<HTMLButtonElement>('.rs-chrome [aria-label^="Switch to "]')!
+
+        afterEach(() => {
+            if (storyMode.value === 'dark') toggleStoryMode()
+        })
+
+        it('the switch sits beside Close on the start and on every slide', async () => {
+            await open()
+            for (let i = 0; i < 5; i++) {
+                await toSlide(i)
+                expect(toggle().nextElementSibling?.getAttribute('aria-label'), slideId()).toBe('Close the story')
+            }
+        })
+
+        it('says what a tap does, and leaves the slide and the clock alone', async () => {
+            await open({ shared: true })
+            await toSlide(2)
+            expect(toggle().getAttribute('aria-label')).toBe('Switch to dark')
+            toggle().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true }))
+            window.dispatchEvent(new PointerEvent('pointerup', { isPrimary: true }))
+            toggle().click()
+            await flushPromises()
+            expect(storyMode.value).toBe('dark')
+            expect(toggle().getAttribute('aria-label')).toBe('Switch to light')
+            expect(playback().index.value).toBe(2)
+            expect(playback().paused.value).toBe(false)
+        })
     })
 
     describe('sound', () => {

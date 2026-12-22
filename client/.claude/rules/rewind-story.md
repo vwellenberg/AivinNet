@@ -80,6 +80,14 @@ keine Story, landet `?story=1` von selbst auf dem Bericht.
   Bühnenhöhe feste Touch-Ziele. Wenn die Liste dazukommt, kann die Bühne trotz passender
   Schriftgröße zu kurz sein. Karte und Aktionen behalten deshalb ihre Höhe im fokussierbaren
   Scrollbereich zwischen Kopf und Fuß. `safe center` lässt den Anfang beim Überlauf erreichbar.
+- **Hell ist der Standard, der Mond im Kopf schaltet um** (Nutzer, 2026-12-23: „dark sieht trist aus“).
+  Die Story hat ihren eigenen Modus (`storyMode` in `stores/rewindStory.ts`, pro Gerät gemerkt) und fragt
+  weder das App-Theme noch `prefers-color-scheme`: Im Dunkeln bleiben von der Farbe eines Bildes 16 %.
+  Umgesetzt über die **Body-Klassen**, nicht über Tokens an `.rewind-story`: Rollen und Bausteine
+  antworten mit `body.theme-dark …`, ein heller Kasten in einem dunklen Body wäre halb dunkel. Die Story
+  deckt das ganze Fenster, also darf die Seite dahinter mitwechseln (`appBodyClasses` in `utils/theme.ts`,
+  gelesen von `App.vue`; auf der Teilen-Seite `share/main.ts`). Hell heißt immer Memphis, Boring hat kein Hell.
+  Der Knopf sitzt neben „Schließen“, weil Ton und Pause nicht auf jedem Bild stehen und er sonst wandert.
 - **Grund:** hell ist das Bild seine Akzentfarbe (`--rs-accent`, eine `--mem-*`-Rolle aus
   `ACCENT`), dunkel ein Hauch davon auf dem Grund (`--rs-tint: 16%`). Text direkt auf dem Grund
   nur als Schlagzeile und kurzer Satz; alles Längere auf einer Platte (`rs-plate`).
@@ -180,12 +188,15 @@ Zahlen und Texte, aus `rewindSlides.ts`), nur als Standbilder mit Überblendung.
 |---|---|
 | `utils/rewindVideo/plan.ts` | rein: welche Karten, Zeiten, Überblendung (`FADE_S`), welches Stück zu welcher Karte |
 | `utils/rewindVideo/layout.ts` | rein: die Bilder einer Karte zu einem Zeitpunkt (Orte, Schrift, Alpha) |
-| `utils/rewindVideo/paint.ts` | zeichnet einen Frame auf eine 2D-Fläche; Farben aus `readRoles` (Rückfall: Memphis-Literale) |
+| `utils/rewindVideo/paint.ts` | zeichnet einen Frame auf eine 2D-Fläche; Farben aus `brandRoles` |
 | `utils/rewindVideo/audio.ts` | Ausschnitte je Stück (Range-Abrufe), Mischung offline |
 | `utils/rewindVideo/encode.ts` | ordnet an: Cover, Schriften, Ton, Frames → Mediabunny → `Blob`; `canMakeVideo()` |
 | `components/RewindStory/parts/ShareVideo.vue` | der Knopf, Fortschritt, Teilen und Sichern; auf dem Endbild und im Bericht |
 | `components/RewindStory/shapePaths.ts` | die Formen-Pfade, von `StoryShapes.vue` und vom Maler gemeinsam genutzt |
 
+- **Video und Bild tragen immer die Memphis-Farben** (`brandRoles` in `rewindStoryImage.ts`), nie die der
+  Seite. Eine Datei behält ihre Farben: Bis 2026-12-23 las sie `--mem-*` von `<html>`, und ein Rewind vom
+  Dezember blieb für immer in Weihnachtsfarben.
 - **Ausschnitte je Format** (`strategyOf` in `audio.ts`): MP3 nur der Mittelteil per Range-Abruf.
   FLAC, WAV und OGG den Kopf (erst 64 KiB, dann 512 KiB) plus Mittelteil, weil sie vom Anfang an
   dekodieren. M4A, MP4 und AAC als ganze Datei, weil ihr Decoder nur vom Anfang aus liest. Scheitert

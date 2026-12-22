@@ -24,22 +24,16 @@ import {
 const COVER_TIMEOUT_MS = 4000
 
 /**
- * The card's colours, read from the live palette (`--mem-<role>` on `<html>`)
- * so that a colour scheme recolours the card. `var()` does not resolve in a
- * canvas, so the values are read, not referenced. A role the stylesheet does
- * not set falls back to the Memphis literal (`shadow` to the ink).
+ * The colours of a picture or video that leaves the app: always the Memphis
+ * literals, never the page's `--mem-<role>`. A file keeps its colours for good,
+ * and read from the page it kept whatever was on that day — a Rewind made in
+ * December stayed in Christmas colours. `shadow` has no literal: it is the ink.
  */
-export function readRoles<R extends string>(style: Pick<CSSStyleDeclaration, 'getPropertyValue'>, roles: readonly R[]): Record<R, string> {
+export function brandRoles<R extends string>(roles: readonly R[]): Record<R, string> {
     const brand = brandColors.memphis as Record<string, string>
     const out = {} as Record<R, string>
-    for (const role of roles) {
-        out[role] = style.getPropertyValue(`--mem-${role}`).trim() || brand[role] || brand.ink
-    }
+    for (const role of roles) out[role] = brand[role] ?? brand.ink
     return out
-}
-
-export function readPalette(style: Pick<CSSStyleDeclaration, 'getPropertyValue'>): Record<Role, string> {
-    return readRoles<Role>(style, ['ink', 'paper', 'lavender', 'yellow'])
 }
 
 /** The app font's family list, from the body: the font switch sets it there. */
@@ -97,7 +91,7 @@ export async function renderStory(data: RewindPayload): Promise<Blob> {
     // The card's text is measured and drawn in the app font; wait for it first.
     await document.fonts?.ready
 
-    const palette = readPalette(getComputedStyle(document.documentElement))
+    const palette = brandRoles<Role>(['ink', 'paper', 'lavender', 'yellow'])
     const family = readFamily()
     const artist = data.top_artists[0]
     const cover = artist?.image ? await loadCover(paths.images.artist.medium + artist.image) : null
