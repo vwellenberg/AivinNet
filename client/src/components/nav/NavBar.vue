@@ -20,7 +20,7 @@
                 <button
                     type="button"
                     class="mobile-nav-logo-btn"
-                    aria-label="App icon"
+                    aria-label="Home"
                     @click="onLogoTap($event)"
                 >
                     <img
@@ -108,6 +108,7 @@ const season = inject(SEASON_KEY, ref(null))
 function onLogoTap(e: MouseEvent) {
     logoSpinning.value = true
     registerClick(e.currentTarget as Element | null)
+    void router.push({ name: Routes.Home })
 }
 
 const router = useRouter()
