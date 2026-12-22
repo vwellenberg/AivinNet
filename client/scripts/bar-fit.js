@@ -26,6 +26,11 @@ function stopTurn() {
   return window.barFitTurn;
 }
 
+async function startTurn(page, size) {
+  await page.evaluate(watchTurn);
+  await page.setViewportSize(size);
+}
+
 function measure() {
   const bar = document.querySelector(".b-bar");
   const visible = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
@@ -96,8 +101,7 @@ function measure() {
       page = await ctx.newPage();
       await page.goto(BASE + "/#/nowplaying/home", { waitUntil: "networkidle", timeout: 45000 });
     } else {
-      await page.evaluate(watchTurn);
-      await page.setViewportSize({ width, height });
+      await startTurn(page, { width, height });
     }
     const rest = await settle(page);
     if (!rest.settled) console.warn(`WARN ${size} forced animations to finish: ${rest.running.join(", ")}`);
