@@ -52,6 +52,18 @@ export function themeBodyClasses(look: Look, mode: Mode): Record<ThemeClass, boo
 }
 
 /**
+ * The app's body classes, with the Rewind story over it or not. `story` is the
+ * story's own mode while it is open (stores/rewindStory.ts), else null. The
+ * story covers the whole window, so the page behind it may turn with it — every
+ * piece of the story then finds its light or dark answer under the same body
+ * class as anywhere else. A light story is drawn in Memphis: Stream has no light.
+ */
+export function appBodyClasses(look: Look, mode: Mode, story: Mode | null): Record<ThemeClass, boolean> {
+    if (story === null) return themeBodyClasses(look, mode)
+    return themeBodyClasses(story === 'light' ? 'memphis' : look, story)
+}
+
+/**
  * The COLOUR SCHEME (#395): a third axis next to look and mode. Memphis is the
  * shipped palette; the others recolour the same Memphis form — analogous hues
  * (Lagune cool, Terrakotta warm) or nearly none (Eierschale). The values live

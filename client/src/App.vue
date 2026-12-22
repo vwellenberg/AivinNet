@@ -72,6 +72,7 @@ import useHome from "@/stores/home";
 import { content_height, content_width, isMobile, resizer_width } from "@/stores/content-width";
 import useLyrics from "@/stores/lyrics";
 import useModal from "@/stores/modal";
+import { rewindStoryOpen, storyMode } from "@/stores/rewindStory";
 import { shortcutsHelpOpen } from "@/stores/shortcutsHelp";
 import usePlaylistPage from "@/stores/pages/playlist";
 import useQueue from "@/stores/queue";
@@ -82,7 +83,7 @@ import useTracker from "@/stores/tracker";
 import handleShortcuts from "@/helpers/useKeyboard";
 import { countDownOnStart } from "@/helpers/almostCompleteCountdown";
 import { lauflichtClasses, syncLauflicht } from "@/utils/lauflicht";
-import { paletteHtmlClasses, themeBodyClasses } from "@/utils/theme";
+import { appBodyClasses, paletteHtmlClasses } from "@/utils/theme";
 import { createTopBarWriter, isPageScroller } from "@/utils/phoneTopBar";
 import { activeSeason, paintedPalette } from "@/utils/seasons";
 import { SEASON_KEY } from "@/utils/seasonLogo";
@@ -187,11 +188,11 @@ onBeforeUnmount(() => clearInterval(autoThemeTimer));
 
 // Look + mode -> body classes (utils/theme.ts): body.theme-dark flips the
 // --mem-* custom properties to the dark ground, body.theme-stream reshapes it
-// (Global/index.scss).
+// (Global/index.scss). An open Rewind story brings its own mode.
 watch(
-    () => [settings.look, settings.theme] as const,
-    ([look, mode]) => {
-        for (const [cls, on] of Object.entries(themeBodyClasses(look, mode))) {
+    () => [settings.look, settings.theme, rewindStoryOpen.value ? storyMode.value : null] as const,
+    ([look, mode, story]) => {
+        for (const [cls, on] of Object.entries(appBodyClasses(look, mode, story))) {
             document.body.classList.toggle(cls, on);
         }
     },

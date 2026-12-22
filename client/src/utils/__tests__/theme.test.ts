@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
     LOOKS,
     PALETTES,
+    appBodyClasses,
     fixedMode,
     lookHasModes,
     lookHasPalettes,
@@ -130,6 +131,23 @@ describe('the Colour scheme setting', () => {
         // the schemes the date paints, never ones the user picks.
         const SEASONAL = ['halloween', 'christmas', 'newyear']
         expect((setting?.options ?? []).map((o) => o.value)).toEqual(PALETTES.filter((p) => !SEASONAL.includes(p)))
+    })
+})
+
+describe('appBodyClasses: the Rewind story brings its own mode', () => {
+    it('without a story the page wears its look and mode', () => {
+        for (const look of LOOKS) {
+            for (const mode of ['light', 'dark'] as const) expect(appBodyClasses(look, mode, null)).toEqual(themeBodyClasses(look, mode))
+        }
+    })
+
+    it('a light story is light over a dark app, and over Boring, which has no light of its own', () => {
+        for (const look of LOOKS) expect(appBodyClasses(look, 'dark', 'light')).toEqual({ 'theme-dark': false, 'theme-stream': false })
+    })
+
+    it('a dark story is dark over a light app, in the look of the app', () => {
+        expect(appBodyClasses('memphis', 'light', 'dark')).toEqual({ 'theme-dark': true, 'theme-stream': false })
+        expect(appBodyClasses('stream', 'light', 'dark')).toEqual({ 'theme-dark': true, 'theme-stream': true })
     })
 })
 

@@ -75,6 +75,16 @@
                             <PlaySvg v-if="playback.isPaused('user')" />
                             <PauseSvg v-else />
                         </button>
+                        <!-- Beside Close, which every slide has: the other two come and go. -->
+                        <button
+                            type="button"
+                            class="rs-icon"
+                            :aria-label="storyMode === 'light' ? 'Switch to dark' : 'Switch to light'"
+                            @click="toggleStoryMode"
+                        >
+                            <MoonSvg v-if="storyMode === 'light'" />
+                            <SunSvg v-else />
+                        </button>
                         <button type="button" class="rs-icon" aria-label="Close the story" @click="emit('close')">
                             <CloseSvg />
                         </button>
@@ -127,13 +137,15 @@ import { computed, nextTick, onMounted, onUnmounted, ref, toRef, watch, type Com
 import ArrowSvg from '@/assets/icons/right-arrow.svg'
 import ChartSvg from '@/assets/icons/chart.svg'
 import CloseSvg from '@/assets/icons/close.svg'
+import MoonSvg from '@/assets/icons/moon.svg'
 import PauseSvg from '@/assets/icons/pause.svg'
 import PlaySvg from '@/assets/icons/play.svg'
+import SunSvg from '@/assets/icons/sun.svg'
 import VolumeHighSvg from '@/assets/icons/volume-high.svg'
 import VolumeMuteSvg from '@/assets/icons/volume-mute.svg'
 import type { StorySound } from '@/composables/useStorySound'
 import useStoryPlayback from '@/composables/useStoryPlayback'
-import { rewindStoryOpen } from '@/stores/rewindStory'
+import { rewindStoryOpen, storyMode, toggleStoryMode } from '@/stores/rewindStory'
 import type { RewindPayload, RewindStory, StorySample } from '@/utils/rewind'
 import { sampleAt, slideNumbers, type Slide, type SlideId } from '@/utils/rewindSlides'
 

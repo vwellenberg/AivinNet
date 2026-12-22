@@ -179,6 +179,8 @@ Ein Bauteil für alle (`Global/detail-head.scss`), nur die Aktionen unterscheide
 
 Vollbild über allem (Ebene 80), Regeln: [`.claude/rules/rewind-story.md`](../.claude/rules/rewind-story.md).
 
+- **Hell ist der Standard**, in der App und im Teilen-Link, unabhängig von App-Theme und Gerät; der
+  Mond-Knopf neben „Schließen“ schaltet um (pro Gerät gemerkt). Video und Bild tragen immer Memphis-Farben.
 - Ein Bild ist **seine Akzentfarbe** (dunkel: ein Hauch davon auf dem Grund); Text darauf nur als
   Schlagzeile und kurzer Satz, alles Längere auf einer Platte.
 - Eigene Formen, weil es keine Rolle dafür gibt: die **Kassette** (Seite A gelb, Seite B
