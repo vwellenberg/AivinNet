@@ -28,6 +28,16 @@ describe('NavBar: the phone icon sends the signal', () => {
         expect(fn![1]).toMatch(/registerClick\(e\.currentTarget/)
     })
 
+    it('the icon tap also opens Home', () => {
+        const fn = SOURCE.match(/function onLogoTap\(e: MouseEvent\) \{([\s\S]*?)\n\}/)
+        expect(fn, 'onLogoTap missing').not.toBeNull()
+        expect(fn![1]).toContain('void router.push({ name: Routes.Home })')
+    })
+
+    it('the phone icon is labelled Home', () => {
+        expect(SOURCE).toMatch(/class="mobile-nav-logo-btn"\s+aria-label="Home"/)
+    })
+
     it('uses the shared composable, not a copy of the counter', () => {
         expect(SOURCE).toMatch(/= useLogoSignal\(\)/)
     })
