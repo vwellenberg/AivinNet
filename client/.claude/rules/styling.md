@@ -2151,6 +2151,12 @@ Real passiert bei #240 — der ganze Staffel-Effekt aus #279 wäre still gestorb
   außerhalb von `_motion.scss`. Jetzt `mem-plate-rise` (große Platten: Modal, Rewind);
   `motionArrival.test.ts` verbietet `v-motion` und JS-Animationsbibliotheken in den
   Abhängigkeiten. (`v-auto-animate` ist geduldet: es fragt `prefers-reduced-motion` selbst ab.)
+- **⚠️ `v-auto-animate` animiert auch die Breite des EIGENEN Elements**, nicht nur die Kinder, sobald
+  ein Kind kommt oder geht. Es darf deshalb nie auf einem Grid- oder Flex-Kind stehen, das eine Spur
+  bemisst. An `.left-group` hielt es nach dem Drehen (412×915 → 915×412) 250 ms lang die Handybreite
+  (387 statt 228 px): Die Leiste stand 1005 px breit auf 915, und das Handy zoomte kurz heraus. Erkennbar
+  in `getAnimations()` an einer Animation ohne Namen mit `width`-Keyframes. Einen Auftritt gibt die
+  Rolle (`btn-pop`). Tests: `barSwapWidth.test.ts`, im Browser misst `scripts/bar-fit.js` jeden Frame.
 - **Eine Ankunfts-Keyframe ohne 100-%-Frame landet auf dem DEKLARIERTEN Wert.** `mem-plate-rise`
   startet ohne Schatten und nennt keinen Endschatten — so landet eine Rewind-Platte auf 4 px und
   das Modal auf 6 px, ohne Sprung am Ende. Ein fester Endwert passte nur zu einer der beiden.
@@ -2239,11 +2245,12 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
   festem blauem Saum darüber (bei `phoneStack` bleibt der Kartenrahmen). Beim Scrollstart
   fallen nur die Klümpchen vor dem Player (51), die Hügel tauchen hinter ihm ab.
 - **Nach dem Drehen schwebte die Wehe 52 px über dem Player:** Was an einer festen Ebene hängt, wird
-  gegen **diese Ebene** gemessen und beobachtet sie mit, nie gegen `window.innerHeight`. Beim Wechsel
-  auf die Desktop-Leiste (412×915 → 915×412) ist die Seite ~0,45 s breiter als der Bildschirm, das Handy
-  zoomt heraus, und `innerHeight` **und** jede `position: fixed`-Ebene wachsen mit (gemessen 464 statt
-  412 px). Beim Zurückschrumpfen kommt **kein** `resize` am Fenster, und die Box der Leiste ändert sich
-  auch nicht: Der Wert von 464 blieb stehen. `measureBar()` rechnet deshalb Unterkante der Ebene minus
+  gegen **diese Ebene** gemessen und beobachtet sie mit, nie gegen `window.innerHeight`. Ist eine Seite
+  auch nur kurz breiter als der Bildschirm, zoomt das Handy heraus, und `innerHeight` **und** jede
+  `position: fixed`-Ebene wachsen mit (gemessen 464 statt 412 px beim Wechsel auf die Desktop-Leiste;
+  dieser Auslöser ist behoben, siehe `v-auto-animate`, die Messregel bleibt). Beim Zurückschrumpfen kommt
+  **kein** `resize` am Fenster, und die Box der Leiste ändert sich auch nicht: Der Wert von 464 blieb
+  stehen. `measureBar()` rechnet deshalb Unterkante der Ebene minus
   Oberkante der Leiste, ein `ResizeObserver` hängt an beiden. Headless sieht man es nur mit
   `isMobile: true`. Test: `seasonParticles.test.ts`.
 - **Knopfhauben** ziehen `capShape()` nur beim Anlegen des Spans, sonst springt die Kontur im Sekundentakt.
