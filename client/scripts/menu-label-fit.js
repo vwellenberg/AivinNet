@@ -26,6 +26,8 @@ try {
 }
 // Click a card that is on screen, not the first one in the DOM (onscreen.js says why).
 const { onScreen } = require("./onscreen");
+// An opening menu is scaled, and a scaled box is a narrower one: measure at rest.
+const { settle, trackRequests } = require("./settle");
 
 /**
  * Every context menu the app has, and how to open it.
@@ -63,6 +65,7 @@ const TARGETS = [
         },
     ]);
     const page = await ctx.newPage();
+    const requests = trackRequests(page);
 
     let measured = 0;
     let fail = 0;
@@ -73,15 +76,17 @@ const TARGETS = [
         // on screen until the next route's data arrives, and onScreen would pick
         // a card there that is gone a moment later.
         await page.goto("about:blank");
-        await page.goto(BASE + "/#" + target.route, { waitUntil: "networkidle", timeout: 45000 });
+        await page.goto(BASE + "/#" + target.route, { waitUntil: "load", timeout: 45000 });
 
         try {
+            // A list still loading replaces the card between picking and clicking it.
+            await settle(page, { requests });
             if (target.enter) {
                 // Lists render through a virtual scroller: the first card is
                 // not there when the network goes quiet, and the first one in
                 // the DOM may be a pooled view parked off the page.
                 await (await onScreen(page, target.enter)).click({ timeout: 15000 });
-                await page.waitForTimeout(2500);
+                await settle(page, { requests });
             }
 
             await (await onScreen(page, target.open)).click({
@@ -93,7 +98,7 @@ const TARGETS = [
             continue;
         }
 
-        await page.waitForTimeout(800);
+        await settle(page, { quiet: 300 });
 
         const labels = await page.evaluate(() => {
             const canvas = document.createElement("canvas").getContext("2d");
@@ -118,10 +123,6 @@ const TARGETS = [
 
             return out;
         });
-
-        // Close it again, or the next right-click lands on the open menu.
-        await page.keyboard.press("Escape");
-        await page.waitForTimeout(300);
 
         if (!labels.length) {
             console.error(`HARNESS: ${target.name} — menu opened but carried no labels`);

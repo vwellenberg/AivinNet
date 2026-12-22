@@ -16,7 +16,7 @@
 // scripts/deploy-client.sh wires that up and treats a FAIL as a deploy error.
 const { chromium } = require("playwright");
 // Measure the page at rest, not mid-entrance (scripts/settle.js says why).
-const { settle } = require("./settle");
+const { settle, trackRequests } = require("./settle");
 
 (async () => {
   const BASE = process.env.BASE || "http://localhost:1970";
@@ -54,11 +54,11 @@ const { settle } = require("./settle");
       },
     ]);
     const page = await ctx.newPage();
+    const requests = trackRequests(page);
 
     for (const route of routes) {
-      await page.goto(BASE + "/#" + route, { waitUntil: "networkidle", timeout: 45000 });
-      await page.waitForTimeout(2500);
-      const rest = await settle(page);
+      await page.goto(BASE + "/#" + route, { waitUntil: "load", timeout: 45000 });
+      const rest = await settle(page, { requests });
       if (!rest.settled) {
         console.log(`WARN w=${width} route=${route} did not come to rest (${rest.running.join(", ")}) — finished the animations left and waited again, then measured`);
       }

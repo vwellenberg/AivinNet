@@ -38,7 +38,7 @@ try {
   process.exit(2);
 }
 // Measure the page at rest, not mid-entrance (scripts/settle.js says why).
-const { settle } = require("./settle");
+const { settle, trackRequests } = require("./settle");
 
 const DEFAULT_ROUTES = [
   "/",
@@ -68,15 +68,15 @@ const DEFAULT_ROUTES = [
     },
   ]);
   const page = await ctx.newPage();
+  const requests = trackRequests(page);
   let fail = 0;
   let measured = 0;
 
   for (const route of routes) {
-    await page.goto(BASE + "/#" + route, { waitUntil: "networkidle", timeout: 45000 });
-    await page.waitForTimeout(3200);
-    // The fixed pause alone measured the stickers mid-"slap" on a loaded
-    // server (scaled and turned, 6–24 px off the edge): wait for rest.
-    const rest = await settle(page);
+    await page.goto(BASE + "/#" + route, { waitUntil: "load", timeout: 45000 });
+    // A fixed pause measured the stickers mid-"slap" on a loaded server
+    // (scaled and turned, 6–24 px off the edge): wait for rest.
+    const rest = await settle(page, { requests });
     if (!rest.settled) {
       console.log(`WARN ${route} did not come to rest (${rest.running.join(", ")}) — finished the animations left and waited again, then measured`);
     }
