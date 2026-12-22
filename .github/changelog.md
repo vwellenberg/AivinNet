@@ -73,6 +73,50 @@ Silicon).
 
 ## What's new in this release
 
+More mixes that you can steer, artist pages that use a wide screen, and a
+faster restart, on top of 2026.12.1.
+
+**Home**
+
+- **Up to 24 mixes instead of four**, as many as your listening gives, and "See
+  all" for the rest. New ones come from the time of day, songs you never
+  played, old favorites you have not heard for two months, your most loved
+  songs, the last two weeks, and a wildcard that changes daily.
+- **You steer them.** Pin a mix, refresh it or see it less often from its menu.
+  Settings → Home sets how many show, how adventurous they are, and whether
+  songs from the last 48 hours sit out. Your mixes stay the same after a restart.
+- **Recently added scrolls sideways** on the desktop too, and "See all" shows
+  albums, artists and folders as tiles, up to 200. The song list is one click on.
+
+**Artist, album and playlist pages**
+
+- **Bigger heads on a wide window**: a large title and a larger picture. An
+  artist also gets their photo printed into the background, the genres next to
+  Play, and their album covers stuck on like stickers, each a link to its album.
+
+**Rewind**
+
+- **Play songs straight from the report**, and open every artist and album in it.
+- The last card scrolls in a low window, so its buttons are always in reach.
+
+**On the phone**
+
+- **Tap the app icon** in the top bar to go Home.
+- Turning the phone no longer zooms the page out for a moment.
+- Back closes the profile menu instead of leaving the page.
+
+**Also**
+
+- **A restart takes about 5 seconds instead of 12**, measured with a library of
+  13,000 songs.
+- The fairy lights fill the bar at any width, and a tap pops one.
+- Every entry in a menu has an icon, and card titles stay readable while you
+  point at them.
+- "Lifetime" charts no longer call every entry new.
+
+<details>
+<summary>What v2026.12.1 brought</summary>
+
 Your year as a story, genre pages, and a Christmas look, on top of 2026.11.13.
 
 **Rewind, your year in music**
@@ -125,6 +169,8 @@ Your year as a story, genre pages, and a Christmas look, on top of 2026.11.13.
   have a search, and sliders a way back to their default.
 - **Animations: Always on** plays them even when your device asks for less
   motion.
+
+</details>
 
 <details>
 <summary>What v2026.11.13 brought</summary>

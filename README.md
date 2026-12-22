@@ -62,8 +62,8 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
   does not watch the filesystem.
 
 **Home, from your own listening**
-- *Continue listening*, *Your mixes* (cut from your own listening sessions),
-  *Like …*, *On repeat*, *Top rated*, *Never played*,
+- *Continue listening*, *Your mixes* (up to 24, cut from your own listening
+  sessions; pin, refresh or tone them down), *Like …*, *On repeat*, *Top rated*, *Never played*,
   *Deep cuts*, *Forgotten favorites*, *Almost complete*, *On this day* and more.
   Each user picks which rows appear and in what order.
 - **Browse Library** sits under Continue listening as two record crates.
