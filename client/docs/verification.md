@@ -6,6 +6,18 @@ womit man sie einlöst.
 
 Alles liegt auf dem Server unter `~/uitest` (Playwright mit **Chromium und Firefox**).
 
+⚠️ **Auf dem Server läuft auch die App, und er ist klein (4 Kerne).** Tests, Typecheck, Lint und Build
+gehören deshalb auf den Arbeitsrechner oder in die CI; auf den Server gehört nur, was die echte App braucht.
+Schweres dort (Playwright-Reihen, ein Build für die Vorschau) **immer** über das Skript starten:
+
+```bash
+bash ~/AivinNet/scripts/heavy.sh node ~/uitest/depsmoke.js
+```
+
+Es lässt einen Job zur Zeit laufen, mit niedrigster Priorität, und der nächste wartet. Mehrere Sitzungen
+nebeneinander brachten die Last sonst über 8. Die App merkte davon kaum etwas (Median 7–8 ms, einzelne
+Antworten bis 164 ms), die Jobs schon: Eine volle Vitest-Suite lief dort in den Timeout.
+
 ## Zuerst: JWT prägen
 
 Ohne Token rendert nur die App-Shell. In `~/AivinNet`:
