@@ -310,6 +310,9 @@ Kurzfassung: Vue 3 + Pinia + Vite, **Hash-Routing** (Deeplinks brauchen `#`), Wi
   braucht aber weniger als die Hälfte der Zeit (Server 39 → 15 s, PC 17 → 7 s), weil der `additionalData`-
   Block für jede Komponente neu übersetzt wird. Tests importieren deshalb ebenfalls `sass-embedded`;
   `sass` zusätzlich zu installieren bringt nichts als eine zweite Version.
+  ⚠️ Drei bekannte Deprecations sind per `silenceDeprecations` stumm (`vite.config.ts`): Sie kamen für jede
+  Komponente neu, 32.000 Zeilen pro Build, und das Journal des Servers verwarf dabei Meldungen. Mit
+  Dart Sass 3 werden sie Fehler (`@import` → `@use`).
 - **Yarn-Auflösungen für ESLint und SVGO** in `package.json` beim Upgrade der beiden prüfen.
   ESLint 8 zieht über `file-entry-cache` und `flat-cache` 3 noch `rimraf` 3 mit `glob` 7 nach.
   `flat-cache` 4 entfernt diese Kette. SVGO 3 und sein `css-select` verlangen beide `css-what` 6,
