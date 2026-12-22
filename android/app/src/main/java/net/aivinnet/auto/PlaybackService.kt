@@ -289,10 +289,10 @@ class PlaybackService : MediaLibraryService() {
             args: Bundle,
         ): ListenableFuture<SessionResult> {
             if (customCommand.customAction != ACTION_TOGGLE_RATING || !mayBrowse(controller)) {
-                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+                return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
             }
             val trackhash = ratedTrack
-                ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+                ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
 
             val known = ratingKnown
             val shown = shownRating
