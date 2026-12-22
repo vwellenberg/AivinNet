@@ -12,7 +12,7 @@ core = "1.13.1"
 junit = "4.13.2"
 # Renders the tiles in a JVM test with the real Android graphics (native mode), see TileRendererTest.
 robolectric = "4.18.1"
-orgJson = "20260814"
+orgJson = "20261213"
 
 [libraries]
 media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
