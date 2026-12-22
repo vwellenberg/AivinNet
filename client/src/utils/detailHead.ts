@@ -5,7 +5,7 @@
  *
  * The text has priority. The covers get what is left once the name has room at
  * `NAME_SIZE` and the line under it is whole, and the genres get what the covers
- * leave of the action row: a long name loses covers before it shrinks.
+ * leave of the action row: a long name loses all its covers before it shrinks.
  */
 
 /** A cover's outer edge; 4rem less than the plate, so a tilted one stays inside it. */
@@ -20,8 +20,8 @@ export const RECORD_PEEK = 84
 /** Clear of the text on the left, and of the plate's edge on the right (`.dh-body`'s padding). */
 export const COVER_LEAD = 28
 const BODY_PAD = 32
-/** The size the name is granted before a cover gets any room; `.is-wide .dh-title` goes up to 84. */
-const NAME_SIZE = 70
+/** The name's full size (`$detail-title-size-wide-max`), granted before a cover gets any room. */
+export const NAME_SIZE = 64
 /** The meta line's type (`$detail-meta-size-wide`). */
 export const META_FONT = 16
 /** Play, heart, menu and their gaps (`.header-actions`), then the pills' own lead. */
