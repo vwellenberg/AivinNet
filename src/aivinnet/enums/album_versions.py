@@ -1,4 +1,5 @@
 from enum import Enum
+from functools import lru_cache
 
 
 class AlbumVersionEnum(Enum):
@@ -60,8 +61,11 @@ class AlbumVersionEnum(Enum):
     REMASTERED = ("remaster",)
 
 
-def get_all_keywords():
+@lru_cache(maxsize=1)
+def get_all_keywords() -> str:
     """
     Returns a joint string of all album versions.
+
+    Cached: it never changes, and a start asks for it twice per track.
     """
     return "|".join("|".join(i.value) for i in AlbumVersionEnum)

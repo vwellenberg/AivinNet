@@ -29,6 +29,7 @@ from io import BytesIO
 from aivinnet.lib.cover_writer import CoverWriteError, UnsupportedCoverFormatError, supports, write_cover
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.tracks import TrackStore
+from aivinnet.utils.shutdown import WRITERS
 from aivinnet.utils.threading import background
 
 # NOTE: do not use `from aivinnet.logger import log` — that global is None
@@ -213,8 +214,14 @@ def embed_album_cover(albumhash: str) -> dict:
             failed.append({"file": filepath, "error": f"Unsupported format: {os.path.splitext(filepath)[1] or '?'}"})
             continue
 
+        # A stop ends the album between files and waits for the one in hand (#296).
+        if WRITERS.stopping():
+            failed.append({"file": filepath, "error": "The server is stopping"})
+            continue
+
         try:
-            _embed_one(filepath, image_bytes, width, height)
+            with WRITERS.active():
+                _embed_one(filepath, image_bytes, width, height)
         except UnsupportedCoverFormatError as exc:
             failed.append({"file": filepath, "error": str(exc)})
         except CoverWriteError as exc:

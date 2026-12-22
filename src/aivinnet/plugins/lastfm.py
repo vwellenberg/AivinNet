@@ -10,6 +10,7 @@ from aivinnet.logger import log
 from aivinnet.models.track import Track
 from aivinnet.plugins import Plugin, plugin_method
 from aivinnet.settings import Paths
+from aivinnet.utils.shutdown import WRITERS
 from aivinnet.utils.threading import background
 
 LASTFM_TIMEOUT = (5, 15)
@@ -85,11 +86,15 @@ class LastFmPlugin(Plugin):
             "albumArtist": track.albumartists[0]["name"],
         }
 
-        success = self.post_scrobble_data({**data})
+        # Until it is posted or dumped, the play exists only in this thread: a
+        # stop waits for it, or Last.fm never hears of it.
+        with WRITERS.active():
+            success = self.post_scrobble_data({**data})
 
-        if not success:
-            self.dump_scrobble(data)
-        else:
+            if not success:
+                self.dump_scrobble(data)
+
+        if success:
             self.upload_dumps()
 
         return success

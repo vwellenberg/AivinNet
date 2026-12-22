@@ -13,14 +13,20 @@ def split_artists(src: str, config: UserConfig):
     current = ""
     i = 0
 
+    # Every start puts the whole library through here, twice per track. The text is
+    # lowered once, and only the ignored names that occur in it at all are tried at
+    # each position: usually none. Comparing the full list at every character took
+    # more of a start than everything else in it together.
+    lowered = src.lower()
+    separators = config.artistSeparators
+    ignored_here = [
+        (name, len(ignored)) for ignored in config.artistSplitIgnoreList if (name := ignored.lower()) in lowered
+    ]
+
     while i < len(src):
         # Check if any ignored artist starts at this position (case-insensitive)
         ignored_match = next(
-            (
-                src[i : i + len(ignored)]
-                for ignored in config.artistSplitIgnoreList
-                if src.lower().startswith(ignored.lower(), i)
-            ),
+            (src[i : i + length] for name, length in ignored_here if lowered.startswith(name, i)),
             None,
         )
 
@@ -33,7 +39,7 @@ def split_artists(src: str, config: UserConfig):
             result.append(ignored_match)
             # Move past the ignored artist
             i += len(ignored_match)
-        elif src[i] in config.artistSeparators:
+        elif src[i] in separators:
             # If we encounter a separator, process the current string
             if current.strip():
                 result.extend([a.strip() for a in current.split(",") if a.strip()])

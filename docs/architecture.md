@@ -59,6 +59,13 @@ im Code):
 5. `run_aivinnet()` (Thread) — Plugins registrieren, Cron-Schleife starten.
 6. `bjoern.run(...)`; Fallback `waitress`, wenn bjoern fehlt (das Bauen braucht `libev`).
 
+**⚠️ Der Start ist Ausfallzeit, und er läuft pro Track.** Jeder Backend-Deploy startet neu, und bis
+`load_into_mem()` fertig ist, antwortet niemand. `Track.__post_init__` läuft dabei einmal pro Datei (der eigene
+Bestand: 13.140), also zählt dort jede Schleife. `split_artists` ging für jedes *Zeichen* die ganze Ignorier-Liste
+durch und kostete damit mehr als alles andere zusammen: Start 9 → 3,5 s, seit die Liste einmal pro Name
+vorgefiltert wird. Vor einer Änderung an den Parsern oder am Hash den Start mit `cProfile` auf einer Kopie
+des Config-Ordners messen (`AIVINNET_CONFIG_DIR`), nicht schätzen.
+
 ## Die RAM-Stores
 
 Das ist die Eigenheit, die man kennen muss:

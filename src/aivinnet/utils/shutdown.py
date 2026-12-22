@@ -39,11 +39,14 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 # Well inside Docker's 10 s grace period. What is left to drain when the
-# handler runs is already-rendered responses on their way out.
-DRAIN_SECONDS = 3.0
+# handler runs is already-rendered responses on their way out, and those take
+# milliseconds. ⚠️ With a client open this is not a limit but the usual length of
+# a stop: its idle keep-alive connections never end by themselves, so every
+# restart waits it out in full (18 of 18 in ten days, while it was 3 s).
+DRAIN_SECONDS = 1.0
 
 # On top of DRAIN_SECONDS, for a library write to finish the file it is on:
-# 3 + 6 stays inside Docker's 10 s grace period.
+# 1 + 6 stays inside Docker's 10 s grace period.
 WRITE_GRACE_SECONDS = 6.0
 
 
