@@ -57,6 +57,7 @@ import os  # noqa: E402
 import pytest  # noqa: E402
 
 from aivinnet.lib.cover_writer import CoverWriteError, UnsupportedCoverFormatError  # noqa: E402
+from aivinnet.utils.shutdown import LibraryWriters  # noqa: E402
 
 COVER = b"cover-bytes"
 
@@ -160,6 +161,26 @@ class TestEmbedAlbumCover:
 
         assert seen == paths
         assert result == {"total": 2, "written": 2, "failed": []}
+
+    def test_a_stop_waits_for_the_file_in_hand_and_starts_no_other(self, monkeypatch, tmp_path):
+        """A restart must not cut a file in half, however short the drain is."""
+        paths = self._album(monkeypatch, tmp_path, ["1.mp3", "2.mp3"])
+        writers = LibraryWriters()
+        monkeypatch.setattr(album_cover_edit, "WRITERS", writers)
+        idle_while_writing = []
+
+        def write(path, *args):
+            writers.request_stop()
+            idle_while_writing.append(writers.wait_idle(0))
+
+        monkeypatch.setattr(album_cover_edit, "write_cover", write)
+
+        result = album_cover_edit.embed_album_cover("ALB")
+
+        assert idle_while_writing == [False]
+        assert result["written"] == 1
+        assert result["failed"] == [{"file": paths[1], "error": "The server is stopping"}]
+        assert writers.wait_idle(0)
 
     def test_backups_are_cleaned_up_on_success(self, monkeypatch, tmp_path):
         paths = self._album(monkeypatch, tmp_path, ["1.mp3"])

@@ -11,6 +11,7 @@ from an `@background` thread, which is not a daemon and would keep the process
 alive at shutdown.
 """
 
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -78,3 +79,31 @@ def test_the_session_key_never_travels_in_clear_or_in_the_url(plugin):
     assert url.startswith("https://")
     assert "session" not in url and "api_sig" not in url
     assert kwargs["data"]["sk"] == "session"
+
+
+@pytest.mark.parametrize("accepted", [True, False])
+def test_a_stop_waits_until_the_play_is_posted_or_dumped(plugin, monkeypatch, accepted):
+    """In between, the play exists only in a background thread: an exit there loses it."""
+    from aivinnet.utils.shutdown import LibraryWriters
+
+    lastfm, instance, _sent = plugin
+    writers = LibraryWriters()
+    monkeypatch.setattr(lastfm, "WRITERS", writers)
+    done = threading.Event()
+    idle = {}
+
+    def step(name, result=None):
+        idle[name] = writers.wait_idle(0)
+        return result
+
+    instance.enabled = True
+    instance.post_scrobble_data = lambda data: step("post", accepted)
+    instance.dump_scrobble = lambda data: (step("dump"), done.set())
+    instance.upload_dumps = done.set
+    track = SimpleNamespace(title="T", album="A", artists=[{"name": "X"}], albumartists=[{"name": "X"}])
+
+    lastfm.LastFmPlugin.scrobble(instance, track, 1)
+
+    assert done.wait(5)
+    assert idle == ({"post": False} if accepted else {"post": False, "dump": False})
+    assert writers.wait_idle(5)
