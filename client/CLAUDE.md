@@ -43,6 +43,11 @@ yarn test:watch
 yarn build
 ```
 
+**Diese Prüfungen laufen auf dem Arbeitsrechner, nicht auf dem Server** (dort läuft die App, 4 Kerne).
+Auf den Server gehört nur, was die echte App braucht, und Schweres dort immer über
+`bash ~/AivinNet/scripts/heavy.sh <befehl>`: ein Job zur Zeit, niedrigste Priorität
+([docs/verification.md](docs/verification.md)).
+
 ## Branch-Workflow (verbindlich — keine Ausnahmen)
 
 **Strikte Pflicht:** Jede Code-/Doc-Änderung läuft über **eigenen Worktree + dedizierten Branch + PR**. **Niemals direkt auf `master` committen oder pushen** — auch nicht für „nur eine Kleinigkeit".
