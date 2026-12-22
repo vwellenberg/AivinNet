@@ -10,7 +10,7 @@
 # other until they timed out, and a measurement under load measures the load.
 #
 # A second job waits for the first (HEAVY_WAIT seconds, default 1800; then exit 75).
-# The lock hangs on this shell and its job, so it is gone when they are, crash
+# The lock hangs on this shell alone, so it is gone when the shell is, crash
 # included. Exit code: the job's own.
 set -euo pipefail
 
@@ -35,7 +35,10 @@ if ! flock -n 9; then
 		exit 75
 	fi
 fi
-echo "$(date '+%F %T') pid $$: $*" >"$LOCK"
+# The program and the folder, never the arguments: a login token may be among them.
+echo "$(date '+%F %T') pid $$: $1 in $PWD" >"$LOCK"
 
 export HEAVY_HELD=1
-exec nice -n 19 "$@"
+# Not exec, and without the lock's descriptor: a helper the job leaves running
+# (a preview proxy, say) would otherwise hold the lock long after the job.
+nice -n 19 "$@" 9>&-

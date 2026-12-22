@@ -59,7 +59,7 @@ def test_a_second_job_does_not_start_while_one_runs(env, running):
 
     assert result.returncode == 75
     assert result.stdout == ""
-    assert "echo started" in result.stderr, "it names the job it waited for"
+    assert ": bash in " in result.stderr, "it names the job it waited for"
 
 
 def test_the_waiting_job_runs_once_the_first_is_done(env, running):
@@ -78,6 +78,19 @@ def test_a_killed_job_leaves_no_lock_behind(env, running):
     running.wait()
 
     assert heavy(env, "echo", "ran", HEAVY_WAIT="2").stdout == "ran\n"
+
+
+def test_a_helper_left_running_does_not_keep_the_lock(env):
+    heavy(env, "bash", "-c", "sleep 5 >/dev/null 2>&1 &")
+
+    assert heavy(env, "echo", "ran", HEAVY_WAIT="1").stdout == "ran\n"
+
+
+def test_arguments_are_not_written_down(env):
+    """`env TOKEN=… node …` would leave a login token on disk."""
+    heavy(env, "env", "TOKEN=secret", "true")
+
+    assert "secret" not in Path(env["HEAVY_LOCK"]).read_text()
 
 
 def test_a_heavy_job_may_call_another(env):
