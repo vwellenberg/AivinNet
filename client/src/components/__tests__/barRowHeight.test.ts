@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs'
-import * as sass from 'sass'
+import * as sass from 'sass-embedded'
 import colors from '@/brand-colors.json'
 import { ref } from 'vue'
 import { expect, it, vi } from 'vitest'
