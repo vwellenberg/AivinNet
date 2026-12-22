@@ -131,6 +131,11 @@ export default defineConfig({
   css: {
     preprocessorOptions: {
       scss: {
+        // Three known deprecations, repeated for every component: 2,540 warnings,
+        // 32,000 lines per build. The server's journal drops messages at that rate,
+        // and a real error can be among them. Any other deprecation still shows.
+        // They become errors with Dart Sass 3, so that upgrade starts here.
+        silenceDeprecations: ["import", "global-builtin", "if-function"],
         // Feed the brand + memphis colours from the single JSON source into
         // SCSS. These win over the `!default` fallbacks in _variables.scss
         // and _candy.scss, which turns the palette roles into the literal map
