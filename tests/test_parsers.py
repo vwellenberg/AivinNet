@@ -15,7 +15,38 @@ from aivinnet.utils.parsers import (
 )
 
 
+class CountingNames(set):
+    """An ignore list that counts how often it is walked."""
+
+    walks = 0
+
+    def __iter__(self):
+        self.walks += 1
+        return super().__iter__()
+
+
 class TestSplitArtists:
+    def test_walks_the_ignore_list_once_per_name(self, config):
+        """
+        Not once per character: with 77 names in the list that took more of a
+        start than everything else in it together, on every deploy.
+        """
+        config.artistSplitIgnoreList = CountingNames({"AC/DC", "Earth, Wind & Fire"})
+
+        assert split_artists("Beatles; AC/DC; Earth, Wind & Fire; Queen", config) == [
+            "Beatles",
+            "AC/DC",
+            "Earth, Wind & Fire",
+            "Queen",
+        ]
+        assert config.artistSplitIgnoreList.walks == 1
+
+    def test_ignored_name_inside_a_longer_one(self, config):
+        # The name is matched wherever it starts, not only after a separator.
+        config.artistSplitIgnoreList = {"AC/DC"}
+
+        assert split_artists("Not AC/DC/Queen", config) == ["Not", "AC/DC", "Queen"]
+
     def test_basic_separator(self, config):
         assert split_artists("Beatles; Queen", config) == ["Beatles", "Queen"]
 
