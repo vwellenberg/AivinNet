@@ -13,7 +13,16 @@ import { describe, expect, it } from 'vitest'
 // ---------------------------------------------------------------------------
 
 const require = createRequire(import.meta.url)
-const { untilPageRests } = require('../settle.js') as {
+const { afterRequests, trackRequests, untilPageRests } = require('../settle.js') as {
+    afterRequests: <T extends { settled: boolean; running: string[] }>(
+        requests: { idleFor: () => number; pending: () => string[] },
+        rest: () => Promise<T>,
+        options: { timeout: number; env: { now: () => number; sleep: (ms: number) => Promise<void> } },
+    ) => Promise<T>
+    trackRequests: (
+        page: { on: (event: string, fn: (request: unknown) => void) => void },
+        now: () => number,
+    ) => { idleFor: () => number; pending: () => string[] }
     untilPageRests: (
         options: { timeout: number; quiet: number },
         env: {
@@ -143,13 +152,74 @@ describe('settle: gates measure the resting page', () => {
     })
 })
 
+describe('afterRequests: a page that is still because it waits is not at rest', () => {
+    /** Requests open from/to these times; `rest` is a page that is still for 700 ms, whatever is pending. */
+    function run(spans: [number, number][], timeout = 20000) {
+        let t = 0
+        let rests = 0
+        const past = (at: number) => at <= t
+        const pending = () => spans.filter(([from, to]) => past(from) && !past(to)).map(() => '/slow')
+        const requests = {
+            pending,
+            idleFor: () => (pending().length ? 0 : t - Math.max(0, ...spans.flat().filter(past))),
+        }
+        const rest = async () => {
+            t += 700
+            rests += 1
+            return { settled: true, running: [], forced: false }
+        }
+        const env = { now: () => t, sleep: async (ms: number) => void (t += ms) }
+        return afterRequests(requests, rest, { timeout, env }).then(result => ({ result, t, rests }))
+    }
+
+    it('costs an idle page nothing', async () => {
+        expect(await run([])).toMatchObject({ result: { settled: true }, t: 700, rests: 1 })
+    })
+
+    it('rests again after a slow answer: the content arrives with it', async () => {
+        const { result, t, rests } = await run([[100, 4000]])
+        expect(result.settled).toBe(true)
+        expect(rests).toBe(2)
+        expect(t).toBeGreaterThanOrEqual(4000 + 500 + 700)
+    })
+
+    it('names a request that never ends instead of passing', async () => {
+        const { result } = await run([[100, Infinity]], 3000)
+        expect(result).toMatchObject({ settled: false, running: ['/slow'] })
+    })
+})
+
+describe('trackRequests', () => {
+    it('is busy while a request is open, and counts from the last one that ended', () => {
+        const on: Record<string, (r: unknown) => void> = {}
+        let t = 0
+        const tracker = trackRequests({ on: (event, fn) => void (on[event] = fn) }, () => t)
+        const [a, b] = [{ url: () => 'http://x/a?token=1' }, { url: () => 'http://x/b' }]
+        on.request(a)
+        on.request(b)
+        t = 900
+        on.requestfailed(b)
+        expect(tracker.idleFor()).toBe(0)
+        expect(tracker.pending()).toEqual(['/a'])
+        on.requestfinished(a)
+        t = 1400
+        expect(tracker.idleFor()).toBe(500)
+    })
+})
+
+describe('no gate sleeps a fixed time before it measures', () => {
+    it.each(['edge-audit', 'overflow-check', 'menu-label-fit', 'bar-fit'])('%s', name => {
+        expect(readFileSync(`scripts/${name}.js`, 'utf8')).not.toContain('waitForTimeout')
+    })
+})
+
 describe('settle: the layout gates call it before measuring', () => {
     it.each(['scripts/edge-audit.js', 'scripts/overflow-check.js', 'scripts/bar-fit.js'])('%s', (file) => {
         const src = readFileSync(file, 'utf8')
         expect(src).toContain('require("./settle")')
         // After the route is loaded, before the page is measured.
         const loaded = src.indexOf('page.goto(')
-        const settled = src.indexOf('await settle(page)')
+        const settled = src.indexOf('await settle(page')
         const measured = src.indexOf('page.evaluate(', loaded)
         expect(loaded, 'goto missing').toBeGreaterThan(-1)
         expect(settled, `${file} does not wait for rest`).toBeGreaterThan(loaded)
