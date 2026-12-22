@@ -8,7 +8,7 @@
     <div class="dh-text dh-stack">
       <div class="albumtype dh-type">{{ album.type }}</div>
       <!-- One line, ellipsed: the head has one height. -->
-      <div id="albumheadertitle" class="title dh-title ellip" :title="album.title">{{ album.title }}</div>
+      <DetailTitle id="albumheadertitle" :text="album.title" />
       <div class="album-meta">
         <Versions :versions="album.versions" />
         <Stats :album="album" />
@@ -26,6 +26,7 @@ import { onBeforeRouteUpdate } from "vue-router";
 
 import useAlbumStore from "@/stores/pages/album";
 import updatePageTitle from "@/utils/updatePageTitle";
+import DetailTitle from "@/components/shared/DetailTitle.vue";
 
 import Stats from "./Stats.vue";
 import Buttons from "./Buttons.vue";

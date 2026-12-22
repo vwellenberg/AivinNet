@@ -127,6 +127,11 @@ body.theme-dark.theme-stream {
     --look-veil-end: 0;
     --shape-detail-title: 3.25rem;
     --shape-detail-title-phone: 2rem;
+    // No printed dots in this look, so no picture printed in them either.
+    --look-head-print: none;
+    // The genres in that head are quiet like the buttons beside them.
+    --look-head-genre-fill: rgba(255, 255, 255, 0.1);
+    --look-head-genre-text: #ffffff;
     // Play is the one saturated mark on the page: the brand green, dark glyph.
     --look-play-fill: #{$brand-green};
     --look-play-glyph: #0a0a0a;

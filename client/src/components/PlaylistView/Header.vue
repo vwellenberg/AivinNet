@@ -4,7 +4,7 @@
        legible on it — and it applied to 11 of 64 playlists, while the other 53
        showed the square collage anyway. The media cell takes photo and collage
        alike, so the second code path and its scrim are no longer needed. -->
-  <div class="p-header">
+  <div class="p-header" :class="{ 'is-wide': isWideHead }">
     <div class="dh-art">
       <img v-if="info.has_image" :src="(playlist.info.image as string)" />
       <BannerImages v-else-if="playlist.info.count" />
@@ -16,6 +16,7 @@
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
 
+import { isWideHead } from "@/stores/content-width";
 import usePStore from "@/stores/pages/playlist";
 
 import BannerImages from "./Header/BannerImages.vue";

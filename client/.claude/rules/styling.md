@@ -586,6 +586,9 @@ wieder die Höhe. Die gemeinsame Statistikreihe auf anderen Seiten behält ihre 
   längste Zeile, nicht wie die Spalte). Text dort ist **statische Tinte, auch im Dunkelmodus**:
   Papier auf dem Dämmerungs-Pastell maß 2,4–2,8:1, Tinte ~5,7:1; das Grau von Typ und Meta 3:1.
   Boring setzt die Fläche durchsichtig und gibt Text und Grau per `--look-detail-text`/`-muted` zurück.
+  ⚠️ **Ein zweites Raster auf derselben Stelle ist Rauschen:** Der Punktdruck des Artist-Kopfs
+  (`HeadPrint.vue`) blendet die Zierpunkte darunter per Maske aus, und sein Abstand ist genau die Hälfte.
+  Dunkle Bilder druckt er als Negativ, sonst steht dort eine Tintenfläche hinter der Schrift.
 - ⚠️ **Der Schleier reicht über seinen Block hinaus — und legt sich über ein Bild daneben.**
   `mem-dots-veil` zieht seine Ebene 14 px über den Block hinaus (`$x`) und zeichnet sie 8 px weich;
   weil der Textblock im DOM nach dem Cover kommt, malt er **über** dem Cover. Bei 20 px Abstand

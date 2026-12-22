@@ -71,6 +71,7 @@
       "allowed": [
         "albumlimit",
         "all",
+        "artwork",
         "tracklimit"
       ],
       "required": []
@@ -80,7 +81,8 @@
     "query": {
       "allowed": [
         "albumlimit",
-        "all"
+        "all",
+        "artwork"
       ],
       "required": []
     }

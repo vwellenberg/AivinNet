@@ -398,3 +398,89 @@ $detail-heads: ".a-header, .artist-page-header, .p-header";
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Wide plates (`.is-wide`, `isWideHead` in stores/content-width.ts). Same
+// anatomy, larger numbers: a taller plate, so a larger picture, and a name that
+// takes the room it has. Never together with the two blocks above.
+//
+// The artist's text side also carries its picture as a print in the head's dots
+// (`.dh-print`) and the artist's covers (`.dh-covers`), both absolutely
+// positioned: the body keeps its two children for the phone's strip.
+// ---------------------------------------------------------------------------
+:is(#{$detail-heads}).is-wide {
+    height: $detail-head-h-wide;
+
+    > .dh-art {
+        width: calc(#{$detail-head-h-wide} - 2 * #{$candy-border-w});
+    }
+
+    > .dh-body {
+        // What `cqi` below measures: the room between the paddings.
+        container-type: inline-size;
+        padding: 1.25rem 2rem;
+        padding-right: max(2rem, var(--dh-covers, 0px));
+    }
+
+    .dh-type {
+        font-size: 0.875rem;
+    }
+
+    .dh-title {
+        // Room by width in em = the size at which the words fill the line
+        // (`--title-em`, shared/DetailTitle.vue).
+        font-size: clamp(
+            $detail-title-size,
+            calc(100cqi / var(--title-em)),
+            $detail-title-size-wide-max
+        );
+        letter-spacing: -0.015em;
+        // The line clips (one line, "…"): at 1.08 it cut the g off at the foot.
+        line-height: 1.2;
+        margin: 0;
+    }
+
+    .dh-meta {
+        font-size: $detail-meta-size-wide;
+    }
+
+    .header-actions {
+        flex-wrap: nowrap;
+    }
+
+    // The print: centred on the free part of the plate, its right end under the
+    // covers, fading out toward the name and behind them.
+    .dh-print {
+        --print-right: max(0px, calc(var(--dh-covers, 0px) - 9rem));
+        display: var(--look-head-print, block);
+        position: absolute;
+        z-index: 0;
+        top: 0;
+        right: var(--print-right);
+        width: $detail-print-w;
+        height: 100%;
+        pointer-events: none;
+        // Static ink like the dots around it, and as light as they are.
+        color: $mem-ink;
+        opacity: 0.34;
+        $fade: linear-gradient(to right, transparent 0, #000 40%, #000 80%, transparent 100%);
+        -webkit-mask-image: $fade;
+        mask-image: $fade;
+    }
+
+    // The ornament dots hand over to it: two rasters on one spot are noise.
+    .has-print::before {
+        $end: calc(100% - max(0px, calc(var(--dh-covers, 0px) - 9rem)) - #{$detail-print-w});
+        $fade: linear-gradient(to right, #000 max(0px, #{$end}), transparent calc(max(0px, #{$end}) + 14rem));
+        -webkit-mask-image: $fade;
+        mask-image: $fade;
+    }
+
+    .dh-covers {
+        position: absolute;
+        z-index: 1;
+        inset: 0 0 0 auto;
+        // The lead to the text is inside `--dh-covers`.
+        width: calc(var(--dh-covers) - 28px);
+    }
+}

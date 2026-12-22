@@ -151,17 +151,22 @@ Neue seitliche Abstände einer Seite über `$alt_layout_pad`, nie über eine eig
 
 Ein Bauteil für alle (`Global/detail-head.scss`), nur die Aktionen unterscheiden sich.
 
-| | Desktop | Handy |
-|---|---|---|
-| Höhe | `$detail-head-h` 12rem (192 px), fest | Bildzeile `$detail-head-h-phone` 7.5rem, darunter die Aktionsleiste |
-| Bild | quadratisch, so groß wie die Innenhöhe (186 px) | 120 × 120 px |
-| Text | `.dh-stack`: TYP · Titel · Meta | dasselbe |
-| Titel | eine Zeile, „…“ | eine Zeile, „…“ |
-| Meta | eine Zeile, „…“ | höchstens zwei Zeilen |
+| | Breit (`.is-wide`: Spalte über 950 px, Fenster ab 720 px Höhe) | Desktop sonst | Handy |
+|---|---|---|---|
+| Höhe | `$detail-head-h-wide` 16rem (256 px), fest | `$detail-head-h` 12rem (192 px), fest | Bildzeile `$detail-head-h-phone` 7.5rem, darunter die Aktionsleiste |
+| Bild | quadratisch, so groß wie die Innenhöhe (250 px) | dasselbe (186 px) | 120 × 120 px |
+| Text | `.dh-stack`: TYP · Titel · Meta | dasselbe | dasselbe |
+| Titel | eine Zeile, so groß wie der Platz, 33,6 bis 84 px (`DetailTitle.vue`) | eine Zeile, „…“ | eine Zeile, „…“ |
+| Meta | eine Zeile, 16 px | eine Zeile, „…“ | höchstens zwei Zeilen |
 
 - **Play ist überall 6rem × 44 px** (96 px), auch am Handy, wo die Aktionsleiste nicht streckt.
 - Der Text passt sich der Höhe an, nie umgekehrt. Typ immer in Großbuchstaben, Meta immer
-  `$detail-meta-size`. Kein Kopf baut seinen Text selbst.
+  `$detail-meta-size` (breit `-wide`). Kein Kopf baut seinen Text selbst.
+- **Der breite Artist-Kopf füllt die freie Fläche** (Nutzer, 2026-12-22): das Künstlerbild als
+  Punktdruck im Grund (`HeadPrint.vue`), bis zu vier eigene Cover wie aufgeklebt (`HeadCovers.vue`,
+  bei einem einzigen schaut die Platte heraus), die Genres als Pillen hinter den Aktionen. Vorrang
+  hat der Text: Ein langer Name oder eine lange Info-Zeile nimmt Cover weg, nie umgekehrt
+  (`utils/detailHead.ts`). Passen alle Genres, entfällt die Genre-Zeile am Seitenende.
 
 ## Bilder sind immer ganz
 

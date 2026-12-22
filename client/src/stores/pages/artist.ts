@@ -31,7 +31,11 @@ export default defineStore('artistPage', {
             bg: '',
             bg2: '',
             btn: '',
+            // Whether the picture is the server's placeholder; unknown until it answered.
+            placeholder: <boolean | undefined>undefined,
         },
+        // The wide head shows every genre, so the banner at the foot is not needed.
+        genresInHead: false,
         fetched_similar_hash: '',
         stats: <StatItem[]>[],
         // Bumped when the picture is uploaded or removed: the file keeps its
@@ -75,6 +79,7 @@ export default defineStore('artistPage', {
             return paths.images.artist.large + this.info.image + (this.imageVersion ? '?v=' + this.imageVersion : '')
         },
         extractColors() {
+            this.colors.placeholder = undefined
             setColorsToStore(this, this.imageUrl(), true)
         },
         pictureChanged(color: string) {

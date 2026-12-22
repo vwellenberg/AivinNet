@@ -14,7 +14,7 @@
            against 221px for a one-line title) and stretches the media cell into a
            portrait crop with it. Same decision the Now-Playing source plate made
            for the same reason. -->
-      <div class="title dh-title ellip" :title="playlist.info.name">{{ playlist.info.name }}</div>
+      <DetailTitle :text="playlist.info.name" />
       <!-- One meta line. "Last updated" used to be an absolutely positioned box
            in the header's bottom-right corner, which is why it kept colliding
            with the action row on small screens; it is part of the meta now. -->
@@ -65,6 +65,7 @@ import { DownloadIcon } from "@/icons";
 
 import MoreSvg from "@/assets/icons/more.svg";
 import LastUpdated from "./LastUpdated.vue";
+import DetailTitle from "@/components/shared/DetailTitle.vue";
 import PlayBtnRect from "@/components/shared/PlayBtnRect.vue";
 import PinButton from "@/components/shared/PinButton.vue";
 import usePStore from "@/stores/pages/playlist";
