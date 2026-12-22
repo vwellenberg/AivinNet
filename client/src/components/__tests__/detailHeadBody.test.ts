@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
+import { block } from "./scssBlocks";
 import { classesOf, scanTags, type Tag } from "./templateTags";
 
 // ---------------------------------------------------------------------------
@@ -13,6 +16,8 @@ import { classesOf, scanTags, type Tag } from "./templateTags";
 // ---------------------------------------------------------------------------
 
 const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+
+const scss = readFileSync("src/assets/scss/Global/detail-head.scss", "utf8");
 
 const template = (source: string) => source.slice(source.indexOf("<template"), source.lastIndexOf("</template>"));
 
@@ -53,6 +58,13 @@ const isActionRow = (file: string, tag: Tag): boolean => {
   return !!root && classesOf(root.attrs).includes("header-actions");
 };
 
+/**
+ * Ornament of a WIDE head: absolutely positioned, so it takes no cell, and only
+ * mounted while the head is wide, so the phone's grid never sees it. Both halves
+ * are pinned below; anything else is a third child.
+ */
+const ORNAMENT: Record<string, string> = { HeadPrint: "dh-print", HeadCovers: "dh-covers" };
+
 const bodies = Object.keys(SOURCES).filter((file) => /\bclass="[^"]*\bdh-body\b/.test(template(SOURCES[file])));
 
 describe("every detail head body has two children: text, then the action row", () => {
@@ -63,9 +75,20 @@ describe("every detail head body has two children: text, then the action row", (
   });
 
   it.each(bodies)("%s", (file) => {
-    const children = childrenOf(scanTags(template(SOURCES[file])), "dh-body");
+    const all = childrenOf(scanTags(template(SOURCES[file])), "dh-body");
+    const children = all.filter((c) => !(c.name in ORNAMENT));
+    expect(all.slice(0, 2), "ornament comes after the two").toEqual(children);
     expect(children.map((c) => c.name), "direct children of .dh-body").toHaveLength(2);
     expect(isActionRow(file, children[0]), "the first child is the text, not the actions").toBe(false);
     expect(isActionRow(file, children[1]), "the last child is the .header-actions row").toBe(true);
+  });
+
+  it.each(Object.entries(ORNAMENT))("%s takes no cell: .%s is absolute, on wide heads", (name, cls) => {
+    const wide = scss.slice(scss.indexOf(":is(#{$detail-heads}).is-wide {"));
+    expect(block(wide, `.${cls}`).body).toMatch(/position:\s*absolute/);
+    const user = bodies.find((file) => scanTags(template(SOURCES[file])).some((t) => t.name === name));
+    expect(user, `${name} is used by no head`).toBeTruthy();
+    const tag = scanTags(template(SOURCES[user!])).find((t) => t.name === name)!;
+    expect(tag.attrs, "mounted only when the head shows it").toMatch(/v-if=/);
   });
 });

@@ -2,7 +2,7 @@
     <!-- One plate: media cell, dividing rule, text side. Shape, frame, shadow
          and the small-screen sizes live in Global/detail-head.scss — the four
          detail headers share them. -->
-    <div ref="albumheaderthing" class="a-header">
+    <div ref="albumheaderthing" class="a-header" :class="{ 'is-wide': isWideHead }">
         <div class="dh-art no-scroll">
             <img
                 :src="imguri.thumb.large + album.image + (store.coverVersion ? '?v=' + store.coverVersion : '')"
@@ -18,7 +18,7 @@ import { storeToRefs } from 'pinia'
 import { ref } from 'vue'
 
 import { paths } from '@/config'
-import { isHeaderSmall } from '@/stores/content-width'
+import { isWideHead } from '@/stores/content-width'
 
 import useNavStore from '@/stores/nav'
 import useAlbumStore from '@/stores/pages/album'

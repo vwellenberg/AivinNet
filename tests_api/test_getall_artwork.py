@@ -360,3 +360,83 @@ def test_a_missing_folder_is_logged_once_not_per_request(getall, images, caplog)
             _items(getall, "albums")
     warnings = [r for r in caplog.records if "not readable" in r.getMessage()]
     assert len(warnings) == 1
+
+
+# The artist page fans the artist's own sleeves in its head and asks for the
+# same flag (`GET /artist/<hash>?artwork=true`, `GET /artist/<hash>/albums`).
+
+
+@pytest.fixture()
+def artist_page(api_client, library, monkeypatch):
+    """An artist with every album of `library`; one of them is a compilation, one somebody else's."""
+    from aivinnet.models.artist import Artist
+    from aivinnet.store.albums import AlbumStore
+    from aivinnet.store.artists import ArtistStore
+
+    # No JWT in this lane: `is_favorite` reads the current user.
+    monkeypatch.setattr(Artist, "is_favorite", property(lambda self: False))
+    for albumhash, entry in AlbumStore.albummap.items():
+        entry.album.type = "compilation" if albumhash == ALBUM_CACHED else "album"
+        entry.album.artisthashes = [] if albumhash == ALBUM_SMALL_ONLY else [ARTIST_MEDIUM]
+    ArtistStore.artistmap[ARTIST_MEDIUM].albumhashes = set(AlbumStore.albummap)
+    return api_client("aivinnet.api.artist")
+
+
+@pytest.mark.parametrize(
+    ("url", "groups_of"),
+    [
+        (f"/artist/{ARTIST_MEDIUM}?tracklimit=5&albumlimit=24", lambda body: body["albums"]),
+        (f"/artist/{ARTIST_MEDIUM}/albums?albumlimit=24", lambda body: body),
+    ],
+)
+def test_the_artist_page_flags_the_artists_own_covers(artist_page, images, url, groups_of):
+    res = artist_page.get(f"{url}&artwork=true")
+    assert res.status_code == 200
+    groups = groups_of(res.json)
+    flags = {a["albumhash"]: a["has_artwork"] for a in groups["albums"] + groups["compilations"]}
+    assert flags == {
+        ALBUM_MEDIUM: True,
+        ALBUM_NO_FILES: False,
+        ALBUM_REMOVED: False,
+        ALBUM_CACHED: True,
+        ALBUM_FOLDER_COVER: True,
+        ALBUM_FOLDER_GONE: False,
+    }
+    for album in groups["albums"]:
+        served = _image(images, f"/img/thumbnail/medium/{album['image']}")
+        assert album["has_artwork"] == (PLACEHOLDER not in served.headers), album["albumhash"]
+    # Somebody else's album: the head does not show it, so nobody pays for its lookup.
+    assert [a["albumhash"] for a in groups["appearances"]] == [ALBUM_SMALL_ONLY]
+    assert "has_artwork" not in groups["appearances"][0]
+
+
+def test_the_artist_page_has_no_flag_without_the_parameter(artist_page):
+    body = artist_page.get(f"/artist/{ARTIST_MEDIUM}?albumlimit=24").json
+    assert body["albums"]["albums"]
+    assert all("has_artwork" not in a for a in body["albums"]["albums"])
+
+
+@pytest.mark.parametrize(("real", "looked_up"), [(True, 8), (False, 24)])
+def test_the_artist_page_looks_up_a_bounded_number_of_covers(artist_page, monkeypatch, real, looked_up):
+    """Every album without artwork lists its folder on the one request thread."""
+    import aivinnet.api.artist as artist_module
+    from aivinnet.store.albums import AlbumStore
+    from aivinnet.store.artists import ArtistStore
+
+    many = {}
+    for i in range(60):
+        album = _album(f"artworkalbmany{i:02d}")
+        album.type = ("album", "single", "compilation")[i % 3]
+        album.artisthashes = [ARTIST_MEDIUM]
+        many[album.albumhash] = AlbumMapEntry(album=album, trackhashes=set())
+    monkeypatch.setattr(AlbumStore, "albummap", many)
+    ArtistStore.artistmap[ARTIST_MEDIUM].albumhashes = set(many)
+    asked = []
+    monkeypatch.setattr(artist_module, "album_has_artwork", lambda h, _p: asked.append(h) or real)
+
+    res = artist_page.get(f"/artist/{ARTIST_MEDIUM}?albumlimit=24&artwork=true")
+    assert res.status_code == 200
+    groups = res.json["albums"]
+    cards = groups["albums"] + groups["singles_and_eps"] + groups["compilations"]
+    assert len(cards) == 60
+    assert [c["albumhash"] for c in cards if "has_artwork" in c] == asked == [c["albumhash"] for c in cards[:looked_up]]

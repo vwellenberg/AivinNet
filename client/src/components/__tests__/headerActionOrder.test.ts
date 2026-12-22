@@ -12,7 +12,9 @@ import { classesOf, scanTags, type Tag } from "./templateTags";
 // drift. This fails the build the moment a button is appended to the wrong end
 // of a row, or a fifth header row appears that nobody knows about.
 // ---------------------------------------------------------------------------
-const CANONICAL = ["play", "favourite", "pin", "secondary", "overflow"] as const;
+// "links" are no actions: a wide artist head sets its genres behind the row
+// (HeadGenres.vue), so they come after the last button, never between two.
+const CANONICAL = ["play", "favourite", "pin", "secondary", "overflow", "links"] as const;
 type Slot = (typeof CANONICAL)[number];
 
 // Read through Vite rather than `fs`, so the test sees exactly the files the
@@ -39,6 +41,7 @@ function slotOf(tag: Tag): Slot {
     PlayBtnRect: "play",
     HeartSvg: "favourite",
     PinButton: "pin",
+    HeadGenres: "links",
   };
   if (byComponent[tag.name]) return byComponent[tag.name];
 

@@ -7,7 +7,7 @@
              height), the dark scrim for the small-phone layout, and the photo
              on the RIGHT, which made this the one detail page that read in the
              opposite direction. -->
-        <div ref="artistheader" class="artist-page-header">
+        <div ref="artistheader" class="artist-page-header" :class="{ 'is-wide': isWideHead }">
             <div class="dh-art" :class="{ 'is-round': useCircularImage, 'is-glyph': imageMissing }">
                 <!-- The glyph branch is defensive only. The image endpoint
                      answers 200 even for an artist with no photo: it falls back
@@ -24,7 +24,7 @@
                     @error="imageFailed = true"
                 />
             </div>
-            <Info :artist="artist" :use-circular-image="useCircularImage" />
+            <Info :artist="artist" :use-circular-image="useCircularImage" :picture="imageMissing ? '' : store.imageUrl()" />
         </div>
     </div>
 </template>
@@ -37,6 +37,7 @@ import { onBeforeRouteUpdate } from 'vue-router'
 
 import updatePageTitle from '@/utils/updatePageTitle'
 
+import { isWideHead } from '@/stores/content-width'
 import useArtistStore from '@/stores/pages/artist'
 import ArtistSvg from '@/assets/icons/artist.svg'
 import Info from './HeaderComponents/Info.vue'

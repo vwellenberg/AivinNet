@@ -19,7 +19,7 @@ export const getArtistData = async (hash: string, limit: number = 15, albumlimit
 
     const { data, error, status } = await useAxios({
         method: 'GET',
-        url: paths.api.artist + `/${hash}?tracklimit=${limit}&albumlimit=${albumlimit}`,
+        url: paths.api.artist + `/${hash}?tracklimit=${limit}&albumlimit=${albumlimit}&artwork=true`,
     })
 
     if (status == 404) {

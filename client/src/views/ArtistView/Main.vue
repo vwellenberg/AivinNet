@@ -198,7 +198,7 @@ const scrollerItems = computed(() => {
         components.push(appearances)
     }
 
-    components = [...components, genreBanner]
+    if (!store.genresInHead) components.push(genreBanner)
 
     if (store.tracks.length) {
         components.push(similar_artists_fetcher)

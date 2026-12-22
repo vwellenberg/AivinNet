@@ -12,6 +12,8 @@
     >
       <MoreSvg />
     </button>
+    <!-- Behind the actions, on a wide head: as many as have room (Info.vue). -->
+    <HeadGenres v-if="genres.length" :genres="genres" />
   </div>
 </template>
 
@@ -24,8 +26,12 @@ import favoriteHandler from "@/helpers/favoriteHandler";
 import useArtistPageStore from "@/stores/pages/artist";
 
 import MoreSvg from "@/assets/icons/more.svg";
+import { Genre } from "@/interfaces";
+import HeadGenres from "./HeadGenres.vue";
 import HeartSvg from "@/components/shared/HeartSvg.vue";
 import PlayBtnRect from "@/components/shared/PlayBtnRect.vue";
+
+defineProps<{ genres: Genre[] }>();
 
 const artist = useArtistPageStore();
 const context_menu_showing = ref(false);

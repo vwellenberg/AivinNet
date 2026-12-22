@@ -4,6 +4,8 @@ import { computed, ref } from 'vue'
 import { cardMin } from '@/utils/cardColumns'
 import { tileSize } from '@/utils/tileSize'
 
+const { width: win_width, height: win_height } = useWindowSize()
+
 const content_width = ref(0)
 const content_height = ref(0)
 
@@ -39,6 +41,10 @@ const isSmall = computed(() => {
 const isHeaderSmall = computed(() => {
     return content_width.value <= brk.album_header_small
 })
+
+/** The detail heads' wide plate (Global/detail-head.scss, `.is-wide`): a taller head only pays on a tall window. */
+export const WIDE_HEAD_MIN_HEIGHT = 720
+export const isWideHead = computed(() => content_width.value > brk.medium && win_height.value >= WIDE_HEAD_MIN_HEIGHT)
 
 const isMedium = computed(() => {
     return content_width.value > brk.small && content_width.value <= brk.medium
@@ -103,8 +109,6 @@ const SMALL_MOBILE_WIDTH = 460
 // UPRIGHT also falls in the 660-900px width band, and nothing about it is short.
 // It must keep the layout it has.
 const SHORT_HEIGHT = 500
-
-const { width: win_width, height: win_height } = useWindowSize()
 
 export const isSmallPhone = computed(() => win_width.value <= LARGE_MOBILE_WIDTH)
 export const isMobile = computed(() => win_width.value <= ALL_MOBILE_WIDTH)

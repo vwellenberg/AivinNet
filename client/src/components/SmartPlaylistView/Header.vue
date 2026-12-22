@@ -4,7 +4,7 @@
        rules read back as a sentence. The action row is canonical: play, the one
        secondary (shuffle), then the overflow ("More options") that holds edit,
        save as playlist and delete — the same menu the card opens. -->
-  <div class="p-header smart-header">
+  <div class="p-header smart-header" :class="{ 'is-wide': isWideHead }">
     <div class="dh-art">
       <div class="card-art is-glyph">
         <SparklesSvg class="bg" />
@@ -13,7 +13,7 @@
     <div class="smart-info dh-body">
       <div class="dh-text dh-stack">
         <div class="type dh-type">Smart playlist</div>
-        <div class="title dh-title ellip" :title="info.name">{{ info.name }}</div>
+        <DetailTitle :text="info.name" />
         <!-- One meta line like every head (the head has one height): the
              count, then the rules as a sentence; the whole line is the tooltip. -->
         <div class="dh-meta" :title="`${countText} • ${rulesText}`">{{ countText }} • {{ rulesText }}</div>
@@ -43,7 +43,9 @@ import { computed, ref } from 'vue'
 
 import { playSources } from '@/enums'
 import { showSmartPlaylistContextMenu } from '@/helpers/contextMenuHandler'
+import DetailTitle from '@/components/shared/DetailTitle.vue'
 import PlayBtnRect from '@/components/shared/PlayBtnRect.vue'
+import { isWideHead } from '@/stores/content-width'
 import useSmartPlaylistPage from '@/stores/pages/smartPlaylist'
 import { playFromSmartPlaylist } from '@/helpers/usePlayFrom'
 import { summarize } from '@/utils/smartPlaylistRules'

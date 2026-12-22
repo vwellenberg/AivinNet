@@ -19,6 +19,7 @@ from aivinnet.api.apischemas import (
 )
 from aivinnet.config import UserConfig
 from aivinnet.db.userdata import SimilarArtistTable
+from aivinnet.lib.artwork import album_has_artwork
 from aivinnet.lib.sortlib import sort_tracks
 from aivinnet.serializers.album import serialize_for_card_many
 from aivinnet.serializers.artist import serialize_for_card, serialize_for_cards
@@ -33,8 +34,21 @@ bp_tag = Tag(name="Artist", description="Single artist")
 api = APIBlueprint("artist", __name__, url_prefix="/artist", abp_tags=[bp_tag])
 
 
+# `artwork=true` serves the page's head, which shows four covers. An album without
+# artwork lists its music folder, on the one request thread, so the look-up ends
+# once the head has a choice, and gives up on a library without covers.
+ARTWORK_ENOUGH = 8
+ARTWORK_LOOKUPS_MAX = 24
+
+
 class GetArtistAlbumsQuery(AlbumLimitSchema):
     all: bool = Field(description="Whether to ignore albumlimit and return all albums", default=False)
+    artwork: bool = Field(
+        description="Add `has_artwork` to the artist's own albums, then singles, then compilations: whether "
+        f"the medium cover is real artwork rather than the placeholder. Ends after {ARTWORK_ENOUGH} covers or "
+        f"{ARTWORK_LOOKUPS_MAX} albums; an album without the field was not looked up",
+        default=False,
+    )
 
 
 class GetArtistQuery(TrackLimitSchema, GetArtistAlbumsQuery):
@@ -164,6 +178,17 @@ def get_artist_summary(path: ArtistHashSchema):
     }
 
 
+def flag_artwork(cards: list[dict[str, Any]], albums: dict[str, Any]) -> None:
+    """Set `has_artwork` on the leading cards, within the bounds above."""
+    found = 0
+    for card in cards[:ARTWORK_LOOKUPS_MAX]:
+        album = albums[card["albumhash"]]
+        card["has_artwork"] = album_has_artwork(album.albumhash, album.pathhash)
+        found += card["has_artwork"]
+        if found == ARTWORK_ENOUGH:
+            return
+
+
 @api.get("/<artisthash>/albums")
 def get_artist_albums(path: ArtistHashSchema, query: GetArtistAlbumsQuery):
     """
@@ -239,6 +264,9 @@ def get_artist_albums(path: ArtistHashSchema, query: GetArtistAlbumsQuery):
     # loop through the res dict and serialize the albums
     for key, value in res.items():
         res[key] = serialize_for_card_many(value[:limit])
+
+    if query.artwork:
+        flag_artwork([*res["albums"], *res["singles_and_eps"], *res["compilations"]], albumdict)
 
     res["artistname"] = entry.artist.name
     return res
