@@ -68,6 +68,21 @@ scp -r tests_api <account>@<homeserver>:/tmp/ && \
 ssh <account>@<homeserver> 'cd ~/AivinNet && ~/.local/bin/uv run --with pytest pytest /tmp/tests_api -v'
 ```
 
+## Parallel nur die Unit-Bahn
+
+`tests/` läuft mit `-n 4 --dist loadfile` (pytest-xdist): Jeder Prozess importiert weiter **alle**
+Testmodule, die Mocks von unten sind also in jedem dieselben. Geprüft mit 2, 3, 4, 5 und 7 Prozessen.
+
+⚠️ **`tests_api/` läuft am Stück.** Allein ist jede der 144 Dateien grün, in anderer Reihenfolge fallen
+je nach Aufteilung bis zu 7 Tests um (`test_recently_added_stamp_api.py`, `test_home_recap_api.py`,
+`test_track_added.py`, `test_backup_not_interested.py`): Modul-Caches überleben die Testdatei, während die
+Datenbank geleert wird. Wer dort xdist einschalten will, setzt zuerst diese Caches pro Test zurück.
+
+**Ein echter Scan im Test nimmt das Fixture `scan_in_threads`** (`tests_api/conftest.py`). Der Scan
+startet sonst bis zu vier Prozess-Pools, und unter Windows importiert jeder Prozess erst die App:
+`test_shared_album_artist.py` brauchte so 78 s, mit Threads 1 s. Die echten Pools fahren
+`test_rescan_real_scan.py` und der `Docker Smoke Test`.
+
 ## ⚠️ `sys.modules`-Mocks nur in der geguardeten Form
 
 ```python

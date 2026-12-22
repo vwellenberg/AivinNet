@@ -33,7 +33,7 @@ def _write(path: Path, title: str, artist: str, album: str | None, albumartist: 
 
 
 @pytest.fixture()
-def library(playlist_db, monkeypatch, tmp_path):
+def library(playlist_db, scan_in_threads, monkeypatch, tmp_path):
     from aivinnet.config import UserConfig
     from aivinnet.db import create_all_tables
     from aivinnet.lib import shared_album_artist, track_edit

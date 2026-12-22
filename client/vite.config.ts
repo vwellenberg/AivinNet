@@ -2,6 +2,7 @@
 /// <reference types="vitest" />
 
 import { defineConfig } from "vite";
+import { configDefaults } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 import svgLoader from "vite-svg-loader";
 import { VitePWA } from "vite-plugin-pwa";
@@ -13,6 +14,15 @@ const path = require("path");
 // (so $brand-green / $brand-red derive from it) and imported in TS via
 // pageGradient.ts. Change the colour here once and rebuild.
 const brandColors = require("./src/brand-colors.json");
+
+// Tests that cannot run in a vm context: there `window` and `location` cannot be
+// replaced as a whole ("Cannot redefine property"), and Vite's native bundler
+// rejects the plugins of a config it is handed.
+const NEEDS_OWN_PROCESS = [
+  "src/utils/__tests__/chunkReload.test.ts",
+  "src/stores/__tests__/fetchCardCount.test.ts",
+  "src/components/__tests__/sassWarnings.test.ts",
+];
 
 export default defineConfig({
   base: "./",
@@ -187,5 +197,21 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          // A fresh context per file, but jsdom is loaded once per worker instead of
+          // once per file: that load was 77 % of the suite's time.
+          pool: "vmForks",
+          exclude: [...configDefaults.exclude, ...NEEDS_OWN_PROCESS],
+        },
+      },
+      {
+        extends: true,
+        test: { name: "own-process", pool: "forks", include: NEEDS_OWN_PROCESS },
+      },
+    ],
   },
 });

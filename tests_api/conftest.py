@@ -323,3 +323,23 @@ def finish_job():
         raise AssertionError(f"job {job} still running after {timeout}s")
 
     return wait
+
+
+@pytest.fixture()
+def scan_in_threads(monkeypatch):
+    """
+    Let a scan's worker pools be threads. Same code, same files, same database.
+
+    A scan starts up to four process pools, and every worker process imports the
+    app first: seconds per scan on Windows for three tiny files. The real pools
+    stay covered by test_rescan_real_scan.py and the Docker smoke test.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    from multiprocessing.pool import ThreadPool
+
+    from aivinnet.lib import artistlib, colorlib, populate, tagger
+
+    monkeypatch.setattr(tagger, "Pool", ThreadPool)
+    monkeypatch.setattr(populate.mp, "Pool", ThreadPool)
+    monkeypatch.setattr(colorlib, "ProcessPoolExecutor", ThreadPoolExecutor)
+    monkeypatch.setattr(artistlib, "ProcessPoolExecutor", ThreadPoolExecutor)

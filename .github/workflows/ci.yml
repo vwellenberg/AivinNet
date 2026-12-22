@@ -129,11 +129,15 @@ jobs:
       # needs them. conftest pre-imports them so the sibling fallback mocks no-op.
       # Coverage uses a stable whole-package denominator (see [tool.coverage.run]
       # in pyproject.toml); the floor only guards against gross test removal.
+      # Four processes, a test file stays whole in one of them. Every process
+      # still imports all test modules, so the import-time mocks are the same
+      # in each. The API lane below stays in one process: some of its files
+      # depend on what ran before them (.claude/rules/tests.md).
       - name: Run unit tests
         run: >-
           uvx --with xxhash --with unidecode --with pendulum --with requests
-          --with 'mutagen<2' --with 'tinytag<3' --with pytest-cov
-          pytest tests/ -v
+          --with 'mutagen<2' --with 'tinytag<3' --with pytest-cov --with pytest-xdist
+          pytest tests/ -v -n 4 --dist loadfile
           --cov --cov-report=term-missing --cov-fail-under=10
 
   api:

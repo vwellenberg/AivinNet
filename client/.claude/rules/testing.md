@@ -20,6 +20,18 @@ FormData- und Fetch-Logik ist *nicht* „nur Markup".
 Pflicht im selben PR: **Bugfix ⇒ Regressionstest**, der den Bug reproduziert (vor dem Fix rot,
 danach grün). Neue Store-/Util-/Request-Logik ⇒ Vitest.
 
+## Zwei Projekte: `unit` (vmForks) und `own-process` (forks)
+
+Standard ist `pool: "vmForks"` (`vite.config.ts`): Jede Datei bekommt einen eigenen Kontext, jsdom wird
+aber einmal pro Worker geladen statt einmal pro Datei. Dieses Laden war 77 % der Laufzeit (61 → 20 s auf
+dem PC, gleiche 5868 Tests). Gegenprobe beim Umstieg: 24 zufällig eingebaute Fehler, beide Pools fanden
+dieselben 91 roten Tests.
+
+⚠️ **`Cannot redefine property: window` (oder `location`) heißt: Die Datei gehört in
+`NEEDS_OWN_PROCESS`.** In einem vm-Kontext lassen sich die beiden nicht als Ganzes ersetzen
+(`vi.stubGlobal('location', …)`), und Vites Bundler lehnt dort eine geladene Config ab. Einzelne
+Eigenschaften (`window.innerWidth`) gehen normal.
+
 ## ⚠️ `setValue()` auf `input[type=range]`
 
 Der VTU-Helper feuert `input`, aber die Komponente sieht dabei den **alten** Wert — Tests
