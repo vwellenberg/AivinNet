@@ -74,8 +74,10 @@ class MainActivity : AppCompatActivity() {
 
         binding.loginButton.setOnClickListener { login() }
         binding.logoutButton.setOnClickListener {
-            // Logging out keeps the downloads: a new login as the same user reuses them.
+            // Logging out keeps the downloads: a new login as the same user reuses them. The last queue goes:
+            // it is what this user listened to.
             api.logout()
+            ResumeStore.get(this).clear()
             render()
         }
         binding.syncButton.setOnClickListener { syncNow() }

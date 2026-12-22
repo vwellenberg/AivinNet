@@ -1,5 +1,6 @@
 package net.aivinnet.auto
 
+import android.content.Context
 import android.content.SharedPreferences
 
 /** Server URL and tokens, kept in the app's private SharedPreferences. */
@@ -49,7 +50,11 @@ class SessionStore(private val prefs: SharedPreferences) {
     }
 
     companion object {
-        const val PREFS_NAME = "aivinnet_session"
+        /** The session of this app. Every instance reads the same preferences. */
+        fun of(context: Context): SessionStore =
+            SessionStore(context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
+
+        private const val PREFS_NAME = "aivinnet_session"
         private const val KEY_BASE_URL = "base_url"
         private const val KEY_USERNAME = "username"
         private const val KEY_ACCESS = "access_token"

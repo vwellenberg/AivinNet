@@ -21,6 +21,12 @@ sealed interface MediaRef {
     /** An offline playlist, listed from its snapshot with only the downloaded tracks (no network). */
     data class OfflinePlaylist(val id: String) : MediaRef
     data object Offline : MediaRef
+
+    /** The root of a "recent" request; its one child is [Resume]. */
+    data object Recent : MediaRef
+
+    /** The queue that played last, at the place where it stopped. */
+    data object Resume : MediaRef
     data object Unknown : MediaRef
 }
 
@@ -33,6 +39,7 @@ sealed interface MediaRef {
  *  - `st:<trackhash>` (a track of the last search results; the queue is that search's track list)
  *  - `al:<albumhash>` (an album of the search results; browsable, lists its tracks)
  *  - `at:<albumhash>:<trackhash>` (a track inside such an album)
+ *  - `recent` (the root a "recent" request gets instead of `root`) and its one child `resume` (the last queue)
  *
  * Playlist ids never contain a colon and trackhashes are hex, so the split is unambiguous.
  */
@@ -43,6 +50,9 @@ object MediaIds {
     const val OFFLINE = "offline"
 
     const val HOME = "home"
+
+    const val RECENT = "recent"
+    const val RESUME = "resume"
 
     /** Generated mixes; each answers 404 or no tracks when the user has none. */
     val MIX_IDS: List<String> = listOf("mix1", "mix2", "mix3", "mix4")
@@ -130,6 +140,8 @@ object MediaIds {
         mediaId == PLAYLISTS -> MediaRef.Playlists
         mediaId == HOME -> MediaRef.Home
         mediaId == OFFLINE -> MediaRef.Offline
+        mediaId == RECENT -> MediaRef.Recent
+        mediaId == RESUME -> MediaRef.Resume
         mediaId.startsWith(OFFLINE_PREFIX) -> {
             val id = mediaId.removePrefix(OFFLINE_PREFIX)
             if (id.isNotEmpty() && ':' !in id) MediaRef.OfflinePlaylist(id) else MediaRef.Unknown
