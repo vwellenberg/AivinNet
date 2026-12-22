@@ -40,6 +40,36 @@ describe('ListeningCalendar', () => {
         )
     })
 
+    // On touch there is no tooltip: the time has to stand on the page.
+    it('names the biggest day, then the day that is tapped', async () => {
+        vi.mocked(getListeningCalendar).mockResolvedValue({ status: 200, data: payload } as any)
+        const w = mount(ListeningCalendar)
+        await flushPromises()
+        const caption = () => w.find('.calendar-caption').text()
+        const ringed = () => w.findAll('.is-picked').map(d => d.attributes('data-day'))
+        expect(caption()).toBe('Biggest day: Oct 22, 2026 · 3 h 20 min')
+        expect(ringed()).toEqual(['2026-10-22'])
+
+        await w.find('[data-day="2026-10-21"]').trigger('click')
+        expect(caption()).toBe('Oct 21, 2026 · 30 min')
+        expect(ringed()).toEqual(['2026-10-21'])
+
+        await w.find('[data-day="2026-10-20"]').trigger('click')
+        expect(caption()).toBe('Oct 20, 2026 · no music')
+
+        // A day to come has nothing to say.
+        await w.find('.is-future').trigger('click')
+        expect(caption()).toBe('Oct 20, 2026 · no music')
+    })
+
+    it('asks for a tap in a year without music', async () => {
+        vi.mocked(getListeningCalendar).mockResolvedValue({ status: 200, data: { ...payload, days: {} } } as any)
+        const w = mount(ListeningCalendar)
+        await flushPromises()
+        expect(w.find('.calendar-caption').text()).toBe('Tap a day for its time')
+        expect(w.find('.is-picked').exists()).toBe(false)
+    })
+
     it('shows nothing when the calendar cannot be loaded', async () => {
         vi.mocked(getListeningCalendar).mockResolvedValue({ status: 500, data: {} } as any)
 

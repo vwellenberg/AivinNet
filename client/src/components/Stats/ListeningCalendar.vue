@@ -28,7 +28,7 @@
                     <div class="calendar-months" aria-hidden="true">
                         <span v-for="m in months" :key="m.week" :style="{ gridColumn: m.week + 1 }">{{ m.label }}</span>
                     </div>
-                    <div class="calendar-days" aria-hidden="true">
+                    <div class="calendar-days" aria-hidden="true" @pointerover="pick" @click="pick">
                         <template v-for="(week, w) in weeks" :key="w">
                             <template v-for="(day, d) in week" :key="d">
                                 <!-- The hidden door (#572): January 1 opens the
@@ -38,7 +38,8 @@
                                 <RouterLink
                                     v-if="day && doorOf(day)"
                                     class="calendar-day is-door"
-                                    :class="`level-${day.level}`"
+                                    :class="[`level-${day.level}`, { 'is-picked': day.date === shown?.date }]"
+                                    :data-day="day.date"
                                     :title="`${dayTitle(day)} · Rewind ${doorOf(day)}`"
                                     :to="{ name: Routes.Rewind, params: { year: doorOf(day) } }"
                                     tabindex="-1"
@@ -46,8 +47,8 @@
                                 <span
                                     v-else
                                     class="calendar-day"
-                                    :class="day ? `level-${day.level}` : 'is-future'"
-                                    :title="day ? dayTitle(day) : undefined"
+                                    :class="day ? [`level-${day.level}`, { 'is-picked': day.date === shown?.date }] : 'is-future'"
+                                    :data-day="day?.date"
                                 ></span>
                             </template>
                         </template>
@@ -63,10 +64,13 @@
                 Rewind {{ doorYear }}
             </RouterLink>
 
-            <div class="calendar-legend" aria-hidden="true">
-                <span>less</span>
-                <span v-for="n in 5" :key="n" class="calendar-day" :class="`level-${n - 1}`"></span>
-                <span>more</span>
+            <div class="calendar-foot">
+                <span class="calendar-caption" aria-live="polite">{{ caption }}</span>
+                <div class="calendar-legend" aria-hidden="true">
+                    <span>less</span>
+                    <span v-for="n in 5" :key="n" class="calendar-day" :class="`level-${n - 1}`"></span>
+                    <span>more</span>
+                </div>
             </div>
         </div>
     </section>
@@ -112,6 +116,22 @@ const doors = computed(() => {
 const doorOf = (day: CalendarDay) => doors.value.get(day.date) ?? null
 const doorYear = computed(() => (doors.value.size ? Math.max(...doors.value.values()) : null))
 const longestRange = computed(() => (calendar.value ? streakRange(calendar.value.streaks.longest) : ''))
+
+// The day under the grid, as in the Rewind story (MinutesSlide.vue): the
+// biggest one until a day is tapped or pointed at. A tooltip never shows on touch.
+const days = computed(() => weeks.value.flat().filter((day): day is CalendarDay => day !== null))
+const biggest = computed(() => days.value.reduce<CalendarDay | null>((top, day) => (day.seconds > (top?.seconds ?? 0) ? day : top), null))
+const picked = ref('')
+const shown = computed(() => days.value.find(day => day.date === picked.value) ?? biggest.value)
+const caption = computed(() => {
+    if (!shown.value) return 'Tap a day for its time'
+    return `${shown.value === biggest.value ? 'Biggest day: ' : ''}${dayTitle(shown.value)}`
+})
+
+function pick(e: Event) {
+    const day = (e.target as HTMLElement).dataset?.day
+    if (day) picked.value = day
+}
 
 // The grid is a picture to a screen reader; this is what it shows.
 const summary = computed(() => {
@@ -247,8 +267,10 @@ onMounted(async () => {
 
     .calendar-scroll {
         overflow-x: auto;
-        // Room under the squares for a scrollbar that would otherwise sit on them.
-        padding-bottom: 0.25rem;
+        // Room under the squares for a scrollbar that would otherwise sit on them,
+        // and on the sides for the ring of a picked day at the edge.
+        padding: 0 4px 0.25rem;
+        margin-inline: -4px;
     }
 
     $cell: 0.75rem;
@@ -294,6 +316,46 @@ onMounted(async () => {
 
         &.is-future {
             background-color: transparent;
+        }
+
+        &.is-picked {
+            outline: $mem-ring-w solid $mem-content-text;
+            outline-offset: 1px;
+        }
+    }
+
+    // A tap between two squares takes the nearer one: no dead gaps.
+    .calendar-days .calendar-day {
+        position: relative;
+
+        &::after {
+            content: "";
+            position: absolute;
+            inset: calc($gap / -2);
+        }
+    }
+
+    .calendar-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+
+        // One line each, so the plate keeps its height from day to day.
+        @include allPhones {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+    }
+
+    .calendar-caption {
+        font-size: 0.85rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+
+        // The longest line needs two rows here; the others keep the room.
+        @media (max-width: 370px) {
+            min-height: 2lh;
         }
     }
 
