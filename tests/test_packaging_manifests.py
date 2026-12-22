@@ -121,6 +121,27 @@ class TestAppimageWorkflow:
             "file's Name=, so the literal is a guess — and it was wrong."
         )
 
+    def test_the_base_python_is_looked_up_with_a_token(self):
+        """python-appimage asks api.github.com anonymously unless it is handed a base image.
+
+        Anonymous calls share a small hourly limit per IP address, and hosted
+        runners share theirs: two builds in a row died with "HTTP Error 403:
+        rate limit exceeded" while 2026.12.2 was being released.
+        """
+        workflow = _release_workflow()
+        builds = [line.strip() for line in workflow.splitlines() if "python-appimage build app" in line]
+        assert builds, "no `python-appimage build app` found: update this test"
+        assert all(' -b "$BASE_PYTHON" ' in line for line in builds), (
+            f"Without -b, python-appimage does the anonymous lookup itself: {builds}"
+        )
+        fetch = workflow.split("- name: Fetch the base Python", 1)[1].split("- name:", 1)[0]
+        assert "GH_TOKEN: ${{ github.token }}" in fetch
+        assert "gh release download python3.11 --repo niess/python-appimage" in fetch
+        folder = re.search(r"--dir (\S+)", fetch)
+        assert folder and "python" not in folder.group(1), (
+            "python-appimage takes the version from the first `python` in the path"
+        )
+
     def test_the_assembled_appdir_is_verified_before_packaging(self):
         workflow = _release_workflow()
         assert "Verify the AppDir is complete" in workflow, (
