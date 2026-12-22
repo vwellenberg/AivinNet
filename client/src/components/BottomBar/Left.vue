@@ -1,5 +1,9 @@
 <template>
-    <div v-auto-animate class="left-group">
+    <!-- No `v-auto-animate` here: it also animates the width of its own element,
+         and this group sizes a grid track of the bar. Turning a phone across
+         900px held the phone's width for 250ms and pushed the page wider than
+         the screen (barSwapWidth.test.ts). -->
+    <div class="left-group">
         <!-- The track row's meter always sits on the yellow playing row, where
              an accent cannot clear 3:1 (see #357). Here the ground is the dark
              panel, so this is the one place the coral peak is legible. Desktop
@@ -263,10 +267,6 @@ defineEmits<{
     // `$bar-gap-tight` is not a fresh value either — it is what the transport
     // inside this row already spaces itself by on phones, which is the whole
     // point: the two are the same row now, so they cannot drift apart.
-    //
-    // (It sits inside the `v-auto-animate` row, so the devices button's own
-    // mount/unmount is no longer a direct child of the animated element. That
-    // swap happens on a mute, which nobody watches the bar for.)
     .bar-controls {
         display: flex;
         align-items: center;

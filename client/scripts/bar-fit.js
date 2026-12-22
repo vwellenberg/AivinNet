@@ -1,10 +1,30 @@
 // Post-deploy gate for #1043. The bar itself fit while its controls ran off-screen.
+// It also reads the page once per frame while the size changes (watchTurn).
 // Env: TOKEN (required), BASE (default http://localhost:1970), SIZES (comma-separated WxH).
 // Exit: 0 clean, 1 finding, 2 harness error. Playwright comes from NODE_PATH.
 const { settle } = require("./settle");
 
 // A finding outranks a harness error at a later size: the exit code must not hide it.
 let failed = false;
+
+// A phone zooms out as soon as the page is wider than the screen, if only for a few frames, and `measure`
+// sees the end alone: the bar's left group once kept its phone width for 250ms (1005px on a 915px screen).
+function watchTurn() {
+  const turn = (window.barFitTurn = { width: 0, height: 0, stop: false });
+  const read = () => {
+    if (turn.stop) return;
+    turn.width = Math.max(turn.width, document.documentElement.scrollWidth);
+    turn.height = Math.max(turn.height, innerHeight);
+    requestAnimationFrame(read);
+  };
+  // Not before the event: until then the page still has the old size.
+  addEventListener("resize", read, { once: true });
+}
+
+function stopTurn() {
+  window.barFitTurn.stop = true;
+  return window.barFitTurn;
+}
 
 function measure() {
   const bar = document.querySelector(".b-bar");
@@ -65,7 +85,8 @@ function measure() {
     if (!/^[1-9]\d*x[1-9]\d*$/.test(size)) throw new Error("Invalid size: " + size);
     const [width, height] = size.split("x").map(Number);
     const mobile = width < 1024;
-    if (touch !== mobile) {
+    const turning = touch === mobile;
+    if (!turning) {
       if (page) await page.context().close();
       touch = mobile;
       const ctx = await browser.newContext({
@@ -75,11 +96,17 @@ function measure() {
       page = await ctx.newPage();
       await page.goto(BASE + "/#/nowplaying/home", { waitUntil: "networkidle", timeout: 45000 });
     } else {
+      await page.evaluate(watchTurn);
       await page.setViewportSize({ width, height });
     }
     const rest = await settle(page);
     if (!rest.settled) console.warn(`WARN ${size} forced animations to finish: ${rest.running.join(", ")}`);
+    const turn = turning ? await page.evaluate(stopTurn) : null;
+    if (turn && !turn.width) throw new Error(`${size}: no resize event, the change was not measured`);
     const result = await page.evaluate(measure);
+    if (turn && (turn.width > width || turn.height > height)) {
+      result.failures.push(`page ${turn.width}x${turn.height} while turning`);
+    }
     if (result.width !== width || result.height !== height) {
       result.failures.push(`viewport ${result.width}x${result.height}`);
     }
