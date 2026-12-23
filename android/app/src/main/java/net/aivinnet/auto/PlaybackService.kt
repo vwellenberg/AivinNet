@@ -752,13 +752,13 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * The playlists of the server, pinned first under their heading (see [BrowseGroups]). No network: the
-     * offline copies of the user's own playlists.
+     * The favorites, then the playlists of the server, pinned first under their heading (see [BrowseGroups]).
+     * No network: the offline copies of the favorites and of the user's own playlists.
      */
     private suspend fun playlistsFolder(parentId: String): List<MediaItem> {
         val badges = offlineBadges()
         return try {
-            BrowseGroups.playlists(api.playlists()) { it.pinned }
+            BrowseGroups.playlists(playlistsWithFavorites()) { it.pinned }
                 .flatMap { group ->
                     group.items.map {
                         browse.playlist(
@@ -775,6 +775,11 @@ class PlaybackService : MediaLibraryService() {
             answeredWithout(parentId, e)
             offlineListing(badges) { !MediaIds.isGenerated(it) }.ifEmpty { throw e }
         }
+    }
+
+    private suspend fun playlistsWithFavorites(): List<PlaylistSummary> = coroutineScope {
+        val favorites = async { api.favoritesCount() }
+        BrowseGroups.withFavorites(api.playlists(), favorites.await())
     }
 
     /** The tracks of one playlist, from the server or, without network, its offline copy. */

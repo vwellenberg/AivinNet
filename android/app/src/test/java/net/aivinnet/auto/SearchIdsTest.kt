@@ -45,6 +45,9 @@ class SearchIdsTest {
         assertEquals("abc", MediaIds.trackhashOf(MediaRef.Track("7", "abc")))
         assertEquals("pl:7", MediaIds.scrobbleSource(MediaRef.Track("7", "abc")))
 
+        // Not "pl:favorites": the server counts the web app's plays of the favorites under this source.
+        assertEquals("favorite", MediaIds.scrobbleSource(MediaRef.Track(MediaIds.FAVORITES, "abc")))
+
         assertEquals("abc", MediaIds.trackhashOf(MediaRef.SearchTrack("abc")))
         assertEquals("q:", MediaIds.scrobbleSource(MediaRef.SearchTrack("abc")))
 

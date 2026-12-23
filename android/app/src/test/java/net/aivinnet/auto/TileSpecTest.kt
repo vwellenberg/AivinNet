@@ -46,6 +46,15 @@ class TileSpecTest {
         assertNull(parse("tile", "row", "nope"))
     }
 
+    /** `BrowseItems` asks for a "row" tile; without it the entry would fall back to no picture at all. */
+    @Test
+    fun `the favorites have a heart in a colour of their own`() {
+        val tile = parse("tile", "row", MediaIds.FAVORITES)
+        assertEquals("heart", (tile?.content as? TileSpec.Content.Glyph)?.name)
+        val hearts = listOf("becauseyoulistened", "forgottenfavorites").map { parse("tile", "row", it)?.color }
+        assertTrue("another heart has this colour", tile?.color !in hearts)
+    }
+
     @Test
     fun `stations and offline copies have their glyphs`() {
         assertEquals("waves", (parse("tile", "station", "genre2")!!.content as Content.Glyph).name)

@@ -132,7 +132,7 @@ class BrowseItems(private val context: Context) {
     private fun tileFor(id: String, name: String, offline: Boolean): Uri = when {
         offline -> TileProvider.uri(context.packageName, TileSpec.Kind.OFFLINE, id)
         id in MediaIds.MIX_IDS -> TileProvider.uri(context.packageName, TileSpec.Kind.MIX, id)
-        id in MediaIds.HOME_IDS -> TileProvider.uri(context.packageName, TileSpec.Kind.ROW, id)
+        id in MediaIds.HOME_IDS || id == MediaIds.FAVORITES -> TileProvider.uri(context.packageName, TileSpec.Kind.ROW, id)
         id in MediaIds.STATION_IDS -> TileProvider.uri(context.packageName, TileSpec.Kind.STATION, id)
         else -> TileProvider.uri(
             context.packageName,
