@@ -46,6 +46,21 @@ jobs:
       - name: Install Android platform 37.2
         run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37.2'
 
+      # Every run used to download Gradle, all libraries and Robolectric's Android versions again, and
+      # Maven Central answers too many requests with 429, which failed builds before a test had run.
+      # Downloads only, no build output: they do not change for a version, and the repository's caches
+      # share 10 GB. After a version bump the older cache still brings everything else.
+      - name: Restore downloaded libraries
+        id: libraries
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+            ~/.m2/repository/org/robolectric
+          key: android-libraries-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/**/*.gradle.kts') }}
+          restore-keys: android-libraries-
+
       - name: Build, unit-test and lint
         run: ./gradlew assembleDebug testDebugUnitTest lintDebug --no-daemon --console=plain
 
@@ -89,6 +104,19 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$AIVINNET_KEYSTORE_FILE"
           ./gradlew assembleRelease --no-daemon --console=plain
           test -f app/build/outputs/apk/release/app-release.apk
+
+      # Only from master: branches and pull requests read this cache, and copies of their own would only
+      # fill the 10 GB. After the signed build, which needs a few libraries more, and only when all went
+      # well, because a saved cache is never written again.
+      - name: Save downloaded libraries
+        if: github.ref == 'refs/heads/master' && steps.libraries.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+            ~/.m2/repository/org/robolectric
+          key: ${{ steps.libraries.outputs.cache-primary-key }}
 
       - name: Upload signed APK
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && hashFiles('android/app/build/outputs/apk/release/app-release.apk') != ''
