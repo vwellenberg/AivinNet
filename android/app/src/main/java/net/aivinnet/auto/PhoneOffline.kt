@@ -26,7 +26,7 @@ class PhoneOffline(context: Context) {
 
     private val context = context.applicationContext
 
-    /** The first use loads the index of the media cache from the disk, so it must not be on the main thread. */
+    /** The first use reads files from the disk, so it must not be on the main thread. */
     private val engine by lazy { OfflineEngine.get(this.context) }
 
     /**

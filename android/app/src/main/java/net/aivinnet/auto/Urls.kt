@@ -2,6 +2,7 @@ package net.aivinnet.auto
 
 import java.net.URI
 import java.net.URLEncoder
+import okhttp3.HttpUrl
 
 /** Stream URL of `GET /file/<trackhash>/legacy?filepath=…` (api/stream.py). */
 object StreamUrls {
@@ -34,16 +35,34 @@ object ServerUrl {
      * Without one the server's own port is tried too, so `192.168.1.10` or `musik.local` work without
      * `:1970`: a private host (LAN, VPN) most likely is the server itself, so its port goes first; a
      * domain most likely is a reverse proxy on 80/443, so the address as typed goes first.
+     *
+     * A domain typed without `https://` is asked with it first: the password should not cross the internet in the
+     * clear only because eight characters were left out.
      */
     fun candidates(input: String): List<String> {
         val base = normalize(input)
         if (base.isEmpty()) return emptyList()
         val uri = runCatching { URI(base) }.getOrNull() ?: return listOf(base)
         val host = uri.host ?: return listOf(base)
-        if (uri.port != -1 || !uri.path.isNullOrEmpty()) return listOf(base)
+        val isPrivate = Transport.isPrivateHost(host)
+        val asTyped = if (isPrivate || "://" in input) listOf(base) else listOf("https" + base.removePrefix("http"), base)
+        if (uri.port != -1 || !uri.path.isNullOrEmpty()) return asTyped
         val withPort = "${uri.scheme}://$host:$DEFAULT_PORT"
-        return if (Transport.isPrivateHost(host)) listOf(withPort, base) else listOf(base, withPort)
+        return if (isPrivate) listOf(withPort) + asTyped else asTyped + withPort
     }
+
+    /**
+     * The address behind a proxy that sends `http` on to `https`: [asked] was the login request, [answered] is the URL
+     * the answer came from. Null when it was not sent on like that. Such a redirect turns the login into a plain page
+     * request (301), or it works (308) and every later request loses its token on the way. So the app has to talk to
+     * the new address itself. Only on the same host: another one is not the server the user typed.
+     */
+    fun secured(asked: HttpUrl, answered: HttpUrl): String? {
+        if (asked.isHttps || !answered.isHttps || asked.host != answered.host) return null
+        return answered.toString().takeIf { it.endsWith(LOGIN_PATH) }?.removeSuffix(LOGIN_PATH)
+    }
+
+    const val LOGIN_PATH = "/auth/login"
 }
 
 /**

@@ -43,7 +43,8 @@ und öffnen. Dafür muss die Installation aus unbekannten Quellen erlaubt sein.
 
 Dann die App öffnen, Server-URL, Benutzername und Passwort eingeben und **Anmelden** drücken. Ohne
 Port in der Adresse probiert die App auch den Standard-Port `1970` (bei einer LAN-/VPN-Adresse
-zuerst, bei einer Domain nach der Adresse ohne Port, die meist ein Reverse-Proxy ist).
+zuerst, bei einer Domain nach der Adresse ohne Port, die meist ein Reverse-Proxy ist). Eine Domain ohne `https://`
+fragt sie zuerst verschlüsselt, und leitet ein Proxy von `http` auf `https` um, merkt sie sich die `https`-Adresse.
 Die Anmeldung gilt für das Auto, bis man sich auf dem Telefon über den Konto-Knopf oben rechts **abmeldet**; ein Funkloch beim
 Token-Refresh meldet **nicht** ab, nur eine Ablehnung durch den Server (401/422). Der Server gibt einer Anmeldung
 30 Tage; die App erneuert sie nach 7 Tagen von selbst (beim Abgleich und beim Start der Wiedergabe). Endet sie
@@ -441,9 +442,6 @@ Assistenten (Assistant oder Gemini).
     Titel antippt, bekommt die volle Online-Liste als Warteschlange, nicht nur die geladenen Titel.
   - Der Cache-Schlüssel ist der Trackhash; ersetzt der Server eine Datei bei gleichen Tags (z. B.
     FLAC → MP3), wird ein fertiger Download nicht erneuert.
-  - Der erste Zugriff auf die Offline-Daten (`OfflineEngine.get`) lädt den Cache-Index. Der Bildschirm macht das
-    neben dem Main-Thread, der `PlaybackService` noch darauf: Bei sehr vielen geladenen Titeln kann der erste Start
-    im Auto spürbar hängen.
   - „Offline-Daten löschen“ wartet auf einen laufenden Sync, ohne Fortschrittsanzeige.
 - Cleartext-HTTP ist erlaubt (`res/xml/network_security_config.xml`), weil die Heimserver im LAN
   ohne TLS laufen.

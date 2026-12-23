@@ -17,14 +17,18 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-// An unknown username proves we reached AivinNet. Never send the password to another port then.
+/**
+ * Whether some other web server gave this answer to a login: it does not know the path (404), or not for this (405).
+ * An unknown username is a 404 too, but it proves we reached AivinNet. Never send the password to another port then.
+ */
 internal fun tryNextAddress(code: Int, body: String): Boolean =
-    code == 404 && runCatching { JSONObject(body).optString("msg") }.getOrNull() != "User not found"
+    code == 405 || code == 404 && runCatching { JSONObject(body).optString("msg") }.getOrNull() != "User not found"
 
 /** Any failed call to the AivinNet server. It is an IOException, so OkHttp and Media3 pass it on. */
 open class AivinException(message: String) : IOException(message)
@@ -225,26 +229,37 @@ class AivinApi private constructor(
                 .toString()
 
             // Without a port the server's own one (1970) is tried as well, see ServerUrl.candidates. The next
-            // candidate is tried only when this one is not the server: no connection, or a 404 from some other
+            // candidate is tried only when this one is not the server: no connection, or the answer of some other
             // web server on that port. Any other answer (a refused password, too many attempts) is the server's.
+            val waiting = ArrayDeque(candidates)
+            val asked = HashSet<String>()
             var failure: IOException? = null
-            for (base in candidates) {
-                val request = Request.Builder().url("$base/auth/login").post(body.toRequestBody(JSON_TYPE)).build()
-                val (code, text) = try {
-                    execute(plainClient, request)
-                } catch (e: IOException) {
-                    failure = e
-                    continue
-                }
-                if (tryNextAddress(code, text)) {
-                    failure = loginError(code)
-                    continue
-                }
-                if (code !in 200..299) throw loginError(code)
+            while (waiting.isNotEmpty()) {
+                val base = waiting.removeFirst()
+                if (!asked.add(base)) continue
+                try {
+                    val request = Request.Builder().url(base + ServerUrl.LOGIN_PATH).post(body.toRequestBody(JSON_TYPE)).build()
+                    val (code, text, secured) = plainClient.newCall(request).execute().use {
+                        Triple(it.code, it.body.string(), ServerUrl.secured(request.url, it.request.url))
+                    }
+                    if (tryNextAddress(code, text)) {
+                        secured?.let(waiting::addFirst)
+                        throw AivinException(
+                            "Unter dieser Adresse antwortet ein anderer Server, nicht AivinNet. Stimmen Adresse und Port?",
+                        )
+                    }
+                    if (code !in 200..299) throw loginError(code)
 
-                val tokens = AivinJson.parseLogin(text)
-                store.saveLogin(base, username, tokens.accessToken, tokens.refreshToken, tokens.server, sameServer)
-                return@withContext tokens
+                    val tokens = AivinJson.parseLogin(text)
+                    val address = secured ?: base
+                    store.saveLogin(address, username, tokens.accessToken, tokens.refreshToken, tokens.server, sameServer)
+                    return@withContext tokens
+                } catch (e: ServerException) {
+                    throw e
+                } catch (e: IOException) {
+                    // What a server said, or a bad certificate, tells more than the port next to it that is closed.
+                    if (failure !is AivinException && failure !is SSLException) failure = e
+                }
             }
             throw failure ?: AivinException("Server nicht erreichbar")
         }

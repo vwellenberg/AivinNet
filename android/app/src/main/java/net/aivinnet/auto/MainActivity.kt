@@ -128,7 +128,7 @@ class MainActivity : AppCompatActivity() {
         override fun onLost(network: Network) = checkServer()
     }
 
-    /** The first use loads the index of the media cache from the disk: only inside [io]. */
+    /** The first use reads files from the disk: only inside [io]. */
     private val offline by lazy { OfflineEngine.get(this) }
 
     // The downloads show their progress as a notification, which needs the permission on Android 13+.
