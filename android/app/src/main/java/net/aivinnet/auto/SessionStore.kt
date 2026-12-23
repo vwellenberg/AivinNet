@@ -17,11 +17,17 @@ class SessionStore(private val prefs: SharedPreferences) {
      * Server and user of the stored session, or null when signed out. Offline playlists are kept
      * per account: a playlist id belongs to one user, and `mix1` is a different mix for everyone.
      */
-    val accountKey: String?
+    val accountKey: String? get() = dataOwner?.takeIf { isLoggedIn }
+
+    /**
+     * The same key, also when the login has expired. What was marked, played or rated still belongs to this
+     * account: it waits for the next login instead of being lost. Null only after [clear].
+     */
+    val dataOwner: String?
         get() {
             val base = baseUrl ?: return null
             val user = username ?: return null
-            return if (isLoggedIn) "$base|$user" else null
+            return "$base|$user"
         }
 
     fun saveLogin(baseUrl: String, username: String, accessToken: String, refreshToken: String) {
@@ -37,6 +43,14 @@ class SessionStore(private val prefs: SharedPreferences) {
         prefs.edit()
             .putString(KEY_ACCESS, accessToken)
             .putString(KEY_REFRESH, refreshToken)
+            .apply()
+    }
+
+    /** The server ended the login. The user stays known, so their offline lists and queued plays are kept. */
+    fun expire() {
+        prefs.edit()
+            .remove(KEY_ACCESS)
+            .remove(KEY_REFRESH)
             .apply()
     }
 

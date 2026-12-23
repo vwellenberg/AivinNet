@@ -190,5 +190,8 @@ class OfflineStore(file: File, log: ErrorLog) {
 
     fun load(): OfflineState = json.load()
 
+    /** See [JsonFile.loadOrThrow]: for the sync, which removes what the state does not list. */
+    fun loadOrThrow(): OfflineState = json.loadOrThrow()
+
     fun update(change: (OfflineState) -> OfflineState): OfflineState = json.update(change)
 }

@@ -179,6 +179,7 @@ class PlaybackService : MediaLibraryService() {
         scrobbleScope.launch {
             offline.flushScrobbles(api)
             offline.flushRatings(api)
+            api.renewLogin()
         }
 
         // Downloaded tracks play from disk, the rest streams. The cache is read-only here, and that is
@@ -869,9 +870,9 @@ class PlaybackService : MediaLibraryService() {
         return OfflineBrowse.playable(snapshot, offline.completedTrackhashes())
     }
 
-    /** The snapshots of this account's offline playlists; empty when nobody is signed in. */
+    /** The snapshots of this account's offline playlists, also with an expired login; empty when nobody is signed in. */
     private fun offlineSnapshots(): Map<String, PlaylistDetail?> {
-        val account = api.store.accountKey ?: return emptyMap()
+        val account = api.store.dataOwner ?: return emptyMap()
         return offline.store.load().snapshots(account)
     }
 

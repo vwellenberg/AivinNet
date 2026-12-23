@@ -1,0 +1,115 @@
+package net.aivinnet.auto
+
+import android.app.ActivityManager.RunningAppProcessInfo
+import android.app.Application
+import android.os.Looper
+import androidx.media3.common.util.UnstableApi
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * A sync while the app is in the background. The [OfflineEngine] lives as long as the process and its files do not
+ * outlive one test, so this is a single test, and on an SDK of its own: PlaybackResumptionTest has the one of 36.
+ */
+@UnstableApi
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class OfflineSyncTest {
+
+    private val app: Application = RuntimeEnvironment.getApplication()
+    private val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+
+    @After
+    fun tearDown() {
+        socket.close()
+        SessionStore.of(app).clear()
+    }
+
+    /** Answers `/playlists/7` with one track and everything else with 404. */
+    private fun serve() = thread(isDaemon = true) {
+        while (!socket.isClosed) {
+            val client = runCatching { socket.accept() }.getOrNull() ?: break
+            runCatching {
+                client.use {
+                    val reader = it.getInputStream().bufferedReader()
+                    val path = reader.readLine().split(' ')[1]
+                    while (!reader.readLine().isNullOrEmpty()) Unit
+                    val found = path.startsWith("/playlists/7")
+                    val body = if (found) {
+                        """{"info": {"name": "Reise"}, "tracks": [{"trackhash": "a", "title": "A", "filepath": "music/a.mp3"}]}"""
+                    } else {
+                        "{}"
+                    }
+                    it.getOutputStream().write(
+                        ("HTTP/1.1 ${if (found) 200 else 404} Status\r\nContent-Length: ${body.length}\r\n" +
+                            "Connection: close\r\n\r\n$body").toByteArray(),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
+        while (!condition()) {
+            assertTrue("Timed out waiting for $what", System.nanoTime() < deadline)
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+    }
+
+    private fun sync(api: AivinApi, engine: OfflineEngine, importance: Int): OfflineSync.Report {
+        val run = CoroutineScope(Dispatchers.IO).async { OfflineSync(app, api, engine) { importance }.run() }
+        waitFor("the sync") { run.isCompleted }
+        return runBlocking { run.await() }
+    }
+
+    @Test
+    fun `in the background the downloads go to the manager, and they start`() {
+        serve()
+        SessionStore.of(app).saveLogin("http://127.0.0.1:${socket.localPort}", "alice", "access", "refresh")
+        val api = AivinApi.create(app)
+        val engine = OfflineEngine.get(app)
+        engine.store.update { it.withOffline(requireNotNull(api.store.accountKey), "7") }
+        assertTrue("a new manager is paused", engine.downloads.downloadsPaused)
+
+        // Playing music, the app counts as a foreground service, and may still not start another one.
+        val report = sync(api, engine, RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE)
+
+        assertEquals(1, report.queued)
+        assertTrue("the worker keeps the process alive", report.needsKeepAlive)
+        assertFalse("paused downloads stay queued for good", engine.downloads.downloadsPaused)
+        assertNull("no service that may not come to the foreground", shadowOf(app).nextStartedService)
+
+        // What an earlier process left behind: listed as held, so nothing is new, but nobody loads it.
+        engine.downloads.pauseDownloads()
+        waitFor("the waiting download") { engine.hasUnfinishedDownloads() }
+        val next = sync(api, engine, RunningAppProcessInfo.IMPORTANCE_CACHED)
+        assertEquals(0, next.queued)
+        assertTrue(next.needsKeepAlive)
+        assertFalse(engine.downloads.downloadsPaused)
+
+        // On the screen the service takes them, with its notification.
+        engine.store.update { it.withoutOffline(requireNotNull(api.store.accountKey), "7") }
+        sync(api, engine, RunningAppProcessInfo.IMPORTANCE_FOREGROUND)
+        assertNotNull(shadowOf(app).nextStartedService)
+    }
+}

@@ -42,7 +42,9 @@ Dann die App öffnen, Server-URL, Benutzername und Passwort eingeben und **Anmel
 Port in der Adresse probiert die App auch den Standard-Port `1970` (bei einer LAN-/VPN-Adresse
 zuerst, bei einer Domain nach der Adresse ohne Port, die meist ein Reverse-Proxy ist).
 Die Anmeldung gilt für das Auto, bis man auf dem Telefon **Abmelden** drückt; ein Funkloch beim
-Token-Refresh meldet **nicht** ab, nur eine Ablehnung durch den Server (401/422).
+Token-Refresh meldet **nicht** ab, nur eine Ablehnung durch den Server (401/422). Der Server gibt einer Anmeldung
+30 Tage; die App erneuert sie nach 7 Tagen von selbst (beim Abgleich und beim Start der Wiedergabe). Endet sie
+trotzdem, etwa nach einer Passwortänderung, bleiben Offline-Listen und wartende Plays für die nächste Anmeldung liegen.
 
 ⚠️ **Die Server-URL muss unterwegs erreichbar sein.** Im Auto hängt das Telefon im Mobilnetz,
 nicht im Heim-WLAN — eine LAN-Adresse (`http://192.168.…:1970`) funktioniert dort nicht. Also die
@@ -142,7 +144,8 @@ dann auch ohne Netz.
   erlaubt Mobilfunk. Ohne Erlaubnis wartet die Übertragung, bis passendes Netz da ist.
 - **Aktualisieren:** Alle 12 Stunden, beim App-Start und nach jeder Änderung wird jede markierte
   Liste frisch abgerufen. Neue Titel werden geladen, entfernte gelöscht. Ein Titel, der noch in einer
-  anderen markierten Liste steht, bleibt. **Jetzt aktualisieren** erzwingt den Lauf.
+  anderen markierten Liste steht, bleibt. **Jetzt aktualisieren** erzwingt den Lauf. Kommt ein Mix leer
+  zurück, bleibt die letzte Kopie: Nach einem Neustart hat der Server die Mixes erst nach einer Weile wieder.
 - **Cover offline:** Der Abgleich holt zusätzlich die Cover der Titel aus den markierten Listen, je
   Album eines. Im Auto stehen sie dann auch ohne Netz da. Ein Cover, das beim Abgleich fehlt, zeigt das
   Auto als Platzhalter, bis der nächste Abgleich es holt.
@@ -161,6 +164,8 @@ dann auch ohne Netz.
   - `files/last-queue.json`: die letzte Warteschlange zum Weiterspielen (nächster Abschnitt)
   - Die Anzeige in der App zählt die fertigen Downloads. **Offline-Daten löschen** entfernt Titel
     und Markierungen. **Abmelden** lässt beides liegen: wer sich wieder anmeldet, hat es sofort.
+  - Nichts davon geht in ein Backup oder auf ein neues Telefon (`res/xml/data_extraction_rules.xml`), auch
+    die Anmeldung nicht.
 - **Konten:** Markierungen gelten pro Server und Benutzer, denn `mix1` ist für jeden Benutzer eine
   andere Liste. Die Titel selbst teilen sich alle Konten über den Trackhash.
 
