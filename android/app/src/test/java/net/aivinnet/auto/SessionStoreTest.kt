@@ -1,6 +1,5 @@
 package net.aivinnet.auto
 
-import android.app.Application
 import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -16,7 +15,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class SessionStoreTest {
 
-    private val prefs = RuntimeEnvironment.getApplication<Application>().getSharedPreferences("test", Context.MODE_PRIVATE)
+    private val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("test", Context.MODE_PRIVATE)
     private val store = SessionStore(prefs)
 
     private fun signIn(address: String, user: String = "alice", server: String? = "home") =
