@@ -146,6 +146,15 @@ export const paths = {
         },
         files: '/file',
         download: '/download',
+        autoplay: {
+            base: '/autoplay',
+            get next() {
+                return this.base + '/next'
+            },
+            get settings() {
+                return this.base + '/settings'
+            },
+        },
         home: {
             base: '/nothome',
             get mixes() { return this.base + '/mixes' },

@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import useDeviceSync from '@/stores/devicesync'
 import useInterface from '@/stores/interface'
 import { NotifType, useToast } from '@/stores/notification'
+import useAutoplay from '@/stores/autoplay'
 import usePlaylists from '@/stores/pages/playlists'
 import { usePlayer } from '@/stores/player'
 import useQueue from '@/stores/queue'
@@ -36,6 +37,12 @@ export type From =
     | fromSmartPlaylist
     | fromGenre
 
+/**
+ * What one track of the queue was played from: the queue's source, or for a
+ * track the app appended at its end (#1063) "similar to" that source.
+ */
+export type PlaySource = From | { type: FromOptions.similar; to: From }
+
 /** One file the metadata dialog changed, keyed by the path it HAD. */
 export interface FileChange {
     filepath: string
@@ -50,6 +57,12 @@ export default defineStore('tracklist', {
     state: () => ({
         from: {} as From,
         tracklist: <Track[]>[],
+        /**
+         * The trackhashes "Keep playing similar music" (#1063) appended. Hashes
+         * and not a flag on the track: a group mirror rebuilds the track objects
+         * from the hashes it gets, and a flag would be lost with every change.
+         */
+        similar: <string[]>[],
     }),
     actions: {
         loadFromLocalStorage() {
@@ -64,7 +77,9 @@ export default defineStore('tracklist', {
         /**
          * A NEW source the user started (`setFromX`) leaves repeat-one. Repeat
          * one is the mode that makes a freshly started album play one song over
-         * and over, so it goes back to the default here.
+         * and over, so it goes back to the default here: repeat all, or off
+         * while similar music follows the end of the queue (#1063) — repeat all
+         * has no end, so nothing would ever follow.
          *
          * Called from each `setFromX`, not from `setNewList`: mirroring a queue
          * from another device also swaps the list, and must not change repeat
@@ -75,13 +90,16 @@ export default defineStore('tracklist', {
         leaveRepeatOneForNewSource() {
             if (useDeviceSync().applying) return
             const settings = useSettings()
-            if (settings.repeat === 'one') settings.setRepeatMode('all')
+            if (settings.repeat === 'one') settings.setRepeatMode(useAutoplay().enabled ? 'none' : 'all')
         },
         setNewList(tracklist: Track[]) {
             if (this.tracklist !== tracklist) {
                 this.tracklist = []
                 this.tracklist.push(...tracklist)
             }
+            // A new list has nothing appended yet. The group mirror writes the
+            // marks it was sent right after this.
+            this.similar = []
 
             const { focusCurrentInSidebar } = useInterface()
             focusCurrentInSidebar(1000)
@@ -308,6 +326,7 @@ export default defineStore('tracklist', {
         clearList() {
             this.tracklist = []
             this.from = {} as From
+            this.similar = []
 
             // The shuffle indexes named rows of the list that is gone. Dropping
             // them here (as setNewList does) keeps a later restore from shifting
@@ -337,14 +356,14 @@ export default defineStore('tracklist', {
             const player = usePlayer()
 
             if (this.tracklist.length == 1) {
-                const from = this.from
+                const { from, similar } = this
                 this.clearList()
                 if (removed && undoAvailable()) {
                     offerQueueUndo({
                         text: `Removed “${removed.title}”`,
                         after: trackKey(this.tracklist),
                         read: () => trackKey(this.tracklist),
-                        restore: () => this.restoreCleared([removed], from, currentindex),
+                        restore: () => this.restoreCleared([removed], from, currentindex, similar),
                     })
                 }
                 return
@@ -449,9 +468,10 @@ export default defineStore('tracklist', {
          * with the list (`clearList`) and nothing in the restored list can be
          * pointed at without guessing.
          */
-        restoreCleared(tracks: Track[], from: From, currentindex: number) {
+        restoreCleared(tracks: Track[], from: From, currentindex: number, similar: string[] = []) {
             this.insertAt(tracks, 0)
             this.from = from
+            this.similar = similar
 
             const queue = useQueue()
             queue.setCurrentIndex(currentindex)
@@ -476,6 +496,7 @@ export default defineStore('tracklist', {
         retagTrack(oldFilepath: string, updated: Track) {
             this.tracklist.forEach(track => {
                 if (track.filepath === oldFilepath) {
+                    this.followSimilarMark(track.trackhash, updated.trackhash)
                     Object.assign(track, updated)
                 }
             })
@@ -501,11 +522,38 @@ export default defineStore('tracklist', {
                 if (!change) return
 
                 if (change.new_filepath) track.filepath = change.new_filepath
-                if (change.new_trackhash) track.trackhash = change.new_trackhash
+                if (change.new_trackhash) {
+                    this.followSimilarMark(track.trackhash, change.new_trackhash)
+                    track.trackhash = change.new_trackhash
+                }
                 if (change.title !== undefined) track.title = change.title
                 if (change.track !== undefined) track.track = change.track
                 if (change.disc !== undefined) track.disc = change.disc
             })
+        },
+        /** An appended track stays an appended track when its tags, and so its hash, change. */
+        followSimilarMark(before: string, after: string) {
+            if (before !== after && this.similarSet.has(before)) this.similar.push(after)
+        },
+        /**
+         * "Keep playing similar music" (#1063): the next batch goes to the end
+         * of the queue, marked as appended. Without the toast of `addTracks` —
+         * nobody asked for these just now.
+         *
+         * In a group nothing is written here: the marks travel with the list
+         * and come back with the mirror, on this device as on every other.
+         */
+        appendSimilar(tracks: Track[]) {
+            const similar = [...this.similar, ...tracks.map(track => track.trackhash)]
+
+            const ds = useDeviceSync()
+            if (ds.joined && !ds.applying) {
+                ds.intercept('insertTracks', tracks, this.tracklist.length, similar)
+                return
+            }
+
+            this.similar = similar
+            this.insertAt(tracks, this.tracklist.length)
         },
         /**
          * "Play next": drop tracks into the slot right behind the playing one.
@@ -536,6 +584,16 @@ export default defineStore('tracklist', {
     getters: {
         length(): number {
             return this.tracklist.length
+        },
+        similarSet(): Set<string> {
+            return new Set(this.similar)
+        },
+        /** What a track of this queue was played from. */
+        sourceOf(): (track: Track | undefined) => PlaySource {
+            return track =>
+                track && this.similarSet.has(track.trackhash)
+                    ? { type: FromOptions.similar, to: this.from }
+                    : this.from
         },
     },
     persist: true,

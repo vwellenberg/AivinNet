@@ -4,7 +4,7 @@ import { RouteLocationRaw } from 'vue-router'
 import useQueue from '@/stores/queue'
 import { FromOptions } from '@/enums'
 import { paths } from '@/config'
-import { From } from '@/stores/queue/tracklist'
+import type { PlaySource } from '@/stores/queue/tracklist'
 
 import AlbumSvg from '@/assets/icons/album.svg'
 import ArtistSvg from '@/assets/icons/artist.svg'
@@ -38,7 +38,7 @@ interface PlayingFrom {
     image?: string
 }
 
-export default (source: From): PlayingFrom => {
+const playingFrom = (source: PlaySource): PlayingFrom => {
     switch (source.type) {
         case FromOptions.album:
             return {
@@ -170,7 +170,17 @@ export default (source: From): PlayingFrom => {
                 image: '',
             }
 
+        // A track the app appended after the queue's own (#1063): the plate
+        // reads "Similar to" over the album or playlist it followed, and still
+        // leads there. A queue put together by hand has no such place.
+        case FromOptions.similar:
+            return source.to.type
+                ? { ...playingFrom(source.to), type: 'Similar to' }
+                : { type: '', name: 'Similar music', location: {}, icon: SparklesSvg }
+
         default:
             return { type: '', name: '👻 No source', location: {}, icon: '' }
     }
 }
+
+export default playingFrom

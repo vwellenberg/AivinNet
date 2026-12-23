@@ -37,6 +37,7 @@
 import { computed, ref } from 'vue'
 import { RouteLocationRaw } from 'vue-router'
 
+import useQueue from '@/stores/queue'
 import useTracklist from '@/stores/queue/tracklist'
 
 import { FromOptions } from '@/enums'
@@ -45,12 +46,13 @@ import playingFrom from '@/utils/playingFrom'
 import MoreSvg from '@/assets/icons/more.svg'
 import { showQueueContextMenu } from '@/helpers/contextMenuHandler'
 
+const queue = useQueue()
 const tracklist = useTracklist()
 
 const context_showing = ref(false)
 
 const data = computed(() => {
-    const { type, name, location, icon, image } = playingFrom(tracklist.from)
+    const { type, name, location, icon, image } = playingFrom(tracklist.sourceOf(queue.currenttrack))
     return { type, name, location, icon, image }
 })
 

@@ -27,6 +27,7 @@ import { detectDeviceName, detectDeviceType, getOrCreateDeviceId } from '@/utils
 import { expectedPositionMs } from '@/utils/deviceSync/expectedPosition'
 import { learnLatency, loadLatency, saveLatency, type LatencyKind } from '@/utils/deviceSync/latency'
 import { isParty } from '@/utils/deviceSync/party'
+import { splitSimilar, withSimilar } from '@/utils/deviceSync/similarMarks'
 import { resolveQueueMove } from '@/utils/queueMove'
 import { pickShuffleIndex } from '@/utils/shufflePicker'
 import { shiftAfterRemove, successorOnRemove } from '@/utils/shuffleIndexes'
@@ -53,11 +54,11 @@ import {
 import pkg from '../../package.json'
 
 import type { Track } from '@/interfaces'
+import useAutoplay from '@/stores/autoplay'
 import { NotifType, useToast } from '@/stores/notification'
 import { audioSource, usePlayer } from '@/stores/player'
 import useQueue from '@/stores/queue'
 import useSleepTimer from '@/stores/sleepTimer'
-import type { From } from '@/stores/queue/tracklist'
 import useTracklist from '@/stores/queue/tracklist'
 import useSettings from '@/stores/settings'
 
@@ -464,6 +465,15 @@ export default defineStore('devicesync', {
             return state.devices.filter(d => d.device_id !== state.deviceId)
         },
         /** Three or more devices in the group: the PARTY sticker and the faster Lauflicht (#548). */
+        /**
+         * Whether the list on this device is the group's queue. Not while a new
+         * album was just started here: the local list is swapped at once, the
+         * index follows with the group's answer.
+         */
+        holdsGroupQueue(state): boolean {
+            const hashes = useTracklist().tracklist.map(t => t.trackhash)
+            return state.joined && hashes.join('\n') === state.lastMirroredHashKey
+        },
         partyActive(state): boolean {
             return isParty(state.devices)
         },
@@ -805,8 +815,11 @@ export default defineStore('devicesync', {
             this.withApplying(() => {
                 if (tracks) {
                     const tracklist = useTracklist()
+                    const { from, similar } = splitSimilar(state.from, state.trackhashes)
                     tracklist.setNewList(tracks)
-                    tracklist.from = state.from as From
+                    tracklist.from = from
+                    // After the swap: a new list starts without marks.
+                    tracklist.similar = similar
                     this.lastMirroredHashKey = state.trackhashes.join('\n')
                     this.queueId = state.queue_id
                 }
@@ -1206,6 +1219,9 @@ export default defineStore('devicesync', {
             // frozen element every tick for nothing.
             if (!this.joined || !this.anchor || this.applying || this.needsGesture) return
 
+            // Before the booking: on the last track, similar music has to be in
+            // the queue a few seconds ahead of its end (#1063).
+            void useAutoplay().keepGoing()
             this.bookNextTrack()
 
             const player = usePlayer()
@@ -1484,6 +1500,8 @@ export default defineStore('devicesync', {
         async sendQueueSet(opts?: {
             trackhashes?: string[]
             from?: SyncFrom
+            /** Tracks the app appended (#1063); the current marks when left out. */
+            similar?: string[]
             currentindex?: number
             playing?: boolean
             position_ms?: number
@@ -1494,11 +1512,12 @@ export default defineStore('devicesync', {
             const queue = useQueue()
             const settings = useSettings()
             const player = usePlayer()
+            const trackhashes = opts?.trackhashes ?? tracklist.tracklist.map(t => t.trackhash)
 
             const res = await setQueue({
                 device_id: this.deviceId,
-                trackhashes: opts?.trackhashes ?? tracklist.tracklist.map(t => t.trackhash),
-                from: opts?.from ?? (tracklist.from as SyncFrom),
+                trackhashes,
+                from: withSimilar(opts?.from ?? tracklist.from, opts?.similar ?? tracklist.similar, trackhashes),
                 currentindex: opts?.currentindex ?? queue.currentindex,
                 playing: opts?.playing ?? queue.playing,
                 // Whole milliseconds: the API's position fields are integers.
@@ -1657,9 +1676,11 @@ export default defineStore('devicesync', {
                     // "Play next" / "add to queue" while joined: broadcast the
                     // would-be list as the new group queue (the server bounces
                     // it back as authoritative state). Live: the song playing
-                    // now carries on — nobody seeks.
+                    // now carries on — nobody seeks. `similar`: the marks after
+                    // this insert, when it is the app that appends (#1063).
                     const toInsert = (args[0] as Track[]) ?? []
                     const at = typeof args[1] === 'number' ? args[1] : tracklist.tracklist.length
+                    const similar = args[2] as string[] | undefined
                     const hashes = tracklist.tracklist.map(t => t.trackhash)
                     hashes.splice(at, 0, ...toInsert.map(t => t.trackhash))
                     // "Play next" right after a Next lands exactly ON the row the
@@ -1668,6 +1689,7 @@ export default defineStore('devicesync', {
                     void this.sendQueueSet({
                         trackhashes: hashes,
                         from: tracklist.from as SyncFrom,
+                        similar,
                         currentindex: at <= group.index ? group.index + toInsert.length : group.index,
                         playing: group.playing,
                         position_ms: usePlayer().getCurrentTimeMs(),
