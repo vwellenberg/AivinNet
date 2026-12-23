@@ -163,6 +163,8 @@ class PhoneScreen(
 
     fun showSignedIn(username: String, server: String) {
         if (!isSignedIn) binding.scroll.scrollTo(0, 0)
+        // The next password typed here starts hidden.
+        if (binding.password.transformationMethod == null) togglePassword()
         showCards(signedIn = true)
         binding.accountTitle.text = username
         binding.accountText.text = server.substringAfter("://")

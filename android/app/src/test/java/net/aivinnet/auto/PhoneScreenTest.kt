@@ -158,6 +158,10 @@ class PhoneScreenTest {
         toggle.performClick()
         assertNotNull(field.transformationMethod)
         assertEquals(activity.getString(R.string.password_show), toggle.contentDescription)
+
+        toggle.performClick()
+        activity.screen.showSignedIn("vincent", PhoneStates.SERVER)
+        assertNotNull("after a login the next one starts hidden", field.transformationMethod)
     }
 
     @Test
