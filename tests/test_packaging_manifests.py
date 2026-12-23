@@ -18,10 +18,13 @@ Each of these has failed silently once, in a way CI could not see:
 
 import ast
 import json
+import math
 import re
 import tomllib
 import zlib
 from pathlib import Path
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -268,6 +271,33 @@ class TestWindowsExeIcon:
         sw, sh, source = _decode_png_rgba((REPO_ROOT / "appimage" / "aivinnet.png").read_bytes())
         assert (w, h, sw, sh) == (256, 256, 256, 256)
         assert icon == source
+
+
+# In the other densities a cell is not a whole number of pixels, so its edges are blended.
+@pytest.mark.parametrize("density", ["xhdpi", "xxxhdpi"])
+def test_the_android_icon_is_the_pixel_planet_and_nothing_else(density):
+    """It stood on a light plate, with a black rim. In a round icon only the planet should be seen."""
+    res = REPO_ROOT / "android" / "app" / "src" / "main" / "res"
+    ground = (res / "drawable" / "ic_launcher_background.xml").read_text(encoding="utf-8")
+    assert re.search(r'android:color="(#[0-9A-F]{6})"', ground)[1] == "#5B3370"
+
+    size, _, icon = _decode_png_rgba((res / f"mipmap-{density}" / "ic_launcher_foreground.png").read_bytes())
+    cells, _, planet = _decode_png_rgba((REPO_ROOT / "scripts" / "icons" / "planet-pixel.png").read_bytes())
+    # An icon layer has 108 dp, and a launcher cuts a circle of 72 dp out of it.
+    step = size * 5 // 216
+    start = (size - cells * step) // 2
+    reach = 0.0
+    for y in range(size):
+        for x in range(size):
+            column, row = (x - start) // step, (y - start) // step
+            at = (row * cells + column) * 4
+            inside = 0 <= column < cells and 0 <= row < cells
+            expected = planet[at : at + 4] if inside else bytes(4)
+            pixel = icon[(y * size + x) * 4 : (y * size + x) * 4 + 4]
+            assert pixel == expected or pixel[3] == expected[3] == 0, (x, y)
+            if pixel[3]:
+                reach = max(reach, math.hypot(abs(x + 0.5 - size / 2) + 0.5, abs(y + 0.5 - size / 2) + 0.5))
+    assert 35 < reach * 108 / size <= 36, "cut off, or too small for the round icon"
 
 
 def test_no_upstream_lamp_logo_is_referenced():
