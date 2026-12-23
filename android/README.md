@@ -54,6 +54,17 @@ nicht im Heim-WLAN — eine LAN-Adresse (`http://192.168.…:1970`) funktioniert
 Adresse eintragen, unter der der Server von außen erreichbar ist (Domain, VPN o. ä.). Für einen
 ersten Test zu Hause im WLAN geht die LAN-Adresse.
 
+**Adresse ändern:** Konto-Knopf oben rechts → **Adresse ändern**, neue Adresse und Passwort eingeben. Offline-Listen,
+geladene Titel, wartende Plays und die letzte Warteschlange bleiben, auch nach Abmelden und neuer Anmeldung. Die App
+erkennt den Server an einer Kennung, die er mit jedem Token mitschickt (`server`, `utils/auth.py::server_identity`).
+Ein Server ohne diese Kennung (älterer Stand) gilt unter jeder Adresse als ein anderer.
+
+Technisch (`SessionStore`): Ein Konto heißt `<erste Adresse>|<Benutzer>` und behält diesen Namen; angesprochen wird
+immer `baseUrl`. Was noch eine frühere Adresse trägt (wartende Downloads, die Queue im Player), lenkt der
+`AuthInterceptor` auf die heutige um (`ServerAddress`). ⚠️ Nach außen zeigt er dabei die alte Adresse, denn Media3
+merkt sich Umleitungen je Download dauerhaft. Einträge, die es vor der Kennung unter einer zweiten Adresse gab,
+übernimmt der nächste Abgleich (`OfflineEngine.adoptFormerAccount`).
+
 ### Download aufs Telefon
 
 **https://github.com/vwellenberg/AivinNet/releases/download/android-latest/aivinnet-auto.apk**

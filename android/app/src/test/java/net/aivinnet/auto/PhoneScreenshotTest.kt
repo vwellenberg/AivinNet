@@ -74,7 +74,7 @@ class PhoneScreenshotTest {
     @Test
     fun `the dialogs`() {
         val openers = mapOf("account" to R.id.logoutButton, "car-help" to R.id.carHelpButton, "delete" to R.id.deleteOfflineButton)
-        for (look in listOf(Look.LIGHT, Look.DARK, Look.LARGE)) {
+        for (look in Look.entries) {
             for ((name, opener) in openers) {
                 PhoneStates.onPhone(look.qualifiers, look.fontScale) {
                     PhoneStates.all.getValue("signed-in-lists")(it)
@@ -91,8 +91,7 @@ class PhoneScreenshotTest {
                     val dialog = ShadowDialog.getLatestDialog() as AlertDialog
                     val widths = listOf(DialogInterface.BUTTON_NEGATIVE, DialogInterface.BUTTON_POSITIVE)
                         .map(dialog::getButton).filter { button -> button.visibility == View.VISIBLE }.map { button -> button.width }
-                    // A larger font may need more than the common minimum.
-                    if (look.fontScale == 1f) assertEquals("$name: buttons of one size", 1, widths.toSet().size)
+                    assertEquals("$name ${look.name}: buttons of one size", 1, widths.toSet().size)
                     ShadowDialog.getLatestDialog().dismiss()
                     SessionStore.of(it).clear()
                 }

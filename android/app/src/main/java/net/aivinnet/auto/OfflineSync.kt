@@ -54,6 +54,7 @@ class OfflineSync(
     private suspend fun syncLocked(coversOf: (List<TrackInfo>) -> Unit): Report = run {
         val account = api.store.accountKey ?: return@run Report(signedIn = false)
         val base = api.store.baseUrl ?: return@run Report(signedIn = false)
+        engine.adoptFormerAccount(api.store)
 
         var refreshed = 0
         var failed = 0

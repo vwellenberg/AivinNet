@@ -3,6 +3,8 @@ package net.aivinnet.auto
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -26,6 +28,19 @@ class ScrobbleQueueTest {
         assertEquals(listOf("a", "b"), sent)
         assertEquals(ScrobbleQueue.DrainResult(sent = 2, rejected = 0, pending = 0), result)
         assertEquals(0, queue.size)
+    }
+
+    @Test
+    fun `plays of a former name of the account go with it, in their order`() {
+        val queue = ScrobbleQueue(
+            listOf(QueuedPlay("old", play("a", 1)), QueuedPlay("bob", play("b", 2)), QueuedPlay("alice", play("c", 3))),
+        )
+        assertTrue(queue.reassign("old", "alice"))
+        assertEquals(
+            listOf(QueuedPlay("alice", play("a", 1)), QueuedPlay("bob", play("b", 2)), QueuedPlay("alice", play("c", 3))),
+            queue.snapshot(),
+        )
+        assertFalse(queue.reassign("old", "alice"))
     }
 
     @Test

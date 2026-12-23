@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.media3.common.util.UnstableApi
 import androidx.work.Configuration
 import androidx.work.impl.WorkManagerImpl
@@ -17,9 +18,11 @@ import java.net.ServerSocket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -29,6 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowToast
 
 /** The phone screen from the login on, against a server on a real socket. */
@@ -64,7 +68,8 @@ class MainActivityTest {
 
     /** A server with one mix, one playlist and three favorites. */
     private fun library(path: String): Pair<Int, String> = when {
-        path == "/auth/login" -> 200 to """{"accesstoken": "access", "refreshtoken": "refresh", "maxage": 60}"""
+        path == "/auth/login" ->
+            200 to """{"accesstoken": "access", "refreshtoken": "refresh", "maxage": 60, "server": "home"}"""
         path == "/auth/user" -> 200 to MiniServer.USER
         path.startsWith("/playlists?") -> 200 to """{"data": [{"id": 7, "name": "Abends", "count": 38}]}"""
         path.startsWith("/favorites/tracks") -> 200 to """{"tracks": [], "total": 3}"""
@@ -204,6 +209,100 @@ class MainActivityTest {
             OfflineEngine.get(app).store.update { it.withOffline(account, "7") }
             OfflineScheduling.syncNow(app, allowMobile = false)
             waitFor("the overview") { activity.isVisible(R.id.offlineOverview) }
+        }
+    }
+
+    private fun MainActivity.openAddressChange() {
+        findViewById<View>(R.id.logoutButton).performClick()
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    /** At home the LAN, on the road the VPN: the same server, and what is offline stays. */
+    @Test
+    fun `a new address keeps the offline lists`() {
+        JsonServer(::library).use { home ->
+            session.saveLogin("http://127.0.0.1:${home.port}", "alice", "access", "refresh", "home")
+            val account = session.accountKey!!
+            val away = JsonServer(::library).also { server = it }
+            onScreen { activity ->
+                waitFor("the lists") { "Abends" in activity.texts(R.id.rowTitle) }
+                activity.row("Abends").performClick()
+                waitFor("the store") { "7" in OfflineEngine.get(app).store.load().offlineIds(account) }
+
+                activity.openAddressChange()
+                assertTrue(activity.isVisible(R.id.loginCard))
+                assertFalse(activity.isVisible(R.id.offlineSection))
+                assertEquals("alice", activity.findViewById<EditText>(R.id.username).text.toString())
+                assertTrue("still signed in", session.isLoggedIn)
+
+                activity.findViewById<EditText>(R.id.serverUrl).setText("http://127.0.0.1:${away.port}")
+                activity.findViewById<EditText>(R.id.password).setText("geheim")
+                activity.findViewById<Button>(R.id.loginButton).performClick()
+                waitFor("the lists") { activity.isVisible(R.id.offlineSection) && "Abends" in activity.texts(R.id.rowTitle) }
+                waitFor("the mark") { activity.row("Abends").isOn }
+                assertEquals("127.0.0.1:${away.port}", activity.findViewById<TextView>(R.id.accountText).text.toString())
+                assertEquals(account, session.accountKey)
+                assertNull("nothing to warn of", ShadowToast.getLatestToast())
+            }
+        }
+    }
+
+    @Test
+    fun `another server says that it has other lists`() {
+        val running = JsonServer(::library).also { server = it }
+        session.saveLogin("http://127.0.0.1:${MiniServer.freePort()}", "alice", "access", "refresh", "a friend's")
+        onScreen { activity ->
+            activity.openAddressChange()
+            activity.findViewById<EditText>(R.id.serverUrl).setText("http://127.0.0.1:${running.port}")
+            activity.findViewById<EditText>(R.id.password).setText("geheim")
+            activity.findViewById<Button>(R.id.loginButton).performClick()
+            waitFor("the account") { activity.isVisible(R.id.accountCard) }
+            assertEquals(activity.getString(R.string.address_other_account), ShadowToast.getTextOfLatestToast())
+        }
+    }
+
+    @Test
+    fun `back leaves the change of address and keeps the login`() {
+        val running = JsonServer(::library).also { server = it }
+        session.saveLogin("http://127.0.0.1:${running.port}", "alice", "access", "refresh", "home")
+        onScreen { activity ->
+            for (leave in listOf<() -> Unit>(
+                { activity.onBackPressedDispatcher.onBackPressed() },
+                { activity.findViewById<View>(R.id.loginCancel).performClick() },
+            )) {
+                activity.openAddressChange()
+                assertTrue(activity.isVisible(R.id.loginCancel))
+                activity.findViewById<EditText>(R.id.serverUrl).setText("something else")
+                leave()
+                assertTrue(activity.isVisible(R.id.accountCard))
+                assertFalse(activity.isVisible(R.id.loginCard))
+                assertFalse(activity.isFinishing)
+            }
+            assertEquals("http://127.0.0.1:${running.port}", session.baseUrl)
+            assertTrue(session.isLoggedIn)
+        }
+    }
+
+    /** Until now each address had lists of its own. Nobody would ever ask for those of the second one again. */
+    @Test
+    fun `what a second address had is taken over`() {
+        session.saveLogin("http://home:1970", "alice", "access", "refresh", "home")
+        val account = session.accountKey!!
+        session.saveLogin("http://away:1970", "alice", "access", "refresh", "home")
+        val engine = OfflineEngine.get(app)
+        engine.store.update { it.withOffline(account, "7").withOffline("http://away:1970|alice", "8") }
+        runBlocking {
+            engine.scrobbles.record("http://away:1970|alice", ScrobblePlay("a", 1, 30, "pl:8")) { SendOutcome.RETRY }
+            engine.ratings.record("http://away:1970|alice", "a", 4) { SendOutcome.RETRY }
+
+            repeat(2) { engine.adoptFormerAccount(session) }
+
+            assertEquals(mapOf(account to setOf("7", "8")), engine.store.load().accounts.mapValues { it.value.keys })
+            assertEquals(4, engine.ratings.pending(account, "a")?.rating)
+            val sent = mutableListOf<String>()
+            engine.scrobbles.flush(account) { sent += it.trackhash; SendOutcome.SENT }
+            assertEquals(listOf("a"), sent)
         }
     }
 

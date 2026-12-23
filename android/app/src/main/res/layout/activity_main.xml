@@ -88,6 +88,7 @@
                     android:text="@string/login_title" />
 
                 <TextView
+                    android:id="@+id/loginIntro"
                     style="@style/Aivin.Body"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -185,6 +186,16 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
                     android:text="@string/login_button" />
+
+                <!-- Only while the address is changed: the login that is there goes on. -->
+                <Button
+                    android:id="@+id/loginCancel"
+                    style="@style/Aivin.Button.Secondary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/address_cancel"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- Signed in: who and where. Signing out is rare, so it is behind the button. -->

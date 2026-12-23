@@ -9,8 +9,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.View
 import android.view.autofill.AutofillManager
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -59,11 +61,15 @@ class MainActivity : AppCompatActivity() {
         /** What the last server check found. */
         var server = ServerStatus.CHECKING
 
+        /** The login card is open for a new address, see [changeAddress]. */
+        var changesAddress = false
+
         /** Until when (elapsed time) an unreachable server is asked again, after Tailscale was asked to connect. */
         var waitForServerUntil = 0L
 
         /** The lists and the server belong to one account. */
         fun clear() {
+            changesAddress = false
             server = ServerStatus.CHECKING
             waitForServerUntil = 0
             catalog = Catalog(Catalog.Source.LOADING)
@@ -99,6 +105,16 @@ class MainActivity : AppCompatActivity() {
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    /** Back leaves the change of address, not the app. */
+    private val keepAddress = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            if (!binding.loginCancel.isEnabled) return
+            memory.changesAddress = false
+            closeKeyboard()
+            render()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Edge-to-edge on every version, not only where Android 15+ forces it, so the insets
         // (PhoneScreen) are the single source of the margins. Without them the server field sat
@@ -113,9 +129,10 @@ class MainActivity : AppCompatActivity() {
         phoneOffline = PhoneOffline(this)
         memory = ViewModelProvider(this)[Memory::class.java]
         tailscale = Tailscale(this)
-        binding.serverUrl.setText(api.store.baseUrl.orEmpty())
-        binding.username.setText(api.store.username.orEmpty())
+        screen.fillLogin(api.store.baseUrl.orEmpty(), api.store.username.orEmpty())
+        onBackPressedDispatcher.addCallback(this, keepAddress)
 
+        binding.loginCancel.setOnClickListener { keepAddress.handleOnBackPressed() }
         binding.logoutButton.setOnClickListener { showAccount() }
         binding.carHelpButton.setOnClickListener { showCarHelp() }
         binding.syncButton.setOnClickListener { scheduleSync() }
@@ -152,14 +169,20 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        val account = api.store.accountKey
         screen.showLoginBusy(true)
         lifecycleScope.launch {
             try {
                 api.login(server, username, password)
+                // Signed in all the time: what the screen remembers is of the old address, if not of another account.
+                memory.clear()
+                if (account != null && account != api.store.accountKey) {
+                    Toast.makeText(this@MainActivity, R.string.address_other_account, Toast.LENGTH_LONG).show()
+                }
                 // Before the field is emptied: the password manager reads the fields now, and saves what is in them.
                 getSystemService(AutofillManager::class.java)?.commit()
                 binding.password.setText("")
-                WindowCompat.getInsetsController(window, binding.root).hide(WindowInsetsCompat.Type.ime())
+                closeKeyboard()
                 render()
                 checkServer()
                 scheduleSync()
@@ -169,6 +192,19 @@ class MainActivity : AppCompatActivity() {
                 screen.showLoginBusy(false)
             }
         }
+    }
+
+    private fun closeKeyboard() =
+        WindowCompat.getInsetsController(window, binding.root).hide(WindowInsetsCompat.Type.ime())
+
+    /**
+     * Opens the login card for a new address. The password is asked for again, because the login must not go to an
+     * address before it is known that the same server answers there.
+     */
+    private fun changeAddress() {
+        memory.changesAddress = true
+        screen.fillLogin(api.store.baseUrl.orEmpty(), api.store.username.orEmpty())
+        render()
     }
 
     /** Logging out keeps the downloads: a new login as the same user reuses them. */
@@ -191,10 +227,15 @@ class MainActivity : AppCompatActivity() {
         offlineWatch?.cancel()
         listsLoad?.cancel()
         serverCheck?.cancel()
+        keepAddress.isEnabled = api.isLoggedIn && memory.changesAddress
         if (!api.isLoggedIn) {
             screen.showSignedOut()
             // Nobody signed out: the login has ended, now or while the app was closed.
             if (api.store.dataOwner != null) screen.showLoginMessage(getString(R.string.login_expired))
+            return
+        }
+        if (memory.changesAddress) {
+            screen.showAddressChange()
             return
         }
         screen.showSignedIn(api.store.username.orEmpty(), api.store.baseUrl.orEmpty())
@@ -263,8 +304,8 @@ class MainActivity : AppCompatActivity() {
             .setTitle(getString(R.string.account_title, api.store.username.orEmpty()))
             .setMessage(getString(R.string.account_message, api.store.baseUrl.orEmpty()))
             .setPositiveButton(R.string.logout_button) { _, _ -> logout() }
-            .setNegativeButton(R.string.account_close, null)
-            .show()
+            .setNegativeButton(R.string.address_change) { _, _ -> changeAddress() }
+            .showWithEqualButtons()
     }
 
     private fun showCarHelp() {
@@ -272,7 +313,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.car_help_button)
             .setMessage(R.string.car_help_message)
             .setPositiveButton(R.string.car_help_close, null)
-            .show()
+            .showWithEqualButtons()
     }
 
     private fun confirmDeleteOffline() {
@@ -281,7 +322,17 @@ class MainActivity : AppCompatActivity() {
             .setMessage(R.string.offline_delete_message)
             .setPositiveButton(R.string.offline_delete_confirm) { _, _ -> deleteOffline() }
             .setNegativeButton(R.string.offline_delete_cancel, null)
-            .show()
+            .showWithEqualButtons()
+    }
+
+    /** Buttons side by side have the same size, whatever they say. Stacked, when they do not fit, they have it too. */
+    private fun AlertDialog.Builder.showWithEqualButtons() {
+        val dialog = show()
+        val buttons = listOf(AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_POSITIVE)
+            .mapNotNull(dialog::getButton).filter { it.visibility == View.VISIBLE }
+        buttons.forEach { it.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED) }
+        val width = buttons.maxOfOrNull { it.measuredWidth } ?: return
+        buttons.forEach { it.minWidth = width }
     }
 
     // endregion

@@ -215,6 +215,10 @@ explizit entfernen (wie `lastfmSessionKeys` daneben) und mit einem Test absicher
 **Rohantwort** gegen einen Sentinel prüft — sonst wandert das Secret beim nächsten neuen Feld
 unter anderem Namen wieder hinaus (`tests_api/test_admin_boundaries.py`).
 
+Was nach außen darf, ist `utils/auth.py::server_identity()`: ein Einweg-HMAC davon, als `server` in jeder
+Token-Antwort. Die Android-App erkennt daran denselben Server unter LAN- und VPN-Adresse. Den Text im HMAC nicht
+ändern, sonst gilt jeder Server als neu.
+
 ### ⚠️ Eine `id` aus dem Body ist keine Berechtigung
 
 `PUT /auth/profile/update` nahm die Ziel-`id` aus dem Request und prüfte nirgends, ob der

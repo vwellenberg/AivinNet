@@ -2,7 +2,9 @@ package net.aivinnet.auto
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RatingQueueTest {
@@ -42,6 +44,16 @@ class RatingQueueTest {
         assertEquals(5, queue.pending("alice", "a")?.rating)
         assertEquals(2, queue.pending("bob", "a")?.rating)
         assertNull(queue.pending("carol", "a"))
+    }
+
+    @Test
+    fun `ratings of a former name of the account go with it, unless there is one already`() {
+        val queue = RatingQueue(
+            listOf(QueuedRating("old", "a", 5), QueuedRating("alice", "a", 2), QueuedRating("old", "b", null)),
+        )
+        assertTrue(queue.reassign("old", "alice"))
+        assertEquals(listOf(QueuedRating("alice", "a", 2), QueuedRating("alice", "b", null)), queue.snapshot())
+        assertFalse(queue.reassign("old", "alice"))
     }
 
     @Test

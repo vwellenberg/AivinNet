@@ -146,6 +146,18 @@ class OfflineEngine private constructor(context: Context) {
         ratings.flush(owner) { sendRating(it, api, ::offlineLog) }
     }
 
+    /**
+     * Gives what is stored under [SessionStore.formerOwner] to the account that is signed in: its offline lists, and
+     * the plays and ratings that wait. Without this they would stay on the phone for good, and nobody would send them.
+     */
+    suspend fun adoptFormerAccount(session: SessionStore) {
+        val account = session.accountKey ?: return
+        val former = session.formerOwner ?: return
+        if (former in store.loadOrThrow().accounts) store.update { it.merged(former, account) }
+        scrobbles.reassign(former, account)
+        ratings.reassign(former, account)
+    }
+
     companion object {
         private const val CACHE_DIR = "media"
         private const val STORE_FILE = "offline.json"
