@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.autofill.AutofillManager
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -179,10 +180,10 @@ class MainActivity : AppCompatActivity() {
         render()
     }
 
+    /** The server no longer takes the login. The session is gone by now. */
     private fun showExpired() {
         memory.clear()
         render()
-        screen.showLoginMessage(getString(R.string.login_expired))
     }
 
     /** Signed out: the login card. Signed in: the account, the car and the offline card. */
@@ -192,6 +193,8 @@ class MainActivity : AppCompatActivity() {
         serverCheck?.cancel()
         if (!api.isLoggedIn) {
             screen.showSignedOut()
+            // Nobody signed out: the login has ended, now or while the app was closed.
+            if (api.store.dataOwner != null) screen.showLoginMessage(getString(R.string.login_expired))
             return
         }
         screen.showSignedIn(api.store.username.orEmpty(), api.store.baseUrl.orEmpty())
@@ -316,18 +319,24 @@ class MainActivity : AppCompatActivity() {
     private fun setOffline(candidateId: String, marked: Boolean) {
         val account = api.store.accountKey ?: return
         if (marked) askForNotifications()
-        val snapshots = memory.copies.snapshots
-        memory.copies = memory.copies.copy(
-            snapshots = if (marked) snapshots + (candidateId to null) else snapshots - candidateId,
-        )
-        showOffline()
+        val copy = memory.copies.snapshots[candidateId]
+        showMark(candidateId, marked, copy = null)
         lifecycleScope.launch {
-            val next = save {
+            val next = changeOffline {
                 if (marked) it.withOffline(account, candidateId) else it.withoutOffline(account, candidateId)
             }
-            OfflineScheduling.syncNow(this@MainActivity, next.allowMobile)
+            if (next == null) showMark(candidateId, !marked, copy)
+            else OfflineScheduling.syncNow(this@MainActivity, next.allowMobile)
             refreshOfflineStatus()
         }
+    }
+
+    private fun showMark(candidateId: String, marked: Boolean, copy: PlaylistDetail?) {
+        val snapshots = memory.copies.snapshots
+        memory.copies = memory.copies.copy(
+            snapshots = if (marked) snapshots + (candidateId to copy) else snapshots - candidateId,
+        )
+        showOffline()
     }
 
     /** Asked when the first download is about to start, not on the first start of the app, where nobody can tell why. */
@@ -347,7 +356,12 @@ class MainActivity : AppCompatActivity() {
     private fun setAllowMobile(allowed: Boolean) {
         memory.copies = memory.copies.copy(allowMobile = allowed)
         lifecycleScope.launch {
-            save { it.copy(allowMobile = allowed) }
+            if (changeOffline { it.copy(allowMobile = allowed) } == null) {
+                memory.copies = memory.copies.copy(allowMobile = !allowed)
+                showOffline()
+                refreshOfflineStatus()
+                return@launch
+            }
             DownloadService.sendSetRequirements(
                 this@MainActivity,
                 OfflineDownloadService::class.java,
@@ -360,12 +374,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Stores a change that the screen already shows. */
-    private suspend fun save(change: (OfflineState) -> OfflineState): OfflineState {
+    /**
+     * Changes the stored offline state. When the file cannot be read or written, the user is told and the answer is
+     * null: the caller then takes back what the screen already shows.
+     */
+    private suspend fun changeOffline(change: (OfflineState) -> OfflineState): OfflineState? {
         memory.edits++
         memory.unsaved++
-        try {
-            return io { offline.store.update(change) }
+        return try {
+            io { offline.store.update(change) }
+        } catch (e: IOException) {
+            offlineLog("Offline state not changed", e)
+            Toast.makeText(this, R.string.offline_status_unreadable, Toast.LENGTH_LONG).show()
+            null
         } finally {
             memory.unsaved--
         }
@@ -375,7 +396,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshOfflineStatus() = lifecycleScope.launch {
         val account = api.store.accountKey ?: return@launch
         val edits = memory.edits
-        val copies = phoneOffline.read(account)
+        val copies = phoneOffline.read(account, memory.copies)
         // A change meanwhile, or another account: a reading of their own follows.
         if (edits != memory.edits || memory.unsaved > 0 || account != api.store.accountKey) return@launch
         memory.copies = copies
@@ -424,13 +445,10 @@ class MainActivity : AppCompatActivity() {
      */
     private fun deleteOffline() {
         lifecycleScope.launch {
-            withContext(Dispatchers.IO) {
-                offline.syncLock.withLock {
-                    offline.store.update { state -> OfflineState(allowMobile = state.allowMobile) }
-                }
-            }
+            io { offline.syncLock }.withLock {
+                changeOffline { state -> OfflineState(allowMobile = state.allowMobile) }
+            } ?: return@launch
             DownloadService.sendRemoveAllDownloads(this@MainActivity, OfflineDownloadService::class.java, false)
-            memory.edits++
             refreshOfflineStatus()
         }
     }

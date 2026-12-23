@@ -96,6 +96,13 @@ class OfflineEngine private constructor(context: Context) {
     fun failedTrackhashes(): Set<String> =
         trackhashes(downloads.downloadIndex.getDownloads(Download.STATE_FAILED))
 
+    /** Whether downloads wait or were cut off when the process ended. They stay in the index until someone resumes them. */
+    fun hasUnfinishedDownloads(): Boolean = downloads.downloadIndex.getDownloads(
+        Download.STATE_QUEUED,
+        Download.STATE_DOWNLOADING,
+        Download.STATE_RESTARTING,
+    ).use { it.count > 0 }
+
     fun completedTrackhashes(): Set<String> =
         trackhashes(downloads.downloadIndex.getDownloads(Download.STATE_COMPLETED))
 
@@ -112,9 +119,12 @@ class OfflineEngine private constructor(context: Context) {
         out
     }
 
-    /** Sends [play] now. If the server cannot take it, it waits in the outbox for the next flush. */
+    /**
+     * Sends [play] now. If the server cannot take it, it waits in the outbox for the next flush. With an expired
+     * login it waits for the next one.
+     */
     suspend fun recordScrobble(api: AivinApi, play: ScrobblePlay) {
-        val owner = api.store.accountKey ?: return
+        val owner = api.store.dataOwner ?: return
         scrobbles.record(owner, play) { sendScrobble(it, api::logPlay, ::offlineLog) }
     }
 
@@ -126,7 +136,7 @@ class OfflineEngine private constructor(context: Context) {
 
     /** Sets (or clears, when [rating] is null) a rating: sent now, or kept in the queue if the server cannot take it. */
     suspend fun recordRating(api: AivinApi, trackhash: String, rating: Int?): RatingQueue.DrainResult? {
-        val owner = api.store.accountKey ?: return null
+        val owner = api.store.dataOwner ?: return null
         return ratings.record(owner, trackhash, rating) { sendRating(it, api, ::offlineLog) }
     }
 

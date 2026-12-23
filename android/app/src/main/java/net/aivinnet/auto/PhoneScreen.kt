@@ -200,7 +200,8 @@ class PhoneScreen(
     }
 
     private fun showOverview(copies: OfflineCopies, serverAnswers: Boolean) {
-        binding.offlineOverview.visibility = if (copies.snapshots.isEmpty()) View.GONE else View.VISIBLE
+        binding.offlineOverview.visibility =
+            if (copies.snapshots.isEmpty() && copies.readable) View.GONE else View.VISIBLE
         binding.offlineProgress.visibility = if (copies.readable && copies.total > 0) View.VISIBLE else View.GONE
         binding.offlineCount.setTextIfChanged(
             resources.getQuantityString(R.plurals.offline_status_progress, copies.total, copies.loaded, copies.total),

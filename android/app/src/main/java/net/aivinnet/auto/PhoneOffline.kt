@@ -29,16 +29,24 @@ class PhoneOffline(context: Context) {
     /** The first use loads the index of the media cache from the disk, so it must not be on the main thread. */
     private val engine by lazy { OfflineEngine.get(this.context) }
 
-    /** Call it on the main thread, where the DownloadManager lives. The disk is read off it. */
-    suspend fun read(account: String): OfflineCopies {
+    /**
+     * What cannot be read stays as it is [shown]: a switch must not look off because a file could not be opened.
+     * Call it on the main thread, where the DownloadManager lives. The disk is read off it.
+     */
+    suspend fun read(account: String, shown: OfflineCopies): OfflineCopies {
         val copies = withContext(Dispatchers.IO) {
-            val state = engine.store.load()
-            val stored = OfflineCopies(state.snapshots(account), allowMobile = state.allowMobile)
+            var stored = shown.copy(readable = false)
             try {
-                stored.copy(completed = engine.completedTrackhashes(), bytes = engine.storageBytes())
+                val state = engine.store.loadOrThrow()
+                stored = stored.copy(snapshots = state.snapshots(account), allowMobile = state.allowMobile)
+                stored.copy(
+                    completed = engine.completedTrackhashes(),
+                    bytes = engine.storageBytes(),
+                    readable = true,
+                )
             } catch (e: IOException) {
-                offlineLog("The download index is not readable", e)
-                stored.copy(readable = false)
+                offlineLog("The offline data cannot be read", e)
+                stored
             }
         }
         val allowed: Requirements = OfflineEngine.requirementsFor(copies.allowMobile)

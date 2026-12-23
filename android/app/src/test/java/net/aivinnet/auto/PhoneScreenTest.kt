@@ -214,6 +214,41 @@ class PhoneScreenTest {
     }
 
     @Test
+    fun `the car card says what the server check found, and offers what helps`() = PhoneStates.onPhone(phone) { activity ->
+        val button = activity.findViewById<Button>(R.id.tailscaleButton)
+        fun show(status: ServerStatus): String {
+            activity.screen.showSignedIn("vincent", PhoneStates.SERVER)
+            activity.screen.showServer(status)
+            return activity.text(R.id.serverChip)
+        }
+
+        assertEquals(activity.getString(R.string.server_checking), show(ServerStatus.CHECKING))
+        assertEquals("nothing is promised before the answer", View.INVISIBLE, activity.findViewById<View>(R.id.nextStepText).visibility)
+
+        show(ServerStatus.of(reachable = true, TailscaleOffer.NONE))
+        assertEquals(activity.getString(R.string.account_next_step), activity.text(R.id.nextStepText))
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.nextStepText).visibility)
+        assertEquals(View.GONE, button.visibility)
+
+        show(ServerStatus.of(reachable = false, TailscaleOffer.NONE))
+        assertEquals(activity.getString(R.string.unreachable_next_step), activity.text(R.id.nextStepText))
+        assertEquals(View.GONE, button.visibility)
+
+        show(ServerStatus.of(reachable = false, TailscaleOffer.CONNECT))
+        assertEquals(activity.getString(R.string.unreachable_tailscale_off), activity.text(R.id.nextStepText))
+        assertEquals(activity.getString(R.string.tailscale_connect), button.text.toString())
+        assertTrue(button.isEnabled)
+
+        assertEquals(activity.getString(R.string.server_connecting), show(ServerStatus.CONNECTING))
+        assertFalse("it was asked already", button.isEnabled)
+
+        show(ServerStatus.of(reachable = false, TailscaleOffer.OPEN))
+        assertEquals(activity.getString(R.string.unreachable_vpn_on), activity.text(R.id.nextStepText))
+        assertEquals(activity.getString(R.string.tailscale_open), button.text.toString())
+        assertTrue(button.isEnabled)
+    }
+
+    @Test
     fun `the overview says what is going on`() = PhoneStates.onPhone(phone) { activity ->
         fun status(copies: OfflineCopies): String {
             activity.screen.showSignedIn("vincent", PhoneStates.SERVER)
@@ -239,6 +274,9 @@ class PhoneScreenTest {
         activity.screen.showOffline(Catalog(Catalog.Source.UNREACHABLE), partly.copy(phase = SyncPhase.IDLE))
         assertEquals(View.GONE, activity.findViewById<View>(R.id.syncButton).visibility)
         assertEquals(activity.getString(R.string.offline_status_missing_no_server), activity.text(R.id.offlineStatus))
+
+        assertEquals(activity.getString(R.string.offline_status_unreadable), status(OfflineCopies(readable = false)))
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.offlineOverview).visibility)
 
         status(OfflineCopies())
         assertEquals(View.GONE, activity.findViewById<View>(R.id.offlineOverview).visibility)

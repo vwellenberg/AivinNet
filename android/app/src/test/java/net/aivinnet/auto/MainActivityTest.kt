@@ -12,6 +12,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import androidx.work.impl.WorkManagerImpl
+import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.concurrent.CopyOnWriteArrayList
@@ -29,6 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 
 /** The phone screen from the login on, against a server on a real socket. */
 @UnstableApi
@@ -43,6 +45,7 @@ class MainActivityTest {
     @Before
     fun setUp() {
         session.clear()
+        forgetOfflineEngine()
         // Robolectric does not start it as a phone does. A new one per test: its database goes with the app's files.
         WorkManagerImpl.setDelegate(WorkManagerImpl(app, Configuration.Builder().build()))
         // Without a network a sync stays queued, so nothing here depends on how far one gets.
@@ -52,12 +55,18 @@ class MainActivityTest {
     @After
     fun tearDown() {
         WorkManagerImpl.setDelegate(null)
+        forgetOfflineEngine()
         server?.close()
     }
+
+    /** It lives as long as the process, and its files only as long as one test: the next one needs its own. */
+    private fun forgetOfflineEngine() =
+        OfflineEngine::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
 
     /** A server with one mix, one playlist and three favorites. */
     private fun library(path: String): Pair<Int, String> = when {
         path == "/auth/login" -> 200 to """{"accesstoken": "access", "refreshtoken": "refresh", "maxage": 60}"""
+        path == "/auth/user" -> 200 to MiniServer.USER
         path.startsWith("/playlists?") -> 200 to """{"data": [{"id": 7, "name": "Abends", "count": 38}]}"""
         path.startsWith("/favorites/tracks") -> 200 to """{"tracks": [], "total": 3}"""
         else -> 404 to "{}"
@@ -74,6 +83,13 @@ class MainActivityTest {
 
     private fun MainActivity.texts(id: Int): List<String> = findViewById<ViewGroup>(R.id.offlineList).let { list ->
         List(list.childCount) { list.getChildAt(it).findViewById<TextView>(id) }.filterNotNull().map { it.text.toString() }
+    }
+
+    private fun MainActivity.chip() = findViewById<TextView>(R.id.serverChip).text.toString()
+
+    private fun MainActivity.row(name: String) = findViewById<ViewGroup>(R.id.offlineList).let { list ->
+        List(list.childCount) { list.getChildAt(it) }.filterIsInstance<SwitchRow>()
+            .single { it.findViewById<TextView>(R.id.rowTitle).text.toString() == name }
     }
 
     private fun MainActivity.isVisible(id: Int) = findViewById<View>(id).visibility == View.VISIBLE
@@ -95,6 +111,7 @@ class MainActivityTest {
             waitFor("the lists") { "Abends" in activity.texts(R.id.rowTitle) }
             assertFalse(activity.isVisible(R.id.loginCard))
             assertTrue("Favoriten" in activity.texts(R.id.rowTitle))
+            waitFor("the server check") { activity.chip() == activity.getString(R.string.server_reachable) }
             assertEquals("127.0.0.1:${running.port}", activity.findViewById<TextView>(R.id.accountText).text.toString())
             assertEquals("the password does not stay in the field", "", activity.findViewById<EditText>(R.id.password).text.toString())
         }
@@ -108,9 +125,11 @@ class MainActivityTest {
             waitFor("the notice") {
                 activity.getString(R.string.offline_lists_unreachable) in activity.texts(R.id.messageText)
             }
+            waitFor("the server check") { activity.chip() == activity.getString(R.string.server_unreachable) }
             server = JsonServer(::library, port)
             activity.findViewById<Button>(R.id.messageRetry).performClick()
             waitFor("the lists") { "Abends" in activity.texts(R.id.rowTitle) }
+            waitFor("the server check") { activity.chip() == activity.getString(R.string.server_reachable) }
         }
     }
 
@@ -121,6 +140,7 @@ class MainActivityTest {
         onScreen { activity ->
             waitFor("the login") { activity.isVisible(R.id.loginCard) }
             assertFalse("nothing of the account stays", activity.isVisible(R.id.offlineSection))
+            assertEquals("who it was is still known", "alice", session.username)
             assertEquals(
                 activity.getString(R.string.login_expired),
                 activity.findViewById<TextView>(R.id.loginMessage).text.toString(),
@@ -135,10 +155,7 @@ class MainActivityTest {
         val account = session.accountKey!!
         onScreen { activity ->
             waitFor("the lists") { "Abends" in activity.texts(R.id.rowTitle) }
-            val list = activity.findViewById<ViewGroup>(R.id.offlineList)
-            val row = List(list.childCount) { list.getChildAt(it) }.filterIsInstance<SwitchRow>()
-                .single { it.findViewById<TextView>(R.id.rowTitle).text.toString() == "Abends" }
-
+            val row = activity.row("Abends")
             row.performClick()
             assertTrue(row.isOn)
             assertTrue("the overview comes with the first list", activity.isVisible(R.id.offlineOverview))
@@ -150,6 +167,28 @@ class MainActivityTest {
             row.performClick()
             assertFalse(row.isOn)
             waitFor("the store") { OfflineEngine.get(app).store.load().offlineIds(account).isEmpty() }
+        }
+    }
+
+    @Test
+    fun `a switch goes back when its change cannot be stored`() {
+        val running = JsonServer(::library).also { server = it }
+        session.saveLogin("http://127.0.0.1:${running.port}", "alice", "access", "refresh")
+        onScreen { activity ->
+            waitFor("the lists") { "Abends" in activity.texts(R.id.rowTitle) }
+            activity.row("Favoriten").performClick()
+            waitFor("the store") { File(app.filesDir, "offline.json").isFile }
+            // A folder in the place of the file: there, and not readable.
+            File(app.filesDir, "offline.json").apply { delete() }.mkdir()
+
+            activity.row("Abends").performClick()
+            assertTrue(activity.row("Abends").isOn)
+            waitFor("the switch") { !activity.row("Abends").isOn }
+            assertEquals(activity.getString(R.string.offline_status_unreadable), ShadowToast.getTextOfLatestToast())
+            waitFor("the notice") {
+                activity.findViewById<TextView>(R.id.offlineStatus).text == activity.getString(R.string.offline_status_unreadable)
+            }
+            assertTrue("what was on before still shows as on", activity.row("Favoriten").isOn)
         }
     }
 

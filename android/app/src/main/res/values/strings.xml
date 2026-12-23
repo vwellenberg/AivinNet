@@ -11,7 +11,7 @@
     <string name="status_logging_in">Wird angemeldet …</string>
     <string name="login_no_answer">Der Server antwortet nicht. Stimmt die Adresse, und ist das Telefon im richtigen Netz?</string>
     <string name="login_no_tls">Keine sichere Verbindung (https) zum Server. Bitte Adresse und Zertifikat prüfen.</string>
-    <string name="login_expired">Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.</string>
+    <string name="login_expired">Deine Anmeldung ist abgelaufen. Bitte melde dich neu an. Geladene Titel spielen bis dahin weiter.</string>
     <string name="password_show">Passwort anzeigen</string>
     <string name="password_hide">Passwort verbergen</string>
     <string name="switch_on">Ein</string>

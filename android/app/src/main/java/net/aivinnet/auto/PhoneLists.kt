@@ -77,7 +77,7 @@ data class OfflineCopies(
     val bytes: Long = 0,
     val phase: SyncPhase = SyncPhase.IDLE,
     val allowMobile: Boolean = false,
-    /** False when the index of the downloads cannot be read. */
+    /** False when the marks or the index of the downloads could not be read. The rest is then what was shown before. */
     val readable: Boolean = true,
 ) {
     /** Each track once: lists share tracks, and the phone keeps one copy. */

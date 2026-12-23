@@ -1,6 +1,8 @@
 package net.aivinnet.auto
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OfflinePlanTest {
@@ -101,5 +103,18 @@ class OfflinePlanTest {
         val diff = OfflinePlan.diff(emptyList(), downloaded = emptySet(), failed = setOf("a"))
 
         assertEquals(setOf("a"), diff.toRemove)
+    }
+
+    /** Right after a restart the server answers for a mix with 200 and no tracks, until it has built the mixes. */
+    @Test
+    fun `an empty answer for a generated list keeps the last copy`() {
+        val track = TrackInfo("a", "Titel", "Album", listOf("Wer"), 200, "music/a.mp3", "a.webp?pathhash=x")
+        val mix = PlaylistDetail("mix1", "Mix 1", listOf(track))
+        assertFalse(OfflinePlan.replaces(mix, mix.copy(tracks = emptyList())))
+        assertTrue(OfflinePlan.replaces(mix, mix.copy(name = "Neu")))
+        assertTrue("nothing to lose yet", OfflinePlan.replaces(null, mix.copy(tracks = emptyList())))
+
+        val own = PlaylistDetail("7", "Reise", listOf(track))
+        assertTrue("the user emptied it", OfflinePlan.replaces(own, own.copy(tracks = emptyList())))
     }
 }
