@@ -30,6 +30,17 @@ class SearchRulesTest {
     }
 
     @Test
+    fun `a downloaded song is found by title and artist together`() {
+        val candidates = listOf(
+            track("a", "Nightcall", artist = "London Grammar"),
+            track("b", "Odd Look", artist = "Kavinsky"),
+            track("c", "Nightcall (2012 Remaster)", artist = "Kavinsky"),
+        )
+
+        assertEquals(listOf("c"), SearchRules.offlineMatches("Nightcall von Kavinsky", candidates).map { it.trackhash })
+    }
+
+    @Test
     fun `the title match outranks a prefix, a word in the title, and an artist`() {
         val candidates = listOf(
             track("a", "Lost in Nightcall Land"),

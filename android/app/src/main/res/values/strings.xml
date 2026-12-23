@@ -90,7 +90,7 @@
     <string name="server_unreachable">Server nicht erreichbar</string>
     <string name="unreachable_next_step">Im Auto spielen so nur heruntergeladene Titel.</string>
     <string name="unreachable_tailscale_off">Dein Server läuft über Tailscale, und gerade ist kein VPN verbunden. Im Auto spielen so nur heruntergeladene Titel.</string>
-    <string name="unreachable_vpn_on">Ein VPN ist verbunden, der Server antwortet aber nicht. Schau in Tailscale nach, ob es verbunden ist. Sonst ist der Server selbst aus.</string>
+    <string name="unreachable_vpn_on">Ein VPN ist verbunden, der Server antwortet aber nicht. Ist Tailscale verbunden, ist wohl der Server selbst aus.</string>
     <string name="tailscale_connect">Tailscale verbinden</string>
     <string name="tailscale_open">Tailscale öffnen</string>
     <string name="account_next_step">Alles bereit: Im Auto Android Auto öffnen und unter den Medien-Apps AivinNet wählen.</string>

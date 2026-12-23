@@ -31,15 +31,33 @@ object SearchRules {
     fun fold(text: String): String =
         COMBINING_MARKS.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase()
 
+    /** A title as people say it: folded, without what stands in brackets behind it ("(Remastered)", "(feat. …)"). */
+    fun bareTitle(title: String): String = fold(normalize(title)).run { substringBefore(" (").substringBefore(" [") }
+
+    /** An artist as people say it: folded, without the article. */
+    fun bareArtist(artist: String): String = fold(normalize(artist)).removePrefix("the ")
+
     /**
-     * How well [track] matches the folded [query]: 0 when the title is the query, 1 when the title starts
-     * with it, 2 when the title contains it, 3 when only the artist or the album does, and null when none
+     * Whether the words of [query] name this track or album: they are its title, or hold both the title and one of
+     * the artists ("Nightcall von Kavinsky").
+     */
+    fun isNamedIn(query: String, title: String, artists: List<String>): Boolean {
+        val wanted = bareTitle(title)
+        if (wanted.isEmpty()) return false
+        if (bareTitle(query) == wanted) return true
+        val words = " ${fold(normalize(query))} "
+        return " $wanted " in words && artists.any { artist -> bareArtist(artist).let { it.isNotEmpty() && " $it " in words } }
+    }
+
+    /**
+     * How well [track] matches the folded [query]: 0 when the query names it (see [isNamedIn]), 1 when the title
+     * starts with it, 2 when the title contains it, 3 when only the artist or the album does, and null when none
      * of them does.
      */
     fun rank(track: TrackInfo, query: String): Int? {
         val title = fold(track.title)
         return when {
-            title == query -> 0
+            title == query || isNamedIn(query, track.title, track.artists) -> 0
             title.startsWith(query) -> 1
             title.contains(query) -> 2
             track.artists.any { fold(it).contains(query) } || fold(track.album).contains(query) -> 3
@@ -49,8 +67,9 @@ object SearchRules {
 
     /**
      * The downloaded tracks that answer [query], best first, at most [limit]. A track counts when its title,
-     * an artist or its album contains the query. Ties keep the order of [candidates] (the playlist order, so
-     * the list does not shuffle between two searches). A blank query finds nothing.
+     * an artist or its album contains the query, or when the query names its title and its artist. Ties keep the
+     * order of [candidates] (the playlist order, so the list does not shuffle between two searches). A blank query
+     * finds nothing.
      */
     fun offlineMatches(query: String, candidates: List<TrackInfo>, limit: Int = TRACK_LIMIT): List<TrackInfo> {
         val needle = fold(normalize(query))

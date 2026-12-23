@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -41,6 +42,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -100,13 +102,19 @@ class PlaybackService : MediaLibraryService() {
     /** Bounds the generated playlists fetched at once, see [fetchGenerated]. */
     private val generatedFetches = Semaphore(GENERATED_PARALLEL)
 
+    /** The last time a list could not reach the server, for the lists that wait for their turn meanwhile. */
+    private val sharedFailure = SharedFailure(SystemClock::elapsedRealtime)
+
+    /** Only the latest request for a queue may set it. */
+    private val playRequests = PlayRequests()
+
     /** Browse folders answered from the offline copies; they are asked again once the server answers. */
     private val freshness = BrowseFreshness()
 
     /** One probe at a time: the network callbacks and the retry loop can both ask for one. */
     private val refreshMutex = Mutex()
 
-    /** The loop that probes every [RETRY_INTERVAL_MS] while [needsServer]; null when none runs. Guarded by [retryLock]. */
+    /** The loop that probes (see [BrowseFreshness.retryDelayMs]) while [needsServer]; null when none runs. Guarded by [retryLock]. */
     private val retryLock = Any()
     private var retryJob: Job? = null
 
@@ -332,7 +340,9 @@ class PlaybackService : MediaLibraryService() {
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<MediaItem>> = browseScope.future<LibraryResult<MediaItem>> {
-            if (!api.isLoggedIn) {
+            // Also with a login that has ended: what is on the phone still plays. Without a root the car could not open
+            // the app at all, and would not say why.
+            if (api.store.dataOwner == null) {
                 LibraryResult.ofError(SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED, params)
             } else if (params?.isRecent == true && lastQueue() != null) {
                 // "What played last?" gets a root with that one item. The system's own media controls never get
@@ -410,6 +420,10 @@ class PlaybackService : MediaLibraryService() {
                 }
                 LibraryResult.ofVoid(params)
             } catch (e: Exception) {
+                // Android Auto hears of a search only through this call. Without it the car goes on searching.
+                mainHandler.post {
+                    if (!destroyed) session.notifySearchResultChanged(browser, query, 0, params)
+                }
                 errorResult(e, params)
             }
         }
@@ -443,8 +457,9 @@ class PlaybackService : MediaLibraryService() {
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             isForPlayback: Boolean,
-        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = browseScope.future {
-            resumption(isForPlayback)
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            if (!isForPlayback) return browseScope.future { resumption(isForPlayback = false) }
+            return playRequests.resume { browseScope.future { resumption(isForPlayback = true) } }
         }
 
         /**
@@ -467,6 +482,8 @@ class PlaybackService : MediaLibraryService() {
          * and previous work. Several items are resolved one by one. A search or album track takes the
          * queue of the list it was shown with; an album plays from its first track.
          *
+         * A request that is still waiting for the server is dropped, see [PlayRequests].
+         *
          * A failure is also sent as a session error. Media3 drops it for controllers that speak the older protocol,
          * and in the car a tap or a voice request would then do nothing, without a word.
          */
@@ -476,19 +493,19 @@ class PlaybackService : MediaLibraryService() {
             mediaItems: MutableList<MediaItem>,
             startIndex: Int,
             startPositionMs: Long,
-        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = browseScope.future {
-            try {
-                queueFor(mediaItems, startIndex, startPositionMs)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Nothing to play for this request", e)
-                val message = if (e is AivinException) e.message else null
-                mediaSession.sendError(
-                    controller,
-                    SessionError(errorCode(e), message ?: getString(R.string.play_no_connection)),
-                )
-                throw e
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = playRequests.choose {
+            browseScope.future {
+                try {
+                    queueFor(mediaItems, startIndex, startPositionMs)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Nothing to play for this request", e)
+                    // A newer request has replaced this one while its call to the server failed.
+                    ensureActive()
+                    mediaSession.sendError(controller, sessionError(e))
+                    throw e
+                }
             }
         }
 
@@ -583,7 +600,9 @@ class PlaybackService : MediaLibraryService() {
             val whole = recorder.takeWhole(player.currentMediaItemIndex) ?: return@post
             // Another account has signed in meanwhile: its login cannot stream these tracks.
             val base = api.store.baseUrl?.takeIf { api.store.accountKey == whole.owner } ?: return@post
-            QueueRestore.extend(player, whole.entries.map { browse.queued(it, base) }, whole.index)
+            val ranOut = player.playbackState == Player.STATE_ENDED
+            if (ranOut && !QueueRestore.goesOn(SystemClock.elapsedRealtime() - queueSaver.endedAt)) player.pause()
+            QueueRestore.extend(player, whole.entries.map { browse.queued(it, base) }, whole.index, ranOut)
         }
     }
 
@@ -595,6 +614,14 @@ class PlaybackService : MediaLibraryService() {
     private inner class QueueSaver : Player.Listener {
 
         private var saved: ResumeState? = null
+
+        /** When the queue last played to its end, see [QueueRestore.goesOn]. */
+        var endedAt = 0L
+            private set
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED) endedAt = SystemClock.elapsedRealtime()
+        }
 
         /** Runs before [onEvents]. The timeline also changes when a track's length is known; that is no new queue. */
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
@@ -638,9 +665,9 @@ class PlaybackService : MediaLibraryService() {
 
     /**
      * A search for [query]. Without [fresh] a kept answer is reused. Otherwise the server answers with its tracks
-     * and albums, two requests at most, one after the other. A network failure of the track search falls back to
-     * the offline copies, so the search still works in a dead spot; an answer from the server that refuses (login,
-     * 4xx/5xx) is passed on. A failed album search keeps the tracks.
+     * and albums, two requests at most, one after the other. Without its answer the offline copies are searched, so
+     * the search still works in a dead spot. If the server refused (login, 4xx/5xx) and nothing on the phone matches,
+     * the refusal is passed on. A failed album search keeps the tracks.
      */
     private suspend fun search(query: String, fresh: Boolean): SearchResults {
         val q = SearchRules.normalize(query)
@@ -648,13 +675,12 @@ class PlaybackService : MediaLibraryService() {
         if (!fresh) searches.get(q)?.let { return it }
         val tracks = try {
             api.searchTracks(q, SearchRules.TRACK_LIMIT)
-        } catch (e: AivinException) {
-            // An answer from the server (a refused login, a 4xx/5xx), not a dead spot: the car shows the
-            // error, and nothing is cached for the query. AivinException is an IOException, so first.
-            throw e
         } catch (e: IOException) {
             Log.i(TAG, "Search answered from the offline copies", e)
-            return offlineSearch(q).also { searches.put(it) }
+            val copies = offlineSearch(q)
+            // A refusal, not a dead spot: the car shows it, and nothing is cached for the query.
+            if (e is AivinException && copies.tracks.isEmpty()) throw e
+            return copies.also { searches.put(it) }
         }
         // The albums are the second request: if only that one fails, the server's tracks stand.
         val albums = try {
@@ -706,7 +732,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** A tapped track of a search: the search's track list from that track on. */
     private fun searchStart(trackhash: String): MediaSession.MediaItemsWithStartPosition {
-        val base = api.requireBaseUrl()
+        val base = api.playBaseUrl()
         val queue = searches.queueOf(trackhash) ?: throw AivinException(getString(R.string.search_track_gone))
         return MediaSession.MediaItemsWithStartPosition(
             queue.tracks.map { browse.searchPlayable(it, base) },
@@ -731,21 +757,44 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
+    /** The words of a voice request, and the parts that the assistant puts beside them. */
+    private fun voiceRequest(item: MediaItem): VoiceRequest {
+        val extras = item.requestMetadata.extras
+        fun part(key: String) = SearchRules.normalize(extras?.getString(key)).ifEmpty { null }
+        return VoiceRequest(
+            query = SearchRules.normalize(item.requestMetadata.searchQuery),
+            title = part(MediaStore.EXTRA_MEDIA_TITLE),
+            artist = part(MediaStore.EXTRA_MEDIA_ARTIST),
+            album = part(MediaStore.EXTRA_MEDIA_ALBUM),
+            playlist = part(MediaStore.EXTRA_MEDIA_PLAYLIST),
+        )
+    }
+
+    /** The search for a voice request. If its title or album alone finds nothing that was named, all its words count. */
+    private suspend fun voiceSearch(request: VoiceRequest): SearchResults {
+        if (request.searchTerm != request.query) {
+            val narrow = search(request.searchTerm, fresh = true)
+            if (VoiceRules.isAnswered(request, narrow.tracks, narrow.albums)) return narrow
+        }
+        return search(request.query, fresh = true)
+    }
+
     /**
      * A voice request: "spiel Nightcall auf AivinNet". The words can name a playlist ("spiel meine Favoriten"), which
-     * then plays. Otherwise the best track match starts, the other matches follow as the queue. With no track but a
-     * matching album, the album plays. Nothing matched is an error the car shows. Without words the request plays the
-     * first mix, or without network the first offline list.
+     * then plays. Otherwise the track or the album that they name, or the best match (see [VoiceRules.pickForQuery]).
+     * Nothing matched is an error the car shows. Without words the request plays the first mix, or without network the
+     * first offline list.
      */
     private suspend fun playFromSearch(request: MediaItem): MediaSession.MediaItemsWithStartPosition {
-        val base = api.requireBaseUrl()
-        val query = SearchRules.normalize(request.requestMetadata.searchQuery)
+        val base = api.playBaseUrl()
+        val voice = voiceRequest(request)
+        val query = voice.query
         if (query.isEmpty()) return playWithoutWords(base)
         // Both at once: in a dead spot each of them takes its whole timeout.
         val (named, results) = coroutineScope {
             val names = async { playlistNames() }
-            val results = search(query, fresh = true)
-            VoiceRules.playlistNamed(query, names.await()) to results
+            val results = voiceSearch(voice)
+            VoiceRules.playlistNamed(voice.playlist ?: query, names.await()) to results
         }
         // A list that is named but empty, or that cannot be had now, leaves the word to the songs.
         var unavailable: IOException? = null
@@ -760,7 +809,7 @@ class PlaybackService : MediaLibraryService() {
                 unavailable = e
             }
         }
-        return when (val pick = VoiceRules.pickForQuery(results.tracks, results.albums)) {
+        return when (val pick = VoiceRules.pickForQuery(voice, results.tracks, results.albums)) {
             is VoicePick.Tracks -> MediaSession.MediaItemsWithStartPosition(
                 pick.tracks.map { browse.searchPlayable(it, base) },
                 0,
@@ -772,22 +821,20 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** The names of the user's playlists by id; without the server, of the offline ones. */
+    /** The names of the user's playlists by id; without the server or a login, of the offline ones. */
     private suspend fun playlistNames(): Map<String, String> = try {
         api.playlists().associate { it.id to it.name }
-    } catch (e: AuthExpiredException) {
-        throw e
     } catch (e: IOException) {
         offlineSnapshots().mapNotNull { (id, copy) -> copy?.let { id to it.name } }.toMap()
     }
 
     /** The empty voice request: the first mix that has tracks, else the first offline list. */
     private suspend fun playWithoutWords(base: String): MediaSession.MediaItemsWithStartPosition {
+        var refusal: AuthExpiredException? = null
         val mix = try {
             playlist(MediaIds.MIX_IDS.first(), fresh = true)
-        } catch (e: AuthExpiredException) {
-            throw e
         } catch (e: IOException) {
+            refusal = e as? AuthExpiredException
             null
         }
         val completed = offline.completedTrackhashes()
@@ -800,7 +847,7 @@ class PlaybackService : MediaLibraryService() {
                 0,
                 C.TIME_UNSET,
             )
-            else -> throw AivinException(getString(R.string.search_nothing_to_play))
+            else -> throw refusal ?: AivinException(getString(R.string.search_nothing_to_play))
         }
     }
 
@@ -945,13 +992,27 @@ class PlaybackService : MediaLibraryService() {
      * playlists, each with all its tracks. The server answers one request at a time, so at most
      * [GENERATED_PARALLEL] run together, and while the network is up a list fetched in the last
      * minutes is taken from [playlists] (opening a playlist still fetches it fresh, see
-     * [playlistTracks]).
+     * [playlistTracks]). When one of them cannot reach the server, those that wait for their turn do
+     * not try either.
      */
     private suspend fun fetchGenerated(ids: List<String>): List<PlaylistDetail> = coroutineScope {
         // The cache only while a validated network is up: without one a cached list would hide the
         // offline copies (no IOException, no fallback), and tapping it would stream into a dead spot.
         val useCache = validatedNetwork != null
-        ids.map { id -> async { generatedFetches.withPermit { playlist(id, fresh = !useCache) } } }
+        val asked = SystemClock.elapsedRealtime()
+        ids.map { id ->
+            async {
+                generatedFetches.withPermit {
+                    sharedFailure.throwIfSince(asked)
+                    try {
+                        playlist(id, fresh = !useCache)
+                    } catch (e: IOException) {
+                        sharedFailure.report(e)
+                        throw e
+                    }
+                }
+            }
+        }
             .awaitAll()
             .filterNotNull()
             .filter { it.tracks.isNotEmpty() }
@@ -1143,7 +1204,14 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun <V : Any> errorResult(e: Exception, params: LibraryParams?): LibraryResult<V> {
         Log.w(TAG, "Library call failed (browse or search)", e)
-        return LibraryResult.ofError<V>(errorCode(e), params)
+        val error = sessionError(e)
+        return if (params == null) LibraryResult.ofError(error) else LibraryResult.ofError(error, params)
+    }
+
+    /** With a sentence for the driver: with the code alone Media3 sends an English default that says nothing. */
+    private fun sessionError(e: Exception): SessionError {
+        val message = if (e is AivinException) e.message else null
+        return SessionError(errorCode(e), message ?: getString(R.string.play_no_connection))
     }
 
     private fun errorCode(e: Exception): Int = when (e) {
@@ -1167,8 +1235,9 @@ class PlaybackService : MediaLibraryService() {
         synchronized(retryLock) {
             if (retryJob != null) return
             retryJob = browseScope.launch {
+                var attempt = 0
                 while (true) {
-                    delay(RETRY_INTERVAL_MS)
+                    delay(BrowseFreshness.retryDelayMs(attempt++))
                     refreshBrowse()
                     // The end is decided under the lock: a folder marked stale right now either sees
                     // this loop still running, or finds retryJob cleared and starts a new one.
@@ -1215,6 +1284,7 @@ class PlaybackService : MediaLibraryService() {
                 tailscale.nudge(api.store.baseUrl)
                 return
             }
+            CoverCache.serverAnswers()
             notifyBrowseChanged(freshness.takeStale())
             restoreQueue()
             // The server answers again: what was queued in the dead spot goes now (a VPN can come
@@ -1385,9 +1455,6 @@ class PlaybackService : MediaLibraryService() {
 
         /** Generated playlists fetched at once when a tab loads; the server serves one request at a time. */
         private const val GENERATED_PARALLEL = 4
-
-        /** How often the server is probed while it is unreachable and something waits for it. */
-        private const val RETRY_INTERVAL_MS = 30_000L
 
         /**
          * How long "Play" waits for the server before it starts with the downloaded tracks, and how long with Tailscale

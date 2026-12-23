@@ -539,7 +539,9 @@ class AivinApi private constructor(
         /** Each caller (the service, the activity) builds its own instance; they share the prefs. */
         fun create(context: Context): AivinApi {
             val store = SessionStore.of(context)
+            val tailscale = Tailscale(context)
             val plain = OkHttpClient.Builder()
+                .addInterceptor(NoTunnelInterceptor { TailscaleRules.isTailnet(it) && tailscale.offer(it) == TailscaleOffer.CONNECT })
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(10, TimeUnit.SECONDS)
                 .writeTimeout(10, TimeUnit.SECONDS)

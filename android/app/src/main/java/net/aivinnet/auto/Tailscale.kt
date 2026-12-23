@@ -8,7 +8,10 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
 import java.net.URI
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import okhttp3.Interceptor
+import okhttp3.Response
 
 /** What the phone screen offers while the server does not answer. */
 enum class TailscaleOffer {
@@ -50,6 +53,24 @@ object TailscaleRules {
      * there is would be wasted in a dead spot.
      */
     fun mayNudge(offer: TailscaleOffer, validated: Boolean): Boolean = offer == TailscaleOffer.CONNECT && validated
+}
+
+/**
+ * Gives up on a connection early when it cannot come: the server is in the tailnet and no VPN is up. Its packets then
+ * go nowhere, and every list would wait out the full timeout before the copies on the phone show.
+ */
+internal class NoTunnelInterceptor(private val tailscaleOff: (String) -> Boolean) : Interceptor {
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        if (!tailscaleOff(request.url.toString())) return chain.proceed(request)
+        return chain.withConnectTimeout(CONNECT_MS, TimeUnit.MILLISECONDS).proceed(request)
+    }
+
+    companion object {
+        /** Not zero: an address that looks like the tailnet's may still answer another way. */
+        const val CONNECT_MS = 1_500
+    }
 }
 
 /**

@@ -1,6 +1,8 @@
 package net.aivinnet.auto
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoiceRulesTest {
@@ -21,17 +23,95 @@ class VoiceRulesTest {
     fun `a query with tracks plays the tracks, even when an album matches too`() {
         val tracks = listOf(track("a"), track("b"))
 
-        assertEquals(VoicePick.Tracks(tracks), VoiceRules.pickForQuery(tracks, listOf(album("al1"))))
+        assertEquals(VoicePick.Tracks(tracks), VoiceRules.pickForQuery(words("anything"), tracks, listOf(album("al1"))))
+    }
+
+    private fun words(query: String) = VoiceRequest(query)
+
+    private fun song(hash: String, title: String, artist: String) = track(hash).copy(title = title, artists = listOf(artist))
+
+    private fun picked(request: VoiceRequest, tracks: List<TrackInfo>, albums: List<AlbumSummary> = emptyList()) =
+        when (val pick = VoiceRules.pickForQuery(request, tracks, albums)) {
+            is VoicePick.Tracks -> pick.tracks.map { it.trackhash }
+            is VoicePick.Album -> listOf("album ${pick.albumhash}")
+            else -> emptyList()
+        }
+
+    /** The server ranks the artist as high as the title, so another song of theirs can come first. */
+    @Test
+    fun `the song that is named starts, not another one of its artist`() {
+        val found = listOf(
+            song("other", "Odd Look", "Kavinsky"),
+            song("cover", "Nightcall", "London Grammar"),
+            song("wanted", "Nightcall (feat. Lovefoxxx)", "Kavinsky"),
+        )
+        val expected = listOf("wanted", "other", "cover")
+
+        assertEquals(expected, picked(words("Nightcall von Kavinsky"), found))
+        assertEquals(expected, picked(words("kavinsky nightcall"), found))
+        assertEquals(expected, picked(VoiceRequest("Nightcall Kavinsky", title = "Nightcall", artist = "Kavinsky"), found))
+    }
+
+    @Test
+    fun `the longest title in the words is meant`() {
+        val found = listOf(song("a", "Black", "Soundgarden"), song("b", "Black Hole Sun", "Soundgarden"))
+        assertEquals("b", picked(words("Black Hole Sun Soundgarden"), found).first())
+    }
+
+    @Test
+    fun `an artist is found without the article`() {
+        val found = listOf(song("a", "Help!", "The Beatles"), song("b", "Yesterday", "The Beatles"))
+        assertEquals("b", picked(words("Yesterday von den Beatles"), found).first())
+    }
+
+    @Test
+    fun `the album that is named plays from its first track`() {
+        val found = listOf(song("long", "Too Long", "Daft Punk"), song("more", "One More Time", "Daft Punk"))
+        val albums = listOf(
+            AlbumSummary("home", "Homework", listOf("Daft Punk"), image = ""),
+            AlbumSummary("disco", "Discovery (Deluxe)", listOf("Daft Punk"), image = ""),
+        )
+
+        assertEquals(listOf("album disco"), picked(words("Discovery"), found, albums))
+        assertEquals(listOf("album disco"), picked(words("Discovery von Daft Punk"), found, albums))
+        assertEquals(listOf("album disco"), picked(VoiceRequest("Discovery", album = "Discovery"), found, albums))
+    }
+
+    @Test
+    fun `a song wins over an album of the same name, unless the album is meant`() {
+        val found = listOf(song("t", "Thriller", "Michael Jackson"))
+        val albums = listOf(AlbumSummary("al", "Thriller", listOf("Michael Jackson"), image = ""))
+
+        assertEquals(listOf("t"), picked(words("Thriller"), found, albums))
+        assertEquals(listOf("album al"), picked(VoiceRequest("Thriller", album = "Thriller"), found, albums))
+    }
+
+    @Test
+    fun `the name of a band is not its album of the same name`() {
+        val found = listOf(song("one", "One", "Metallica"), song("sand", "Enter Sandman", "Metallica"))
+        val albums = listOf(AlbumSummary("al", "Metallica", listOf("Metallica"), image = ""))
+
+        assertEquals(listOf("one", "sand"), picked(words("Metallica"), found, albums))
+    }
+
+    @Test
+    fun `the search asks for the title alone, and only an answer that has it counts`() {
+        val request = VoiceRequest("Nightcall Kavinsky", title = "Nightcall", artist = "Kavinsky")
+        assertEquals("Nightcall", request.searchTerm)
+        assertEquals("Kavinsky", VoiceRequest("Kavinsky", artist = "Kavinsky").searchTerm)
+
+        assertTrue(VoiceRules.isAnswered(request, listOf(song("a", "Nightcall", "Kavinsky")), emptyList()))
+        assertFalse(VoiceRules.isAnswered(request, listOf(song("a", "Nightcall", "London Grammar")), emptyList()))
     }
 
     @Test
     fun `without tracks the first album plays`() {
-        assertEquals(VoicePick.Album("al2"), VoiceRules.pickForQuery(emptyList(), listOf(album("al2"), album("al3"))))
+        assertEquals(VoicePick.Album("al2"), VoiceRules.pickForQuery(words("x"), emptyList(), listOf(album("al2"), album("al3"))))
     }
 
     @Test
     fun `nothing matched is no pick`() {
-        assertEquals(VoicePick.None, VoiceRules.pickForQuery(emptyList(), emptyList()))
+        assertEquals(VoicePick.None, VoiceRules.pickForQuery(words("x"), emptyList(), emptyList()))
     }
 
     @Test

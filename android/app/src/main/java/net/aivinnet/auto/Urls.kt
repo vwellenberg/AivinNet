@@ -69,14 +69,14 @@ object ServerUrl {
  * Whether the URL sends password and tokens unencrypted over the internet: plain `http` to a
  * host that is not on the LAN or a VPN. In the car the phone is on mobile data, so this is the
  * case worth a warning. LAN (RFC 1918), loopback, `.local`/`.lan` names and CGNAT/Tailscale
- * (100.64/10, WireGuard-encrypted) count as private.
+ * (100.64/10 and `.ts.net`, WireGuard-encrypted) count as private.
  */
 object Transport {
     fun isUnencryptedRemote(baseUrl: String): Boolean {
         val uri = runCatching { URI(baseUrl) }.getOrNull() ?: return false
         if (!uri.scheme.equals("http", ignoreCase = true)) return false
         val host = uri.host?.lowercase() ?: return false
-        return !isPrivateHost(host)
+        return !isPrivateHost(host) && !TailscaleRules.isTailnet(baseUrl)
     }
 
     fun isPrivateHost(host: String): Boolean {

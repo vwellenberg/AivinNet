@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.Looper
+import android.provider.MediaStore
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -41,6 +42,7 @@ class CarAnswersTest {
     private val app: Application = RuntimeEnvironment.getApplication()
     private val changed = CopyOnWriteArrayList<String>()
     private val errors = CopyOnWriteArrayList<SessionError>()
+    private val searched = CopyOnWriteArrayList<Pair<String, Int>>()
 
     @After
     fun signOut() = SessionStore.of(app).clear()
@@ -82,6 +84,10 @@ class CarAnswersTest {
     private val listener = object : MediaBrowser.Listener {
         override fun onChildrenChanged(browser: MediaBrowser, parentId: String, itemCount: Int, params: LibraryParams?) {
             changed += parentId
+        }
+
+        override fun onSearchResultChanged(browser: MediaBrowser, query: String, itemCount: Int, params: LibraryParams?) {
+            searched += query to itemCount
         }
 
         override fun onError(controller: MediaController, sessionError: SessionError) {
@@ -139,6 +145,17 @@ class CarAnswersTest {
         waitFor("the song") { player.mediaItemCount == 1 }
         assertEquals(MediaIds.searchTrack("c"), player.ids().single())
 
+        // The song with its artist, as the assistant sends it.
+        player.clearMediaItems()
+        val parts = Bundle().apply {
+            putString(MediaStore.EXTRA_MEDIA_TITLE, "Titel a")
+            putString(MediaStore.EXTRA_MEDIA_ARTIST, "Wer")
+        }
+        val both = MediaItem.RequestMetadata.Builder().setSearchQuery("Titel a von Wer").setExtras(parts).build()
+        browser.setMediaItem(MediaItem.Builder().setRequestMetadata(both).build())
+        waitFor("the song by its artist") { player.mediaItemCount == 1 }
+        assertEquals(MediaIds.searchTrack("a"), player.ids().single())
+
         // Nothing on the phone for this one: the reason reaches the car.
         assertEquals(emptyList<SessionError>(), errors)
         browser.setMediaItem(item(MediaIds.track("99", "x")))
@@ -164,6 +181,38 @@ class CarAnswersTest {
         waitFor("what is on the phone") { player.mediaItemCount == 2 }
         assertEquals(tracks.toSet(), player.ids().toSet())
 
+        // A tap that waits for the server must not replace, or complain about, what was chosen after it.
+        errors.clear()
+        player.clearMediaItems()
+        val phone = await("a second controller", MediaController.Builder(app, session.token).buildAsync())
+        val slow = MiniServer(mapOf("/playlists/99" to null), PORT)
+        browser.setMediaItem(item(MediaIds.track("99", "x")))
+        waitFor("the request") { slow.waiting == 1 }
+        phone.setMediaItem(item(MediaIds.shuffle("7", offline = true)))
+        waitFor("the newer choice") { player.mediaItemCount == 2 }
+        slow.close()
+        shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS)
+        assertEquals(tracks.toSet(), player.ids().toSet())
+        assertEquals(emptyList<SessionError>(), errors)
+
+        // The login has ended: the car still opens the app and plays what is on the phone, and a search that finds
+        // nothing ends.
+        SessionStore.of(app).expire("refresh-secret")
+        player.clearMediaItems()
+        assertEquals(LibraryResult.RESULT_SUCCESS, await("the root", browser.getLibraryRoot(null)).resultCode)
+        browser.setMediaItem(item(MediaIds.shuffle("7", offline = true)))
+        waitFor("the list without a login") { player.mediaItemCount == 2 }
+        val search = await("the search", browser.search("zebra", null))
+        assertEquals(SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED, search.resultCode)
+        assertEquals(AuthExpiredException().message, search.sessionError?.message)
+        waitFor("the end of the search") { "zebra" to 0 in searched }
+
+        // Signed out there is nothing to show.
+        SessionStore.of(app).clear()
+        val refused = await("the refusal", browser.getLibraryRoot(null))
+        assertEquals(SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED, refused.resultCode)
+
+        phone.release()
         browser.release()
         service.destroy()
     }
