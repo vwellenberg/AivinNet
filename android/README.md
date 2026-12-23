@@ -388,7 +388,9 @@ Assistenten (Assistant oder Gemini).
   3-dp-Rahmen und hartem Versatzschatten, türkiser Haupt-Knopf, gelbe Schalter, rosa Etiketten, Koralle für
   Warnungen. Farben stehen nur in `values/colors.xml` und `values-night/colors.xml`, Rahmen und Schatten nur in
   `drawable/bg_*.xml`, Schrift und Maße nur in `values/themes.xml`.
-- **Dunkelmodus:** indigo Grund und graue Rahmen. Der Schatten bleibt **Tinte**, und auf Türkis, Gelb und Koralle
+- **Dunkelmodus:** fast schwarzer Grund und graue Rahmen, Werte aus `memphisDark` in `client/src/brand-colors.json`.
+  ⚠️ Nicht aus `_candy.scss`: Dort stehen nur alte Ersatzwerte (indigo), die der Client-Build überschreibt. Daher war
+  die App bis 2026-12-23 blau. `tests/test_android_web_colours.py` vergleicht beide Seiten. Der Schatten bleibt **Tinte**, und auf Türkis, Gelb und Koralle
   bleiben auch Rahmen und Schrift Tinte. Ein heller Schatten sähe aus wie ein zweiter Rahmen.
 - **Schalter** (`SwitchRow.kt`): selbst gezeichnet nach dem Schalter der Web-App. Die ganze Zeile ist ein
   Schalter, für den Finger wie für TalkBack.
@@ -398,13 +400,11 @@ Assistenten (Assistant oder Gemini).
   schmal, Tastatur, quer, Dialoge) nach `app/build/outputs/screenshots/`. In der CI liegen die Bilder 7 Tage als
   Artefakt `aivinnet-auto-screenshots` am Lauf. Ein neuer Zustand kommt in `PhoneStates.kt`; die Tests für
   Tippflächen und abgeschnittenen Text prüfen ihn dann mit.
-- **App-Icon = der Planet der Web-App** (`client/src/assets/icons/logos/logo-subspaceradio.png`)
-  mit Tintenrand und dem korallenen Mond seiner Hover-Umlaufbahn, als adaptives Icon mit
-  Monochrom-Ebene. Ausgelegt auf eine 72-Zellen-Fläche (1 Zelle = 1,5 dp), damit Planet *und*
-  Mond im 66-dp-Sicherheitskreis jeder Launcher-Maske liegen — bei 2 dp/Zelle wurde der Mond
-  von runden Masken abgeschnitten. `login_planet.png` (hell: Tintenrand, `-night`: Papierrand)
-  ist dasselbe Motiv in groß. Alle PNGs erzeugt `scripts/icons/render.py` aus der einen Vorlage
-  `scripts/icons/planet.png` — Icons dort ändern, nie einzeln.
+- **App-Icon = das Icon der Web-App:** der Planet mit Tintenrand auf Papier, ohne Mond und ohne Raster, als
+  adaptives Icon mit Monochrom-Ebene (die Streifen des Planeten in einer Farbe). Der Planet misst 53 dp und liegt
+  damit im 66-dp-Sicherheitskreis jeder Launcher-Maske. `login_planet.png` ist derselbe Planet für den Bildschirm der
+  App (Rand hell in Tinte, dunkel im Grau der Rahmen). Alle PNGs, auch das Raster des Grunds, erzeugt
+  `scripts/icons/render.py` aus der einen Vorlage `scripts/icons/planet.png`. Icons dort ändern, nie einzeln.
 
 ## Technisches
 

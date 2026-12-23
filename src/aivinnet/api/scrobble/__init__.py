@@ -143,6 +143,18 @@ def log_track(body: LogTrackBody):
     if duration < min_logged_seconds(min(t.duration for t in trackentry.tracks)):
         return {"msg": "Invalid entry."}, 400
 
+    # Sent again: the Android app repeats a queued play whose answer got lost.
+    # Same user, track and second = the same play, so nothing below may happen
+    # twice (counts, Last.fm, milestone); the id still lets a client extend it.
+    # A lookup is enough without a unique index: bjoern takes one request at a
+    # time, and under waitress' threads (Windows) the two would have to meet
+    # within milliseconds, while the app repeats a play only after a failure or
+    # its 10 s timeout.
+    earlier = ScrobbleTable.same_play(trackhash, timestamp)
+    if earlier is not None:
+        plays = ScrobbleTable.plays_of(earlier.userid)
+        return {"msg": "already recorded", "plays": plays, "milestone": None, "id": earlier.id}, 200
+
     scrobble_data = {**dict(body), "trackhash": trackhash}
     device_id = scrobble_data.pop("device_id", None) or None
     # REVIEW: Do we need to store the extra info in the database?

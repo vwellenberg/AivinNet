@@ -401,3 +401,128 @@ def test_last_fm_gets_the_play_when_its_extension_crosses_the_rule(logger):
 
     extend(logger.api, play_id, 290)
     assert logger.scrobbled == [(HASH, TIMESTAMP)]  # once, not again
+
+
+# ---------------------------------------------------------------------------
+# The same play sent twice. The Android app queues its plays and sends one again
+# when the answer got lost (dead spot, timeout, killed after sending), so the
+# server sees the identical request a second time. Same user, track and
+# timestamp = the same play: stored, counted and scrobbled once.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture()
+def server_totals(logger, monkeypatch):
+    """The plays the server card was told about."""
+    import aivinnet.api.scrobble as scrobble_api
+
+    noted: list[int] = []
+    monkeypatch.setattr(scrobble_api, "SERVER_TOTALS", SimpleNamespace(note_play=noted.append))
+    return noted
+
+
+def test_a_play_sent_again_is_stored_and_counted_once(logger, server_totals):
+    first = log(logger.api)
+    again = log(logger.api)
+
+    assert [e.id for e in scrobbles(logger.api)] == [first.json["id"]]
+    assert (logger.track.playcount, logger.track.playduration) == (1, 200)
+    assert logger.album.calls == [(200, TIMESTAMP)]
+    assert logger.artist.calls == [(200, TIMESTAMP)]
+    assert server_totals == [TIMESTAMP]
+    assert logger.scrobbled == [(HASH, TIMESTAMP)]  # Last.fm, once
+    assert logger.recents == [logger.api.userid]
+
+    # A success for both clients (they take any 2xx), with the id to extend the play by.
+    assert (first.status_code, again.status_code) == (201, 200)
+    assert again.json == {"msg": "already recorded", "plays": 1, "milestone": None, "id": first.json["id"]}
+
+
+def test_a_play_sent_again_under_the_tracks_old_hash_is_the_same_play(logger, monkeypatch):
+    # The library was cleaned up between the two sends (lib/name_cleanup.py): the
+    # stored play moved to the new hash, the queued one still carries the old.
+    import aivinnet.lib.name_cleanup as name_cleanup
+
+    first = log(logger.api)
+    monkeypatch.setattr(name_cleanup, "_current", {"0ld0ld0ld0ld0ld0": HASH})
+
+    assert log(logger.api, trackhash="0ld0ld0ld0ld0ld0").json["id"] == first.json["id"]
+    assert len(scrobbles(logger.api)) == 1
+    assert logger.track.playcount == 1
+
+
+def test_a_play_sent_again_after_it_grew_keeps_its_length(logger):
+    play_id = log(logger.api, duration=5).json["id"]
+    extend(logger.api, play_id, 180)
+
+    assert log(logger.api, duration=5).json["id"] == play_id
+    assert scrobbles(logger.api)[0].duration == 180
+    assert logger.track.playduration == 180
+
+
+def test_another_timestamp_is_another_play(logger):
+    first = log(logger.api)
+    second = log(logger.api, timestamp=TIMESTAMP + 1)
+
+    assert (first.status_code, second.status_code) == (201, 201)
+    assert second.json["id"] != first.json["id"]
+    assert len(scrobbles(logger.api)) == 2
+    assert logger.track.playcount == 2
+
+
+def test_another_track_at_the_same_second_is_another_play(logger, monkeypatch):
+    import aivinnet.api.scrobble as scrobble_api
+    from aivinnet.store.tracks import TrackGroup
+
+    other = "fedcba9876543210"
+    track = make_track()
+    track.trackhash = other
+    monkeypatch.setitem(scrobble_api.TrackStore.trackhashmap, other, TrackGroup([track]))
+
+    assert log(logger.api).status_code == 201
+    assert log(logger.api, trackhash=other).status_code == 201
+
+    assert {e.trackhash for e in scrobbles(logger.api)} == {HASH, other}
+    assert (logger.track.playcount, track.playcount) == (1, 1)
+
+
+def test_another_users_play_at_the_same_second_is_another_play(logger):
+    first = log(logger.api)
+    logger.api.userid = 2
+    second = log(logger.api)
+
+    assert (first.status_code, second.status_code) == (201, 201)
+    assert second.json["id"] != first.json["id"]
+    assert [e.userid for e in scrobbles(logger.api)] == [2]
+    assert logger.track.playcount == 2
+
+
+@pytest.mark.parametrize("newest_index", ["userid", "trackhash"])
+def test_the_lookup_reads_the_tracks_plays_not_the_users_whole_history(logger, newest_index):
+    # It runs on every play. With an index on `userid` and one on `trackhash`,
+    # SQLite breaks the tie by the order they were created in, and SQLAlchemy
+    # creates them from a set: which one wins differs between installations.
+    from sqlalchemy import event, text
+
+    from aivinnet.db.engine import DbEngine
+
+    with DbEngine.manager(commit=True) as session:
+        session.execute(text(f"DROP INDEX ix_scrobble_{newest_index}"))
+        session.execute(text(f"CREATE INDEX ix_scrobble_{newest_index} ON scrobble ({newest_index})"))
+
+    statements = []
+
+    def remember(conn, cursor, statement, parameters, context, executemany):
+        if "FROM scrobble" in statement and "scrobble.timestamp = ?" in statement:
+            statements.append((statement, parameters))
+
+    event.listen(DbEngine.engine, "before_cursor_execute", remember)
+    try:
+        log(logger.api)
+    finally:
+        event.remove(DbEngine.engine, "before_cursor_execute", remember)
+
+    ((statement, parameters),) = statements
+    with DbEngine.engine.connect() as conn:
+        plan = [row[3] for row in conn.exec_driver_sql(f"EXPLAIN QUERY PLAN {statement}", parameters)]
+    assert plan == ["SEARCH scrobble USING INDEX ix_scrobble_trackhash (trackhash=?)"]

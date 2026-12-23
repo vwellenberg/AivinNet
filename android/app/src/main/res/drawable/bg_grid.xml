@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The web's page ground: paper with a faint grid (drawable-nodpi/grid_tile.png, night variant). -->
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/grid_tile"
-    android:tileMode="repeat" />
+<!-- The web's page ground: its colour with a faint grid (the lines are drawable-nodpi/grid_tile.png, night variant). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/aivin_ground" />
+    <item>
+        <bitmap
+            android:src="@drawable/grid_tile"
+            android:tileMode="repeat" />
+    </item>
+</layer-list>

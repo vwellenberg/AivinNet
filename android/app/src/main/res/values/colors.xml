@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The web client's Memphis palette (client/src/assets/scss/_candy.scss). values-night/colors.xml
+    The web client's Memphis palette (`memphis` in client/src/brand-colors.json). values-night/colors.xml
     replaces the roles that change in the dark theme. Accents, ink and the shadow stay the same there:
     a shadow is ink in both themes, and a control on an accent fill keeps its ink frame.
 -->
