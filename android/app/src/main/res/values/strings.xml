@@ -40,7 +40,7 @@
     <string name="rating_rate">5 Sterne geben</string>
     <string name="rating_rated">Mit 5 Sternen bewertet</string>
     <string name="offline_title">Offline</string>
-    <string name="offline_hint">Eingeschaltete Listen liegen auf dem Telefon und spielen im Auto auch ohne Netz.</string>
+    <string name="offline_hint">Eingeschaltete Listen spielen im Auto auch ohne Netz.</string>
     <string name="offline_status_loading">Lädt gerade …</string>
     <string name="offline_status_syncing">Wird abgeglichen …</string>
     <string name="offline_status_complete">Alles auf dem Telefon.</string>
