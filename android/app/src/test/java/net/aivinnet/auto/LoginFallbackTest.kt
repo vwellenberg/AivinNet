@@ -28,9 +28,21 @@ class LoginFallbackTest {
         assertFalse(tryNextAddress(404, """{"msg": "User not found"}"""))
         assertTrue(tryNextAddress(404, "<html>Not found</html>"))
         assertTrue(tryNextAddress(404, """{"error":"unknown route"}"""))
-        assertTrue("AivinNet takes a login, and so does nobody else", tryNextAddress(405, ""))
+        assertTrue(tryNextAddress(405, ""))
         assertFalse(tryNextAddress(401, ""))
         assertFalse(tryNextAddress(429, ""))
+    }
+
+    @Test
+    fun `behind a guessed https only AivinNet's own refusal ends the search`() {
+        assertTrue(tryNextAddress(403, "<html>Forbidden</html>", guessed = true))
+        assertTrue(tryNextAddress(401, "", guessed = true))
+        assertTrue(tryNextAddress(502, "Bad Gateway", guessed = true))
+        assertFalse(tryNextAddress(401, """{"msg": "Hehe! invalid password"}""", guessed = true))
+        assertFalse(tryNextAddress(429, """{"msg": "Too many failed attempts. Try again in 9 seconds."}""", guessed = true))
+        assertFalse(tryNextAddress(404, """{"msg": "User not found"}""", guessed = true))
+        assertFalse(tryNextAddress(200, "{}", guessed = true))
+        assertFalse("typed by the user", tryNextAddress(403, "<html>Forbidden</html>"))
     }
 
     private fun failureOf(answers: Map<String, String?>): String? = MiniServer(answers).use { server ->

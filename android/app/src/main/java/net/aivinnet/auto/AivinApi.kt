@@ -26,9 +26,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * Whether some other web server gave this answer to a login: it does not know the path (404), or not for this (405).
  * An unknown username is a 404 too, but it proves we reached AivinNet. Never send the password to another port then.
+ *
+ * [guessed]: the user did not type this address, the app tried https by itself. Something else may well listen there,
+ * and refuse in any way it likes (403, 502). Only a refusal in AivinNet's words (`msg`) counts then.
  */
-internal fun tryNextAddress(code: Int, body: String): Boolean =
-    code == 405 || code == 404 && runCatching { JSONObject(body).optString("msg") }.getOrNull() != "User not found"
+internal fun tryNextAddress(code: Int, body: String, guessed: Boolean = false): Boolean {
+    val message = runCatching { JSONObject(body).optString("msg") }.getOrNull().orEmpty()
+    return when (code) {
+        in 200..299 -> false
+        405 -> true
+        404 -> message != "User not found"
+        else -> guessed && message.isEmpty()
+    }
+}
 
 /** Any failed call to the AivinNet server. It is an IOException, so OkHttp and Media3 pass it on. */
 open class AivinException(message: String) : IOException(message)
@@ -242,7 +252,8 @@ class AivinApi private constructor(
                     val (code, text, secured) = plainClient.newCall(request).execute().use {
                         Triple(it.code, it.body.string(), ServerUrl.secured(request.url, it.request.url))
                     }
-                    if (tryNextAddress(code, text)) {
+                    val guessed = base.startsWith("https://") && "://" !in serverUrl
+                    if (tryNextAddress(code, text, guessed)) {
                         secured?.let(waiting::addFirst)
                         throw AivinException(
                             "Unter dieser Adresse antwortet ein anderer Server, nicht AivinNet. Stimmen Adresse und Port?",
