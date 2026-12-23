@@ -2,8 +2,10 @@ package net.aivinnet.auto
 
 import android.app.ActivityManager.RunningAppProcessInfo
 import android.app.Application
+import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
+import android.view.KeyEvent
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.Download
@@ -144,7 +146,31 @@ class OfflineSyncTest {
         browser.setMediaItem(MediaItem.Builder().setMediaId(MediaIds.track("8", "b")).build())
         waitFor("the queue") { session.player.mediaItemCount == 1 }
         assertEquals("b", MediaIds.trackhashOf(MediaIds.parse(session.player.currentMediaItem?.mediaId)))
+
+        // The next start goes on with it as well, as far as it is on the phone.
+        val last = ResumeStore.get(app)
+        waitFor("the stored queue") { last.load(account)?.current?.track?.trackhash == "b" }
+        val gone = QueueEntry(MediaIds.track("8", "x"), track.copy(trackhash = "x"))
+        val queue = ResumeState(account, listOf(gone, QueueEntry(MediaIds.track("8", "b"), track)), 0, 5_000)
+        session.player.clearMediaItems()
+        last.save(queue)
+        assertTrue(playButtonStartsTheService())
+        browser.setMediaItem(MediaItem.Builder().setMediaId(MediaIds.RESUME).build())
+        waitFor("the last queue") { session.player.mediaItemCount == 1 }
+        assertEquals(MediaIds.track("8", "b"), session.player.currentMediaItem?.mediaId)
+
+        // Nothing of it on the phone: Android would end an app that was started and cannot play.
+        last.save(queue.copy(entries = listOf(gone)))
+        assertFalse(playButtonStartsTheService())
+
         browser.release()
         service.destroy()
+    }
+
+    private fun playButtonStartsTheService(): Boolean {
+        while (shadowOf(app).nextStartedService != null) Unit
+        val press = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY)
+        ResumeReceiver().onReceive(app, Intent(Intent.ACTION_MEDIA_BUTTON).putExtra(Intent.EXTRA_KEY_EVENT, press))
+        return shadowOf(app).nextStartedService != null
     }
 }

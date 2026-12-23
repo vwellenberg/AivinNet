@@ -58,4 +58,30 @@ class VoiceRulesTest {
         val mix = PlaylistDetail("mix1", "Mix 1", emptyList())
         assertEquals(VoicePick.None, VoiceRules.pickForEmptyQuery(mix, listOf(PlaylistDetail("1", "Leer", emptyList()))))
     }
+
+    private val lists = mapOf("7" to "Reise", "8" to "Die Ärzte", "9" to "Sommer Playlist")
+
+    @Test
+    fun `a request can name a playlist, with or without the words around it`() {
+        for (words in listOf("Reise", "die playlist reise", "meine Playlist Reise", "Reise Playlist")) {
+            assertEquals(words, "7", VoiceRules.playlistNamed(words, lists))
+        }
+        assertEquals("8", VoiceRules.playlistNamed("die arzte", lists))
+        assertEquals("9", VoiceRules.playlistNamed("sommer", lists))
+    }
+
+    @Test
+    fun `the favorites have several names`() {
+        for (words in listOf("meine Favoriten", "Favoriten", "meine Lieblingslieder", "my favorites")) {
+            assertEquals(words, MediaIds.FAVORITES, VoiceRules.playlistNamed(words, emptyMap()))
+        }
+    }
+
+    /** Otherwise "spiel Reise Reise" would start the list instead of the song. */
+    @Test
+    fun `part of a name is not enough`() {
+        for (words in listOf("Reise Reise", "Rei", "Sommer in Berlin", "Playlist", "meine", "")) {
+            assertEquals(words, null, VoiceRules.playlistNamed(words, lists))
+        }
+    }
 }

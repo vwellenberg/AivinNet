@@ -7,7 +7,12 @@ sealed interface MediaRef {
     data object Playlists : MediaRef
     data object Home : MediaRef
     data class Playlist(val id: String) : MediaRef
-    data class Track(val playlistId: String, val trackhash: String) : MediaRef
+
+    /** A track in a playlist. [offline]: from the list's copy on the phone, which then is its queue as well. */
+    data class Track(val playlistId: String, val trackhash: String, val offline: Boolean = false) : MediaRef
+
+    /** The entry above a playlist's tracks that plays them in random order. [offline] as for [Track]. */
+    data class Shuffle(val playlistId: String, val offline: Boolean = false) : MediaRef
 
     /** A track from a search result (`st:<trackhash>`). Its queue is the search's track list, from this track on. */
     data class SearchTrack(val trackhash: String) : MediaRef
@@ -36,6 +41,8 @@ sealed interface MediaRef {
  *  - `pl:<playlistid>` (a playlist; numeric, or `mix1`..`mix4` for generated mixes)
  *  - `off:<playlistid>` (an offline playlist, from its snapshot: only downloaded tracks)
  *  - `tr:<playlistid>:<trackhash>` (a track inside a playlist)
+ *  - `sh:<playlistid>` (the playlist in random order)
+ *  - `otr:<playlistid>:<trackhash>` and `osh:<playlistid>` (the same two in an offline copy: no server is asked)
  *  - `st:<trackhash>` (a track of the last search results; the queue is that search's track list)
  *  - `al:<albumhash>` (an album of the search results; browsable, lists its tracks)
  *  - `at:<albumhash>:<trackhash>` (a track inside such an album)
@@ -96,6 +103,9 @@ object MediaIds {
     private const val PLAYLIST_PREFIX = "pl:"
     private const val OFFLINE_PREFIX = "off:"
     private const val TRACK_PREFIX = "tr:"
+    private const val SHUFFLE_PREFIX = "sh:"
+    private const val OFFLINE_TRACK_PREFIX = "otr:"
+    private const val OFFLINE_SHUFFLE_PREFIX = "osh:"
     private const val SEARCH_TRACK_PREFIX = "st:"
     private const val ALBUM_PREFIX = "al:"
     private const val ALBUM_TRACK_PREFIX = "at:"
@@ -113,7 +123,11 @@ object MediaIds {
 
     fun offlinePlaylist(id: String): String = OFFLINE_PREFIX + id
 
-    fun track(playlistId: String, trackhash: String): String = "$TRACK_PREFIX$playlistId:$trackhash"
+    fun track(playlistId: String, trackhash: String, offline: Boolean = false): String =
+        "${if (offline) OFFLINE_TRACK_PREFIX else TRACK_PREFIX}$playlistId:$trackhash"
+
+    fun shuffle(playlistId: String, offline: Boolean = false): String =
+        (if (offline) OFFLINE_SHUFFLE_PREFIX else SHUFFLE_PREFIX) + playlistId
 
     fun searchTrack(trackhash: String): String = SEARCH_TRACK_PREFIX + trackhash
 
@@ -161,16 +175,12 @@ object MediaIds {
             val id = mediaId.removePrefix(PLAYLIST_PREFIX)
             if (id.isNotEmpty() && ':' !in id) MediaRef.Playlist(id) else MediaRef.Unknown
         }
-        mediaId.startsWith(TRACK_PREFIX) -> {
-            val rest = mediaId.removePrefix(TRACK_PREFIX)
-            val playlistId = rest.substringBefore(':', "")
-            val trackhash = rest.substringAfter(':', "")
-            if (playlistId.isNotEmpty() && trackhash.isNotEmpty() && ':' !in trackhash) {
-                MediaRef.Track(playlistId, trackhash)
-            } else {
-                MediaRef.Unknown
-            }
-        }
+        mediaId.startsWith(TRACK_PREFIX) -> playlistTrack(mediaId.removePrefix(TRACK_PREFIX), offline = false)
+        mediaId.startsWith(OFFLINE_TRACK_PREFIX) ->
+            playlistTrack(mediaId.removePrefix(OFFLINE_TRACK_PREFIX), offline = true)
+        mediaId.startsWith(SHUFFLE_PREFIX) -> shuffled(mediaId.removePrefix(SHUFFLE_PREFIX), offline = false)
+        mediaId.startsWith(OFFLINE_SHUFFLE_PREFIX) ->
+            shuffled(mediaId.removePrefix(OFFLINE_SHUFFLE_PREFIX), offline = true)
         mediaId.startsWith(SEARCH_TRACK_PREFIX) -> {
             val trackhash = mediaId.removePrefix(SEARCH_TRACK_PREFIX)
             if (trackhash.isNotEmpty() && ':' !in trackhash) MediaRef.SearchTrack(trackhash) else MediaRef.Unknown
@@ -191,4 +201,14 @@ object MediaIds {
         }
         else -> MediaRef.Unknown
     }
+
+    private fun playlistTrack(rest: String, offline: Boolean): MediaRef {
+        val playlistId = rest.substringBefore(':', "")
+        val trackhash = rest.substringAfter(':', "")
+        val valid = playlistId.isNotEmpty() && trackhash.isNotEmpty() && ':' !in trackhash
+        return if (valid) MediaRef.Track(playlistId, trackhash, offline) else MediaRef.Unknown
+    }
+
+    private fun shuffled(id: String, offline: Boolean): MediaRef =
+        if (id.isNotEmpty() && ':' !in id) MediaRef.Shuffle(id, offline) else MediaRef.Unknown
 }

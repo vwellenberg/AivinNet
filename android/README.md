@@ -315,7 +315,12 @@ gibt und welche Abzeichen.
   Abruf und der Cache in `CoverCache`. Das Cover wird auf höchstens 512 px verkleinert und als JPEG
   gespeichert. Kommt es nicht rechtzeitig (4 Sekunden) oder fehlt es auf dem Server, zeigt das Auto
   seinen Platzhalter. Mixe, Sender, Home-Zeilen und Offline-Ordner behalten ihre Kacheln.
-- **Offline:** die markierten Listen, nur mit den heruntergeladenen Titeln.
+- **Offline:** die markierten Listen, nur mit den heruntergeladenen Titeln. Ein Tipp dort spielt die Kopie auf
+  dem Telefon, ohne den Server zu fragen. Das gilt auch für eine Playlist, die ohne Netz geöffnet wurde.
+- **Zufällig abspielen** steht als erster Eintrag über den Titeln einer Playlist (ab zwei Titeln) und startet
+  sie in zufälliger Reihenfolge.
+- **Fehler:** Lässt sich ein Tipp oder ein Sprachbefehl nicht ausführen, sagt das Auto, warum (z. B. „Keine
+  Verbindung zum Server“).
 - **Kacheln:** Mixes zeigen ihre Nummer, Home-Zeilen und Sender ein Symbol, Playlists ihren
   Anfangsbuchstaben (zwei, wenn der zweite klein ist: „Ch“), Offline-Listen das Download-Symbol.
   Die Kacheln werden lokal gezeichnet, ohne Netz, und im Cache abgelegt (`TileProvider`, die Regeln
@@ -338,6 +343,8 @@ Assistenten (Assistant oder Gemini).
   als Warteschlange. Gibt es keinen Titel, aber ein Album, spielt das Album. Ohne Treffer meldet das Auto
   „Keine Treffer für …“. „Hey Google, spiel AivinNet“ ohne Suchbegriff spielt Mix 1, ohne Netz die erste
   markierte Offline-Liste.
+- **Playlists per Sprache:** „Hey Google, spiel meine Favoriten auf AivinNet“ oder „spiel Playlist Reise auf
+  AivinNet“ spielt die Liste. Der Name muss ganz stimmen, sonst sucht die App nach Titeln.
 - **Ohne Netz:** Die Suche durchsucht die heruntergeladenen Titel der markierten Listen. Ein Titel trifft,
   wenn Titel, Interpret oder Album den Suchbegriff enthalten (Groß- und Kleinschreibung und Akzente egal).
   Die Reihenfolge: Titel gleich dem Suchbegriff, dann Titel beginnt damit, dann Titel enthält ihn, zuletzt

@@ -10,7 +10,7 @@ import org.json.JSONObject
 data class QueueEntry(val mediaId: String, val track: TrackInfo)
 
 /**
- * The queue that played last, for playback resumption: [owner]'s ([SessionStore.accountKey]) entries, the one
+ * The queue that played last, for playback resumption: [owner]'s ([SessionStore.dataOwner]) entries, the one
  * that was playing and how far it got.
  *
  * The whole track is kept, not only its hash. Resuming must not ask the server: Android ends an app that takes

@@ -150,10 +150,19 @@ class PlaybackService : MediaLibraryService() {
             probeIfStale()
         }
 
-        /** Network gone: the car asks for the two lists again and gets their offline copies. */
+        /** Network gone: the car asks again for the tabs that have offline copies, and gets those. */
         override fun onLost(network: Network) {
             if (validatedNetwork == network) validatedNetwork = null
-            notifyBrowseChanged(listOf(MediaIds.HOME, MediaIds.MIXES, MediaIds.PLAYLISTS))
+            browseScope.launch {
+                val tabs = try {
+                    OfflineBrowse.tabsWithCopies(offlineSnapshots(), offline.completedTrackhashes())
+                } catch (e: Exception) {
+                    // Nothing catches it above this scope: it would end the app and the music.
+                    Log.w(TAG, "The downloads could not be read, the car keeps its folders", e)
+                    return@launch
+                }
+                notifyBrowseChanged(tabs)
+            }
         }
     }
 
@@ -356,6 +365,24 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
 
+        /**
+         * The car subscribes to every folder it shows, and only subscribers hear [notifyBrowseChanged]. Media3's
+         * own version asks [onGetItem] whether the folder exists, and its error would drop the subscription.
+         */
+        override fun onSubscribe(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> {
+            // Android Auto speaks the older protocol and loads the folder along with it. A Media3 browser waits for
+            // this call.
+            if (browser.controllerVersion != MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
+                session.notifyChildrenChanged(browser, parentId, Int.MAX_VALUE, params)
+            }
+            return Futures.immediateFuture(LibraryResult.ofVoid())
+        }
+
         override fun onGetItem(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
@@ -439,6 +466,9 @@ class PlaybackService : MediaLibraryService() {
          * A single track sets its whole playlist as the queue, starting at that track, so next
          * and previous work. Several items are resolved one by one. A search or album track takes the
          * queue of the list it was shown with; an album plays from its first track.
+         *
+         * A failure is also sent as a session error. Media3 drops it for controllers that speak the older protocol,
+         * and in the car a tap or a voice request would then do nothing, without a word.
          */
         override fun onSetMediaItems(
             mediaSession: MediaSession,
@@ -447,10 +477,33 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = browseScope.future {
+            try {
+                queueFor(mediaItems, startIndex, startPositionMs)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Nothing to play for this request", e)
+                val message = if (e is AivinException) e.message else null
+                mediaSession.sendError(
+                    controller,
+                    SessionError(errorCode(e), message ?: getString(R.string.play_no_connection)),
+                )
+                throw e
+            }
+        }
+
+        private suspend fun queueFor(
+            mediaItems: List<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): MediaSession.MediaItemsWithStartPosition {
             val first = mediaItems.singleOrNull()
-            if (first != null && isSearchRequest(first)) return@future playFromSearch(first)
-            when (val ref = first?.let { MediaIds.parse(it.mediaId) }) {
+            if (first != null && isSearchRequest(first)) return playFromSearch(first)
+            return when (val ref = first?.let { MediaIds.parse(it.mediaId) }) {
                 is MediaRef.Track -> playlistStart(ref)
+                is MediaRef.Shuffle -> wholePlaylist(ref.playlistId, ref.offline, shuffled = true)
+                is MediaRef.Playlist -> wholePlaylist(ref.id, fromCopy = false, shuffled = false)
+                is MediaRef.OfflinePlaylist -> wholePlaylist(ref.id, fromCopy = true, shuffled = false)
                 is MediaRef.SearchTrack -> searchStart(ref.trackhash)
                 is MediaRef.AlbumTrack -> albumStart(ref.albumhash, ref.trackhash)
                 is MediaRef.Album -> albumStart(ref.albumhash, trackhash = null)
@@ -468,8 +521,11 @@ class PlaybackService : MediaLibraryService() {
 
     // region Playback resumption
 
-    /** The queue the signed-in account played last, or null (see [ResumeStore.load]). */
-    private fun lastQueue(): ResumeState? = resumeStore.load(api.store.accountKey)
+    /**
+     * The queue the user played last, or null (see [ResumeStore.load]). Also after the server has ended the login:
+     * what is on the phone still plays.
+     */
+    private fun lastQueue(): ResumeState? = resumeStore.load(api.store.dataOwner)
 
     /**
      * The last queue for the player, or only its current track when it is not [isForPlayback].
@@ -485,7 +541,7 @@ class PlaybackService : MediaLibraryService() {
             Log.i(TAG, "Nothing to resume")
             return MediaSession.MediaItemsWithStartPosition(emptyList(), 0, 0)
         }
-        val base = api.requireBaseUrl()
+        val base = api.playBaseUrl()
         if (!isForPlayback) {
             return MediaSession.MediaItemsWithStartPosition(
                 listOf(browse.queued(state.current, base)),
@@ -499,11 +555,13 @@ class PlaybackService : MediaLibraryService() {
         // With Tailscale off no answer will come. Otherwise a slow one is likely (a tunnel that wakes up), and giving
         // up on it would leave the track that was playing for the next downloaded one.
         val tailscaleOff = tailscale.offer(base) == TailscaleOffer.CONNECT
-        val reachable = api.check(if (tailscaleOff) RESUME_CHECK_OFF_MS else RESUME_CHECK_MS) == ServerCheck.REACHABLE
+        val server = api.check(if (tailscaleOff) RESUME_CHECK_OFF_MS else RESUME_CHECK_MS)
+        val reachable = server == ServerCheck.REACHABLE
         val plan = ResumeRules.plan(state, onDisk = if (reachable) null else offline.completedTrackhashes())
         recorder.onResumed(state, plan)
         if (!reachable) {
-            tailscale.nudge(base)
+            // A login the server has ended is not a matter of the way to it.
+            if (server == ServerCheck.UNREACHABLE) tailscale.nudge(base)
             startRetryLoop()
         }
         return MediaSession.MediaItemsWithStartPosition(
@@ -543,7 +601,7 @@ class PlaybackService : MediaLibraryService() {
             if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
             val entries = (0 until player.mediaItemCount).mapNotNull { player.getMediaItemAt(it).queueEntry() }
             // Every item is built by BrowseItems. Should one not be, the positions would not match: no queue.
-            recorder.onQueue(api.store.accountKey, if (entries.size == player.mediaItemCount) entries else emptyList())
+            recorder.onQueue(api.store.dataOwner, if (entries.size == player.mediaItemCount) entries else emptyList())
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
@@ -569,7 +627,7 @@ class PlaybackService : MediaLibraryService() {
             saved = state
             queueWrites.launch {
                 // Signed out while the music went on: the queue is forgotten and must not come back.
-                if (api.store.accountKey == state.owner) resumeStore.save(state)
+                if (api.store.dataOwner == state.owner) resumeStore.save(state)
             }
         }
     }
@@ -674,15 +732,34 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * A voice request: "spiel Nightcall auf AivinNet". The best track match starts, the other matches follow as the
-     * queue. With no track but a matching album, the album plays. Nothing matched is an error the car shows.
-     * Without words the request plays the first mix, or without network the first offline list.
+     * A voice request: "spiel Nightcall auf AivinNet". The words can name a playlist ("spiel meine Favoriten"), which
+     * then plays. Otherwise the best track match starts, the other matches follow as the queue. With no track but a
+     * matching album, the album plays. Nothing matched is an error the car shows. Without words the request plays the
+     * first mix, or without network the first offline list.
      */
     private suspend fun playFromSearch(request: MediaItem): MediaSession.MediaItemsWithStartPosition {
         val base = api.requireBaseUrl()
         val query = SearchRules.normalize(request.requestMetadata.searchQuery)
         if (query.isEmpty()) return playWithoutWords(base)
-        val results = search(query, fresh = true)
+        // Both at once: in a dead spot each of them takes its whole timeout.
+        val (named, results) = coroutineScope {
+            val names = async { playlistNames() }
+            val results = search(query, fresh = true)
+            VoiceRules.playlistNamed(query, names.await()) to results
+        }
+        // A list that is named but empty, or that cannot be had now, leaves the word to the songs.
+        var unavailable: IOException? = null
+        if (named != null) {
+            try {
+                val answer = listToStart(named)
+                val list = answer.detail
+                if (list != null && list.tracks.isNotEmpty()) return queueOf(list, start = 0, base, answer.fromOffline)
+            } catch (e: AuthExpiredException) {
+                throw e
+            } catch (e: IOException) {
+                unavailable = e
+            }
+        }
         return when (val pick = VoiceRules.pickForQuery(results.tracks, results.albums)) {
             is VoicePick.Tracks -> MediaSession.MediaItemsWithStartPosition(
                 pick.tracks.map { browse.searchPlayable(it, base) },
@@ -690,8 +767,18 @@ class PlaybackService : MediaLibraryService() {
                 C.TIME_UNSET,
             )
             is VoicePick.Album -> albumStart(pick.albumhash, trackhash = null)
-            is VoicePick.Playlist, VoicePick.None -> throw AivinException(getString(R.string.search_no_results, query))
+            is VoicePick.Playlist, VoicePick.None ->
+                throw unavailable ?: AivinException(getString(R.string.search_no_results, query))
         }
+    }
+
+    /** The names of the user's playlists by id; without the server, of the offline ones. */
+    private suspend fun playlistNames(): Map<String, String> = try {
+        api.playlists().associate { it.id to it.name }
+    } catch (e: AuthExpiredException) {
+        throw e
+    } catch (e: IOException) {
+        offlineSnapshots().mapNotNull { (id, copy) -> copy?.let { id to it.name } }.toMap()
     }
 
     /** The empty voice request: the first mix that has tracks, else the first offline list. */
@@ -746,8 +833,8 @@ class PlaybackService : MediaLibraryService() {
         MediaRef.Offline -> offlineListing(offlineBadges()) { true }
         MediaRef.Recent -> listOfNotNull(lastQueue()?.let { browse.resume(it.current.track) })
         // Every track of an offline copy is on disk, so each one is badged.
-        is MediaRef.OfflinePlaylist -> offlineCopy(ref.id)?.tracks
-            ?.map { browse.track(ref.id, it, ItemStyle(downloaded = true)) }
+        is MediaRef.OfflinePlaylist -> offlineCopy(ref.id)
+            ?.let { copy -> withShuffle(copy, fromCopy = true) { ItemStyle(downloaded = true) } }
             ?: emptyList()
         else -> emptyList()
     }
@@ -832,7 +919,17 @@ class PlaybackService : MediaLibraryService() {
         if (answer.fromOffline) answeredWithout(parentId, null) else answered(parentId, offline = false)
         val detail = answer.detail ?: return emptyList()
         val completed = offline.completedTrackhashes()
-        return detail.tracks.map { browse.track(detail.id, it, ItemStyle(downloaded = it.trackhash in completed)) }
+        return withShuffle(detail, answer.fromOffline) { ItemStyle(downloaded = it.trackhash in completed) }
+    }
+
+    /** The tracks of a playlist below the entry that shuffles them, which a single track does not need. */
+    private fun withShuffle(
+        detail: PlaylistDetail,
+        fromCopy: Boolean,
+        styleOf: (TrackInfo) -> ItemStyle,
+    ): List<MediaItem> {
+        val shuffle = if (detail.tracks.size > 1) listOf(browse.shuffle(detail.id, fromCopy)) else emptyList()
+        return shuffle + detail.tracks.map { browse.track(detail.id, it, styleOf(it), fromCopy) }
     }
 
     /** The snapshots and the downloaded tracks, read once for one folder answer. */
@@ -943,19 +1040,68 @@ class PlaybackService : MediaLibraryService() {
     /**
      * A tapped track of a playlist: the playlist from that track on. The list the car showed first is used; if the
      * track is not in it (cache expired and the mix was refilled meanwhile), one fresh fetch.
+     *
+     * A track of an offline copy plays that copy, without asking the server: in a dead spot the question takes
+     * its whole timeout, and with a network the server may have refilled the mix since.
      */
     private suspend fun playlistStart(single: MediaRef.Track): MediaSession.MediaItemsWithStartPosition {
         val base = api.playBaseUrl()
+        if (single.offline) {
+            val copy = offlineCopy(single.playlistId)
+            val at = copy?.tracks?.indexOfFirst { it.trackhash == single.trackhash } ?: -1
+            if (copy != null && at >= 0) return queueOf(copy, at, base, fromCopy = true)
+        }
         var detail = playlistOrOffline(single.playlistId, fresh = false).detail
         if (detail?.tracks?.none { it.trackhash == single.trackhash } != false) {
             detail = playlistOrOffline(single.playlistId, fresh = true).detail
         }
-        detail ?: throw AivinException("Playlist nicht gefunden")
+        detail ?: throw AivinException(getString(R.string.playlist_missing))
         val start = detail.tracks.indexOfFirst { it.trackhash == single.trackhash }
-        if (start < 0) throw AivinException("Titel nicht in der Playlist")
-        val queue = detail.tracks.map { browse.playable(detail.id, it, base) }
-        return MediaSession.MediaItemsWithStartPosition(queue, start, C.TIME_UNSET)
+        if (start < 0) throw AivinException(getString(R.string.playlist_track_missing))
+        return queueOf(detail, start, base)
     }
+
+    /** A whole playlist, in its order or [shuffled]. [fromCopy] as for a track of an offline copy. */
+    private suspend fun wholePlaylist(
+        id: String,
+        fromCopy: Boolean,
+        shuffled: Boolean,
+    ): MediaSession.MediaItemsWithStartPosition {
+        val base = api.playBaseUrl()
+        val answer = (if (fromCopy) offlineCopy(id)?.let { PlaylistAnswer(it, fromOffline = true) } else null)
+            ?: listToStart(id)
+        val detail = answer.detail ?: throw AivinException(getString(R.string.playlist_missing))
+        if (detail.tracks.isEmpty()) throw AivinException(getString(R.string.search_nothing_to_play))
+        val list = if (shuffled) detail.copy(tracks = detail.tracks.shuffled()) else detail
+        return queueOf(list, start = 0, base, answer.fromOffline)
+    }
+
+    /**
+     * A playlist to start without a tapped track. As in [fetchGenerated] the cache counts only while a validated
+     * network is up: it holds all tracks, and in a dead spot the first one may not be on the phone while others are.
+     * It is better than nothing when there is no copy: the player then waits for the network.
+     */
+    private suspend fun listToStart(id: String): PlaylistAnswer {
+        if (validatedNetwork != null) return playlistOrOffline(id, fresh = false)
+        return try {
+            playlistOrOffline(id, fresh = true)
+        } catch (e: AuthExpiredException) {
+            throw e
+        } catch (e: IOException) {
+            PlaylistAnswer(playlists.get(id)?.detail ?: throw e, fromOffline = false)
+        }
+    }
+
+    private fun queueOf(
+        detail: PlaylistDetail,
+        start: Int,
+        base: String,
+        fromCopy: Boolean = false,
+    ) = MediaSession.MediaItemsWithStartPosition(
+        detail.tracks.map { browse.playable(detail.id, it, base, fromCopy) },
+        start,
+        C.TIME_UNSET,
+    )
 
     /** Resolves bare ids to playable items with stream URIs. Unknown items are dropped. */
     private suspend fun resolve(items: List<MediaItem>): List<MediaItem> {
@@ -965,13 +1111,15 @@ class PlaybackService : MediaLibraryService() {
         for (item in items) {
             when (val ref = MediaIds.parse(item.mediaId)) {
                 is MediaRef.Track -> {
-                    val detail = if (details.containsKey(ref.playlistId)) {
-                        details[ref.playlistId]
+                    val key = MediaIds.track(ref.playlistId, trackhash = "", ref.offline)
+                    val detail = if (details.containsKey(key)) {
+                        details[key]
                     } else {
-                        playlistOrOffline(ref.playlistId, fresh = false).detail.also { details[ref.playlistId] = it }
+                        val copy = if (ref.offline) offlineCopy(ref.playlistId) else null
+                        (copy ?: playlistOrOffline(ref.playlistId, fresh = false).detail).also { details[key] = it }
                     }
                     val track = detail?.tracks?.firstOrNull { it.trackhash == ref.trackhash } ?: continue
-                    out += browse.playable(ref.playlistId, track, base)
+                    out += browse.playable(ref.playlistId, track, base, ref.offline)
                 }
                 is MediaRef.SearchTrack -> {
                     val track = searches.queueOf(ref.trackhash)?.tracks?.firstOrNull { it.trackhash == ref.trackhash }
@@ -995,12 +1143,13 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun <V : Any> errorResult(e: Exception, params: LibraryParams?): LibraryResult<V> {
         Log.w(TAG, "Library call failed (browse or search)", e)
-        val code = when (e) {
-            is AuthExpiredException -> SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED
-            is IOException -> SessionError.ERROR_IO
-            else -> SessionError.ERROR_NOT_SUPPORTED
-        }
-        return LibraryResult.ofError<V>(code, params)
+        return LibraryResult.ofError<V>(errorCode(e), params)
+    }
+
+    private fun errorCode(e: Exception): Int = when (e) {
+        is AuthExpiredException -> SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED
+        is IOException -> SessionError.ERROR_IO
+        else -> SessionError.ERROR_NOT_SUPPORTED
     }
 
     // endregion

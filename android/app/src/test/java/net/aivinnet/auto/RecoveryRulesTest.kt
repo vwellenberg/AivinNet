@@ -8,6 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.HttpDataSource
+import java.io.EOFException
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.net.ConnectException
@@ -71,6 +72,14 @@ class RecoveryRulesTest {
             PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
         )
         assertEquals(PlayFailure.NETWORK, RecoveryRules.ofLoad(download))
+    }
+
+    /** Waiting for the network would mean ten minutes of silence before the next track. */
+    @Test
+    fun `a file that is cut off is the track, a connection that breaks is not`() {
+        assertEquals(PlayFailure.TRACK, RecoveryRules.ofLoad(EOFException()))
+        assertEquals(PlayFailure.NETWORK, RecoveryRules.ofLoad(http(EOFException())))
+        assertEquals(PlayFailure.NETWORK, RecoveryRules.ofLoad(http(IOException("unexpected end", EOFException()))))
     }
 
     @Test
