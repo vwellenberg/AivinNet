@@ -1,0 +1,295 @@
+package net.aivinnet.auto
+
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.Rect
+import android.view.View
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.EditorInfo
+import android.widget.Button
+import android.widget.EditText
+import android.widget.ImageButton
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.media3.common.util.UnstableApi
+import java.net.ConnectException
+import javax.net.ssl.SSLHandshakeException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The rules of the phone screen that a picture does not prove. */
+@UnstableApi
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36])
+class PhoneScreenTest {
+
+    private val phone = "w360dp-h800dp-notnight-xhdpi"
+    private val worst = "w320dp-h640dp-notnight-xhdpi"
+
+    private fun views(view: View): Sequence<View> = sequence {
+        if (view.visibility != View.VISIBLE) return@sequence
+        yield(view)
+        if (view is ViewGroup) for (i in 0 until view.childCount) yieldAll(views(view.getChildAt(i)))
+    }
+
+    private fun MainActivity.text(id: Int) = findViewById<TextView>(id).text.toString()
+
+    private fun MainActivity.rows() = findViewById<ViewGroup>(R.id.offlineList).let { list ->
+        List(list.childCount) { list.getChildAt(it) }.filterIsInstance<SwitchRow>()
+    }
+
+    private fun SwitchRow.name() = findViewById<TextView>(R.id.rowTitle).text.toString()
+
+    private fun SwitchRow.status() = findViewById<TextView>(R.id.rowStatus).text.toString()
+
+    @Test
+    fun `everything that can be pressed is at least 48 dp, and has a name`() {
+        for ((name, show) in PhoneStates.all) {
+            PhoneStates.onPhone(worst, fontScale = 1.3f) { activity ->
+                show(activity)
+                val min = 48 * activity.resources.displayMetrics.density
+                for (view in views(PhoneStates.layOut(activity, whole = true)).filter { it.isClickable }) {
+                    val what = "$name: ${view.javaClass.simpleName} ${view.contentDescription ?: (view as? TextView)?.text}"
+                    assertTrue("$what is ${view.width} x ${view.height}", view.width >= min && view.height >= min)
+                    if (view is ImageButton) assertFalse("$what has no name", view.contentDescription.isNullOrBlank())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `no text is cut off on a narrow phone with a large font`() {
+        for ((name, show) in PhoneStates.all) {
+            PhoneStates.onPhone(worst, fontScale = 1.3f) { activity ->
+                show(activity)
+                for (view in views(PhoneStates.layOut(activity, whole = true)).filterIsInstance<TextView>()) {
+                    val layout = view.layout ?: continue
+                    val room = view.height - view.compoundPaddingTop - view.compoundPaddingBottom
+                    assertTrue("$name: \"${view.text}\" needs ${layout.height}, has $room", layout.height <= room)
+                    // Only the name of a list may end in an ellipsis, after its second line.
+                    if (view.id != R.id.rowTitle && layout.lineCount > 0) {
+                        assertEquals("$name: \"${view.text}\"", 0, layout.getEllipsisCount(layout.lineCount - 1))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the whole login fits on a phone without scrolling`() = PhoneStates.onPhone(phone) { activity ->
+        activity.screen.showSignedOut()
+        PhoneStates.layOut(activity)
+        assertFalse(activity.findViewById<View>(R.id.scroll).canScrollVertically(1))
+    }
+
+    @Test
+    fun `the first lists show without scrolling after signing in`() = PhoneStates.onPhone(phone) { activity ->
+        PhoneStates.all.getValue("signed-in-first")(activity)
+        PhoneStates.layOut(activity)
+        val visible = activity.rows().count { it.getGlobalVisibleRect(Rect()) }
+        assertTrue("$visible lists on the first screen", visible >= 3)
+    }
+
+    @Test
+    fun `the keyboard does not cover the login button`() {
+        for (qualifiers in listOf(phone, worst)) {
+            PhoneStates.onPhone(qualifiers) { activity ->
+                activity.screen.showSignedOut()
+                PhoneStates.layOut(activity)
+                activity.findViewById<View>(R.id.password).requestFocus()
+                PhoneStates.layOut(activity, keyboardDp = 300)
+
+                val density = activity.resources.displayMetrics.density
+                val keyboardTop = (activity.resources.configuration.screenHeightDp - 300) * density
+                val place = IntArray(2)
+                for (id in listOf(R.id.password, R.id.loginButton)) {
+                    val view = activity.findViewById<View>(id)
+                    view.getLocationInWindow(place)
+                    assertTrue("bottom at ${place[1] + view.height}, keyboard at $keyboardTop", place[1] + view.height <= keyboardTop)
+                    assertTrue("above the status bar: ${place[1]}", place[1] >= 24 * density)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the keyboard leads through the fields and signs in`() = PhoneStates.onPhone(phone) { activity ->
+        fun field(id: Int) = activity.findViewById<EditText>(id)
+        assertEquals(EditorInfo.IME_ACTION_NEXT, field(R.id.serverUrl).imeOptions and EditorInfo.IME_MASK_ACTION)
+        assertEquals(EditorInfo.IME_ACTION_NEXT, field(R.id.username).imeOptions and EditorInfo.IME_MASK_ACTION)
+
+        // Nothing is filled in, so the attempt ends with a message instead of a request.
+        field(R.id.password).onEditorAction(EditorInfo.IME_ACTION_DONE)
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.loginMessage).visibility)
+    }
+
+    @Test
+    fun `a password manager can fill the login`() = PhoneStates.onPhone(phone) { activity ->
+        assertEquals(listOf(View.AUTOFILL_HINT_USERNAME), activity.findViewById<View>(R.id.username).autofillHints?.toList())
+        assertEquals(listOf(View.AUTOFILL_HINT_PASSWORD), activity.findViewById<View>(R.id.password).autofillHints?.toList())
+    }
+
+    @Test
+    fun `the password can be shown, and the cursor stays`() = PhoneStates.onPhone(phone) { activity ->
+        val field = activity.findViewById<EditText>(R.id.password)
+        val toggle = activity.findViewById<View>(R.id.passwordToggle)
+        field.setText("geheim")
+        field.setSelection(3)
+        assertNotNull(field.transformationMethod)
+
+        toggle.performClick()
+        assertNull(field.transformationMethod)
+        assertEquals(3, field.selectionEnd)
+        assertEquals(activity.getString(R.string.password_hide), toggle.contentDescription)
+
+        toggle.performClick()
+        assertNotNull(field.transformationMethod)
+        assertEquals(activity.getString(R.string.password_show), toggle.contentDescription)
+    }
+
+    @Test
+    fun `a failed login is explained in German`() = PhoneStates.onPhone(phone) { activity ->
+        activity.screen.showSignedOut()
+
+        activity.screen.showLoginError(ServerException(401, "Falsches Passwort"))
+        assertEquals("Falsches Passwort", activity.text(R.id.loginMessage))
+
+        activity.screen.showLoginError(ConnectException("Failed to connect to /192.168.1.10:1970"))
+        assertEquals(activity.getString(R.string.login_no_answer), activity.text(R.id.loginMessage))
+
+        activity.screen.showLoginError(SSLHandshakeException("Trust anchor for certification path not found."))
+        assertEquals(activity.getString(R.string.login_no_tls), activity.text(R.id.loginMessage))
+    }
+
+    @Test
+    fun `a row is one switch for TalkBack and for the finger`() = PhoneStates.onPhone(phone) { activity ->
+        PhoneStates.all.getValue("signed-in-lists")(activity)
+        val row = activity.rows().first { it.name() == "Mix 2" }
+        assertEquals(activity.getString(R.string.switch_off), row.stateDescription)
+
+        val info = AccessibilityNodeInfo.obtain()
+        row.onInitializeAccessibilityNodeInfo(info)
+        assertEquals("android.widget.Switch", info.className)
+        assertTrue(info.isCheckable)
+
+        val taps = mutableListOf<Boolean>()
+        row.onToggle = { taps += it }
+        row.performClick()
+        assertTrue(row.isOn)
+        assertEquals(activity.getString(R.string.switch_on), row.stateDescription)
+
+        row.show("Mix 2", "", on = false)
+        assertEquals("only a tap reports back", listOf(true), taps)
+    }
+
+    @Test
+    fun `an update keeps the rows it has`() = PhoneStates.onPhone(phone) { activity ->
+        val many = Catalog(Catalog.Source.SERVER, playlists = List(60) { PlaylistSummary("$it", "Liste $it", it) })
+        val marked = OfflineCopies(mapOf("3" to PlaylistDetail("3", "Liste 3", listOf(track("a"), track("b")))))
+        activity.screen.showSignedIn("vincent", PhoneStates.SERVER)
+        activity.screen.showOffline(many, marked)
+        val before = activity.rows()
+        assertEquals(60, before.size)
+        assertEquals("0 von 2 Titeln auf dem Telefon", before[3].status())
+
+        activity.screen.showOffline(many, marked.copy(completed = setOf("a")))
+        val after = activity.rows()
+        before.zip(after).forEach { (old, new) -> assertSame(old, new) }
+        assertEquals("1 von 2 Titeln auf dem Telefon", after[3].status())
+
+        // A list went away on the server: its row goes, the others stay where they were.
+        activity.screen.showOffline(many.copy(playlists = many.playlists.filter { it.id != "5" }), marked)
+        assertEquals(before - before[5], activity.rows())
+    }
+
+    @Test
+    fun `the overview says what is going on`() = PhoneStates.onPhone(phone) { activity ->
+        fun status(copies: OfflineCopies): String {
+            activity.screen.showSignedIn("vincent", PhoneStates.SERVER)
+            activity.screen.showOffline(PhoneStates.catalog, copies)
+            return activity.text(R.id.offlineStatus)
+        }
+
+        val partly = PhoneStates.copies
+        assertEquals(activity.getString(R.string.offline_status_loading), status(partly))
+        assertFalse("a second sync would restart the first", activity.findViewById<Button>(R.id.syncButton).isEnabled)
+        assertEquals(activity.getString(R.string.offline_status_wait_wifi), status(partly.copy(phase = SyncPhase.WAITING)))
+        assertEquals(
+            "with mobile data allowed it does not wait for Wi-Fi",
+            activity.getString(R.string.offline_status_wait_network),
+            status(partly.copy(phase = SyncPhase.WAITING, allowMobile = true)),
+        )
+        assertEquals(activity.getString(R.string.offline_status_missing), status(partly.copy(phase = SyncPhase.IDLE)))
+        assertTrue(activity.findViewById<Button>(R.id.syncButton).isEnabled)
+        assertEquals(activity.getString(R.string.offline_status_complete), status(PhoneStates.complete))
+        assertEquals("228 von 462 Titeln geladen", status(partly).let { activity.text(R.id.offlineCount) })
+
+        status(OfflineCopies())
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.offlineOverview).visibility)
+        assertEquals("nothing to delete", View.GONE, activity.findViewById<View>(R.id.deleteOfflineButton).visibility)
+    }
+
+    @Test
+    fun `text and frames can be told from what is behind them, in both themes`() {
+        for (night in listOf(false, true)) {
+            PhoneStates.onPhone("w360dp-h800dp-${if (night) "night" else "notnight"}-xhdpi") { activity ->
+                assertEquals(night, activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
+                fun contrast(front: Int, back: Int): Double {
+                    val (light, dark) = listOf(front, back)
+                        .map { Color.luminance(ContextCompat.getColor(activity, it)) + 0.05 }.sortedDescending()
+                    return light / dark
+                }
+
+                val texts = listOf(
+                    R.color.aivin_text to R.color.aivin_ground,
+                    R.color.aivin_text to R.color.aivin_surface,
+                    R.color.aivin_text to R.color.aivin_field,
+                    R.color.aivin_text_muted to R.color.aivin_surface,
+                    R.color.aivin_hint to R.color.aivin_field,
+                    R.color.aivin_ink to R.color.aivin_teal,
+                    R.color.aivin_ink to R.color.aivin_yellow,
+                    R.color.aivin_ink to R.color.aivin_coral,
+                    R.color.aivin_ink to R.color.aivin_blush,
+                )
+                for ((front, back) in texts) {
+                    val names = activity.resources.run { getResourceEntryName(front) + " on " + getResourceEntryName(back) }
+                    assertTrue("$names, night=$night: ${contrast(front, back)}", contrast(front, back) >= 4.5)
+                }
+                assertTrue(contrast(R.color.aivin_line, R.color.aivin_surface) >= 3.0)
+            }
+        }
+    }
+
+    @Test
+    fun `a shadow is ink in both themes`() {
+        for (night in listOf("night", "notnight")) {
+            PhoneStates.onPhone("w360dp-h800dp-$night-xhdpi") { activity ->
+                activity.screen.showSignedOut()
+                val picture = PhoneStates.draw(PhoneStates.layOut(activity))
+                for (id in listOf(R.id.loginCard, R.id.loginButton)) {
+                    val view = activity.findViewById<View>(id)
+                    val place = IntArray(2).also(view::getLocationInWindow)
+                    val shadow = picture.getPixel(place[0] + view.width - 2, place[1] + view.height / 2)
+                    assertEquals("$night, ${activity.resources.getResourceEntryName(id)}", INK, shadow)
+                }
+            }
+        }
+    }
+
+    private fun track(hash: String) = TrackInfo(hash, "Titel", "Album", listOf("Wer"), 200, "music/$hash.mp3", "")
+
+    private companion object {
+        const val INK = 0xFF17171A.toInt()
+    }
+}

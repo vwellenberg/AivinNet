@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    A card as a dialog window. The padding keeps the content off the frame and the shadow, the inset
+    keeps the window off the edge of the screen.
+-->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="16dp"
+    android:insetTop="16dp"
+    android:insetRight="16dp"
+    android:insetBottom="16dp">
+    <layer-list
+        android:paddingLeft="3dp"
+        android:paddingTop="3dp"
+        android:paddingRight="7dp"
+        android:paddingBottom="13dp"
+        android:paddingMode="stack">
+        <item android:left="4dp" android:top="4dp">
+            <shape android:shape="rectangle">
+                <solid android:color="@color/aivin_ink" />
+                <corners android:radius="14dp" />
+            </shape>
+        </item>
+        <item android:bottom="4dp" android:right="4dp">
+            <shape android:shape="rectangle">
+                <solid android:color="@color/aivin_surface" />
+                <stroke android:width="3dp" android:color="@color/aivin_line" />
+                <corners android:radius="14dp" />
+            </shape>
+        </item>
+    </layer-list>
+</inset>

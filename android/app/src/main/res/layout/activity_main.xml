@@ -1,296 +1,405 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The web client's Memphis look: paper ground with a grid, cards with an ink line and a hard
-    offset shadow, the planet on top. Signed out shows the login card, signed in the account
-    and offline cards (MainActivity.render).
+    The web client's Memphis look: paper ground with a grid, cards with a frame and a hard offset
+    shadow. Signed out shows the hero and the login card, signed in the account, the car and the
+    offline card (PhoneScreen).
 
-    The window is edge-to-edge (forced from Android 15 on with targetSdk 35+), so MainActivity
-    pads this root by the system bars, the display cutout and the keyboard. Without that, the
-    first field sat under the status bar and could not be seen.
+    The window is edge-to-edge (forced from Android 15 on with targetSdk 35+), so PhoneScreen pads
+    by the system bars, the display cutout and the keyboard. Without that, the first field sat under
+    the status bar and could not be seen. The padding is on the frame, not on the ScrollView: a
+    ScrollView counts its own padding as visible, and would leave a field behind the keyboard.
 -->
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_grid"
-    android:fillViewport="true">
+    android:background="@drawable/bg_grid">
 
-    <LinearLayout
+    <ScrollView
+        android:id="@+id/scroll"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingStart="24dp"
-        android:paddingTop="32dp"
-        android:paddingEnd="24dp"
-        android:paddingBottom="40dp">
+        android:layout_height="match_parent"
+        android:fillViewport="true">
 
-        <ImageView
-            android:layout_width="132dp"
-            android:layout_height="132dp"
-            android:layout_gravity="center_horizontal"
-            android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:src="@drawable/login_planet" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:gravity="center"
-            android:text="@string/app_name"
-            android:textColor="@color/aivin_text"
-            android:textSize="38sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tagline"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/bg_chip"
-            android:paddingStart="14dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="4dp"
-            android:text="@string/tagline"
-            android:textColor="@color/aivin_on_accent"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <!-- Signed out. -->
         <LinearLayout
-            android:id="@+id/loginCard"
-            style="@style/Aivin.Card"
+            android:id="@+id/content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="32dp">
+            android:orientation="vertical"
+            android:paddingStart="@dimen/screen_side"
+            android:paddingTop="12dp"
+            android:paddingEnd="@dimen/screen_side"
+            android:paddingBottom="24dp">
 
-            <TextView
-                style="@style/Aivin.Heading"
+            <!-- Signed out: what this app is, in one line, so that the whole login fits below it. -->
+            <LinearLayout
+                android:id="@+id/hero"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/login_title" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp">
 
-            <TextView
-                style="@style/Aivin.Body"
+                <ImageView
+                    android:layout_width="84dp"
+                    android:layout_height="84dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/login_planet" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/app_name"
+                        android:textColor="@color/aivin_text"
+                        android:textSize="32sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tagline"
+                        style="@style/Aivin.Chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/tagline"
+                        android:textSize="14sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/loginCard"
+                style="@style/Aivin.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <TextView
+                    android:id="@+id/loginTitle"
+                    style="@style/Aivin.Heading"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/login_title" />
+
+                <TextView
+                    style="@style/Aivin.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/login_intro" />
+
+                <TextView
+                    style="@style/Aivin.Label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:labelFor="@id/serverUrl"
+                    android:text="@string/server_url_label" />
+
+                <EditText
+                    android:id="@+id/serverUrl"
+                    style="@style/Aivin.Field"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/server_url_hint"
+                    android:imeOptions="actionNext"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri" />
+
+                <TextView
+                    style="@style/Aivin.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/server_url_help"
+                    android:textSize="13sp" />
+
+                <TextView
+                    style="@style/Aivin.Label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:labelFor="@id/username"
+                    android:text="@string/username_hint" />
+
+                <EditText
+                    android:id="@+id/username"
+                    style="@style/Aivin.Field"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:autofillHints="username"
+                    android:imeOptions="actionNext"
+                    android:inputType="textNoSuggestions" />
+
+                <TextView
+                    style="@style/Aivin.Label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:labelFor="@id/password"
+                    android:text="@string/password_hint" />
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <EditText
+                        android:id="@+id/password"
+                        style="@style/Aivin.Field"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:autofillHints="password"
+                        android:imeOptions="actionDone"
+                        android:inputType="textPassword"
+                        android:paddingEnd="55dp" />
+
+                    <!-- 48dp to touch, on the face of the field (the 3dp are the room it lifts by). -->
+                    <ImageButton
+                        android:id="@+id/passwordToggle"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_gravity="end"
+                        android:layout_marginEnd="3dp"
+                        android:background="@null"
+                        android:contentDescription="@string/password_show"
+                        android:src="@drawable/ic_password_show" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/loginMessage"
+                    style="@style/Aivin.Notice"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/loginButton"
+                    style="@style/Aivin.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/login_button" />
+            </LinearLayout>
+
+            <!-- Signed in: who and where. Signing out is rare, so it is behind the button. -->
+            <LinearLayout
+                android:id="@+id/accountCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/login_intro" />
-
-            <TextView
-                style="@style/Aivin.Label"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:labelFor="@id/serverUrl"
-                android:text="@string/server_url_label" />
-
-            <EditText
-                android:id="@+id/serverUrl"
-                style="@style/Aivin.Field"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="@string/server_url_hint"
-                android:importantForAutofill="no"
-                android:inputType="textUri" />
-
-            <TextView
-                style="@style/Aivin.Body"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="@string/server_url_help"
-                android:textSize="13sp" />
-
-            <TextView
-                style="@style/Aivin.Label"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:labelFor="@id/username"
-                android:text="@string/username_hint" />
-
-            <EditText
-                android:id="@+id/username"
-                style="@style/Aivin.Field"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="@string/username_hint"
-                android:importantForAutofill="no"
-                android:inputType="text" />
-
-            <TextView
-                style="@style/Aivin.Label"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:labelFor="@id/password"
-                android:text="@string/password_hint" />
-
-            <EditText
-                android:id="@+id/password"
-                style="@style/Aivin.Field"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="@string/password_hint"
-                android:importantForAutofill="no"
-                android:inputType="textPassword" />
-
-            <TextView
-                android:id="@+id/loginMessage"
-                style="@style/Aivin.Body"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:visibility="gone" />
-
-            <Button
-                android:id="@+id/loginButton"
-                style="@style/Aivin.Button"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="@string/login_button" />
-
-        </LinearLayout>
-
-        <!-- Signed in. -->
-        <LinearLayout
-            android:id="@+id/accountCard"
-            style="@style/Aivin.Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:visibility="gone">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_chip"
+                android:background="@drawable/bg_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
                 android:paddingStart="12dp"
-                android:paddingTop="3dp"
-                android:paddingEnd="12dp"
-                android:paddingBottom="3dp"
-                android:text="@string/account_chip"
-                android:textColor="@color/aivin_on_accent"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:paddingTop="10dp"
+                android:paddingEnd="13dp"
+                android:paddingBottom="14dp"
+                android:visibility="gone">
 
-            <TextView
-                android:id="@+id/statusText"
-                style="@style/Aivin.Heading"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp" />
+                <ImageView
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/login_planet" />
 
-            <TextView
-                android:id="@+id/serverText"
-                style="@style/Aivin.Body"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp" />
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_marginEnd="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/accountTitle"
+                        style="@style/Aivin.Heading"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/app_name" />
+
+                    <TextView
+                        android:id="@+id/accountText"
+                        style="@style/Aivin.Body"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/logoutButton"
+                    android:layout_width="51dp"
+                    android:layout_height="51dp"
+                    android:background="@drawable/bg_button_secondary"
+                    android:contentDescription="@string/account_button"
+                    android:paddingEnd="3dp"
+                    android:paddingBottom="3dp"
+                    android:scaleType="center"
+                    android:src="@drawable/ic_account" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/warningText"
+                style="@style/Aivin.Notice"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_chip_warning"
-                android:paddingStart="14dp"
-                android:paddingTop="8dp"
-                android:paddingEnd="14dp"
-                android:paddingBottom="8dp"
+                android:layout_marginTop="16dp"
                 android:text="@string/warning_unencrypted"
-                android:textColor="@color/aivin_on_accent"
-                android:textSize="14sp"
                 android:visibility="gone" />
 
-            <TextView
-                style="@style/Aivin.Body"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/account_next_step" />
-
-            <Button
-                android:id="@+id/logoutButton"
-                style="@style/Aivin.Button.Secondary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="@string/logout_button" />
-
-        </LinearLayout>
-
-        <!-- Offline: shown only when signed in (MainActivity.render). -->
-        <LinearLayout
-            android:id="@+id/offlineSection"
-            style="@style/Aivin.Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:visibility="gone">
-
-            <TextView
-                style="@style/Aivin.Heading"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/offline_title" />
-
-            <TextView
-                style="@style/Aivin.Body"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/offline_hint" />
-
-            <TextView
-                android:id="@+id/offlineStatus"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:background="@drawable/bg_chip"
-                android:paddingStart="12dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="12dp"
-                android:paddingBottom="4dp"
-                android:textColor="@color/aivin_on_accent"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/mobileDataSwitch"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:minHeight="48dp"
-                android:text="@string/offline_mobile_switch"
-                android:textColor="@color/aivin_text"
-                android:textSize="15sp" />
-
+            <!-- Signed in: whether the car can use the server, and what to do next. -->
             <LinearLayout
-                android:id="@+id/offlineList"
+                android:id="@+id/carCard"
+                style="@style/Aivin.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="vertical" />
+                android:visibility="gone">
 
-            <Button
-                android:id="@+id/syncButton"
-                style="@style/Aivin.Button"
+                <TextView
+                    android:id="@+id/carTitle"
+                    style="@style/Aivin.Heading"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/car_title" />
+
+                <TextView
+                    android:id="@+id/serverChip"
+                    style="@style/Aivin.Chip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/account_chip" />
+
+                <TextView
+                    android:id="@+id/nextStepText"
+                    style="@style/Aivin.Lead"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/account_next_step" />
+
+                <Button
+                    android:id="@+id/carHelpButton"
+                    style="@style/Aivin.Button.Secondary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="@string/car_help_button" />
+            </LinearLayout>
+
+            <!-- Signed in: what is on the phone, and the lists to choose from. -->
+            <LinearLayout
+                android:id="@+id/offlineSection"
+                style="@style/Aivin.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="@string/offline_sync_button" />
+                android:visibility="gone">
 
-            <Button
-                android:id="@+id/deleteOfflineButton"
-                style="@style/Aivin.Button.Secondary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/offline_delete_button" />
+                <TextView
+                    android:id="@+id/offlineTitle"
+                    style="@style/Aivin.Heading"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/offline_title" />
 
+                <TextView
+                    style="@style/Aivin.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/offline_hint" />
+
+                <!-- Only when a list is switched on. -->
+                <LinearLayout
+                    android:id="@+id/offlineOverview"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/offlineProgress"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/offlineCount"
+                                style="@style/Aivin.Lead"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/offlineStorage"
+                                style="@style/Aivin.Lead"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- The count above says it to TalkBack. -->
+                        <ProgressBar
+                            android:id="@+id/offlineBar"
+                            style="@android:style/Widget.ProgressBar.Horizontal"
+                            android:layout_width="match_parent"
+                            android:layout_height="18dp"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginBottom="6dp"
+                            android:importantForAccessibility="no"
+                            android:maxHeight="18dp"
+                            android:minHeight="18dp"
+                            android:progressDrawable="@drawable/progress_offline" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/offlineStatus"
+                        style="@style/Aivin.Body"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+
+                    <Button
+                        android:id="@+id/syncButton"
+                        style="@style/Aivin.Button.Secondary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/offline_sync_button" />
+                </LinearLayout>
+
+                <net.aivinnet.auto.SwitchRow
+                    android:id="@+id/mobileDataSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" />
+
+                <LinearLayout
+                    android:id="@+id/offlineList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <Button
+                    android:id="@+id/deleteOfflineButton"
+                    style="@style/Aivin.Button.Secondary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/offline_delete_button" />
+            </LinearLayout>
         </LinearLayout>
-
-    </LinearLayout>
-
-</ScrollView>
+    </ScrollView>
+</FrameLayout>

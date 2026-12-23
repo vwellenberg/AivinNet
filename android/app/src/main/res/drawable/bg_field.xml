@@ -1,17 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- An input field. It lies flat, and lifts off the card while it has the focus. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
-        <shape android:shape="rectangle">
-            <solid android:color="@color/aivin_field" />
-            <stroke android:width="3dp" android:color="@color/aivin_teal" />
-            <corners android:radius="10dp" />
-        </shape>
+        <layer-list>
+            <item android:left="3dp" android:top="3dp">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/aivin_ink" />
+                    <corners android:radius="10dp" />
+                </shape>
+            </item>
+            <item android:bottom="3dp" android:right="3dp">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/aivin_field" />
+                    <stroke android:width="3dp" android:color="@color/aivin_focus" />
+                    <corners android:radius="10dp" />
+                </shape>
+            </item>
+        </layer-list>
     </item>
     <item>
-        <shape android:shape="rectangle">
-            <solid android:color="@color/aivin_field" />
-            <stroke android:width="2dp" android:color="@color/aivin_line" />
-            <corners android:radius="10dp" />
-        </shape>
+        <layer-list>
+            <item android:bottom="3dp" android:right="3dp">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/aivin_field" />
+                    <stroke android:width="3dp" android:color="@color/aivin_line" />
+                    <corners android:radius="10dp" />
+                </shape>
+            </item>
+        </layer-list>
     </item>
 </selector>
