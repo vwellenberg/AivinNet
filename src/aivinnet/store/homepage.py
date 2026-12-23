@@ -7,6 +7,7 @@ from aivinnet.lib.home.signal import SIGNAL_POOL, SIGNAL_ROWS
 from aivinnet.lib.pagelib import recover_page_items
 from aivinnet.lib.recipes import records
 from aivinnet.models.user import HOME_LAYOUT_KEY
+from aivinnet.store.autoplay import AutoplayStore
 from aivinnet.store.homepageentries import (
     ChipsEntry,
     ContinueEntry,
@@ -167,6 +168,7 @@ class HomepageStore:
         mixes.mixes.pop(userid, None)
         mixes.preferences.pop(userid, None)
         StationStore.forget_user(userid)
+        AutoplayStore.forget_user(userid)
         first_play_cache.forget(userid)
         records.forget(userid)
         forget_advent_calendar(userid)

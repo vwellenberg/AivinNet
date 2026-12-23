@@ -77,6 +77,13 @@ splicen ändert die Server-`queue_id` **nicht**, also re-mirrort niemand, und de
   zurückspringen** (gemessen). Mit dem Flag bleibt der Anker unverändert, solange der laufende
   Track weiterläuft: niemand seekt. Ein Neustart (neues Album, Nachfolger nach Remove, Clear)
   ist **nicht** live.
+- **Ähnliche Musik am Queue-Ende (#1063): nur der Scrobble-Leader fragt**, sonst hängen zwei Geräte
+  zwei Schübe an. Angehängt wird über `insertTracks` (live, niemand seekt), im Steer-Tick **vor**
+  `bookNextTrack`. Welche Titel angehängt sind, reist in `from.similar` mit
+  (`utils/deviceSync/similarMarks.ts`), damit jedes Gerät sie zeigt und ein neuer Leader richtig
+  weitersät und protokolliert. Höchstens 500 Marken: Über 16 KB lehnt der Server das `from` ab, und
+  mit ihm die ganze Bearbeitung. `holdsGroupQueue`: Direkt nach „neues Album" ist die Liste schon
+  neu, der Index noch alt — dann nicht fragen.
 - **⚠️ „Queue ersetzen" ist nicht „Queue leeren".** `PlayBtn.vue`/`TopTracks.vue` riefen
   `clearQueue()` als Vorspiel zu `setFromSearch(...)` + `play()`. Lokal ein No-op — mit dem Seam
   ein **queue-set einer leeren Queue**, das gegen das echte rennt (beide `void`, Reihenfolge der

@@ -6,7 +6,7 @@ import useDeviceSync from "./devicesync";
 import useHome from "./home";
 import { audioSource } from "./player";
 import { FromOptions } from "@/enums";
-import useTracklist, { From } from "@/stores/queue/tracklist";
+import useTracklist, { From, PlaySource } from "@/stores/queue/tracklist";
 import { celebrateMilestone, type Milestone } from "@/utils/milestones";
 import { getOrCreateDeviceId } from "@/utils/deviceSync/deviceId";
 import { getBaseUrl } from "@/config";
@@ -28,7 +28,7 @@ function throttle(
   };
 }
 
-function getSource(source: From) {
+function getSource(source: PlaySource) {
   switch (source.type) {
     case FromOptions.album:
       return `al:${source.albumhash}`;
@@ -46,6 +46,11 @@ function getSource(source: From) {
       return `favorite`;
     case FromOptions.genre:
       return `ge:${source.genrehash}`;
+    // Appended at the end of the queue (#1063): a play, but nobody chose it.
+    // `SOURCE_SIMILAR` in lib/listening_sources.py; the server leaves these out
+    // when it reads which artists go together.
+    case FromOptions.similar:
+      return "sm:";
     default:
       return "";
   }
@@ -75,7 +80,7 @@ type LogAnswer = { logged?: boolean; milestone?: Milestone | null; id?: number |
 export function sendLogData(
   trackhash: string,
   duration: number,
-  from: From,
+  from: PlaySource,
   timestamp: number,
   trackSeconds = 0,
   onLogged?: (id: number) => void
@@ -145,7 +150,7 @@ export default defineStore(
       type: null,
       path: "",
       name: "",
-    } as From);
+    } as From as PlaySource);
 
     let prev_date = 0;
     let can_submit = true;
@@ -198,7 +203,7 @@ export default defineStore(
     const queue = useQueue();
 
     function resetData() {
-      from.value = useTracklist().from;
+      from.value = useTracklist().sourceOf(queue.currenttrack);
       duration.value = 0;
       trackhash.value = queue.currenttrack.trackhash;
       trackSeconds.value = queue.currenttrack.duration || 0;

@@ -67,6 +67,7 @@ RightSideBar · BottomBar. Was sichtbar ist, entscheiden Breakpoints und Einstel
 | `queue/tracklist.ts` | **was** in der Queue liegt (`tracklist`) und **woher** es kam (`from`) |
 | `queue.ts` | **wo** man darin ist: `currentindex`, `playing`, Shuffle/Repeat-Ableitungen |
 | `player.ts` | die tatsächlichen `<audio>`-Elemente, Preload, Crossfade, Fehlerbehandlung |
+| `autoplay.ts` | was **nach** dem letzten Track kommt: holt ähnliche Titel und hängt sie an (`tracklist.similar`) |
 
 Beide Queue-Stores sind persistiert (localStorage), `player` nicht — er ist Laufzeit.
 

@@ -115,6 +115,7 @@ const scrollerItems = computed<ScrollerItem[]>(() => {
     historyOpen: historyOpen.value,
     wraps: settings.repeat === "all",
     showCurrent: !isMobile.value,
+    similar: store.similarSet,
   });
 
   return rows.map(row => {

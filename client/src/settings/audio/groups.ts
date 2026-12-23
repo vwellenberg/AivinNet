@@ -1,6 +1,8 @@
 import { Setting } from '@/interfaces/settings'
+import useAutoplay from '@/stores/autoplay'
 import settings from '@/stores/settings'
 import { SettingType } from '../enums'
+import { loggedInUserIsGuest } from '../utils'
 import type { ReplayGainMode } from '@/utils/replayGain'
 
 const use_silence: Setting = {
@@ -47,4 +49,18 @@ const replaygain: Setting = {
     action: (value: ReplayGainMode) => settings().setReplayGain(value),
 }
 
-export default [use_silence, use_crossfade, crossfade, replaygain]
+/**
+ * Per user on the server (#1063), unlike the rest of this page: it applies on
+ * all their devices. The guest account is shared by every guest, so nothing is
+ * stored for it. Repeat has to be off, and switching this on sees to that once.
+ */
+const similar_music: Setting = {
+    title: 'Keep playing similar music',
+    desc: 'When the queue ends, go on with matching tracks from your library. Applies on all your devices. Needs repeat to be off.',
+    type: SettingType.binary,
+    state: () => useAutoplay().enabled,
+    action: () => useAutoplay().setEnabled(!useAutoplay().enabled),
+    show_if: () => !loggedInUserIsGuest(),
+}
+
+export default [similar_music, use_silence, use_crossfade, crossfade, replaygain]

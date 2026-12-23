@@ -112,6 +112,7 @@ import NavBar from "@/components/nav/NavBar.vue";
 import RightSideBar from "@/components/RightSideBar/Main.vue";
 
 import { getAllSettings } from "@/requests/settings";
+import useAutoplay from "@/stores/autoplay";
 import useRatings from "@/stores/ratings";
 import { getRootDirs } from "@/requests/settings/rootdirs";
 import { getLoggedInUser } from "./requests/auth";
@@ -329,6 +330,9 @@ onMounted(async () => {
 
     // The user's ratings (#777), so restored queue copies show the current ones.
     useRatings().seed().catch(() => null);
+
+    // "Keep playing similar music" (#1063) is stored per user on the server.
+    useAutoplay().load().catch(() => null);
 
     // Device sync: register this device and start the session poll loop.
     // Must never break app start (e.g. older backend without the endpoints).

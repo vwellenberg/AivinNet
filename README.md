@@ -100,6 +100,9 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
 - **ReplayGain** to even out the volume, a **sleep timer** that fades out, and a
   queue you rearrange by dragging (and undo a removal from).
 - The queue shows Played, Now playing and Up next.
+- **Keep playing similar music** (Settings → Audio, off by default): when the
+  queue ends, it goes on with matching tracks from your own library, worked out
+  on your server.
 - Synced lyrics from `.lrc` files or embedded tags. The playing line lights up
   word by word, from enhanced LRC word timing where the file has it and spread
   over the line otherwise. The optional lyrics finder can fetch missing ones.

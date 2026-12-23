@@ -377,7 +377,7 @@ export default defineStore('Queue', {
             // track again once the list is back.
             const store = useTracklist()
             const tracks = [...store.tracklist]
-            const from = store.from
+            const { from, similar } = store
             const playingIndex = this.currentindex
 
             store.clearList()
@@ -388,7 +388,7 @@ export default defineStore('Queue', {
                     text: 'Queue cleared',
                     after: trackKey(store.tracklist),
                     read: () => trackKey(store.tracklist),
-                    restore: () => store.restoreCleared(tracks, from, playingIndex),
+                    restore: () => store.restoreCleared(tracks, from, playingIndex, similar),
                 })
             }
         },

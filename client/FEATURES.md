@@ -111,6 +111,9 @@ with upstream.
 - 🔀 **Folder view defaults** — sort by name, and compact list mode, by default.
 - 🆕 **Quick play** — press Ctrl+P (Cmd+P on macOS) anywhere, type part of a song title, and
   Enter plays the best match (Shift+Enter queues it next).
+- 🆕 **Keep playing similar music** (Settings → Audio, per user, off by default) — when
+  the last track of the queue starts, up to 10 matching tracks from your own library are
+  added under a "Similar music" caption, and again when the last of those starts.
 - 🆕 **Keyboard shortcuts overview** — press `?` on any page for the list of keys; the same list is under Settings → General → Keyboard shortcuts.
 - 🔀 **Browse Library** on Home no longer duplicates destinations already in the
   sidebar.

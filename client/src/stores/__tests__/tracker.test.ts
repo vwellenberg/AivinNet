@@ -16,7 +16,14 @@ import { getOrCreateDeviceId } from '@/utils/deviceSync/deviceId'
 const { dsMock, queueMock, tracklistMock, audioSourceMock } = vi.hoisted(() => ({
     dsMock: { joined: false, isScrobbleLeader: true },
     queueMock: { currenttrack: { trackhash: 'a' }, currenttrackhash: 'a' },
-    tracklistMock: { from: {} as any },
+    tracklistMock: {
+        from: {} as any,
+        similar: [] as string[],
+        // As the store's getter: what one track of the queue was played from.
+        sourceOf(track: any): any {
+            return this.similar.includes(track.trackhash) ? { type: 'similar', to: this.from } : this.from
+        },
+    },
     audioSourceMock: { playingSource: null as any },
 }))
 vi.mock('@/stores/devicesync', () => ({ default: () => dsMock }))
@@ -98,6 +105,7 @@ beforeEach(() => {
     dsMock.isScrobbleLeader = true
     setCurrentTrack('a')
     tracklistMock.from = ALBUM
+    tracklistMock.similar = []
     audioSourceMock.playingSource = new FakeAudio()
 })
 
@@ -121,6 +129,7 @@ describe('sendLogData — the wire format the backend parses', () => {
         [{ type: FromOptions.search, query: 'blue' }, 'q:blue'],
         [{ type: FromOptions.favorite }, 'favorite'],
         [{ type: FromOptions.genre, name: 'rock', genrehash: 'g1' }, 'ge:g1'],
+        [{ type: FromOptions.similar, to: { type: FromOptions.album, albumhash: 'h1' } }, 'sm:'],
     ])('%o is sent as source %s', (from, source) => {
         sendLogData('t1', 60_000, from as any, 1)
         expect(posted[0].source).toBe(source)
@@ -241,6 +250,21 @@ describe('play time accounting', () => {
         // ...and the tracker has moved on to the new track.
         expect(tracker.trackhash).toBe('b')
         expect(tracker.from).toEqual({ type: FromOptions.playlist, id: 7 })
+    })
+
+    // "Keep playing similar music" (#1063): a play like any other, but the user
+    // did not choose it, and the server must not learn from it who goes together.
+    it('a track the app appended is logged under its own source, not the album', () => {
+        const tracker = useTracker()
+        tracklistMock.similar = ['s1']
+        setCurrentTrack('s1')
+        tracker.resetData()
+        tracker.reassignEventListener()
+
+        for (let i = 0; i < 6; i++) tick()
+
+        expect(posted).toHaveLength(1)
+        expect(posted[0]).toMatchObject({ trackhash: 's1', source: 'sm:' })
     })
 })
 
