@@ -46,6 +46,28 @@ class BrowseGroupsTest {
         assertEquals(items, groups.single().items)
     }
 
+    private fun playlist(name: String, pinned: Boolean) = PlaylistSummary(id = name, name = name, count = 3, pinned = pinned)
+
+    @Test
+    fun `the favorites come first, under the pinned heading when there is one`() {
+        val pinned = BrowseGroups.withFavorites(listOf(playlist("Abend", false), playlist("Bach", true)), favorites = 12)
+        val groups = BrowseGroups.playlists(pinned) { it.pinned }
+        assertEquals(listOf(BrowseGroups.Heading.PINNED, BrowseGroups.Heading.ALL_PLAYLISTS), groups.map { it.heading })
+        assertEquals(listOf("Favoriten", "Bach"), groups[0].items.map { it.name })
+        assertEquals(12, groups[0].items.first().count)
+
+        val plain = BrowseGroups.withFavorites(listOf(playlist("Abend", false)), favorites = 12)
+        val single = BrowseGroups.playlists(plain) { it.pinned }.single()
+        assertEquals("no headings because of the favorites alone", null, single.heading)
+        assertEquals(listOf("Favoriten", "Abend"), single.items.map { it.name })
+    }
+
+    @Test
+    fun `without a favorite track there is no entry`() {
+        val playlists = listOf(playlist("Abend", false))
+        assertEquals(playlists, BrowseGroups.withFavorites(playlists, favorites = 0))
+    }
+
     @Test
     fun `an empty list has no groups`() {
         assertEquals(emptyList<BrowseGroups.Group<Item>>(), BrowseGroups.playlists(emptyList<Item>()) { it.pinned })
