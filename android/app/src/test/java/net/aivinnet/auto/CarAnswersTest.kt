@@ -66,7 +66,8 @@ class CarAnswersTest {
     private fun markOffline() {
         val engine = OfflineEngine.get(app)
         val account = requireNotNull(SessionStore.of(app).accountKey)
-        val tracks = listOf("a", "b", "c").map { TrackInfo(it, "Titel $it", "Album", listOf("Wer"), 200, "music/$it.mp3", "") }
+        val titles = mapOf("a" to "Titel a", "b" to "Titel b", "c" to "Favorites")
+        val tracks = titles.map { (hash, title) -> TrackInfo(hash, title, "Album", listOf("Wer"), 200, "music/$hash.mp3", "") }
         engine.store.update {
             it.withOffline(account, "7").withSnapshot(account, "7", PlaylistDetail("7", "Reise", tracks))
         }
@@ -129,6 +130,13 @@ class CarAnswersTest {
         browser.setMediaItem(MediaItem.Builder().setRequestMetadata(words).build())
         waitFor("the named list") { player.mediaItemCount == 2 }
         assertEquals(listOf("a", "c"), player.ids().map { MediaIds.trackhashOf(MediaIds.parse(it)) })
+
+        // The words name the favorites too, which are not on the phone: the song that is called so plays.
+        player.clearMediaItems()
+        val song = MediaItem.RequestMetadata.Builder().setSearchQuery("Favorites").build()
+        browser.setMediaItem(MediaItem.Builder().setRequestMetadata(song).build())
+        waitFor("the song") { player.mediaItemCount == 1 }
+        assertEquals(MediaIds.searchTrack("c"), player.ids().single())
 
         // Nothing on the phone for this one: the reason reaches the car.
         assertEquals(emptyList<SessionError>(), errors)

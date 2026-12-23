@@ -148,7 +148,14 @@ class PlaybackService : MediaLibraryService() {
         override fun onLost(network: Network) {
             if (validatedNetwork == network) validatedNetwork = null
             browseScope.launch {
-                notifyBrowseChanged(OfflineBrowse.tabsWithCopies(offlineSnapshots(), offline.completedTrackhashes()))
+                val tabs = try {
+                    OfflineBrowse.tabsWithCopies(offlineSnapshots(), offline.completedTrackhashes())
+                } catch (e: Exception) {
+                    // Nothing catches it above this scope: it would end the app and the music.
+                    Log.w(TAG, "The downloads could not be read, the car keeps its folders", e)
+                    return@launch
+                }
+                notifyBrowseChanged(tabs)
             }
         }
     }
@@ -683,8 +690,9 @@ class PlaybackService : MediaLibraryService() {
 
     /**
      * A voice request: "spiel Nightcall auf AivinNet". The words can name a playlist ("spiel meine Favoriten"), which
-     * then plays. Otherwise the best track match starts, the other matches follow as the queue. With no track but a matching album, the album plays. Nothing matched is an error the car shows.
-     * Without words the request plays the first mix, or without network the first offline list.
+     * then plays. Otherwise the best track match starts, the other matches follow as the queue. With no track but a
+     * matching album, the album plays. Nothing matched is an error the car shows. Without words the request plays the
+     * first mix, or without network the first offline list.
      */
     private suspend fun playFromSearch(request: MediaItem): MediaSession.MediaItemsWithStartPosition {
         val base = api.requireBaseUrl()
@@ -696,9 +704,18 @@ class PlaybackService : MediaLibraryService() {
             val results = search(query, fresh = true)
             VoiceRules.playlistNamed(query, names.await()) to results
         }
-        // A list that is named but empty leaves the word to the songs.
-        named?.let { playlistOrOffline(it, fresh = false).detail }?.takeIf { it.tracks.isNotEmpty() }?.let {
-            return queueOf(it, start = 0, base)
+        // A list that is named but empty, or that cannot be had now, leaves the word to the songs.
+        var unavailable: IOException? = null
+        if (named != null) {
+            try {
+                val answer = listToStart(named)
+                val list = answer.detail
+                if (list != null && list.tracks.isNotEmpty()) return queueOf(list, start = 0, base, answer.fromOffline)
+            } catch (e: AuthExpiredException) {
+                throw e
+            } catch (e: IOException) {
+                unavailable = e
+            }
         }
         return when (val pick = VoiceRules.pickForQuery(results.tracks, results.albums)) {
             is VoicePick.Tracks -> MediaSession.MediaItemsWithStartPosition(
@@ -707,7 +724,8 @@ class PlaybackService : MediaLibraryService() {
                 C.TIME_UNSET,
             )
             is VoicePick.Album -> albumStart(pick.albumhash, trackhash = null)
-            is VoicePick.Playlist, VoicePick.None -> throw AivinException(getString(R.string.search_no_results, query))
+            is VoicePick.Playlist, VoicePick.None ->
+                throw unavailable ?: AivinException(getString(R.string.search_no_results, query))
         }
     }
 
@@ -1004,12 +1022,28 @@ class PlaybackService : MediaLibraryService() {
         shuffled: Boolean,
     ): MediaSession.MediaItemsWithStartPosition {
         val base = api.requireBaseUrl()
-        val detail = (if (fromCopy) offlineCopy(id) else null)
-            ?: playlistOrOffline(id, fresh = false).detail
-            ?: throw AivinException(getString(R.string.playlist_missing))
+        val answer = (if (fromCopy) offlineCopy(id)?.let { PlaylistAnswer(it, fromOffline = true) } else null)
+            ?: listToStart(id)
+        val detail = answer.detail ?: throw AivinException(getString(R.string.playlist_missing))
         if (detail.tracks.isEmpty()) throw AivinException(getString(R.string.search_nothing_to_play))
         val list = if (shuffled) detail.copy(tracks = detail.tracks.shuffled()) else detail
-        return queueOf(list, start = 0, base, fromCopy)
+        return queueOf(list, start = 0, base, answer.fromOffline)
+    }
+
+    /**
+     * A playlist to start without a tapped track. As in [fetchGenerated] the cache counts only while a validated
+     * network is up: it holds all tracks, and in a dead spot the first one may not be on the phone while others are.
+     * It is better than nothing when there is no copy: the player then waits for the network.
+     */
+    private suspend fun listToStart(id: String): PlaylistAnswer {
+        if (validatedNetwork != null) return playlistOrOffline(id, fresh = false)
+        return try {
+            playlistOrOffline(id, fresh = true)
+        } catch (e: AuthExpiredException) {
+            throw e
+        } catch (e: IOException) {
+            PlaylistAnswer(playlists.get(id)?.detail ?: throw e, fromOffline = false)
+        }
     }
 
     private fun queueOf(
