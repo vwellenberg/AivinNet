@@ -1,5 +1,6 @@
 package net.aivinnet.auto
 
+import android.app.UiModeManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Rect
@@ -23,7 +24,10 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -330,6 +334,36 @@ class PhoneScreenTest {
                 assertTrue(contrast(R.color.aivin_line, R.color.aivin_surface) >= 3.0)
             }
         }
+    }
+
+    @Test
+    fun `the screen is light until the user switches, whatever the phone says`() {
+        val app = RuntimeEnvironment.getApplication()
+        fun <T> open(use: (MainActivity) -> T): T = Robolectric.buildActivity(MainActivity::class.java).use { use(it.setup().get()) }
+        fun MainActivity.isDark(): Boolean {
+            val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+            assertEquals(night, ContextCompat.getColor(this, R.color.aivin_ground) == 0xFF101012.toInt())
+            assertEquals("the switch shows it", night, findViewById<SwitchRow>(R.id.darkSwitch).isOn)
+            assertEquals(
+                "so does the splash screen, which Android draws",
+                if (night) UiModeManager.MODE_NIGHT_YES else UiModeManager.MODE_NIGHT_NO,
+                shadowOf(app.getSystemService(UiModeManager::class.java)).applicationNightMode,
+            )
+            return night
+        }
+
+        RuntimeEnvironment.setQualifiers("w360dp-h800dp-night-xhdpi")
+        open {
+            assertFalse(it.isDark())
+            it.findViewById<View>(R.id.darkSwitch).performClick()
+        }
+        open { assertTrue(it.isDark()) }
+        RuntimeEnvironment.setQualifiers("w360dp-h800dp-notnight-xhdpi")
+        open {
+            assertTrue(it.isDark())
+            it.findViewById<View>(R.id.darkSwitch).performClick()
+        }
+        open { assertFalse(it.isDark()) }
     }
 
     @Test

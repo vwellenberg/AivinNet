@@ -100,10 +100,11 @@ object PhoneStates {
     const val SERVER = "https://musik.example.org"
     private const val TAILNET_SERVER = "https://server.tail1234.ts.net"
 
-    /** A phone screen of [qualifiers], signed out. Nothing asks a server. */
+    /** A phone screen of [qualifiers], signed out. Nothing asks a server. With `night` in them the user wants it dark. */
     fun <T> onPhone(qualifiers: String, fontScale: Float = 1f, use: (MainActivity) -> T): T {
         RuntimeEnvironment.setQualifiers(qualifiers)
         RuntimeEnvironment.setFontScale(fontScale)
+        DarkMode.set(RuntimeEnvironment.getApplication(), "night" in qualifiers.split('-'))
         return Robolectric.buildActivity(MainActivity::class.java).use { use(it.setup().get()) }
     }
 
