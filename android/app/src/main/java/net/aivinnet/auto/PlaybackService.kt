@@ -106,11 +106,15 @@ class PlaybackService : MediaLibraryService() {
     /** One probe at a time: the network callbacks and the retry loop can both ask for one. */
     private val refreshMutex = Mutex()
 
-    /** The loop that probes every [RETRY_INTERVAL_MS] while a folder is stale; null when none runs. Guarded by [retryLock]. */
+    /** The loop that probes every [RETRY_INTERVAL_MS] while [needsServer]; null when none runs. Guarded by [retryLock]. */
     private val retryLock = Any()
     private var retryJob: Job? = null
 
     private lateinit var connectivity: ConnectivityManager
+    private lateinit var tailscale: Tailscale
+
+    /** Whether somebody opened the app or pressed play since the service started. Before that Tailscale is left alone. */
+    @Volatile private var appUsed = false
 
     /** Set first in onDestroy; posted notifications check it, since the session is released then. */
     @Volatile private var destroyed = false
@@ -140,6 +144,8 @@ class PlaybackService : MediaLibraryService() {
                     offline.flushScrobbles(api)
                     offline.flushRatings(api)
                 }
+                // The drive began in a dead spot, where Tailscale could not be asked.
+                if (appUsed) browseScope.launch { nudgeIfUnreachable() }
             }
             probeIfStale()
         }
@@ -182,6 +188,7 @@ class PlaybackService : MediaLibraryService() {
         browse = BrowseItems(this)
         offline = OfflineEngine.get(this)
         resumeStore = ResumeStore.get(this)
+        tailscale = Tailscale(this)
         browseScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         // Plays and ratings that failed without network (a dead spot) are sent now, before anything else.
@@ -333,6 +340,10 @@ class PlaybackService : MediaLibraryService() {
                 // root below, whose params say that it is not a recent one.
                 LibraryResult.ofItem(browse.recentRoot(), browse.recentParams())
             } else {
+                // The car opens the app. If the server does not answer, the lists take up to 10 s to fail; Tailscale
+                // is asked before that, and not before somebody wants to use the app.
+                appUsed = true
+                browseScope.launch { nudgeIfUnreachable() }
                 // The root's params carry the default content styles (grid tabs, list items).
                 LibraryResult.ofItem(browse.root(), browse.rootParams())
             }
@@ -514,11 +525,14 @@ class PlaybackService : MediaLibraryService() {
     private fun lastQueue(): ResumeState? = resumeStore.load(api.store.accountKey)
 
     /**
-     * The last queue for the player, or only its current track when it is not [isForPlayback]. Reads the disk and
-     * nothing else: the system gives a service started by a media button a few seconds to play, less than a
-     * request to the server may take.
+     * The last queue for the player, or only its current track when it is not [isForPlayback].
+     *
+     * The queue itself comes from the disk. The server is only asked whether it is there, and only for
+     * [RESUME_CHECK_MS]: the system gives a service started by a media button a few seconds to play. A network alone
+     * says too little, since the server can be behind a VPN that is off. Without the server the downloaded tracks
+     * play, and [refreshBrowse] adds the others once it answers.
      */
-    private fun resumption(isForPlayback: Boolean): MediaSession.MediaItemsWithStartPosition {
+    private suspend fun resumption(isForPlayback: Boolean): MediaSession.MediaItemsWithStartPosition {
         val state = lastQueue()
         if (state == null) {
             Log.i(TAG, "Nothing to resume")
@@ -532,8 +546,19 @@ class PlaybackService : MediaLibraryService() {
                 state.positionMs,
             )
         }
-        val plan = ResumeRules.plan(state, onDisk = if (isOnline()) null else offline.completedTrackhashes())
+        appUsed = true
+        // An idle socket of the previous network would use up the time.
+        api.resetConnections()
+        // With Tailscale off no answer will come. Otherwise a slow one is likely (a tunnel that wakes up), and giving
+        // up on it would leave the track that was playing for the next downloaded one.
+        val tailscaleOff = tailscale.offer(base) == TailscaleOffer.CONNECT
+        val reachable = api.check(if (tailscaleOff) RESUME_CHECK_OFF_MS else RESUME_CHECK_MS) == ServerCheck.REACHABLE
+        val plan = ResumeRules.plan(state, onDisk = if (reachable) null else offline.completedTrackhashes())
         recorder.onResumed(state, plan)
+        if (!reachable) {
+            tailscale.nudge(base)
+            startRetryLoop()
+        }
         return MediaSession.MediaItemsWithStartPosition(
             plan.entries.map { browse.queued(it, base) },
             plan.index,
@@ -541,9 +566,21 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
-    /** Whether the phone has a network that works, by the same measure as [networkCallback]. */
-    private fun isOnline(): Boolean = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
-        ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    /** Asks Tailscale to connect if the server does not answer (see [Tailscale.nudge]). */
+    private suspend fun nudgeIfUnreachable() {
+        if (api.check() == ServerCheck.UNREACHABLE) tailscale.nudge(api.store.baseUrl)
+    }
+
+    /** The server answers again: a queue that started with the downloaded tracks only gets the others back. */
+    private fun restoreQueue() {
+        mainHandler.post {
+            if (destroyed) return@post
+            val whole = recorder.takeWhole(player.currentMediaItemIndex) ?: return@post
+            // Another account has signed in meanwhile: its login cannot stream these tracks.
+            val base = api.store.baseUrl?.takeIf { api.store.accountKey == whole.owner } ?: return@post
+            QueueRestore.extend(player, whole.entries.map { browse.queued(it, base) }, whole.index)
+        }
+    }
 
     /**
      * Keeps the last queue on disk up to date: when the queue or the track changes, on a seek, on every start and
@@ -1114,9 +1151,12 @@ class PlaybackService : MediaLibraryService() {
 
     // region Browse freshness
 
+    /** Whether something waits for the server to answer: a folder shown offline, or a shortened queue. */
+    private fun needsServer(): Boolean = freshness.hasStale() || recorder.isShortened()
+
     /**
-     * Keeps probing the server while a folder is stale, so the car gets the live lists even when the
-     * network is "up" but the server is not reachable yet. One loop at a time; it ends when nothing is stale.
+     * Keeps probing the server while something waits for it ([needsServer]), so the car gets the live lists even
+     * when the network is "up" but the server is not reachable yet. One loop at a time.
      */
     private fun startRetryLoop() {
         synchronized(retryLock) {
@@ -1128,7 +1168,7 @@ class PlaybackService : MediaLibraryService() {
                     // The end is decided under the lock: a folder marked stale right now either sees
                     // this loop still running, or finds retryJob cleared and starts a new one.
                     synchronized(retryLock) {
-                        if (!freshness.hasStale()) {
+                        if (!needsServer()) {
                             retryJob = null
                             return@launch
                         }
@@ -1138,22 +1178,22 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** A network event: probe at once, if anything is stale. */
+    /** A network event: probe at once, if anything waits for the server. */
     private fun probeIfStale() {
-        if (!freshness.hasStale()) return
+        if (!needsServer()) return
         browseScope.launch { refreshBrowse() }
     }
 
     /**
-     * Probes the server and, when it answers, tells the car to ask again for the stale folders and sends
-     * what was queued offline. A failed probe leaves the folders stale for the retry loop.
+     * Probes the server and, when it answers, tells the car to ask again for the stale folders, completes a
+     * shortened queue and sends what was queued offline. A failed probe leaves all that for the retry loop.
      */
     private suspend fun refreshBrowse() {
         // A probe already running answers for this one too. Capability changes arrive every few
         // seconds on mobile data, and queued probes would otherwise run back to back.
         if (!refreshMutex.tryLock()) return
         try {
-            if (!freshness.hasStale()) return
+            if (!needsServer()) return
             // Sockets opened on the previous network would hang the probe until its timeout.
             api.resetConnections()
             try {
@@ -1167,9 +1207,11 @@ class PlaybackService : MediaLibraryService() {
                 return
             } catch (e: Exception) {
                 Log.i(TAG, "Server still unreachable", e)
+                tailscale.nudge(api.store.baseUrl)
                 return
             }
             notifyBrowseChanged(freshness.takeStale())
+            restoreQueue()
             // The server answers again: what was queued in the dead spot goes now (a VPN can come
             // back without a new validated network, so the network callback alone would miss it).
             scrobbleScope.launch {
@@ -1339,8 +1381,15 @@ class PlaybackService : MediaLibraryService() {
         /** Generated playlists fetched at once when a tab loads; the server serves one request at a time. */
         private const val GENERATED_PARALLEL = 4
 
-        /** How often a stale folder is probed while the server is unreachable. */
+        /** How often the server is probed while it is unreachable and something waits for it. */
         private const val RETRY_INTERVAL_MS = 30_000L
+
+        /**
+         * How long "Play" waits for the server before it starts with the downloaded tracks, and how long with Tailscale
+         * off. Android asks a service started by a button to play within 5 seconds.
+         */
+        private const val RESUME_CHECK_MS = 3_500L
+        private const val RESUME_CHECK_OFF_MS = 1_000L
 
         /** The custom command of the rating button. The action is what the car sends back on a press. */
         const val ACTION_TOGGLE_RATING = "net.aivinnet.auto.TOGGLE_RATING"

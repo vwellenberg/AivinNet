@@ -2,10 +2,16 @@ package net.aivinnet.auto
 
 import android.app.Application
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Looper
 import android.view.KeyEvent
+import android.widget.TextView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.WritableDownloadIndex
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaBrowser
 import androidx.media3.session.MediaLibraryService.LibraryParams
@@ -25,10 +31,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowNetwork
 
 /**
  * Playback resumption through the real pieces: the receiver from the manifest, the real service and the real
- * player. The server is an address nobody answers at, so everything here also has to work without one.
+ * player. The server is an address nobody answers at, except where a test starts one.
  */
 @UnstableApi
 @RunWith(RobolectricTestRunner::class)
@@ -157,16 +164,91 @@ class PlaybackResumptionTest {
         waitFor("the queue behind the recent item") { player.mediaItemCount == 3 && player.currentMediaItemIndex == 2 }
         assertEquals(5_000, player.currentPosition)
 
+        // The phone is online, the server does not answer (a VPN that is off): the downloaded tracks play.
+        val port = MiniServer.freePort()
+        val base = "http://127.0.0.1:$port"
+        player.clearMediaItems()
+        player.pause()
+        SessionStore.of(app).saveLogin(base, "alice", "access-secret", "refresh-secret")
+        store.save(last.copy(owner = "$base|alice"))
+        markDownloaded("a", "c")
+        service.onStartCommand(playButton, 0, 2)
+        waitFor("the downloaded tracks") { player.mediaItemCount > 0 }
+        assertEquals(listOf("a", "c").map { MediaIds.track("mix1", it) }, player.ids())
+        assertEquals("the next downloaded one after b", 1, player.currentMediaItemIndex)
+
+        // It answers again: the others are back around the track that plays.
+        MiniServer(ANSWERS, port).use {
+            networkChanged()
+            waitFor("the whole queue") { player.mediaItemCount == 3 }
+            assertEquals(last.entries.map { it.mediaId }, player.ids())
+            assertEquals(2, player.currentMediaItemIndex)
+        }
+
+        // A start in a dead spot with nothing downloaded: Tailscale is asked once the network is back.
+        // 100.64.0.1 is not routed anywhere, like a tailnet address without Tailscale.
+        val tailnet = "http://100.64.0.1:9"
+        player.clearMediaItems()
+        player.pause()
+        SessionStore.of(app).saveLogin(tailnet, "alice", "access-secret", "refresh-secret")
+        store.save(last.copy(owner = "$tailnet|alice"))
+        downloadIndex.run { removeDownload("a"); removeDownload("c") }
+        FakePhone.installTailscale(app)
+        FakePhone.network(app, NetworkCapabilities.TRANSPORT_CELLULAR, validated = false)
+        service.onStartCommand(playButton, 0, 3)
+        waitFor("the whole queue, for want of a download") { player.mediaItemCount == 3 }
+        assertEquals(0, FakePhone.connectRequests(app).size)
+        val back = FakePhone.network(app, NetworkCapabilities.TRANSPORT_CELLULAR, validated = true)
+        networkCallbacks().forEach { it.onCapabilitiesChanged(ShadowNetwork.newInstance(77), back) }
+        waitFor("the request to Tailscale") { FakePhone.connectRequests(app).size == 1 }
+
         // Signed out with an empty player: the button gets an empty queue, not an error.
         SessionStore.of(app).clear()
         player.clearMediaItems()
         player.pause()
-        service.onStartCommand(playButton, 0, 2)
+        service.onStartCommand(playButton, 0, 4)
         waitFor("the answer") { player.playWhenReady }
         assertEquals(0, player.mediaItemCount)
 
         browser.release()
         controller.destroy()
+
+        thePhoneShowsWhetherTheServerAnswers()
+    }
+
+    /** Being signed in is not the same as being connected: the screen said "connected" with the VPN off. */
+    private fun thePhoneShowsWhetherTheServerAnswers() {
+        val port = MiniServer.freePort()
+        SessionStore.of(app).saveLogin("http://127.0.0.1:$port", "alice", "access-secret", "refresh-secret")
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val chip = activity.get().findViewById<TextView>(R.id.serverChip)
+
+        waitFor("the check") { chip.text == app.getString(R.string.server_unreachable) }
+        MiniServer(ANSWERS, port).use {
+            networkChanged()
+            waitFor("the server") { chip.text == app.getString(R.string.server_reachable) }
+        }
+        activity.destroy()
+    }
+
+    private fun Player.ids() = (0 until mediaItemCount).map { getMediaItemAt(it).mediaId }
+
+    private val downloadIndex get() = OfflineEngine.get(app).downloads.downloadIndex as WritableDownloadIndex
+
+    private fun markDownloaded(vararg hashes: String) {
+        for (hash in hashes) {
+            val request = OfflineEngine.request(hash, "$SERVER/file/$hash")
+            downloadIndex.putDownload(Download(request, Download.STATE_COMPLETED, 0, 0, 0, 0, Download.FAILURE_REASON_NONE))
+        }
+    }
+
+    private val connectivity get() = app.getSystemService(ConnectivityManager::class.java)
+
+    private fun networkCallbacks() = shadowOf(connectivity).networkCallbacks.toList()
+
+    private fun networkChanged() {
+        val network = connectivity.activeNetwork!!
+        networkCallbacks().forEach { it.onAvailable(network) }
     }
 
     private fun anyController() = MediaSession.ControllerInfo.createTestOnlyControllerInfo(
@@ -183,5 +265,7 @@ class PlaybackResumptionTest {
     companion object {
         /** Port 9 (discard) on this machine: refused at once, so no request leaves it. */
         private const val SERVER = "http://127.0.0.1:9"
+
+        private val ANSWERS = mapOf("/auth/user" to MiniServer.USER, "/playlists" to """{"data": []}""")
     }
 }

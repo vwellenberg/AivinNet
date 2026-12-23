@@ -15,8 +15,8 @@ data class ResumePlan(
 object ResumeRules {
 
     /**
-     * [onDisk] is null with a network: the whole queue, where it stopped. Without one it holds the trackhashes on
-     * disk, and the queue keeps only those, since the player stops at the first track it cannot load. If the
+     * [onDisk] is null when the server answers: the whole queue, where it stopped. Otherwise it holds the trackhashes
+     * on disk, and the queue keeps only those, since the player stops at the first track it cannot load. If the
      * track that was playing is not among them, the next one that is starts from its beginning, wrapping around.
      *
      * Nothing on disk gives the whole queue as well. It cannot play, but the car then shows the track with a
@@ -41,7 +41,7 @@ object ResumeRules {
 /**
  * Follows the queue in the player and says what to store for the next resumption.
  *
- * A queue resumed without network can be shorter than the stored one. It must not replace it, or one start in an
+ * A queue resumed without the server can be shorter than the stored one. It must not replace it, or one start in an
  * underground car park would cut the list to its downloaded tracks for good. So the full queue stays the stored
  * one, and the position is translated back into it, for as long as the player plays the resumed queue.
  */
@@ -49,6 +49,7 @@ class QueueRecorder {
     private var stored: ResumeState? = null
     private var storedIndices: List<Int> = emptyList()
     private var resumed: Pair<ResumeState, ResumePlan>? = null
+    private var shortened = false
 
     /** [plan], made from [state], goes to the player next. Called off the main thread, hence the lock. */
     @Synchronized
@@ -66,6 +67,22 @@ class QueueRecorder {
         resumed = null
         stored = state ?: account?.takeIf { entries.isNotEmpty() }?.let { ResumeState(it, entries, 0, 0) }
         storedIndices = plan?.storedIndices ?: entries.indices.toList()
+        shortened = state != null && entries.size < state.entries.size
+    }
+
+    /** Whether the player has only the downloaded part of the queue, so the rest can follow. */
+    @Synchronized
+    fun isShortened(): Boolean = shortened
+
+    /**
+     * The whole queue behind a shortened one, standing at entry [index] of the player's queue. Null when the player
+     * has it all. Each shortened queue is returned once.
+     */
+    @Synchronized
+    fun takeWhole(index: Int): ResumeState? {
+        if (!shortened) return null
+        shortened = false
+        return at(index, 0)
     }
 
     /** What to store while entry [index] of the player's queue is at [positionMs]; null when there is nothing to. */
