@@ -5,7 +5,8 @@ import { flushPromises } from '@vue/test-utils'
 // The device-sync store keeps its clock estimator, dedupe set and timers as
 // module-level singletons. Tests reset the module registry per case so those
 // start fresh; the mocks below are captured once (hoisted) and survive resets.
-const { playerMock, audioSourceMock, requestsMock } = vi.hoisted(() => ({
+const { playerMock, audioSourceMock, requestsMock, getNextTracks } = vi.hoisted(() => ({
+    getNextTracks: vi.fn(),
     playerMock: {
         setPlaybackRate: vi.fn(),
         setFineSteering: vi.fn(),
@@ -65,6 +66,7 @@ vi.mock('@/utils/deviceSync/clickPlayer', () => ({
         stop = clickMock.tickStop
     },
 }))
+vi.mock('@/requests/autoplay', () => ({ getNextTracks, getAutoplayEnabled: vi.fn(), saveAutoplayEnabled: vi.fn() }))
 // setNewList / setFromPlaylist touch these — keep them light in jsdom.
 vi.mock('@/stores/interface', () => ({ default: () => ({ focusCurrentInSidebar() {} }) }))
 vi.mock('@/stores/pages/playlists', () => ({ default: () => ({ movePlayedToTop: vi.fn() }) }))
@@ -107,6 +109,7 @@ const mkPoll = (over: Partial<any> = {}): any => ({
 // against the 10s hook budget. Under a starved CI worker that intermittently
 // blew up as "Hook timed out in 10000ms". Static imports move that cost to
 // collection, which has no timeout.
+import useAutoplayStore, { __resetAutoplayTestState } from '@/stores/autoplay'
 import useDeviceSyncStore, {
     __latencyForTest,
     BOOKED_END_GRACE_MS,
@@ -157,6 +160,8 @@ describe('devicesync store', () => {
         // latency estimates, and one test's learning must not leak into the next.
         localStorage.clear()
         __resetDeviceSyncTestState()
+        __resetAutoplayTestState()
+        getNextTracks.mockReset()
         setActivePinia(createPinia())
     })
 
@@ -1839,6 +1844,170 @@ describe('devicesync store', () => {
         // stayed "playing" past the end of its queue.
         ds.onTrackEnded()
         expect(requestsMock.sendCommand).toHaveBeenCalledWith(expect.objectContaining({ type: 'pause' }))
+    })
+
+    // --- similar music after the end of the group's queue (#1063) ------------
+
+    const ALBUM = { type: 'album', albumhash: 'alb1', name: 'Blue Train' }
+
+    /** The group plays its last track, repeat off, the feature switched on here. */
+    async function groupOnLastTrack(leader: string) {
+        const group = await playingGroup()
+        useAutoplayStore().enabled = true
+        requestsMock.pollSession.mockResolvedValueOnce(
+            at(
+                mkState({
+                    trackhashes: THREE,
+                    from: ALBUM,
+                    currentindex: 2,
+                    repeat: 'none',
+                    playing: true,
+                    anchor: { position_ms: 0, at_server_ms: Date.now() },
+                }),
+                { scrobble_leader: leader }
+            )
+        )
+        await group.ds.poll()
+        group.tracklist.from = ALBUM as any
+        getNextTracks.mockResolvedValue({ enabled: true, tracks: [mkTrack('s1'), mkTrack('s2')] })
+        return group
+    }
+
+    /** The server takes the queue the leader sent, and every device polls it back. */
+    async function mirrorSentQueue(ds: any) {
+        const [sent] = requestsMock.setQueue.mock.calls.at(-1) as any
+        requestsMock.resolveTracks.mockResolvedValue(sent.trackhashes.map(mkTrack))
+        requestsMock.pollSession.mockResolvedValueOnce(
+            at(
+                mkState({
+                    queue_id: 'q2',
+                    trackhashes: sent.trackhashes,
+                    from: sent.from,
+                    currentindex: sent.currentindex,
+                    repeat: 'none',
+                    playing: true,
+                    anchor: ds.anchor,
+                }),
+                { version: 3, scrobble_leader: 'devA' }
+            )
+        )
+        await ds.poll()
+        return sent
+    }
+
+    it('the leader appends similar tracks through the group queue, and nobody seeks', async () => {
+        const { ds, tracklist } = await groupOnLastTrack('devA')
+
+        vi.advanceTimersByTime(250)
+        await settleMicrotasks()
+
+        expect(getNextTracks).toHaveBeenCalledExactlyOnceWith(THREE, THREE)
+        expect(requestsMock.setQueue).toHaveBeenCalledTimes(1)
+        expect(requestsMock.setQueue).toHaveBeenCalledWith(
+            expect.objectContaining({
+                trackhashes: [...THREE, 's1', 's2'],
+                from: { ...ALBUM, similar: ['s1', 's2'] },
+                currentindex: 2,
+                playing: true,
+                live: true,
+            })
+        )
+        // Not on its own: the list grows when the group's answer comes back.
+        expect(tracklist.length).toBe(3)
+
+        playerMock.hardSeekMs.mockClear()
+        playerMock.playCurrent.mockClear()
+        await mirrorSentQueue(ds)
+
+        expect(tracklist.tracklist.map(t => t.trackhash)).toEqual([...THREE, 's1', 's2'])
+        expect(playerMock.hardSeekMs).not.toHaveBeenCalled()
+        expect(playerMock.playCurrent).not.toHaveBeenCalled()
+    })
+
+    it('asks once, also while the group has not answered yet', async () => {
+        await groupOnLastTrack('devA')
+
+        vi.advanceTimersByTime(3000)
+        await settleMicrotasks()
+        vi.advanceTimersByTime(3000)
+        await settleMicrotasks()
+
+        expect(getNextTracks).toHaveBeenCalledTimes(1)
+        expect(requestsMock.setQueue).toHaveBeenCalledTimes(1)
+    })
+
+    it('a follower never asks: two devices would append two batches', async () => {
+        await groupOnLastTrack('devB')
+
+        vi.advanceTimersByTime(3000)
+        await settleMicrotasks()
+
+        expect(getNextTracks).not.toHaveBeenCalled()
+        expect(requestsMock.setQueue).not.toHaveBeenCalled()
+    })
+
+    it('the appended track is booked for the end of the last one', async () => {
+        const { ds } = await groupOnLastTrack('devA')
+        vi.advanceTimersByTime(250)
+        await settleMicrotasks()
+        await mirrorSentQueue(ds)
+        playerMock.loadedTrackhash.mockReturnValue('h3')
+        requestsMock.sendCommand.mockClear()
+
+        playerMock.durationMs.mockReturnValue(4000)
+        vi.advanceTimersByTime(250)
+
+        expect(requestsMock.sendCommand).toHaveBeenCalledWith(
+            expect.objectContaining({
+                type: 'track_change',
+                payload: { index: 3, position_ms: 0, playing: true },
+            })
+        )
+    })
+
+    it('without an answer the group stops at the end, as it always did', async () => {
+        const { ds } = await groupOnLastTrack('devA')
+        getNextTracks.mockResolvedValue(null)
+        vi.advanceTimersByTime(1000)
+        await settleMicrotasks()
+
+        ds.onTrackEnded()
+
+        expect(requestsMock.setQueue).not.toHaveBeenCalled()
+        expect(requestsMock.sendCommand).toHaveBeenCalledWith(expect.objectContaining({ type: 'pause' }))
+    })
+
+    it('every device knows which tracks were appended, and the source stays the album', async () => {
+        const { ds, tracklist } = await groupOnLastTrack('devB')
+        requestsMock.setQueue.mockClear()
+        await ds.sendQueueSet({ trackhashes: [...THREE, 's1', 's2'], similar: ['s1', 's2'], live: true })
+
+        await mirrorSentQueue(ds)
+
+        expect(tracklist.from).toEqual(ALBUM)
+        expect(tracklist.similar).toEqual(['s1', 's2'])
+
+        // Any later edit of the queue carries the marks on, without the ones that are gone.
+        ds.intercept('removeTracks', 3)
+        expect(requestsMock.setQueue).toHaveBeenLastCalledWith(
+            expect.objectContaining({ trackhashes: [...THREE, 's2'], from: { ...ALBUM, similar: ['s2'] } })
+        )
+    })
+
+    it('a new album started in the group carries no marks of the old queue', async () => {
+        const { tracklist, queue } = await groupOnLastTrack('devA')
+        tracklist.similar = ['h3']
+
+        tracklist.setFromAlbum('Other', 'alb2', [mkTrack('x1'), mkTrack('x2'), mkTrack('x3')])
+        // The index still names the old queue's last row until the group answers.
+        vi.advanceTimersByTime(250)
+        await settleMicrotasks()
+        expect(getNextTracks).not.toHaveBeenCalled()
+
+        queue.play(0)
+        expect(requestsMock.setQueue).toHaveBeenLastCalledWith(
+            expect.objectContaining({ from: { type: 'album', name: 'Other', albumhash: 'alb2' } })
+        )
     })
 
     it('an edit during a held Next carries the track the group is heading to', async () => {
