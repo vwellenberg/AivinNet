@@ -32,6 +32,16 @@ data class OfflineState(
     fun withSnapshot(account: String, id: String, detail: PlaylistDetail): OfflineState =
         changeAccount(account) { if (id in it) it + (id to detail) else it }
 
+    /**
+     * The lists of [former] go to [account]: the same user on the same server, under two names. Where both have a
+     * list, a copy that was synced goes before one that was not, and [account]'s before the other.
+     */
+    fun merged(former: String, account: String): OfflineState {
+        val moved = accounts[former] ?: return this
+        val own = accounts[account].orEmpty().filter { (id, copy) -> copy != null || id !in moved }
+        return copy(accounts = accounts - former + (account to moved + own))
+    }
+
     private fun changeAccount(
         account: String,
         change: (Map<String, PlaylistDetail?>) -> Map<String, PlaylistDetail?>,

@@ -31,6 +31,25 @@ def check_password(password: str, hashed: str) -> bool:
     return hmac.compare_digest(hash_password(password), hashed)
 
 
+def server_identity() -> str:
+    """
+    A name for this server that stays the same under every address it is reached at (LAN, VPN, domain).
+
+    The Android app keeps its offline lists per server and user. It gets this with every token, so it finds them
+    again after the user has changed the address. ⚠️ `serverId` itself signs the tokens and salts the passwords, so
+    only this keyed one-way hash of it leaves the server. It gives away nothing new: the signature of every token is
+    such a hash too.
+
+    :return: 32 hex digits, or an empty string while there is no `serverId` (every such server would have one name).
+    """
+    server_id = UserConfig().serverId
+
+    if not server_id:
+        return ""
+
+    return hmac.new(server_id.encode("utf-8"), b"aivinnet server identity", hashlib.sha256).hexdigest()[:32]
+
+
 def get_current_userid() -> int:
     """
     Get the current session user.

@@ -45,6 +45,11 @@ class RatingOutbox(
         send: suspend (QueuedRating) -> SendOutcome,
     ): RatingQueue.DrainResult = mutex.withLock { drainAndPersist(owner, send) }
 
+    /** See [RatingQueue.reassign]. */
+    suspend fun reassign(from: String, to: String) = mutex.withLock {
+        if (queue.reassign(from, to)) persist()
+    }
+
     /** The change still waiting for this track, if any: it is the truth until the server has it. */
     fun pending(owner: String, trackhash: String): QueuedRating? =
         waiting.lastOrNull { it.owner == owner && it.trackhash == trackhash }

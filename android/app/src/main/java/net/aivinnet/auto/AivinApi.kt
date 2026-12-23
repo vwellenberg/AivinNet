@@ -4,13 +4,14 @@ import android.content.Context
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Interceptor
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -62,23 +63,24 @@ internal class AuthManager(
      */
     fun renewIfOld(nowSeconds: Long) = synchronized(REFRESH_LOCK) {
         val token = store.accessToken
-        if (token != null && TokenAge.isOld(token, nowSeconds)) refreshLocked(token, endsSession = false)
+        // A login that does not know its server yet asks at once: the user may change the address before it is old.
+        if (token != null && (store.serverId == null || TokenAge.isOld(token, nowSeconds))) {
+            refreshLocked(token, endsSession = false)
+        }
     }
 
     /** [endsSession]: a refused refresh token ends the login. */
     private fun refreshLocked(usedAccessToken: String, endsSession: Boolean): Boolean {
-        val current = store.accessToken
-        if (current != null && current != usedAccessToken) return true
-
-        val base = store.baseUrl
-        val refresh = store.refreshToken
-        if (base == null || refresh == null) {
-            if (endsSession) store.expire(refresh)
+        val login = store.login
+        if (login == null) {
+            if (endsSession) store.expire(store.refreshToken)
             return false
         }
+        if (login.accessToken != usedAccessToken) return true
+        val refresh = login.refreshToken
 
         val request = Request.Builder()
-            .url("$base/auth/refresh")
+            .url("${login.baseUrl}/auth/refresh")
             .header("Authorization", "Bearer $refresh")
             .post(ByteArray(0).toRequestBody(null))
             .build()
@@ -95,7 +97,7 @@ internal class AuthManager(
                 throw ServerException(response.code, "Anmeldung nicht erneuerbar (HTTP ${response.code})")
             }
             val tokens = AivinJson.parseLogin(response.body.string())
-            store.replaceTokens(refresh, tokens.accessToken, tokens.refreshToken)
+            store.replaceTokens(refresh, tokens.accessToken, tokens.refreshToken, tokens.server)
             return store.isLoggedIn
         }
     }
@@ -141,24 +143,37 @@ internal class AuthInterceptor(
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val original = chain.request()
-        // The token belongs to the server it was issued by. A download queued under another
-        // account (another server) must not resume carrying this one's token.
-        if (!SameServer.matches(original.url, store.baseUrl)) {
-            throw AivinException("Anfrage an einen anderen Server als den angemeldeten")
-        }
-        val token = store.accessToken ?: throw AuthExpiredException()
+        val login = store.login ?: throw AuthExpiredException()
 
-        val first = chain.proceed(original.withBearer(token))
-        if (first.code != 401) return first
+        val first = chain.proceed(authorized(original, login))
+        if (first.code != 401) return first.answering(original)
         first.close()
 
-        if (!auth.refreshAfter(token)) throw AuthExpiredException()
-        val fresh = store.accessToken ?: throw AuthExpiredException()
-        return chain.proceed(original.withBearer(fresh))
+        if (!auth.refreshAfter(login.accessToken)) throw AuthExpiredException()
+        val fresh = store.login ?: throw AuthExpiredException()
+        return chain.proceed(authorized(original, fresh)).answering(original)
     }
 
-    private fun Request.withBearer(token: String): Request =
-        newBuilder().header("Authorization", "Bearer $token").build()
+    /**
+     * [request] with the token of [login], at the address of [login]. The token belongs to the server it was issued by:
+     * a download queued under another account (another server) must not resume carrying this one's token.
+     */
+    private fun authorized(request: Request, login: Login): Request {
+        val meant = request.tag(ForAccount::class.java)
+        if (meant != null && meant.account != login.account) {
+            throw AivinException("Anfrage für ein anderes Konto als das angemeldete")
+        }
+        val url = ServerAddress.now(request.url, login.baseUrl, store.addresses)
+            ?: throw AivinException("Anfrage an einen anderen Server als den angemeldeten")
+        return request.newBuilder().url(url).header("Authorization", "Bearer ${login.accessToken}").build()
+    }
+
+    /**
+     * The other address stays in here. From outside it looks like a redirect, and Media3 stores where a download was
+     * redirected to and asks there from then on, also when that address is long gone.
+     */
+    private fun Response.answering(original: Request): Response =
+        if (request.url == original.url) this else newBuilder().request(original).build()
 }
 
 /**
@@ -176,8 +191,30 @@ class AivinApi private constructor(
 
     val isLoggedIn: Boolean get() = store.isLoggedIn
 
-    /** Signs in and stores the server URL and both tokens. Throws [AivinException] on failure. */
-    suspend fun login(serverUrl: String, username: String, password: String): LoginResult =
+    /**
+     * The same API for work that belongs to [account], such as a sync. The user can sign in to another account at any
+     * moment, and playlist 7 is another list there: from then on these requests fail instead of being answered.
+     */
+    fun forAccount(account: String): AivinApi {
+        val client = authedClient.newBuilder()
+        val mark = Interceptor { chain ->
+            chain.proceed(chain.request().newBuilder().tag(ForAccount::class.java, ForAccount(account)).build())
+        }
+        // Before the one that signs the request in and looks at the mark.
+        client.interceptors().add(0, mark)
+        return AivinApi(store, plainClient, client.build(), auth)
+    }
+
+    /**
+     * Signs in and stores the server URL and both tokens. Throws [AivinException] on failure. [sameServer]: see
+     * [SessionStore.saveLogin].
+     */
+    suspend fun login(
+        serverUrl: String,
+        username: String,
+        password: String,
+        sameServer: Boolean = false,
+    ): LoginResult =
         withContext(Dispatchers.IO) {
             val candidates = ServerUrl.candidates(serverUrl).filter { it.toHttpUrlOrNull() != null }
             if (candidates.isEmpty()) throw AivinException("Ungültige Server-URL")
@@ -206,7 +243,7 @@ class AivinApi private constructor(
                 if (code !in 200..299) throw loginError(code)
 
                 val tokens = AivinJson.parseLogin(text)
-                store.saveLogin(base, username, tokens.accessToken, tokens.refreshToken)
+                store.saveLogin(base, username, tokens.accessToken, tokens.refreshToken, tokens.server, sameServer)
                 return@withContext tokens
             }
             throw failure ?: AivinException("Server nicht erreichbar")
@@ -479,10 +516,28 @@ class AivinApi private constructor(
     }
 }
 
-/** Whether a request goes to the server the session belongs to (scheme, host and port). */
-object SameServer {
-    fun matches(url: okhttp3.HttpUrl, baseUrl: String?): Boolean {
-        val base = baseUrl?.toHttpUrlOrNull() ?: return false
-        return url.scheme == base.scheme && url.host == base.host && url.port == base.port
+/** On a request: it is meant for this account only, see [AivinApi.forAccount]. */
+private class ForAccount(val account: String)
+
+/**
+ * Where a request goes now. The queue in the player and the downloads that still wait keep the address they were made
+ * with, and the user may have changed it since.
+ */
+object ServerAddress {
+
+    /**
+     * [url] at the address [baseUrl], or null when it is none of this account's: neither there nor at one of
+     * [known], where the account was signed in before.
+     */
+    fun now(url: HttpUrl, baseUrl: String, known: Collection<String>): HttpUrl? {
+        val current = rootOf(baseUrl) ?: return null
+        val asked = url.toString()
+        // The longest one: behind a proxy one address can be a folder of another.
+        val root = (known.mapNotNull(::rootOf) + current).filter { asked.startsWith(it) }.maxByOrNull { it.length }
+            ?: return null
+        return if (root == current) url else (current + asked.removePrefix(root)).toHttpUrlOrNull()
     }
+
+    /** As OkHttp writes it (lower case, no default port), with a slash at the end so that `:19` is not part of `:1970`. */
+    private fun rootOf(address: String): String? = address.toHttpUrlOrNull()?.toString()?.trimEnd('/')?.plus("/")
 }

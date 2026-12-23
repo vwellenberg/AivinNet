@@ -29,6 +29,25 @@ class RatingQueue(initial: List<QueuedRating> = emptyList(), private val capacit
     }
 
     /**
+     * The changes of [from] wait for [to] now: the same user on the same server. For a track that has one of [to]
+     * already, that one stays. Returns whether there were any.
+     */
+    fun reassign(from: String, to: String): Boolean {
+        val rated = entries.filter { it.owner == to }.mapTo(HashSet()) { it.trackhash }
+        val moved = entries.mapNotNull {
+            when {
+                it.owner != from -> it
+                it.trackhash in rated -> null
+                else -> it.copy(owner = to)
+            }
+        }
+        if (moved == entries) return false
+        entries.clear()
+        entries.addAll(moved)
+        return true
+    }
+
+    /**
      * Sends the changes of [owner], oldest first. Stops at the first [SendOutcome.RETRY] so a change
      * is never overtaken by a newer one. [SendOutcome.REJECTED] changes are dropped without a retry.
      */

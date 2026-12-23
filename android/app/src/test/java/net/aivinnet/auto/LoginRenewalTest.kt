@@ -1,6 +1,7 @@
 package net.aivinnet.auto
 
 import android.app.Application
+import android.content.Context
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.Base64
@@ -93,6 +94,33 @@ class LoginRenewalTest {
         runBlocking { AivinApi.create(app).renewLogin(now) }
         assertEquals(emptyList<String>(), requests)
         assertTrue(store.isLoggedIn)
+    }
+
+    /**
+     * The user may change the address before the login is a week old, and only the server's name tells that it is
+     * the same one. A login from before the app knew of it has none.
+     */
+    @Test
+    fun `a login that does not know its server asks once`() {
+        serve(200, RENEWED.replace("}", """, "server": "home"}"""))
+        signIn(token(days = 1))
+        app.getSharedPreferences("aivinnet_session", Context.MODE_PRIVATE).edit().remove("server").commit()
+        runBlocking { AivinApi.create(app).renewLogin(now) }
+        assertEquals("home", store.serverId)
+        assertEquals("access-2", store.accessToken)
+
+        runBlocking { AivinApi.create(app).renewLogin(now) }
+        assertEquals(listOf("/auth/refresh"), requests)
+    }
+
+    @Test
+    fun `a server that does not say who it is is not asked again and again`() {
+        serve(200, RENEWED)
+        signIn(token(days = 1))
+        app.getSharedPreferences("aivinnet_session", Context.MODE_PRIVATE).edit().remove("server").commit()
+        repeat(2) { runBlocking { AivinApi.create(app).renewLogin(now) } }
+        assertEquals(listOf("/auth/refresh"), requests)
+        assertEquals("", store.serverId)
     }
 
     @Test

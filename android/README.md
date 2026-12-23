@@ -54,6 +54,19 @@ nicht im Heim-WLAN — eine LAN-Adresse (`http://192.168.…:1970`) funktioniert
 Adresse eintragen, unter der der Server von außen erreichbar ist (Domain, VPN o. ä.). Für einen
 ersten Test zu Hause im WLAN geht die LAN-Adresse.
 
+**Adresse ändern:** Konto-Knopf oben rechts → **Adresse ändern**, neue Adresse und Passwort eingeben. Offline-Listen,
+geladene Titel, wartende Plays und die letzte Warteschlange bleiben, auch nach Abmelden und neuer Anmeldung. Die App
+erkennt den Server an einer Kennung, die er mit jedem Token mitschickt (`server`, `utils/auth.py::server_identity`).
+Kennt die App die Kennung noch nicht (Anmeldung von vor dieser Funktion, Server mit älterem Stand), glaubt sie dem
+Nutzer: Über **Adresse ändern** bleibt es dasselbe Konto. Nach Abmelden und neuer Anmeldung gilt ein Server ohne
+Kennung unter jeder Adresse als ein anderer.
+
+Technisch (`SessionStore`): Ein Konto heißt `<erste Adresse>|<Benutzer>` und behält diesen Namen; angesprochen wird
+immer `baseUrl`. Was noch eine frühere Adresse trägt (wartende Downloads, die Queue im Player), lenkt der
+`AuthInterceptor` auf die heutige um (`ServerAddress`). ⚠️ Nach außen zeigt er dabei die alte Adresse, denn Media3
+merkt sich Umleitungen je Download dauerhaft. Einträge, die es vor der Kennung unter einer zweiten Adresse gab,
+übernimmt der nächste Abgleich (`OfflineEngine.adoptFormerAccount`).
+
 ### Download aufs Telefon
 
 **https://github.com/vwellenberg/AivinNet/releases/download/android-latest/aivinnet-auto.apk**
@@ -420,7 +433,7 @@ Assistenten (Assistant oder Gemini).
   `startService`, den Android 8+ aus dem Hintergrund mit `IllegalStateException` ablehnt — genau
   dort läuft der 12-h-Worker. Dann bekommt der `DownloadManager` die Aufträge direkt (auf dem
   Main-Looper, auf dem er gebaut wurde), und der Worker hält den Prozess bis zu 8 min am Leben.
-- **Token nur an den eigenen Server** (`SameServer`): Ein Download, der noch unter einem anderen
+- **Token nur an den eigenen Server** (`ServerAddress`): Ein Download, der noch unter einem anderen
   Konto/Server in der Warteschlange steht, bekommt nicht das Token des aktuell angemeldeten.
 - **Offen:**
   - `gradle-wrapper.properties` hat noch keine `distributionSha256Sum`.

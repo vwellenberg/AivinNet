@@ -1,6 +1,7 @@
 package net.aivinnet.auto
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -22,6 +23,13 @@ class AivinJsonTest {
         assertEquals("eyJhbGciOi.access.sig", tokens.accessToken)
         assertEquals("eyJhbGciOi.refresh.sig", tokens.refreshToken)
         assertEquals(900L, tokens.maxAge)
+        assertNull("an older server does not say who it is", tokens.server)
+    }
+
+    @Test
+    fun `login names the server`() {
+        assertEquals("abc", AivinJson.parseLogin("""{"accesstoken": "a", "refreshtoken": "r", "server": "abc"}""").server)
+        assertNull(AivinJson.parseLogin("""{"accesstoken": "a", "refreshtoken": "r", "server": ""}""").server)
     }
 
     @Test

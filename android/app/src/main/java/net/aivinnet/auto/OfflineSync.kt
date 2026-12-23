@@ -43,17 +43,20 @@ class OfflineSync(
     )
 
     suspend fun run(): Report {
-        var coverTracks: List<TrackInfo> = emptyList()
-        val report = engine.syncLock.withLock { syncLocked { coverTracks = it } }
+        var coversOf: suspend () -> Unit = {}
+        val report = engine.syncLock.withLock { syncLocked { own, tracks -> coversOf = { fetchCovers(own, tracks) } } }
         // Outside the lock: hundreds of covers can take minutes, and "delete offline" waits on the
         // lock. The covers are only a cache; a list deleted meanwhile leaves a few unused files.
-        fetchCovers(coverTracks)
+        coversOf()
         return report
     }
 
-    private suspend fun syncLocked(coversOf: (List<TrackInfo>) -> Unit): Report = run {
-        val account = api.store.accountKey ?: return@run Report(signedIn = false)
-        val base = api.store.baseUrl ?: return@run Report(signedIn = false)
+    private suspend fun syncLocked(wantCovers: (AivinApi, List<TrackInfo>) -> Unit): Report = run {
+        val login = api.store.login ?: return@run Report(signedIn = false)
+        val account = login.account
+        // The user can sign in to another account while this runs. Its answers must not get into the lists of this one.
+        val own = api.forAccount(account)
+        engine.adoptFormerAccount(api.store, account)
 
         var refreshed = 0
         var failed = 0
@@ -61,7 +64,7 @@ class OfflineSync(
             val previous = engine.store.loadOrThrow().snapshots(account)[id]
             try {
                 // A 404 means the playlist (or this mix) is gone: an empty snapshot, the id stays offline.
-                val fresh = api.playlist(id) ?: PlaylistDetail(id, previous?.name ?: id, emptyList())
+                val fresh = own.playlist(id) ?: PlaylistDetail(id, previous?.name ?: id, emptyList())
                 if (OfflinePlan.replaces(previous, fresh)) engine.store.update { it.withSnapshot(account, id, fresh) }
                 refreshed++
             } catch (e: IOException) {
@@ -79,7 +82,7 @@ class OfflineSync(
         val currentTracks = state.snapshots(account).values.filterNotNull().flatMap { it.tracks }
         val byHash = currentTracks.associateBy { it.trackhash }
         val adds = diff.toDownload.mapNotNull { hash ->
-            byHash[hash]?.let { OfflineEngine.request(hash, StreamUrls.build(base, hash, it.filepath)) }
+            byHash[hash]?.let { OfflineEngine.request(hash, StreamUrls.build(login.baseUrl, hash, it.filepath)) }
         }
         val direct = submit(adds, diff.toRemove, unfinished)
 
@@ -87,7 +90,7 @@ class OfflineSync(
         engine.flushRatings(api)
 
         // Fetched after the lock is released (see run).
-        coversOf(currentTracks)
+        wantCovers(own, currentTracks)
 
         Report(
             signedIn = true,
@@ -106,11 +109,11 @@ class OfflineSync(
      * cover that fails is skipped; the car then shows its placeholder, as it does online. Sequential,
      * and it stops at the next cover once the sync is cancelled.
      */
-    private suspend fun fetchCovers(tracks: List<TrackInfo>) {
+    private suspend fun fetchCovers(own: AivinApi, tracks: List<TrackInfo>) {
         var failedInARow = 0
         for (cover in tracks.mapNotNull { CoverSpec.ofTrack(it.image) }.distinct()) {
             currentCoroutineContext().ensureActive()
-            val outcome = CoverCache.ensure(context, api, cover, PREFETCH_DEADLINE_MS, fetchWhenUnreachable = true).outcome
+            val outcome = CoverCache.ensure(context, own, cover, PREFETCH_DEADLINE_MS, fetchWhenUnreachable = true).outcome
             // Only failures to get a cover count: an album without art is an answer, not a failure,
             // and three of them in a row would otherwise stop every run at the same place.
             if (outcome != CoverCache.Outcome.FAILED) {

@@ -76,6 +76,10 @@ object PhoneStates {
             it.screen.showSignedOut()
             it.screen.showLoginBusy(true)
         },
+        "address-change" to {
+            it.screen.fillLogin(SERVER, "mira")
+            it.screen.showAddressChange()
+        },
         "signed-in-first" to { signedIn(it, catalog, OfflineCopies()) },
         "signed-in-lists" to { signedIn(it, catalog, copies) },
         "signed-in-complete" to { signedIn(it, catalog, complete) },

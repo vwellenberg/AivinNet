@@ -125,25 +125,40 @@ class OfflineEngine private constructor(context: Context) {
      */
     suspend fun recordScrobble(api: AivinApi, play: ScrobblePlay) {
         val owner = api.store.dataOwner ?: return
-        scrobbles.record(owner, play) { sendScrobble(it, api::logPlay, ::offlineLog) }
+        val own = api.forAccount(owner)
+        scrobbles.record(owner, play) { sendScrobble(it, own::logPlay, ::offlineLog) }
     }
 
     /** Sends the plays waiting for the signed-in account, oldest first. */
     suspend fun flushScrobbles(api: AivinApi) {
         val owner = api.store.accountKey ?: return
-        scrobbles.flush(owner) { sendScrobble(it, api::logPlay, ::offlineLog) }
+        val own = api.forAccount(owner)
+        scrobbles.flush(owner) { sendScrobble(it, own::logPlay, ::offlineLog) }
     }
 
     /** Sets (or clears, when [rating] is null) a rating: sent now, or kept in the queue if the server cannot take it. */
     suspend fun recordRating(api: AivinApi, trackhash: String, rating: Int?): RatingQueue.DrainResult? {
         val owner = api.store.dataOwner ?: return null
-        return ratings.record(owner, trackhash, rating) { sendRating(it, api, ::offlineLog) }
+        val own = api.forAccount(owner)
+        return ratings.record(owner, trackhash, rating) { sendRating(it, own, ::offlineLog) }
     }
 
     /** Sends the rating changes waiting for the signed-in account. */
     suspend fun flushRatings(api: AivinApi) {
         val owner = api.store.accountKey ?: return
-        ratings.flush(owner) { sendRating(it, api, ::offlineLog) }
+        val own = api.forAccount(owner)
+        ratings.flush(owner) { sendRating(it, own, ::offlineLog) }
+    }
+
+    /**
+     * Gives what is stored under [SessionStore.formerOwner] to [account]: its offline lists, and the plays and ratings
+     * that wait. Without this they would stay on the phone for good, and nobody would send them.
+     */
+    suspend fun adoptFormerAccount(session: SessionStore, account: String) {
+        val former = session.formerOwner(account) ?: return
+        if (former in store.loadOrThrow().accounts) store.update { it.merged(former, account) }
+        scrobbles.reassign(former, account)
+        ratings.reassign(former, account)
     }
 
     companion object {
