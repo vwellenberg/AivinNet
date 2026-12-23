@@ -11,8 +11,11 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.WritableDownloadIndex
+import androidx.media3.exoplayer.scheduler.Requirements
 import androidx.media3.session.MediaBrowser
 import androidx.media3.session.MediaSession
+import androidx.work.Configuration
+import androidx.work.impl.WorkManagerImpl
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.concurrent.TimeUnit
@@ -138,6 +141,46 @@ class OfflineSyncTest {
 
         downloadedTracksPlayAfterTheLoginEnded(api, engine)
         androidDoesNotRestartTheDownloadService(engine)
+        aPlayWaitsForTheAccountItBelongsTo(api, engine, account)
+        aFullPhoneStopsTheDownloadsAndIsReported(engine, account)
+    }
+
+    /** This server refuses every play, and a refused one is gone: what was sent for the wrong account would be missing. */
+    private fun aPlayWaitsForTheAccountItBelongsTo(api: AivinApi, engine: OfflineEngine, account: String) {
+        SessionStore.of(app).saveLogin("http://127.0.0.1:${socket.localPort}", "bob", "access", "refresh")
+        val waiting = mutableListOf<String>()
+        runBlocking {
+            engine.recordScrobble(api, QueuedPlay(account, ScrobblePlay("of-alice", 1, 30, "pl:7")))
+            engine.flushScrobbles(api)
+            engine.scrobbles.flush(account) {
+                waiting += it.trackhash
+                SendOutcome.SENT
+            }
+        }
+        assertTrue("$waiting", "of-alice" in waiting)
+    }
+
+    /** The last step: Robolectric cannot take the news of the full storage back. */
+    private fun aFullPhoneStopsTheDownloadsAndIsReported(engine: OfflineEngine, account: String) {
+        fun stopped() = engine.downloads.notMetRequirements and Requirements.DEVICE_STORAGE_NOT_LOW != 0
+        fun shown(): OfflineCopies {
+            val reading = CoroutineScope(Dispatchers.Main).async { PhoneOffline(app).read(account, OfflineCopies()) }
+            waitFor("what is on the phone") { reading.isCompleted }
+            return runBlocking { reading.await() }
+        }
+        WorkManagerImpl.setDelegate(WorkManagerImpl(app, Configuration.Builder().build()))
+        try {
+            assertFalse(stopped())
+            assertFalse(shown().storageLow)
+
+            @Suppress("DEPRECATION") // Android itself sends it like this, and Media3 reads it like this
+            app.sendStickyBroadcast(Intent(Intent.ACTION_DEVICE_STORAGE_LOW))
+
+            waitFor("the downloads to stop") { stopped() }
+            assertTrue(shown().storageLow)
+        } finally {
+            WorkManagerImpl.setDelegate(null)
+        }
     }
 
     /** Restarted in the background it would try to come to the foreground, which ends the app on Android 12+. */

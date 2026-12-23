@@ -46,6 +46,7 @@
     <string name="offline_status_complete">Alles auf dem Telefon.</string>
     <string name="offline_status_missing">Es fehlen noch Titel. „Jetzt aktualisieren“ versucht es noch einmal.</string>
     <string name="offline_status_missing_no_server">Es fehlen noch Titel.</string>
+    <string name="offline_status_storage_low">Auf dem Telefon ist kaum noch Platz, deshalb fehlen Titel. Schaff Platz oder schalte Listen aus.</string>
     <string name="offline_status_wait_wifi">Wartet auf WLAN.</string>
     <string name="offline_status_wait_network">Wartet auf eine Verbindung.</string>
     <string name="offline_status_complete_wait_wifi">Alles auf dem Telefon. Der nächste Abgleich wartet auf WLAN.</string>

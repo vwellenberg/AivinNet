@@ -77,6 +77,8 @@ data class OfflineCopies(
     val bytes: Long = 0,
     val phase: SyncPhase = SyncPhase.IDLE,
     val allowMobile: Boolean = false,
+    /** Android calls the storage of the phone low. Nothing is downloaded until there is room again. */
+    val storageLow: Boolean = false,
     /** False when the marks or the index of the downloads could not be read. The rest is then what was shown before. */
     val readable: Boolean = true,
 ) {
