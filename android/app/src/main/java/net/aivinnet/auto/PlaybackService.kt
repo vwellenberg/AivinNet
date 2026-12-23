@@ -521,8 +521,11 @@ class PlaybackService : MediaLibraryService() {
 
     // region Playback resumption
 
-    /** The queue the signed-in account played last, or null (see [ResumeStore.load]). */
-    private fun lastQueue(): ResumeState? = resumeStore.load(api.store.accountKey)
+    /**
+     * The queue the user played last, or null (see [ResumeStore.load]). Also after the server has ended the login:
+     * what is on the phone still plays.
+     */
+    private fun lastQueue(): ResumeState? = resumeStore.load(api.store.dataOwner)
 
     /**
      * The last queue for the player, or only its current track when it is not [isForPlayback].
@@ -538,7 +541,7 @@ class PlaybackService : MediaLibraryService() {
             Log.i(TAG, "Nothing to resume")
             return MediaSession.MediaItemsWithStartPosition(emptyList(), 0, 0)
         }
-        val base = api.requireBaseUrl()
+        val base = api.playBaseUrl()
         if (!isForPlayback) {
             return MediaSession.MediaItemsWithStartPosition(
                 listOf(browse.queued(state.current, base)),
@@ -552,11 +555,13 @@ class PlaybackService : MediaLibraryService() {
         // With Tailscale off no answer will come. Otherwise a slow one is likely (a tunnel that wakes up), and giving
         // up on it would leave the track that was playing for the next downloaded one.
         val tailscaleOff = tailscale.offer(base) == TailscaleOffer.CONNECT
-        val reachable = api.check(if (tailscaleOff) RESUME_CHECK_OFF_MS else RESUME_CHECK_MS) == ServerCheck.REACHABLE
+        val server = api.check(if (tailscaleOff) RESUME_CHECK_OFF_MS else RESUME_CHECK_MS)
+        val reachable = server == ServerCheck.REACHABLE
         val plan = ResumeRules.plan(state, onDisk = if (reachable) null else offline.completedTrackhashes())
         recorder.onResumed(state, plan)
         if (!reachable) {
-            tailscale.nudge(base)
+            // A login the server has ended is not a matter of the way to it.
+            if (server == ServerCheck.UNREACHABLE) tailscale.nudge(base)
             startRetryLoop()
         }
         return MediaSession.MediaItemsWithStartPosition(
@@ -596,7 +601,7 @@ class PlaybackService : MediaLibraryService() {
             if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
             val entries = (0 until player.mediaItemCount).mapNotNull { player.getMediaItemAt(it).queueEntry() }
             // Every item is built by BrowseItems. Should one not be, the positions would not match: no queue.
-            recorder.onQueue(api.store.accountKey, if (entries.size == player.mediaItemCount) entries else emptyList())
+            recorder.onQueue(api.store.dataOwner, if (entries.size == player.mediaItemCount) entries else emptyList())
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
@@ -622,7 +627,7 @@ class PlaybackService : MediaLibraryService() {
             saved = state
             queueWrites.launch {
                 // Signed out while the music went on: the queue is forgotten and must not come back.
-                if (api.store.accountKey == state.owner) resumeStore.save(state)
+                if (api.store.dataOwner == state.owner) resumeStore.save(state)
             }
         }
     }
