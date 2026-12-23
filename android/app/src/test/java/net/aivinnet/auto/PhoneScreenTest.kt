@@ -160,7 +160,7 @@ class PhoneScreenTest {
         assertEquals(activity.getString(R.string.password_show), toggle.contentDescription)
 
         toggle.performClick()
-        activity.screen.showSignedIn("vincent", PhoneStates.SERVER)
+        activity.screen.showSignedIn("mira", PhoneStates.SERVER)
         assertNotNull("after a login the next one starts hidden", field.transformationMethod)
     }
 
@@ -203,7 +203,7 @@ class PhoneScreenTest {
     fun `an update keeps the rows it has`() = PhoneStates.onPhone(phone) { activity ->
         val many = Catalog(Catalog.Source.SERVER, playlists = List(60) { PlaylistSummary("$it", "Liste $it", it) })
         val marked = OfflineCopies(mapOf("3" to PlaylistDetail("3", "Liste 3", listOf(track("a"), track("b")))))
-        activity.screen.showSignedIn("vincent", PhoneStates.SERVER)
+        activity.screen.showSignedIn("mira", PhoneStates.SERVER)
         activity.screen.showOffline(many, marked)
         val before = activity.rows()
         assertEquals(60, before.size)
@@ -223,7 +223,7 @@ class PhoneScreenTest {
     fun `the car card says what the server check found, and offers what helps`() = PhoneStates.onPhone(phone) { activity ->
         val button = activity.findViewById<Button>(R.id.tailscaleButton)
         fun show(status: ServerStatus): String {
-            activity.screen.showSignedIn("vincent", PhoneStates.SERVER)
+            activity.screen.showSignedIn("mira", PhoneStates.SERVER)
             activity.screen.showServer(status)
             return activity.text(R.id.serverChip)
         }
@@ -257,7 +257,7 @@ class PhoneScreenTest {
     @Test
     fun `the overview says what is going on`() = PhoneStates.onPhone(phone) { activity ->
         fun status(copies: OfflineCopies): String {
-            activity.screen.showSignedIn("vincent", PhoneStates.SERVER)
+            activity.screen.showSignedIn("mira", PhoneStates.SERVER)
             activity.screen.showOffline(PhoneStates.catalog, copies)
             return activity.text(R.id.offlineStatus)
         }

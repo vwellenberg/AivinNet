@@ -58,7 +58,9 @@ class OfflineSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
 /** The two schedules of the sync: the periodic cycle and the one-off run after a change. */
 object OfflineScheduling {
     private const val PERIODIC_NAME = "offline-sync-periodic"
-    private const val NOW_NAME = "offline-sync-now"
+
+    /** The phone screen watches this work to say whether a sync is open. */
+    internal const val NOW_NAME = "offline-sync-now"
 
     /**
      * Unmetered network unless the user allowed mobile data. Both schedules take their constraints

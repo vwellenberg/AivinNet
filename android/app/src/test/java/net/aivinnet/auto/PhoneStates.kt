@@ -58,7 +58,7 @@ object PhoneStates {
         server: String = SERVER,
         status: ServerStatus = ServerStatus.REACHABLE,
     ) {
-        activity.screen.showSignedIn("vincent", server)
+        activity.screen.showSignedIn("mira", server)
         activity.screen.showServer(status)
         activity.screen.showOffline(catalog, copies)
     }

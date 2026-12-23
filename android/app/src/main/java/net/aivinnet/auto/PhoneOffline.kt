@@ -88,11 +88,6 @@ class PhoneOffline(context: Context) {
     }.conflate().flowOn(Dispatchers.Main.immediate) // the DownloadManager wants its listeners on its own thread
 
     /** Whether a sync is queued or running. */
-    private fun syncs(): Flow<Boolean> = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(SYNC_WORK)
+    private fun syncs(): Flow<Boolean> = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(OfflineScheduling.NOW_NAME)
         .map { works -> works.any { !it.state.isFinished } }
-
-    companion object {
-        /** The name [OfflineScheduling.syncNow] gives its work. A test holds the two together. */
-        const val SYNC_WORK = "offline-sync-now"
-    }
 }

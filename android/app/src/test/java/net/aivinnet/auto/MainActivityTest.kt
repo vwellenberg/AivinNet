@@ -10,7 +10,6 @@ import android.widget.EditText
 import android.widget.TextView
 import androidx.media3.common.util.UnstableApi
 import androidx.work.Configuration
-import androidx.work.WorkManager
 import androidx.work.impl.WorkManagerImpl
 import java.io.File
 import java.net.InetAddress
@@ -206,14 +205,6 @@ class MainActivityTest {
             OfflineScheduling.syncNow(app, allowMobile = false)
             waitFor("the overview") { activity.isVisible(R.id.offlineOverview) }
         }
-    }
-
-    @Test
-    fun `the screen watches the work the sync is scheduled as`() {
-        OfflineScheduling.syncNow(app, allowMobile = false)
-
-        val works = WorkManager.getInstance(app).getWorkInfosForUniqueWork(PhoneOffline.SYNC_WORK).get(20, TimeUnit.SECONDS)
-        assertEquals(1, works.size)
     }
 
     /** Answers every request with the status and the JSON [answer] gives for its path. */
