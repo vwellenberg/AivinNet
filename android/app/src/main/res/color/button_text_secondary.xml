@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The text colour on the card's own fill, quiet while the button is disabled (see button_text_primary). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/aivin_text_muted" android:state_enabled="false" />
+    <item android:color="@color/aivin_text" />
+</selector>

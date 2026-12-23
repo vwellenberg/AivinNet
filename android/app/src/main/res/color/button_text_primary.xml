@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ink on teal. A disabled button has the field's fill, which is dark in the dark theme. -->
+<!-- Ink on teal. A disabled button has the field's fill and quiet text, or it would look pressable in the dark theme. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="@color/aivin_text" android:state_enabled="false" />
+    <item android:color="@color/aivin_text_muted" android:state_enabled="false" />
     <item android:color="@color/aivin_ink" />
 </selector>
