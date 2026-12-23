@@ -119,6 +119,18 @@ object AivinJson {
     }
 
     /** `GET /search/?itemtype=tracks&q=…`: `{"results": [track, …], "more": bool}`. */
+    /** `GET /favorites/tracks`: the favorite tracks as a playlist, see [MediaIds.FAVORITES]. */
+    fun parseFavorites(body: String): PlaylistDetail = parsing {
+        PlaylistDetail(
+            id = MediaIds.FAVORITES,
+            name = MediaIds.FAVORITES_NAME,
+            tracks = trackArray(JSONObject(body).optJSONArray("tracks") ?: JSONArray()),
+        )
+    }
+
+    /** How many favorite tracks there are; the server says it with the first page. */
+    fun parseFavoritesCount(body: String): Int = parsing { JSONObject(body).optInt("total", 0) }
+
     fun parseSearchTracks(body: String): List<TrackInfo> = parsing {
         trackArray(JSONObject(body).optJSONArray("results") ?: JSONArray())
     }

@@ -163,14 +163,16 @@
             android:visibility="gone">
 
             <TextView
+                android:id="@+id/serverChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
                 android:background="@drawable/bg_chip"
                 android:paddingStart="12dp"
                 android:paddingTop="3dp"
                 android:paddingEnd="12dp"
                 android:paddingBottom="3dp"
-                android:text="@string/account_chip"
+                android:text="@string/server_checking"
                 android:textColor="@color/aivin_on_accent"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -205,11 +207,20 @@
                 android:visibility="gone" />
 
             <TextView
+                android:id="@+id/nextStepText"
                 style="@style/Aivin.Body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="@string/account_next_step" />
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/tailscaleButton"
+                style="@style/Aivin.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:visibility="gone" />
 
             <Button
                 android:id="@+id/logoutButton"

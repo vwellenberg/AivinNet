@@ -1,9 +1,11 @@
 package net.aivinnet.auto
 
 import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -66,6 +68,20 @@ class OfflineStoreTest {
 
         assertEquals(OfflineState(), state)
         assertEquals(1, logged.size)
+        assertTrue("kept, or the next write destroys it", File(folder.root, "offline.json.broken").exists())
+    }
+
+    /** Taken for empty, the state would be written back empty and the sync would remove every download. */
+    @Test
+    fun `a file that cannot be read right now is an error for whoever acts on it`() {
+        // A directory in its place: it exists, and reading it fails.
+        assertTrue(File(folder.root, "offline.json").mkdir())
+        val store = OfflineStore(File(folder.root, "offline.json"), ::log)
+
+        assertEquals("shown as empty", OfflineState(), store.load())
+        assertThrows(IOException::class.java) { store.loadOrThrow() }
+        assertThrows(IOException::class.java) { store.update { it.withOffline("alice", "7") } }
+        assertTrue(File(folder.root, "offline.json").isDirectory)
     }
 
     @Test

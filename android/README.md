@@ -7,7 +7,7 @@ Browse-Baum auf.
 
 - **Baum:** Home · Mixes · Playlists · Offline → Playlist → Titel (Auswahl setzt die ganze Playlist als Warteschlange; was das Auto genau zeigt, steht unten)
 - **Streaming:** `GET /file/<trackhash>/legacy` mit Bearer-Token, Token-Refresh bei 401
-- **Offline:** markierte Mixes und Playlists werden aufs Telefon geladen und spielen auch ohne Netz (unten)
+- **Offline:** markierte Mixes, Playlists und die Favoriten werden aufs Telefon geladen und spielen auch ohne Netz (unten)
 - **Scrobbles:** `POST /logger/track/log` für jeden Titel, der mindestens 5 s lief; was ohne Netz
   nicht ankommt, wird gespeichert und nachgereicht
 - **Bewertung:** Im Player gibt es einen Knopf (Stern), der den laufenden Titel mit 5 bewertet. Ein
@@ -15,6 +15,8 @@ Browse-Baum auf.
   Stern („Mit 5 Sternen bewertet“) oder leeren Stern („5 Sterne geben“). Unten: Offline-Verhalten
 - **Weiterspielen:** Die letzte Warteschlange bleibt gespeichert. Auf „Play“ macht die App dort weiter,
   auch wenn sie inzwischen beendet war (unten: „Weiterspielen nach einer Pause“)
+- **Server erreichbar?** Das Telefon zeigt es an. Läuft der Server über Tailscale und ist das aus, kann die
+  App es anstoßen (unten: „Ist der Server erreichbar?“)
 - **Cover:** Album- und eigene Playlist-Cover holt die App selbst (mit der Anmeldung) und reicht sie
   ans Auto weiter; Details unten unter „Was das Auto zeigt“.
 
@@ -42,7 +44,9 @@ Dann die App öffnen, Server-URL, Benutzername und Passwort eingeben und **Anmel
 Port in der Adresse probiert die App auch den Standard-Port `1970` (bei einer LAN-/VPN-Adresse
 zuerst, bei einer Domain nach der Adresse ohne Port, die meist ein Reverse-Proxy ist).
 Die Anmeldung gilt für das Auto, bis man auf dem Telefon **Abmelden** drückt; ein Funkloch beim
-Token-Refresh meldet **nicht** ab, nur eine Ablehnung durch den Server (401/422).
+Token-Refresh meldet **nicht** ab, nur eine Ablehnung durch den Server (401/422). Der Server gibt einer Anmeldung
+30 Tage; die App erneuert sie nach 7 Tagen von selbst (beim Abgleich und beim Start der Wiedergabe). Endet sie
+trotzdem, etwa nach einer Passwortänderung, bleiben Offline-Listen und wartende Plays für die nächste Anmeldung liegen.
 
 ⚠️ **Die Server-URL muss unterwegs erreichbar sein.** Im Auto hängt das Telefon im Mobilnetz,
 nicht im Heim-WLAN — eine LAN-Adresse (`http://192.168.…:1970`) funktioniert dort nicht. Also die
@@ -133,7 +137,7 @@ möglich“ erscheint, auf dem Telefon neu anmelden.
 
 ## Offline (Funklöcher im Auto)
 
-Markierte Mixes und Playlists werden aufs Telefon geladen und bleiben aktuell. Im Auto spielen sie
+Markierte Mixes, Playlists und die Favoriten werden aufs Telefon geladen und bleiben aktuell. Im Auto spielen sie
 dann auch ohne Netz.
 
 - **Markieren:** In der App unter der Anmeldung den Abschnitt **Offline** öffnen und den Schalter
@@ -142,7 +146,8 @@ dann auch ohne Netz.
   erlaubt Mobilfunk. Ohne Erlaubnis wartet die Übertragung, bis passendes Netz da ist.
 - **Aktualisieren:** Alle 12 Stunden, beim App-Start und nach jeder Änderung wird jede markierte
   Liste frisch abgerufen. Neue Titel werden geladen, entfernte gelöscht. Ein Titel, der noch in einer
-  anderen markierten Liste steht, bleibt. **Jetzt aktualisieren** erzwingt den Lauf.
+  anderen markierten Liste steht, bleibt. **Jetzt aktualisieren** erzwingt den Lauf. Kommt ein Mix leer
+  zurück, bleibt die letzte Kopie: Nach einem Neustart hat der Server die Mixes erst nach einer Weile wieder.
 - **Cover offline:** Der Abgleich holt zusätzlich die Cover der Titel aus den markierten Listen, je
   Album eines. Im Auto stehen sie dann auch ohne Netz da. Ein Cover, das beim Abgleich fehlt, zeigt das
   Auto als Platzhalter, bis der nächste Abgleich es holt.
@@ -161,6 +166,8 @@ dann auch ohne Netz.
   - `files/last-queue.json`: die letzte Warteschlange zum Weiterspielen (nächster Abschnitt)
   - Die Anzeige in der App zählt die fertigen Downloads. **Offline-Daten löschen** entfernt Titel
     und Markierungen. **Abmelden** lässt beides liegen: wer sich wieder anmeldet, hat es sofort.
+  - Nichts davon geht in ein Backup oder auf ein neues Telefon (`res/xml/data_extraction_rules.xml`), auch
+    die Anmeldung nicht.
 - **Konten:** Markierungen gelten pro Server und Benutzer, denn `mix1` ist für jeden Benutzer eine
   andere Liste. Die Titel selbst teilen sich alle Konten über den Trackhash.
 
@@ -236,9 +243,10 @@ endet. Stürzt das Telefon mitten im Titel ab, geht es an der zuletzt gespeicher
 eine Warteschlange, die letzte. Sie gehört dem Konto, das sie gestartet hat; ein anderes Konto bekommt sie
 nicht. **Abmelden** löscht sie. Ein Token steht nicht darin.
 
-**Ohne Netz** spielen nur die heruntergeladenen Titel der Warteschlange. Ist der laufende nicht dabei, beginnt
-der nächste heruntergeladene. Gespeichert bleibt die ganze Liste, also ist sie beim nächsten Mal mit Netz
-wieder vollständig. Ist gar nichts heruntergeladen, wartet die App auf das Netz (oben: „Funkloch beim Streamen“).
+**Antwortet der Server nicht** (kein Netz, oder das VPN zum Server ist aus), spielen nur die heruntergeladenen
+Titel der Warteschlange. Ist der laufende nicht dabei, beginnt der nächste heruntergeladene. Sobald der Server
+antwortet, kommen die übrigen Titel dazu, ohne dass der laufende unterbricht. Gespeichert bleibt immer die ganze
+Liste. Ist gar nichts heruntergeladen, wartet die App auf den Server (oben: „Funkloch beim Streamen“).
 
 **Noch nichts gespielt oder niemand angemeldet:** Ein Tastendruck startet die App dann nicht.
 
@@ -247,14 +255,42 @@ Technisch (Media3 „playback resumption“):
 - Media3 bietet das nur an, wenn im Manifest **genau ein** Empfänger für `MEDIA_BUTTON` steht
   (`ResumeReceiver`), und fragt dann `onPlaybackResumption` im `PlaybackService`. ⚠️ Der Empfänger darf den
   Dienst nur starten, wenn es etwas zu spielen gibt: Ein so gestarteter Dienst muss binnen Sekunden spielen,
-  sonst beendet Android die App (`ForegroundServiceDidNotStartInTimeException`). Aus demselben Grund fragt
-  das Weiterspielen nie den Server, und die Titel stehen vollständig in der Datei, nicht nur ihre Hashes.
+  sonst beendet Android die App (`ForegroundServiceDidNotStartInTimeException`). Aus demselben Grund stehen die
+  Titel vollständig in der Datei, nicht nur ihre Hashes, und der Server bekommt nur eine Frage mit höchstens
+  3,5 Sekunden Frist: ob er da ist. „Das Telefon hat Netz“ reicht dafür nicht, denn das stimmt auch mit ausgeschaltetem VPN.
 - Eine „recent“-Anfrage an `onGetLibraryRoot` beantwortet Media3 für die Mediensteuerung des Systems selbst.
   Fragt ein anderer Browser danach, bekommt er eine eigene Wurzel (`recent`) mit einem Eintrag, dem letzten
   Titel (`resume`); wählt er ihn, geht die ganze Warteschlange weiter. Ohne gespeicherte Warteschlange gibt
   es die normale Wurzel.
 - Regeln und Speicher: `ResumeRules.kt`, `ResumeState.kt`; Tests: `ResumeRulesTest`, `ResumeStoreTest` und
   `PlaybackResumptionTest` (echter Dienst und echter Player unter Robolectric).
+
+## Ist der Server erreichbar? (Tailscale)
+
+Angemeldet heißt nur, dass die Anmeldung auf dem Telefon gespeichert ist. Ob der Server antwortet, prüft die
+App beim Öffnen und bei jedem Netzwechsel und zeigt **Server erreichbar** oder **Server nicht erreichbar**.
+
+**Tailscale:** Ist die Server-Adresse eine Tailscale-Adresse (`100.64.0.0/10` oder `….ts.net`) und Tailscale
+installiert, hilft die App nach:
+
+- **Am Telefon** steht der Knopf **Tailscale verbinden**. Ist schon ein VPN verbunden und der Server antwortet
+  trotzdem nicht, heißt er **Tailscale öffnen**.
+- **Im Auto** stößt die App Tailscale von selbst an, wenn AivinNet geöffnet oder „Play“ gedrückt wird und der
+  Server nicht antwortet, nach einem Start im Funkloch sobald wieder Netz da ist. Höchstens einmal je Fahrt
+  (genauer: je Lauf des Dienstes): Wer Tailscale danach ausschaltet, meint das so. Ist irgendein VPN verbunden,
+  lässt sie es in Ruhe, denn Android erlaubt nur eines.
+- Ausschalten tut die App Tailscale nie.
+
+👉 **Sicherer ist es, Tailscale immer an zu lassen:** in den VPN-Einstellungen von Android beim Eintrag Tailscale
+**Durchgehend aktives VPN** einschalten. Aus dem Hintergrund kann Android den Anstoß verschlucken, wenn Tailscale
+ganz beendet ist.
+
+Technisch: Tailscale nimmt `com.tailscale.ipn.CONNECT_VPN` von anderen Apps an. Neuere Versionen haben dafür eine
+Activity (`AutomationActivity`), die auch eine schlafende App weckt; die nutzt der Knopf. Aus dem Auto heraus darf
+keine Activity starten, dort bleibt der Broadcast an `IPNReceiver`, den auch ältere Versionen kennen. Damit die App
+Tailscale überhaupt sieht, steht es im Manifest unter `queries`. Die Prüfung ist `GET /auth/user` mit kurzer Frist
+(`AivinApi.check`); eine WLAN-Anmeldeseite, die jede Adresse mit 200 beantwortet, zählt nicht als Server. Tests:
+`ServerCheckTest`, `TailscaleTest`, `QueueRestoreTest`, `PlaybackResumptionTest`.
 
 ## Was das Auto zeigt
 
@@ -268,7 +304,8 @@ gibt und welche Abzeichen.
   der Reihenfolge von `MediaIds.HOME_IDS`.
 - **Mixes:** „Deine Mixes“ (mix1 bis mix4) und „Sender“ (Genre-, Jahrzehnt- und Saisonsender aus
   `MediaIds.STATION_IDS`).
-- **Playlists:** angepinnte zuerst unter „Angepinnt“, dann alle übrigen unter „Alle Playlists“, je in
+- **Playlists:** ganz oben die **Favoriten** (alle Titel mit Herz, die neuesten zuerst; ohne Favoriten fehlt
+  der Eintrag), dann die angepinnten unter „Angepinnt“, dann alle übrigen unter „Alle Playlists“, je in
   der Reihenfolge des Servers. Ist nichts angepinnt, gibt es keine Überschriften. Hat eine Playlist ein
   eigenes Bild auf dem Server, zeigt das Auto dieses Cover; sonst die Kachel.
 - **Cover:** Jeder Titel zeigt das Albumcover, auch in der Titelliste und im Now-Playing-Bildschirm.
@@ -286,8 +323,8 @@ gibt und welche Abzeichen.
   Provider liest nie einen Dateipfad aus ihr.
 - **Abzeichen:** Eine Playlist oder ein Mix, dessen Offline-Kopie vollständig auf dem Telefon
   liegt, trägt das Download-Abzeichen, ebenso jeder Titel, der dort liegt. Home-Zeilen und Sender
-  lassen sich (noch) nicht offline markieren, die Offline-Liste auf dem Telefon bietet nur Mixes
-  und Playlists an.
+  lassen sich (noch) nicht offline markieren, die Offline-Liste auf dem Telefon bietet nur Mixes,
+  Favoriten und Playlists an.
 
 ## Suchen
 

@@ -13,7 +13,8 @@ typealias ErrorLog = (message: String, cause: Throwable?) -> Unit
  * Writes go to a temp file that is flushed and then renamed over the old one, so a crash or a full
  * disk leaves either the old document or the new one, never a mix. A missing or broken file reads
  * as [empty]: the app starts with nothing rather than crashing on its own state, and the loss is
- * logged. Everything is synchronised because the UI, the sync worker and the playback service all
+ * logged. A broken one is kept beside it as `.broken`, or the next write would destroy what may still be
+ * readable by hand. Everything is synchronised because the UI, the sync worker and the playback service all
  * write the same file in one process.
  */
 class JsonFile<T>(
@@ -23,13 +24,29 @@ class JsonFile<T>(
     private val encode: (T) -> String,
     private val log: ErrorLog,
 ) {
+    /** The document, for showing it. A file that cannot be read right now shows as [empty]. */
     @Synchronized
-    fun load(): T {
+    fun load(): T = try {
+        loadOrThrow()
+    } catch (e: IOException) {
+        log("${file.name} could not be read", e)
+        empty
+    }
+
+    /**
+     * The document, for acting on it. A file that is there but cannot be read right now is an error here: taken for
+     * [empty], it would be written back empty, and the sync would remove every download.
+     */
+    @Synchronized
+    @Throws(IOException::class)
+    fun loadOrThrow(): T {
         if (!file.exists()) return empty
+        val text = file.readText(Charsets.UTF_8)
         return try {
-            decode(file.readText(Charsets.UTF_8))
+            decode(text)
         } catch (e: Exception) {
-            log("${file.name} is unreadable, starting empty", e)
+            log("${file.name} is broken, starting empty", e)
+            file.renameTo(File(file.parentFile, file.name + ".broken"))
             empty
         }
     }
@@ -57,5 +74,5 @@ class JsonFile<T>(
     /** Read, change and write under one lock, so two writers cannot lose each other's change. */
     @Synchronized
     @Throws(IOException::class)
-    fun update(change: (T) -> T): T = change(load()).also { save(it) }
+    fun update(change: (T) -> T): T = change(loadOrThrow()).also { save(it) }
 }

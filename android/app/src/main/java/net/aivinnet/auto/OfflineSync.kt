@@ -1,5 +1,7 @@
 package net.aivinnet.auto
 
+import android.app.ActivityManager
+import android.app.ActivityManager.RunningAppProcessInfo
 import android.content.Context
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.DownloadRequest
@@ -23,6 +25,8 @@ class OfflineSync(
     private val context: Context,
     private val api: AivinApi,
     private val engine: OfflineEngine,
+    /** How visible this process is now, as a `RunningAppProcessInfo.importance`. */
+    private val importance: () -> Int = ::processImportance,
 ) {
 
     data class Report(
@@ -53,12 +57,12 @@ class OfflineSync(
 
         var refreshed = 0
         var failed = 0
-        for (id in engine.store.load().offlineIds(account)) {
-            val previous = engine.store.load().snapshots(account)[id]
+        for (id in engine.store.loadOrThrow().offlineIds(account)) {
+            val previous = engine.store.loadOrThrow().snapshots(account)[id]
             try {
                 // A 404 means the playlist (or this mix) is gone: an empty snapshot, the id stays offline.
                 val fresh = api.playlist(id) ?: PlaylistDetail(id, previous?.name ?: id, emptyList())
-                engine.store.update { it.withSnapshot(account, id, fresh) }
+                if (OfflinePlan.replaces(previous, fresh)) engine.store.update { it.withSnapshot(account, id, fresh) }
                 refreshed++
             } catch (e: IOException) {
                 offlineLog("Sync of playlist $id failed, keeping its last snapshot", e)
@@ -66,7 +70,8 @@ class OfflineSync(
             }
         }
 
-        val state = engine.store.load()
+        val state = engine.store.loadOrThrow()
+        val unfinished = engine.hasUnfinishedDownloads()
         val diff = OfflinePlan.diff(state.allSnapshots(), engine.heldTrackhashes(), engine.failedTrackhashes())
 
         // Only this account's tracks can be fetched now: they need this server and this login.
@@ -76,7 +81,7 @@ class OfflineSync(
         val adds = diff.toDownload.mapNotNull { hash ->
             byHash[hash]?.let { OfflineEngine.request(hash, StreamUrls.build(base, hash, it.filepath)) }
         }
-        val direct = submit(adds, diff.toRemove)
+        val direct = submit(adds, diff.toRemove, unfinished)
 
         engine.flushScrobbles(api)
         engine.flushRatings(api)
@@ -90,7 +95,7 @@ class OfflineSync(
             failed = failed,
             queued = adds.size,
             removed = diff.toRemove.size,
-            needsKeepAlive = direct && adds.isNotEmpty(),
+            needsKeepAlive = direct && (adds.isNotEmpty() || unfinished),
         )
     }
 
@@ -120,8 +125,12 @@ class OfflineSync(
     }
 
     /**
-     * Hands the changes to the download service, or straight to the manager when Android refuses
-     * the service start. Returns true for the direct path.
+     * Hands the changes to the download service, or straight to the manager when the app is in the background.
+     * Returns true for the direct path. [unfinished]: downloads from an earlier run still wait; the process that
+     * had them may be gone, so they are resumed even when there is nothing new.
+     *
+     * ⚠️ A new DownloadManager is paused, and only the service resumes it by itself. The direct path has to, or
+     * everything it adds stays "queued", and the next sync takes that for downloads under way.
      *
      * ⚠️ `sendAddDownload(…, foreground = false)` is a plain `startService`, which Android 8+
      * refuses with an IllegalStateException while the app is in the background — exactly where the
@@ -129,17 +138,21 @@ class OfflineSync(
      * direct path calls the manager on the main thread, the looper it was created on (it has none of
      * its own); additions and removals are idempotent, so a partly sent intent batch is harmless.
      */
-    private suspend fun submit(adds: List<DownloadRequest>, removes: Collection<String>): Boolean {
-        try {
-            for (request in adds) {
-                DownloadService.sendAddDownload(context, OfflineDownloadService::class.java, request, false)
+    private suspend fun submit(adds: List<DownloadRequest>, removes: Collection<String>, unfinished: Boolean): Boolean {
+        if (adds.isEmpty() && removes.isEmpty() && !unfinished) return false
+        if (DownloadStart.viaService(importance())) {
+            try {
+                for (request in adds) {
+                    DownloadService.sendAddDownload(context, OfflineDownloadService::class.java, request, false)
+                }
+                for (hash in removes) {
+                    DownloadService.sendRemoveDownload(context, OfflineDownloadService::class.java, hash, false)
+                }
+                if (unfinished) DownloadService.sendResumeDownloads(context, OfflineDownloadService::class.java, false)
+                return false
+            } catch (e: IllegalStateException) {
+                offlineLog("Download service not startable in the background, using the manager directly", e)
             }
-            for (hash in removes) {
-                DownloadService.sendRemoveDownload(context, OfflineDownloadService::class.java, hash, false)
-            }
-            return false
-        } catch (e: IllegalStateException) {
-            offlineLog("Download service not startable in the background, using the manager directly", e)
         }
         val allowMobile = engine.store.load().allowMobile
         withContext(Dispatchers.Main) {
@@ -147,10 +160,24 @@ class OfflineSync(
             manager.setRequirements(OfflineEngine.requirementsFor(allowMobile))
             adds.forEach { manager.addDownload(it) }
             removes.forEach { manager.removeDownload(it) }
+            manager.resumeDownloads()
         }
         return true
     }
 }
+
+/** Which way new downloads take, see [OfflineSync]. */
+object DownloadStart {
+    /**
+     * The service only while the app is on the screen. While it plays music in the background, and for about a
+     * minute after the user leaves, Android still lets a service start but refuses to let it become a foreground
+     * service (Android 12+). Media3 passes that exception on: it would end the app, and the music with it.
+     */
+    fun viaService(importance: Int): Boolean = importance <= RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+}
+
+private fun processImportance(): Int =
+    RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }.importance
 
 /** A cover of the offline sync may take longer than a car's wait; the sync is a background job. */
 private const val PREFETCH_DEADLINE_MS = 15_000L
