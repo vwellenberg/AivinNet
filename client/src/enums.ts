@@ -31,6 +31,7 @@ export enum FromOptions {
   favorite = "favorite",
   smartPlaylist = "smartPlaylist",
   genre = "genre",
+  similar = "similar",
 }
 
 export enum ContextSrc {

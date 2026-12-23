@@ -60,6 +60,19 @@ export interface QueueLayout {
      * its title pushes "Up next" — what the list is opened for — further down.
      */
     showCurrent: boolean
+    /** The trackhashes the app appended at the end (#1063). */
+    similar?: ReadonlySet<string>
+}
+
+/**
+ * The caption of a section other than "Up next". `at` keeps the ids of several
+ * apart; the scroller remembers a row's height by its id, so it must not run
+ * along with the playing track.
+ */
+function sectionCaption(similar: boolean, at: number, count?: number): QueueRow {
+    return similar
+        ? { kind: 'caption', id: `similar-${at}`, text: 'Similar music', count }
+        : { kind: 'caption', id: `queued-${at}`, text: 'Added to queue', count }
 }
 
 /**
@@ -76,13 +89,21 @@ export function buildQueueRows(tracks: Track[], current: number, layout: QueueLa
         props: queueRowProps(tracks[queueIndex], queueIndex, number, total),
     })
 
+    const isSimilar = (index: number) => layout.similar?.has(tracks[index].trackhash) ?? false
+    const rows: QueueRow[] = []
+
     // A position outside the list (empty queue, stale index) has no "before"
     // and "after" to split on.
     if (!layout.split || current < 0 || current >= tracks.length) {
-        return tracks.map((_, index) => row(index, index + 1, tracks.length))
+        // One list, counted through; the caption only marks where the appended
+        // tracks begin, and where the user's own go on after them.
+        tracks.forEach((_, index) => {
+            const similar = isSimilar(index)
+            if (similar !== (index > 0 && isSimilar(index - 1))) rows.push(sectionCaption(similar, index))
+            rows.push(row(index, index + 1, tracks.length))
+        })
+        return rows
     }
-
-    const rows: QueueRow[] = []
 
     if (current > 0) {
         rows.push({ kind: 'caption', id: 'played', text: 'Played', count: current, open: layout.historyOpen })
@@ -96,12 +117,26 @@ export function buildQueueRows(tracks: Track[], current: number, layout: QueueLa
         rows.push(row(current, 1, 1))
     }
 
-    const upcoming = tracks.length - current - 1
-    rows.push({ kind: 'caption', id: 'next', text: 'Up next', count: upcoming || undefined })
-    for (let index = current + 1; index < tracks.length; index++) {
-        rows.push(row(index, index - current, upcoming))
+    // What the user queued, then what the app appended (#1063) under a caption
+    // of its own, each section counted from 1. More than two only when something
+    // was queued by hand after the appended ones.
+    const first = current + 1
+    for (let start = first; start < tracks.length; ) {
+        const similar = isSimilar(start)
+        let end = start + 1
+        while (end < tracks.length && isSimilar(end) === similar) end++
+
+        const total = end - start
+        rows.push(
+            start === first && !similar
+                ? { kind: 'caption', id: 'next', text: 'Up next', count: total }
+                : sectionCaption(similar, start === first ? 0 : start, total)
+        )
+        for (let index = start; index < end; index++) rows.push(row(index, index - start + 1, total))
+        start = end
     }
-    if (!upcoming) {
+    if (first >= tracks.length) {
+        rows.push({ kind: 'caption', id: 'next', text: 'Up next', count: undefined })
         rows.push({
             kind: 'note',
             id: 'end',

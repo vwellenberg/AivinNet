@@ -42,6 +42,7 @@ repos:
           src/aivinnet/lib/shared_album_artist.py,
           src/aivinnet/lib/play_floor.py,
           src/aivinnet/lib/home/recent_folders.py,
+          src/aivinnet/lib/home/similar.py,
           src/aivinnet/lib/skip_rate.py,
           src/aivinnet/lib/date_added.py,
           src/aivinnet/lib/rewind.py,

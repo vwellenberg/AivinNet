@@ -8,6 +8,7 @@ from collections import Counter
 from aivinnet.lib.listening_sources import (
     KIND_WORDS,
     OTHER,
+    SOURCE_SIMILAR,
     SOURCES,
     count_kinds,
     shares_text,
@@ -83,3 +84,12 @@ def test_a_genre_play_counts_as_genres_and_no_other_source_changes():
 def test_a_genre_source_the_kind_table_does_not_know_still_counts_as_other():
     # An old server or a source written by a newer client must not raise.
     assert source_kind("xx:future") == OTHER
+
+
+def test_a_track_the_app_appended_names_no_listener():
+    # An evening of "Keep playing similar music" must not turn an album
+    # listener into something else, but its plays are still plays (#1063).
+    kinds = count_kinds([(SOURCE_SIMILAR, 6), ("al:a1", 4)])
+
+    assert kinds == Counter({"other": 6, "album": 4})
+    assert source_shares(kinds) == [("album", 0.4)]

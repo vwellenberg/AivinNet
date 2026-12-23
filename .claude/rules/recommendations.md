@@ -464,6 +464,29 @@ und lässt sich bis zur nächsten Tür wegklicken (localStorage).
 Die Hörhistorie kommt aus `ScrobbleTable.plays_by_trackhash_of` (eine gruppierte Abfrage pro Nutzer,
 gecacht bis zum nächsten Play), nie pro Album.
 
+## „Keep playing similar music“: Weiterspielen am Ende der Queue (#1063)
+
+Startet der **letzte** Track der Queue, holt der Client bis zu 10 passende Titel aus der eigenen
+Bibliothek und hängt sie an (Client-Seite: `client/.claude/rules/stores-and-state.md`). Pro User
+geschaltet (Settings → Audio), ab Werk **aus**, nicht für das geteilte Gastkonto (PUT antwortet 403).
+
+- **Regeln** in `lib/home/similar.py` (pur, strikt). Zwei Signale: gemeinsame Hörsitzungen (≥ 2,
+  dieselbe Nähe wie „Your mixes“) und gemeinsames Genre. Reihenfolge: beides → nur Sitzungen →
+  nur Genre. Jeder dritte Titel ist von einem Seed-Artist, gehörte und ungehörte wechseln sich ab,
+  höchstens 2 je Album, nie Bewertung 1, nichts aus der Queue, nichts aus den letzten 24 h. Zu wenig
+  Verlauf: Genre, dann weitere Titel derselben Artists. Passt nichts, kommt eine leere Liste und
+  die Queue endet.
+- **Der Index entsteht im Hintergrund:** `YourMixes.run` liest alle 6 h ohnehin den ganzen Verlauf
+  und legt `Taste` je User in `AutoplayStore` (`store/autoplay.py`, RAM). Kein eigener Thread, also
+  auch kein eigener Stopp nötig. `POST /autoplay/next` liest RAM plus **eine** kleine Query
+  (Plays der letzten 24 h); `tests_api/test_autoplay_api.py` zählt die Queries und misst die Zeit
+  an 12.000 Tracks. Den Schalter (`User.extra`, privat) hält der Store im RAM, sonst wären es zwei.
+- ⚠️ **Eigene Quelle `sm:` (`listening_sources.SOURCE_SIMILAR`), und die Nähe-Rechnung liest sie
+  nicht.** Sonst lernt die Funktion aus ihren eigenen Vorschlägen: Was sie zusammen spielt, gälte
+  danach als „läuft zusammen“. Als Play zählt so ein Titel trotzdem überall (auch „gehört“). In den
+  Hörer-Typen steht die Quelle unter „other“, denn niemand hat diese Titel ausgewählt.
+- Die Antwort trägt `enabled` mit: So erfährt ein Gerät, dass der Schalter anderswo ausging.
+
 ## Ausgehende Verbindungen im Überblick
 
 Damit „sonst nichts“ nachprüfbar bleibt, steht hier die vollständige Liste. In diese Tabelle

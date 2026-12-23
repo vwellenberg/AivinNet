@@ -2,6 +2,7 @@ import { router, Routes } from '@/router'
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 
+import useAutoplay from './autoplay'
 import useColors from './colors'
 import useDeviceSync from './devicesync'
 import useLyrics from './lyrics'
@@ -597,7 +598,12 @@ export const usePlayer = defineStore('player', () => {
         // one it was waiting for. The next one is advanced to, but not started.
         const stop = useSleepTimer().takeStopAt(tracklist.tracklist[queue.currentindex], queue.next)
 
-        if (stopsAtQueueEnd(settings.repeat, settings.shuffle, tracklist.length)) {
+        // Only the LAST track ends the queue (`>=`: an emptied queue has no
+        // rows, and ends too). A track in the middle can get here as well, when
+        // its successor was not loaded in time; without the check, repeat off
+        // paused the music there.
+        const last = queue.currentindex >= tracklist.length - 1
+        if (last && stopsAtQueueEnd(settings.repeat, settings.shuffle, tracklist.length)) {
             queue.playPause()
             queue.moveForward()
             return
@@ -741,6 +747,11 @@ export const usePlayer = defineStore('player', () => {
     const initLoadingNextTrackAudio = () => {
         // Group mode disables gapless preload + silence-skip (they would desync).
         if (useDeviceSync().joined) return
+
+        // On the last track: fetch similar music to go on with, if that is
+        // switched on (#1063). Runs beside the playback and appends when the
+        // answer comes, normally long before the preload below needs it.
+        void useAutoplay().keepGoing()
 
         const { currentindex } = queue
         const { length } = tracklist

@@ -182,6 +182,7 @@ nicht durchgehend dem Modulnamen:
 | `/logger` | `scrobble/` | Play-Log **und** alle Statistiken |
 | `/devicesync` | `devicesync.py` | Multiroom (Mechanik in CLAUDE.md) |
 | `/auth` | `auth.py` | Login, Profile, QR-Pairing |
+| `/autoplay` | `autoplay.py` | Ähnliche Musik für das Ende der Queue (`/next`) und ihr Schalter pro User (`/settings`); Regeln in `lib/home/similar.py`, Index im RAM (`store/autoplay.py`) |
 | `/plugins/*` | `api/plugins/` | Lyrics |
 
 `/docs` liefert die generierte OpenAPI-Oberfläche — der schnellste Weg, eine Signatur

@@ -83,6 +83,7 @@ from aivinnet.lib.home.mixes import (
     place_mixes,
     play_weight,
 )
+from aivinnet.lib.home.similar import build_taste
 from aivinnet.lib.home.toprated import (
     TOP_RATED_MIN,
     TOP_RATED_PLAYLIST_LIMIT,
@@ -95,6 +96,7 @@ from aivinnet.lib.recipes import HomepageRoutine
 from aivinnet.lib.recipes.continuelistening import all_userids
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistStore
+from aivinnet.store.autoplay import AutoplayStore
 from aivinnet.store.homepage import HomepageStore
 from aivinnet.store.tracks import TrackStore
 from aivinnet.utils.hashing import create_hash
@@ -703,6 +705,11 @@ def almost_complete_played(userid: int, trackhash: str):
     entry.items[userid] = cards
 
 
+def is_no_artist(artisthash: str) -> bool:
+    """A placeholder ("Unknown", "Various Artists"), or an artist that left the library."""
+    return artisthash in PLACEHOLDER_ARTIST_HASHES or artisthash not in ArtistStore.artistmap
+
+
 def library_tracks_of(artisthash: str) -> list[str]:
     """An artist's tracks in the library, for the mixes (their albums come from `track_facts`)."""
     return [track.trackhash for track in ArtistStore.get_artist_tracks(artisthash)]
@@ -736,6 +743,10 @@ class YourMixes(HomepageRoutine):
                 return
 
             scrobbles = list(ScrobbleTable.get_all(0, None, userid=userid))
+            # The whole history is in hand here, so what "Keep playing similar
+            # music" (#1063) reads from it comes from the same run.
+            AutoplayStore.tastes[userid] = build_taste(scrobbles, track_facts, is_no_artist)
+
             report = MixReport()
             mixes = build_mixes(
                 scrobbles,
@@ -743,7 +754,7 @@ class YourMixes(HomepageRoutine):
                 library_tracks_of,
                 now.timestamp(),
                 day,
-                skip=lambda a: a in PLACEHOLDER_ARTIST_HASHES or a not in ArtistStore.artistmap,
+                skip=is_no_artist,
                 # Rated 1 is never mixed in, rated 4 and 5 come first (#788).
                 ratings=TrackStore.ratings_of(userid),
                 report=report,
