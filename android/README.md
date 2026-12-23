@@ -166,6 +166,8 @@ dann auch ohne Netz.
   Liste frisch abgerufen. Neue Titel werden geladen, entfernte gelöscht. Ein Titel, der noch in einer
   anderen markierten Liste steht, bleibt. **Jetzt aktualisieren** erzwingt den Lauf. Kommt ein Mix leer
   zurück, bleibt die letzte Kopie: Nach einem Neustart hat der Server die Mixes erst nach einer Weile wieder.
+  Ist der Server nicht erreichbar, versucht es der Abgleich etwa eine Stunde lang mit wachsenden Pausen erneut.
+  Solange eine eingeschaltete Liste (irgendeines Kontos) noch nie geladen wurde, löscht er keinen Titel.
 - **Cover offline:** Der Abgleich holt zusätzlich die Cover der Titel aus den markierten Listen, je
   Album eines. Im Auto stehen sie dann auch ohne Netz da. Ein Cover, das beim Abgleich fehlt, zeigt das
   Auto als Platzhalter, bis der nächste Abgleich es holt.
@@ -431,7 +433,11 @@ Assistenten (Assistant oder Gemini).
 - **Hintergrund-Sync:** `DownloadService.sendAddDownload(…, foreground = false)` ist ein
   `startService`, den Android 8+ aus dem Hintergrund mit `IllegalStateException` ablehnt — genau
   dort läuft der 12-h-Worker. Dann bekommt der `DownloadManager` die Aufträge direkt (auf dem
-  Main-Looper, auf dem er gebaut wurde), und der Worker hält den Prozess bis zu 8 min am Leben.
+  Main-Looper, auf dem er gebaut wurde), und der Worker hält den Prozess bis zu 8 min am Leben. Was dann
+  noch offen ist, lädt sein nächster Versuch weiter (`SyncRetry`).
+- **Der Download-Dienst ist nicht „sticky“:** Ab Android 12 darf er nach einem Neustart durch Android nicht in
+  den Vordergrund und risse die App mit. Media3 nutzt dort auch den Scheduler nicht; wartende Downloads
+  nimmt der nächste Abgleich wieder auf.
 - **Token nur an den eigenen Server** (`ServerAddress`): Ein Download, der noch unter einem anderen
   Konto/Server in der Warteschlange steht, bekommt nicht das Token des aktuell angemeldeten.
 - **Offen:**

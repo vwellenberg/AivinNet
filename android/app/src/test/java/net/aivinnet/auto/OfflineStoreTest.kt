@@ -133,6 +133,18 @@ class OfflineStoreTest {
     }
 
     @Test
+    fun `a list switched off and on again is not known until it is synced`() {
+        val synced = OfflineState().withOffline("x|alice", "7")
+            .withSnapshot("x|alice", "7", PlaylistDetail("7", "Reise", emptyList()))
+        assertTrue(synced.allKnown)
+        assertTrue("nothing is offline", OfflineState().allKnown)
+
+        val again = synced.withoutOffline("x|alice", "7").withOffline("x|alice", "7")
+        assertFalse(again.allKnown)
+        assertFalse("tracks are shared, so other accounts count", synced.withOffline("x|bob", "7").allKnown)
+    }
+
+    @Test
     fun `allSnapshots covers every account and skips unsynced entries`() {
         val a = PlaylistDetail("1", "A", listOf(track("a")))
         val b = PlaylistDetail("2", "B", listOf(track("b")))

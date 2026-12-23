@@ -1,6 +1,7 @@
 package net.aivinnet.auto
 
 import android.app.Notification
+import android.content.Intent
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
@@ -13,7 +14,9 @@ import androidx.media3.exoplayer.scheduler.Scheduler
  *
  * It runs as a `dataSync` foreground service with a progress notification while transfers are
  * active. When the requirements (unmetered network by default) are not met, the [OfflineEngine.scheduler]
- * job resumes the queue later, so downloads do not wait for the app to be opened.
+ * job resumes the queue later. Only up to Android 11: from 12 on Media3 never asks for the scheduler, because a
+ * service may not come to the foreground from the background. There the queue goes on while the process lives,
+ * and otherwise with the next [OfflineSyncWorker], which hands it to the manager directly.
  */
 @UnstableApi
 class OfflineDownloadService : DownloadService(
@@ -23,6 +26,16 @@ class OfflineDownloadService : DownloadService(
     R.string.offline_channel_name,
     R.string.offline_channel_description,
 ) {
+
+    /**
+     * Not sticky as in Media3: after the process was killed, Android would restart the service in the background.
+     * The first download to go on then calls `startForeground`, which Android 12+ refuses with an exception that
+     * nobody catches. The queue is in the download index, and the next sync resumes it.
+     */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        return START_NOT_STICKY
+    }
 
     /**
      * Called once when the service starts. The requirements are applied here, on the service's main

@@ -105,6 +105,20 @@ class OfflinePlanTest {
         assertEquals(setOf("a"), diff.toRemove)
     }
 
+    /** Switched off and on again while the server is away: its downloads are the only copy left. */
+    @Test
+    fun `nothing is removed while a list is not known yet`() {
+        val diff = OfflinePlan.diff(
+            listOf(playlist("7", "a", "new")),
+            downloaded = setOf("a", "b"),
+            failed = setOf("c"),
+            allKnown = false,
+        )
+
+        assertEquals(emptySet<String>(), diff.toRemove)
+        assertEquals("the known lists still load", setOf("new"), diff.toDownload)
+    }
+
     /** Right after a restart the server answers for a mix with 200 and no tracks, until it has built the mixes. */
     @Test
     fun `an empty answer for a generated list keeps the last copy`() {

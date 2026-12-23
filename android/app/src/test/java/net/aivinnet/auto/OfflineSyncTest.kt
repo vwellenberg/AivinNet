@@ -2,6 +2,7 @@ package net.aivinnet.auto
 
 import android.app.ActivityManager.RunningAppProcessInfo
 import android.app.Application
+import android.app.Service
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
@@ -46,6 +47,10 @@ class OfflineSyncTest {
     private val app: Application = RuntimeEnvironment.getApplication()
     private val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
 
+    /** The server is restarting: it answers everything with 503. */
+    @Volatile
+    private var restarting = false
+
     @After
     fun tearDown() {
         socket.close()
@@ -62,13 +67,14 @@ class OfflineSyncTest {
                     val path = reader.readLine().split(' ')[1]
                     while (!reader.readLine().isNullOrEmpty()) Unit
                     val found = path.startsWith("/playlists/7")
+                    val status = if (restarting) 503 else if (found) 200 else 404
                     val body = if (found) {
                         """{"info": {"name": "Reise"}, "tracks": [{"trackhash": "a", "title": "A", "filepath": "music/a.mp3"}]}"""
                     } else {
                         "{}"
                     }
                     it.getOutputStream().write(
-                        ("HTTP/1.1 ${if (found) 200 else 404} Status\r\nContent-Length: ${body.length}\r\n" +
+                        ("HTTP/1.1 $status Status\r\nContent-Length: ${body.length}\r\n" +
                             "Connection: close\r\n\r\n$body").toByteArray(),
                     )
                 }
@@ -116,12 +122,33 @@ class OfflineSyncTest {
         assertTrue(next.needsKeepAlive)
         assertFalse(engine.downloads.downloadsPaused)
 
+        // Switched off by mistake and on again, and the server is away: the downloads wait for the list.
+        val account = requireNotNull(api.store.accountKey)
+        engine.store.update { it.withoutOffline(account, "7").withOffline(account, "7") }
+        restarting = true
+        val away = sync(api, engine, RunningAppProcessInfo.IMPORTANCE_CACHED)
+        assertEquals("the only copy of the list's tracks", 0, away.removed)
+        assertEquals("worth another attempt", 1, away.failedForNow)
+        restarting = false
+
         // On the screen the service takes them, with its notification.
-        engine.store.update { it.withoutOffline(requireNotNull(api.store.accountKey), "7") }
+        engine.store.update { it.withoutOffline(account, "7") }
         sync(api, engine, RunningAppProcessInfo.IMPORTANCE_FOREGROUND)
         assertNotNull(shadowOf(app).nextStartedService)
 
         downloadedTracksPlayAfterTheLoginEnded(api, engine)
+        androidDoesNotRestartTheDownloadService(engine)
+    }
+
+    /** Restarted in the background it would try to come to the foreground, which ends the app on Android 12+. */
+    private fun androidDoesNotRestartTheDownloadService(engine: OfflineEngine) {
+        // Nothing to load: this is only about the answer to Android.
+        engine.downloads.removeAllDownloads()
+        waitFor("an empty download list") { engine.downloads.isIdle && engine.downloads.currentDownloads.isEmpty() }
+
+        val service = Robolectric.buildService(OfflineDownloadService::class.java).create()
+        assertEquals(Service.START_NOT_STICKY, service.get().onStartCommand(null, 0, 1))
+        service.destroy()
     }
 
     /** The car shows the offline copies then, so a tap on one must play. */
