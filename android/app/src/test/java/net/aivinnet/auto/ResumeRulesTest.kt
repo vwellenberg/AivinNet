@@ -1,7 +1,9 @@
 package net.aivinnet.auto
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private fun entry(hash: String, list: String = "mix1") = QueueEntry(
@@ -17,7 +19,7 @@ class ResumeRulesTest {
     private fun ResumePlan.hashes() = entries.map { it.track.trackhash }
 
     @Test
-    fun `with a network the whole queue resumes where it stopped`() {
+    fun `with the server the whole queue resumes where it stopped`() {
         val plan = ResumeRules.plan(stateOf("a", "b", "c", index = 1), onDisk = null)
 
         assertEquals(listOf("a", "b", "c"), plan.hashes())
@@ -125,6 +127,38 @@ class QueueRecorderTest {
 
         assertEquals(state.copy(index = 3, positionMs = 7_000), recorder.at(1, 7_000))
         assertEquals(state.copy(index = 0, positionMs = 0), recorder.finished())
+    }
+
+    @Test
+    fun `the whole queue behind a shortened one is handed out once, at the track that plays`() {
+        val state = stateOf("a", "b", "c", "d", index = 1)
+        val plan = ResumeRules.plan(state, onDisk = setOf("b", "d"))
+        recorder.onResumed(state, plan)
+        recorder.onQueue(account, plan.entries)
+        assertTrue(recorder.isShortened())
+
+        val whole = recorder.takeWhole(1)
+
+        assertEquals(state.entries, whole?.entries)
+        assertEquals(3, whole?.index)
+        assertFalse(recorder.isShortened())
+        assertNull(recorder.takeWhole(1))
+    }
+
+    @Test
+    fun `a queue that is complete, or was replaced, has nothing to restore`() {
+        val state = stateOf("a", "b", index = 0)
+        val whole = ResumeRules.plan(state, onDisk = null)
+        recorder.onResumed(state, whole)
+        recorder.onQueue(account, whole.entries)
+        assertFalse(recorder.isShortened())
+
+        val part = ResumeRules.plan(state, onDisk = setOf("b"))
+        recorder.onResumed(state, part)
+        recorder.onQueue(account, part.entries)
+        recorder.onQueue(account, listOf(entry("x", list = "7")))
+        assertFalse(recorder.isShortened())
+        assertNull(recorder.takeWhole(0))
     }
 
     @Test

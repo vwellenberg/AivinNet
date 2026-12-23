@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 // An unknown username proves we reached AivinNet. Never send the password to another port then.
 internal fun tryNextAddress(code: Int, body: String): Boolean =
@@ -189,6 +190,38 @@ class AivinApi private constructor(
         plainClient.connectionPool.evictAll()
     }
 
+    /**
+     * Whether the server answers this login within [timeoutMs]. Never throws. The deadline is this short because
+     * somebody waits for the answer; without a route to the server (a VPN that is off) a call would otherwise hang
+     * until its 10 s timeout.
+     */
+    suspend fun check(timeoutMs: Long = CHECK_TIMEOUT_MS): ServerCheck =
+        withTimeoutOrNull(timeoutMs) { askWhoIsSignedIn() } ?: ServerCheck.UNREACHABLE
+
+    private suspend fun askWhoIsSignedIn(): ServerCheck {
+        val url = store.baseUrl?.takeIf { store.isLoggedIn }?.plus("/auth/user")?.toHttpUrlOrNull()
+            ?: return ServerCheck.SIGNED_OUT
+        return suspendCancellableCoroutine { cont ->
+            val call = authedClient.newCall(Request.Builder().url(url).get().build())
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) = cont.resumeWith(
+                    Result.success(if (e is AuthExpiredException) ServerCheck.SIGNED_OUT else ServerCheck.UNREACHABLE),
+                )
+
+                override fun onResponse(call: Call, response: Response) = cont.resumeWith(
+                    Result.success(
+                        try {
+                            response.use { ServerCheck.of(it.code, it.body.string()) }
+                        } catch (e: IOException) {
+                            ServerCheck.UNREACHABLE
+                        },
+                    ),
+                )
+            })
+        }
+    }
+
     suspend fun playlists(): List<PlaylistSummary> = withContext(Dispatchers.IO) {
         val (code, text) = authedGet("/playlists?no_images=true")
         if (code !in 200..299) throw ServerException(code, "Playlists nicht abrufbar (HTTP $code)")
@@ -354,6 +387,8 @@ class AivinApi private constructor(
 
     companion object {
         private val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
+
+        private const val CHECK_TIMEOUT_MS = 4_000L
 
         /** The header the image endpoints set on their placeholder (api/imgserver.py, PLACEHOLDER_HEADER). */
         private const val PLACEHOLDER_HEADER = "X-Aivinnet-Placeholder"
