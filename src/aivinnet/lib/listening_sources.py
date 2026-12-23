@@ -22,6 +22,10 @@ SOURCES = (
     ("ge:", "genre"),
 )
 SOURCE_SEARCH = "q:"
+# A track the app appended itself at the end of a queue (#1063). Stored under
+# its own source, but the user started nothing here: it says nothing about how
+# they listen, so it counts as OTHER, not as a kind.
+SOURCE_SIMILAR = "sm:"
 SOURCE_FAVORITE = "favorite"
 # Plays that name no kind of listener: a single track, the queue, an old client.
 OTHER = "other"

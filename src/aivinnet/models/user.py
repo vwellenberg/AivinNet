@@ -12,7 +12,11 @@ REWIND_SEEN_KEY = "rewind_seen"
 # The period key of the Home recap the user closed (#530), the same way.
 RECAP_DISMISSED_KEY = "recap_dismissed"
 MIX_PREFERENCES_KEY = "mix_preferences"
-PRIVATE_EXTRA_KEYS = frozenset({MIX_PREFERENCES_KEY, HOME_LAYOUT_KEY, REWIND_SEEN_KEY, RECAP_DISMISSED_KEY})
+# Whether similar music goes on after the end of a queue (#1063), the same way.
+AUTOPLAY_KEY = "keep_playing_similar"
+PRIVATE_EXTRA_KEYS = frozenset(
+    {AUTOPLAY_KEY, MIX_PREFERENCES_KEY, HOME_LAYOUT_KEY, REWIND_SEEN_KEY, RECAP_DISMISSED_KEY}
+)
 
 
 @dataclass(slots=True)
