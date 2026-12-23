@@ -9,7 +9,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
-import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -18,7 +17,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
@@ -136,6 +134,9 @@ class PlaybackService : MediaLibraryService() {
                 validatedNetwork = network
                 // Plays and ratings from the dead spot go out now, whether or not a list was shown offline.
                 scrobbleScope.launch {
+                    // A stream that waits for the network must not try the sockets of the previous one first:
+                    // each would hang until its timeout.
+                    api.resetConnections()
                     offline.flushScrobbles(api)
                     offline.flushRatings(api)
                 }
@@ -187,18 +188,9 @@ class PlaybackService : MediaLibraryService() {
             .setCache(offline.cache)
             .setUpstreamDataSourceFactory(OkHttpDataSource.Factory(api.authedClient))
             .setCacheWriteDataSinkFactory(null)
-        player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(cacheFactory))
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .build(),
-                /* handleAudioFocus = */ true,
-            )
-            .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .build()
+            // A download that cannot be read is streamed instead.
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        player = CarPlayer.create(this, cacheFactory)
         player.addListener(scrobbler)
         player.addListener(RatingTracker())
         player.addListener(queueSaver)
