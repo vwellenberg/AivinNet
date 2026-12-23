@@ -28,6 +28,10 @@
     <string name="group_all_playlists">Alle Playlists</string>
     <string name="browse_playlists">Playlists</string>
     <string name="browse_offline">Offline</string>
+    <string name="browse_shuffle">Zufällig abspielen</string>
+    <string name="playlist_missing">Playlist nicht gefunden</string>
+    <string name="playlist_track_missing">Titel nicht mehr in der Playlist</string>
+    <string name="play_no_connection">Keine Verbindung zum Server</string>
     <string name="rating_rate">5 Sterne geben</string>
     <string name="rating_rated">Mit 5 Sternen bewertet</string>
     <string name="offline_title">Offline</string>

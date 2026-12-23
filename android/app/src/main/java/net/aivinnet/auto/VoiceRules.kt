@@ -25,6 +25,29 @@ sealed interface VoicePick {
 object VoiceRules {
 
     /**
+     * The id of the playlist that [query] names: "meine Favoriten", "die Playlist Reise" or just "Reise". Only the
+     * whole name counts, so a song is not taken for a list that merely contains its words. [names] is by id.
+     */
+    fun playlistNamed(query: String, names: Map<String, String>): String? {
+        val wanted = bareName(query)
+        return when {
+            wanted.isEmpty() -> null
+            wanted in FAVORITES -> MediaIds.FAVORITES
+            else -> names.entries.firstOrNull { bareName(it.value) == wanted }?.key
+        }
+    }
+
+    /** [text] without the words around a name, in the form that names are compared in. */
+    private fun bareName(text: String): String = SearchRules.fold(SearchRules.normalize(text)).split(' ')
+        .dropWhile { it in BEFORE_A_NAME }
+        .dropLastWhile { it in LIST_WORDS }
+        .joinToString(" ")
+
+    private val LIST_WORDS = setOf("playlist", "liste")
+    private val BEFORE_A_NAME = LIST_WORDS + setOf("mein", "meine", "der", "die", "das", "my", "the")
+    private val FAVORITES = setOf("favoriten", "favorites", "lieblingslieder", "lieblingssongs", "lieblingstitel")
+
+    /**
      * A query with tracks plays them, the best match first (the server ranks, and so do the offline rules).
      * Without tracks, the first album plays. Nothing matched: [VoicePick.None].
      */
