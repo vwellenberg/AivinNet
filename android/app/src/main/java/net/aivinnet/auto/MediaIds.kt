@@ -85,6 +85,14 @@ object MediaIds {
         "christmas", "countdown",
     )
 
+    /**
+     * The user's favorite tracks, newest first. The server keeps them apart from the playlists
+     * (`/favorites/tracks`); here they are a playlist with this id, so browsing, the queue and the offline copy
+     * work as for any other. The server's own ids are numbers or the names above, so it is free.
+     */
+    const val FAVORITES = "favorites"
+    const val FAVORITES_NAME = "Favoriten"
+
     private const val PLAYLIST_PREFIX = "pl:"
     private const val OFFLINE_PREFIX = "off:"
     private const val TRACK_PREFIX = "tr:"
@@ -94,6 +102,9 @@ object MediaIds {
 
     /** The scrobble source of a search: the server's `q:` kind, without the query text. */
     private const val SEARCH_SOURCE = "q:"
+
+    /** The scrobble source of the favorites, as the web app sends it (`SOURCE_FAVORITE`). */
+    private const val FAVORITES_SOURCE = "favorite"
 
     /** Whether [id] is a playlist the server generates (a mix, a home row or a station), not one the user made. */
     fun isGenerated(id: String): Boolean = id in MIX_IDS || id in STATION_IDS || id in HOME_IDS
@@ -119,11 +130,11 @@ object MediaIds {
 
     /**
      * The play source a scrobble of [ref] is sent with, in the server's form (`listening_sources.py`): `pl:<id>`
-     * for a playlist, `al:<albumhash>` for an album, `q:` for a search. Null for anything that is not a track.
+     * for a playlist, `favorite` for the favorites, `al:<albumhash>` for an album, `q:` for a search. Null for anything that is not a track.
      * A search's query is not sent: the source only says that the play came from a search.
      */
     fun scrobbleSource(ref: MediaRef): String? = when (ref) {
-        is MediaRef.Track -> PLAYLIST_PREFIX + ref.playlistId
+        is MediaRef.Track -> if (ref.playlistId == FAVORITES) FAVORITES_SOURCE else PLAYLIST_PREFIX + ref.playlistId
         is MediaRef.AlbumTrack -> "al:${ref.albumhash}"
         is MediaRef.SearchTrack -> SEARCH_SOURCE
         else -> null

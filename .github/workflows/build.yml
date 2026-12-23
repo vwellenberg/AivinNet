@@ -634,6 +634,19 @@ jobs:
           path: appimage
           merge-multiple: true
 
+      # The signed APK of android.yml, copied and not built again: a build here would
+      # get this workflow's run number as its versionCode, and the phone refuses to
+      # install one APK over the other in one of the two directions. Without it the
+      # release still goes out, as with the macOS binary.
+      - name: Fetch the Android app
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p android
+          if ! gh release download android-latest --repo "${{ github.repository }}" --pattern aivinnet-auto.apk --dir android; then
+            echo "::warning title=No Android app::android-latest did not deliver aivinnet-auto.apk; the release goes out without it."
+          fi
+
       # INFO: Everything ends up in one flat directory so SHA256SUMS lists bare
       # asset names — install.sh downloads a single asset and verifies it
       # against this file, so the names have to match the release assets.
@@ -648,6 +661,9 @@ jobs:
               cp "$dir"/* release/
             fi
           done
+          if [ -f android/aivinnet-auto.apk ]; then
+            cp android/aivinnet-auto.apk release/
+          fi
           if [ "${{ github.event.inputs.binary_build }}" = "true" ] && ! ls release/aivinnet_darwin_* >/dev/null 2>&1; then
             echo "::warning title=No macOS binary::The macOS job did not deliver aivinnet_darwin_*; the release goes out without it (#710)."
           fi

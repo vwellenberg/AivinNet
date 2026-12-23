@@ -7,7 +7,7 @@ Browse-Baum auf.
 
 - **Baum:** Home · Mixes · Playlists · Offline → Playlist → Titel (Auswahl setzt die ganze Playlist als Warteschlange; was das Auto genau zeigt, steht unten)
 - **Streaming:** `GET /file/<trackhash>/legacy` mit Bearer-Token, Token-Refresh bei 401
-- **Offline:** markierte Mixes und Playlists werden aufs Telefon geladen und spielen auch ohne Netz (unten)
+- **Offline:** markierte Mixes, Playlists und die Favoriten werden aufs Telefon geladen und spielen auch ohne Netz (unten)
 - **Scrobbles:** `POST /logger/track/log` für jeden Titel, der mindestens 5 s lief; was ohne Netz
   nicht ankommt, wird gespeichert und nachgereicht
 - **Bewertung:** Im Player gibt es einen Knopf (Stern), der den laufenden Titel mit 5 bewertet. Ein
@@ -57,7 +57,8 @@ ersten Test zu Hause im WLAN geht die LAN-Adresse.
 
 Immer der neueste signierte Build von `master`, ohne GitHub-Anmeldung und ohne ZIP: auf dem Telefon
 öffnen, herunterladen, installieren. Der Link bleibt gleich; jeder Build ersetzt die Datei
-(Vorab-Release `android-latest`, Job `publish` in `android.yml`).
+(Vorab-Release `android-latest`, Job `publish` in `android.yml`). Jedes Server-Release trägt eine Kopie
+des APKs, das beim Bauen aktuell war.
 
 ### Welches APK? Das signierte (`aivinnet-auto-apk`)
 
@@ -134,7 +135,7 @@ möglich“ erscheint, auf dem Telefon neu anmelden.
 
 ## Offline (Funklöcher im Auto)
 
-Markierte Mixes und Playlists werden aufs Telefon geladen und bleiben aktuell. Im Auto spielen sie
+Markierte Mixes, Playlists und die Favoriten werden aufs Telefon geladen und bleiben aktuell. Im Auto spielen sie
 dann auch ohne Netz.
 
 - **Markieren:** In der App unter der Anmeldung den Abschnitt **Offline** öffnen und den Schalter
@@ -191,6 +192,29 @@ nicht geladenen Titel. Fährt man danach in ein Funkloch, bricht die Wiedergabe 
 geladenen Titel mit einem Fehler ab; Media3 überspringt ihn nicht von selbst. Wer offline startet,
 bekommt dagegen nur die geladenen Titel in die Warteschlange.
 
+## Funkloch beim Streamen
+
+Auch Titel, die nicht heruntergeladen sind, sollen ein Funkloch überstehen:
+
+- **Vorrat:** Der Player lädt bis zu 5 Minuten voraus (höchstens 32 MB), auch schon in den nächsten Titel
+  hinein. Die meisten Funklöcher hört man so gar nicht. Wer viele Titel überspringt, verbraucht dadurch
+  etwas mehr Datenvolumen.
+- **Warten:** Ist der Vorrat leer, wartet der Player und spielt an derselben Stelle weiter, sobald der Server
+  wieder antwortet, spätestens nach 5 Sekunden und ohne Tastendruck. Nach 10 Minuten gibt er auf, damit
+  nicht Stunden später von selbst Musik losgeht; dann genügt „Play“. Startet inzwischen eine andere App
+  Musik oder drückt jemand Pause, bleibt AivinNet still.
+- **Kaputte Titel:** Fehlt die Datei auf dem Server oder lässt sie sich nicht abspielen, kommt der nächste
+  Titel, höchstens 10-mal hintereinander. Bei einem Serverfehler (500) versucht es die App vorher rund
+  45 Sekunden lang. Meldet ein Proxy, dass der Server gerade weg ist (502, 503, 504), wartet sie wie im Funkloch.
+- **Alte Fehler:** Media3 meldet einen gescheiterten Ladeversuch erst, wenn der Vorrat leer ist, oft Minuten
+  später. Deshalb fragt die App dann erst noch einmal nach, bevor sie überspringt oder aufgibt.
+- **Anmeldung abgelaufen:** Dann stoppt die Wiedergabe sofort; Warten hilft da nicht.
+
+Regeln: `StreamRecovery.kt`, Aufbau des Players: `CarPlayer.kt`; Tests: `RecoveryRulesTest`, `BrokenTrackSkipperTest`
+und `CarPlayerTest` (echter Player gegen einen echten Socket). ⚠️ Eigene Fehler der App (`AivinException`) sind `IOException`s und
+kommen in Media3s Ausnahmen verpackt an: Wer eine neue einführt, ordnet sie in `RecoveryRules` ein, sonst gilt
+sie als Funkloch, und der Player wartet 10 Minuten.
+
 ## Weiterspielen nach einer Pause
 
 Android beendet die App, wenn sie eine Weile nichts spielt. Beim nächsten „Play“ startet sie trotzdem
@@ -217,7 +241,7 @@ nicht. **Abmelden** löscht sie. Ein Token steht nicht darin.
 **Antwortet der Server nicht** (kein Netz, oder das VPN zum Server ist aus), spielen nur die heruntergeladenen
 Titel der Warteschlange. Ist der laufende nicht dabei, beginnt der nächste heruntergeladene. Sobald der Server
 antwortet, kommen die übrigen Titel dazu, ohne dass der laufende unterbricht. Gespeichert bleibt immer die ganze
-Liste. Ist gar nichts heruntergeladen, versucht die App die ganze Liste und meldet den Netzfehler.
+Liste. Ist gar nichts heruntergeladen, wartet die App auf den Server (oben: „Funkloch beim Streamen“).
 
 **Noch nichts gespielt oder niemand angemeldet:** Ein Tastendruck startet die App dann nicht.
 
@@ -247,8 +271,9 @@ installiert, hilft die App nach:
 - **Am Telefon** steht der Knopf **Tailscale verbinden**. Ist schon ein VPN verbunden und der Server antwortet
   trotzdem nicht, heißt er **Tailscale öffnen**.
 - **Im Auto** stößt die App Tailscale von selbst an, wenn AivinNet geöffnet oder „Play“ gedrückt wird und der
-  Server nicht antwortet, nach einem Start im Funkloch sobald wieder Netz da ist. Höchstens einmal je Fahrt (genauer: je Lauf des Dienstes): Wer Tailscale danach
-  ausschaltet, meint das so. Ist irgendein VPN verbunden, lässt sie es in Ruhe, denn Android erlaubt nur eines.
+  Server nicht antwortet, nach einem Start im Funkloch sobald wieder Netz da ist. Höchstens einmal je Fahrt
+  (genauer: je Lauf des Dienstes): Wer Tailscale danach ausschaltet, meint das so. Ist irgendein VPN verbunden,
+  lässt sie es in Ruhe, denn Android erlaubt nur eines.
 - Ausschalten tut die App Tailscale nie.
 
 👉 **Sicherer ist es, Tailscale immer an zu lassen:** in den VPN-Einstellungen von Android beim Eintrag Tailscale
@@ -274,7 +299,8 @@ gibt und welche Abzeichen.
   der Reihenfolge von `MediaIds.HOME_IDS`.
 - **Mixes:** „Deine Mixes“ (mix1 bis mix4) und „Sender“ (Genre-, Jahrzehnt- und Saisonsender aus
   `MediaIds.STATION_IDS`).
-- **Playlists:** angepinnte zuerst unter „Angepinnt“, dann alle übrigen unter „Alle Playlists“, je in
+- **Playlists:** ganz oben die **Favoriten** (alle Titel mit Herz, die neuesten zuerst; ohne Favoriten fehlt
+  der Eintrag), dann die angepinnten unter „Angepinnt“, dann alle übrigen unter „Alle Playlists“, je in
   der Reihenfolge des Servers. Ist nichts angepinnt, gibt es keine Überschriften. Hat eine Playlist ein
   eigenes Bild auf dem Server, zeigt das Auto dieses Cover; sonst die Kachel.
 - **Cover:** Jeder Titel zeigt das Albumcover, auch in der Titelliste und im Now-Playing-Bildschirm.
@@ -292,8 +318,8 @@ gibt und welche Abzeichen.
   Provider liest nie einen Dateipfad aus ihr.
 - **Abzeichen:** Eine Playlist oder ein Mix, dessen Offline-Kopie vollständig auf dem Telefon
   liegt, trägt das Download-Abzeichen, ebenso jeder Titel, der dort liegt. Home-Zeilen und Sender
-  lassen sich (noch) nicht offline markieren, die Offline-Liste auf dem Telefon bietet nur Mixes
-  und Playlists an.
+  lassen sich (noch) nicht offline markieren, die Offline-Liste auf dem Telefon bietet nur Mixes,
+  Favoriten und Playlists an.
 
 ## Suchen
 

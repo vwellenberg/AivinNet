@@ -13,6 +13,22 @@ object BrowseGroups {
     data class Group<T>(val heading: Heading?, val items: List<T>)
 
     /**
+     * The favorites as the first entry of the Playlists folder. They count as pinned when something is pinned,
+     * so they stay first under that heading; otherwise the list has no headings and gets none because of them.
+     * Without a favorite track there is no entry.
+     */
+    fun withFavorites(playlists: List<PlaylistSummary>, favorites: Int): List<PlaylistSummary> {
+        if (favorites <= 0) return playlists
+        val entry = PlaylistSummary(
+            id = MediaIds.FAVORITES,
+            name = MediaIds.FAVORITES_NAME,
+            count = favorites,
+            pinned = playlists.any { it.pinned },
+        )
+        return listOf(entry) + playlists
+    }
+
+    /**
      * The playlists of the Playlists folder: the pinned ones first under [Heading.PINNED], then the
      * rest under [Heading.ALL_PLAYLISTS]. Each group keeps the server's order, which is alphabetical.
      *

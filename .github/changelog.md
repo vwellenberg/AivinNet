@@ -58,6 +58,7 @@ unpacks the web client bundled in the image — no download needed.
 | `aivinnet-v*-x86_64.AppImage` | Linux (Intel/AMD) — recommended |
 | `aivinnet-v*-aarch64.AppImage` | Linux ARM64 (Raspberry Pi 4/5) |
 | `aivinnet_linux_*`, `aivinnet_windows_*.exe`, `aivinnet_darwin_arm64` | single-file binaries (macOS only when GitHub had a macOS build machine free) |
+| `aivinnet-auto.apk` | Android Auto app for the phone, signed ([how to install, in German](https://github.com/vwellenberg/AivinNet/blob/master/android/README.md)) |
 | `aivinnet-*.whl` | pip/uv install (needs Python 3.11+, and a compiler for `bjoern` on Linux) |
 | `client.zip` | built web client on its own |
 | `SHA256SUMS` | checksums for every asset above |

@@ -274,8 +274,28 @@ class AivinApi private constructor(
         })
     }
 
-    /** Null when the server does not know the id (404), e.g. a mix the user does not have. */
+    /**
+     * How many tracks the user marked as favorites. Asks for one track, because the count comes with the first page.
+     * 0 when the server refuses or fails: the count is asked for together with the playlists, and an error here
+     * must not hide those. No network and an expired login are thrown, as for the playlists.
+     */
+    suspend fun favoritesCount(): Int = withContext(Dispatchers.IO) {
+        val (code, text) = authedGet("/favorites/tracks?start=0&limit=1")
+        if (code in 200..299) AivinJson.parseFavoritesCount(text) else 0
+    }
+
+    private fun favorites(): PlaylistDetail {
+        val (code, text) = authedGet("/favorites/tracks?start=0&limit=-1")
+        if (code !in 200..299) throw ServerException(code, "Favoriten nicht abrufbar (HTTP $code)")
+        return AivinJson.parseFavorites(text)
+    }
+
+    /**
+     * Null when the server does not know the id (404), e.g. a mix the user does not have. [MediaIds.FAVORITES]
+     * answers with the favorite tracks.
+     */
     suspend fun playlist(id: String): PlaylistDetail? = withContext(Dispatchers.IO) {
+        if (id == MediaIds.FAVORITES) return@withContext favorites()
         val (code, text) = authedGet("/playlists/$id?limit=-1")
         when {
             code == 404 -> null

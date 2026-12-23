@@ -157,6 +157,11 @@ class TailscaleTest {
 
         val connect = ComponentName(Tailscale.PACKAGE, "${Tailscale.PACKAGE}.AutomationActivity")
         shadowOf(app.packageManager).addActivityIfNotPresent(connect)
+        // From Tailscale's manifest. Without a matching filter Android 13 and newer refuse even an explicit intent.
+        shadowOf(app.packageManager).addIntentFilterForActivity(
+            connect,
+            IntentFilter(Tailscale.ACTION_CONNECT).apply { addCategory(Intent.CATEGORY_DEFAULT) },
+        )
         Tailscale(app).connect(activity)
         val started = shadowOf(app).nextStartedActivity
         assertEquals(connect, started.component)

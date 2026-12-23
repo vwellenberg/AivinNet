@@ -238,6 +238,11 @@ GitHub-Werkzeug, das Releases löscht.
   Workflow jedes Binary mit `--version` (Schritt „Smoke test the binary“), und
   `TestFrozenLauncher` in `tests/test_packaging_manifests.py` hält `run.py` und das Spec zusammen.
 
+- **Das APK im Release ist eine Kopie, kein Build.** `upload-builds` holt `aivinnet-auto.apk` von
+  `android-latest`. Nur `android.yml` darf es bauen: Dessen Laufnummer ist der `versionCode`, und mit der
+  Nummer eines anderen Workflows lehnt das Telefon das Update in einer der beiden Richtungen als Downgrade ab.
+  Fehlt es, warnt der Lauf nur. Wächter: `TestAndroidAppInRelease`.
+
 ## Der entpackte Client überlebt das Update — seit v2026.8.3 wird er erneuert
 
 Der Client wird in den **Config-Ordner** entpackt, und der überlebt jedes Update (bei Docker ist

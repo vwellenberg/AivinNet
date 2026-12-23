@@ -356,7 +356,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * The rows the user can mark: the mixes that exist and the playlists, as the server shows them.
+     * The rows the user can mark: the mixes that exist, the favorites and the playlists, as the server shows them.
      * When the server cannot be reached, the playlists already offline stay listed, so they can
      * still be unmarked.
      */
@@ -388,7 +388,8 @@ class MainActivity : AppCompatActivity() {
         val mixes = MediaIds.MIX_IDS.mapNotNull { id ->
             api.playlist(id)?.takeIf { it.tracks.isNotEmpty() }?.let { Candidate(id, it.name, it.tracks.size) }
         }
-        val playlists = api.playlists().map { Candidate(it.id, it.name, it.count) }
+        val playlists = BrowseGroups.withFavorites(api.playlists(), api.favoritesCount())
+            .map { Candidate(it.id, it.name, it.count) }
         mixes + playlists
     }
 
