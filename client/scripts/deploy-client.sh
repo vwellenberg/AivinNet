@@ -29,11 +29,11 @@ SERVE="${SERVE:-$default_serve}"
 
 # How long an orphaned asset is kept after it stops being part of the build.
 #
-# Measured rather than guessed: the server sends `Cache-Control: no-cache` for
-# index.html AND for the hashed assets, so a browser must revalidate before
-# using a stored copy — a stale index.html cannot quietly ask for a chunk that
-# is gone. The window that remains is a tab that was ALREADY OPEN across a
-# deploy and lazy-loads a route afterwards; it holds its index.html in memory.
+# The server lets browsers keep the hashed assets, but `index.html` goes out
+# with `Cache-Control: no-cache`: every start asks for it, so a stale one cannot
+# quietly ask for a chunk that is gone. The window that remains is a tab that
+# was ALREADY OPEN across a deploy and lazy-loads a route afterwards; it holds
+# its index.html in memory.
 #
 # ⚠️ In MINUTES. It was 7 days, and a week does cover such a tab — but the unit
 # was wrong for how often this client is deployed (several times a day), so the
@@ -62,7 +62,7 @@ if [[ ! -d "$SERVE" ]]; then
 	exit 1
 fi
 
-cp -r "$REPO/dist/"* "$SERVE/"
+bash "$REPO/scripts/copy-into-serve.sh" "$REPO/dist" "$SERVE"
 echo "DEPLOYED into $SERVE"
 
 bash "$REPO/scripts/prune-serve-assets.sh" "$SERVE/assets" "$REPO/dist/assets" "$GRACE_MINUTES"

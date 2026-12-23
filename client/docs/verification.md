@@ -250,6 +250,9 @@ der Build aus dem Worktree, die API über einen kleinen Proxy, der alles Schreib
   (`Emulation.setCPUThrottlingRate`, Faktor 6), aber **erst nach** dem ersten Laden.
 - Eine Seitennavigation ist `location.hash = …` aus der laufenden App, nicht `goto`: Der Kaltstart
   misst den Bundle, nicht die Seite.
+- **Den Start zusätzlich mit den echten Antwort-Headern messen**, zweimal im selben Kontext und mit
+  Leitungsverzögerung (`Network.emulateNetworkConditions`). Der Proxy setzte eigene Cache-Header und
+  verdeckte so, dass der Server jede App-Datei bei jedem Start nachfragen ließ.
 - `PerformanceObserver` auf `longtask`: Der längste und die Summe über 50 ms sind die zwei Zahlen.
   Dazu `layout-shift` mit `sources`: Sie nennt das verschobene Element, nicht das schuldige darüber.
 - Median aus mindestens fünf Durchläufen, und Vorher/Nachher auf derselben Maschine **im Wechsel**.
