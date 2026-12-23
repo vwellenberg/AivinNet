@@ -117,6 +117,7 @@
       "required": []
     }
   },
+  "GET /autoplay/settings": {},
   "GET /backup/list": {},
   "GET /colors/album/{albumhash}": {},
   "GET /coverart/search": {
@@ -612,6 +613,18 @@
   },
   "POST /auth/profile/guest/create": {},
   "POST /auth/refresh": {},
+  "POST /autoplay/next": {
+    "body": {
+      "allowed": [
+        "exclude",
+        "seeds"
+      ],
+      "required": [
+        "seeds"
+      ],
+      "type": "json"
+    }
+  },
   "POST /backup/create": {},
   "POST /backup/restore": {
     "body": {
@@ -1379,6 +1392,17 @@
         "username"
       ],
       "required": [],
+      "type": "json"
+    }
+  },
+  "PUT /autoplay/settings": {
+    "body": {
+      "allowed": [
+        "enabled"
+      ],
+      "required": [
+        "enabled"
+      ],
       "type": "json"
     }
   },
