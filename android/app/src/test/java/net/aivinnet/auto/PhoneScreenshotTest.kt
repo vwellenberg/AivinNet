@@ -4,9 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.View
-import android.view.ViewGroup
-import android.widget.Button
-import android.widget.TextView
 import androidx.media3.common.util.UnstableApi
 import java.io.File
 import org.junit.Assert.assertNotNull
@@ -67,32 +64,6 @@ class PhoneScreenshotTest {
             PhoneStates.onPhone("w800dp-h360dp-land-notnight-xhdpi") {
                 show(it)
                 write("landscape-$name", PhoneStates.draw(PhoneStates.layOut(it)))
-            }
-        }
-    }
-
-    @Test
-    fun `the server does not answer, with one more button`() {
-        // The car card has room for a warning on the sticker, a longer text and a button below it.
-        for (look in listOf(Look.LIGHT, Look.DARK)) {
-            PhoneStates.onPhone(look.qualifiers) {
-                PhoneStates.all.getValue("signed-in-unreachable")(it)
-                it.findViewById<TextView>(R.id.serverChip).apply {
-                    text = "Server nicht erreichbar"
-                    setBackgroundResource(R.drawable.bg_chip_warning)
-                }
-                val text = it.findViewById<TextView>(R.id.nextStepText)
-                text.text = "Dein Server läuft über ein VPN, und gerade ist keins verbunden. Im Auto spielen so nur heruntergeladene Titel."
-                val card = it.findViewById<ViewGroup>(R.id.carCard)
-                val button = it.layoutInflater.inflate(R.layout.row_message, card, false)
-                    .findViewById<Button>(R.id.messageRetry)
-                (button.parent as ViewGroup).removeView(button)
-                button.text = "VPN verbinden"
-                button.visibility = View.VISIBLE
-                button.setBackgroundResource(R.drawable.bg_button_primary)
-                button.setTextColor(it.getColor(R.color.aivin_ink))
-                card.addView(button, card.indexOfChild(text) + 1)
-                write("server-gone-${look.name.lowercase()}", PhoneStates.draw(PhoneStates.layOut(it, whole = true)))
             }
         }
     }

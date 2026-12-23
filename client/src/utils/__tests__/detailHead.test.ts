@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
-import { COVER_MAX, coversWidth, fitCovers, fitPills, textEm } from '@/utils/detailHead'
+import { COVER_MAX, coversWidth, fitCovers, fitPills, NAME_SIZE, textEm } from '@/utils/detailHead'
 
 // Measured widths: the text side of the head at a 1920px and a 1280px window,
 // and names in em of the title's face.
@@ -18,11 +20,12 @@ describe('covers beside the name', () => {
     })
 
     it('a long name takes covers away, never the other way round', () => {
-        const count = fitCovers(WIDE, RHCP, META, 22)
-        expect(count).toBeLessThan(COVER_MAX)
+        const long = 13
+        const count = fitCovers(WIDE, long, META, 22)
+        expect(count).toBeLessThan(fitCovers(WIDE, RHCP, META, 22))
         expect(count).toBeGreaterThan(0)
-        // What is left holds the name at the size it is granted.
-        expect(WIDE - 32 - coversWidth(count)).toBeGreaterThanOrEqual(RHCP * 70)
+        // What is left holds the name at its full size.
+        expect(WIDE - 32 - coversWidth(count)).toBeGreaterThanOrEqual(long * NAME_SIZE)
         expect(fitCovers(WIDE, 20, META, 22)).toBe(0)
     })
 
@@ -56,6 +59,12 @@ describe('genre pills beside the actions', () => {
         const many = Array(12).fill(5)
         expect(fitPills(WIDE, 4, many)).toBeLessThan(fitPills(WIDE, 0, many))
     })
+})
+
+// Two files, one number: the covers leave the room the stylesheet then fills.
+it('grants the name the size the stylesheet stops at', () => {
+    const scss = readFileSync('src/assets/scss/_variables.scss', 'utf8')
+    expect(scss).toContain(`$detail-title-size-wide-max: ${NAME_SIZE / 16}rem;`)
 })
 
 it('guesses a width without a canvas (jsdom), longer text wider', () => {

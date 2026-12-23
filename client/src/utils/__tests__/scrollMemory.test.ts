@@ -49,6 +49,7 @@ describe('Home uses it', () => {
     it('keeps its place while scrolling and restores it on mount', () => {
         expect(home).toMatch(/class="homepageview[^"]*"[\s\S]*?@scroll\.passive="keepPlace"/)
         expect(home).toMatch(/homeScroll\.keep\(historyEntry,/)
-        expect(home).toMatch(/scrollWhenReady\(page\.value, homeScroll\.enter\(historyEntry\)\)/)
+        expect(home).toMatch(/const startTop = homeScroll\.enter\(historyEntry\)/)
+        expect(home).toMatch(/scrollWhenReady\(page\.value, startTop\)/)
     })
 })

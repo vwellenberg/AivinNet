@@ -200,9 +200,16 @@ html {
     }
 }
 
-html.loading,
-html.loading * {
-    cursor: progress !important;
+// The busy cursor, only where there is a cursor. ⚠️ `*` under a class on <html>:
+// switching that class restyles EVERY element of the page (Home on a phone: 3,800,
+// about 120 ms), and useAxios switches it for each request. Without a match for the
+// media query the rule does not exist, and the class costs nothing. `pointer: fine`
+// as well: some Android phones claim `hover: hover` for their touch screen.
+@media (hover: hover) and (pointer: fine) {
+    html.loading,
+    html.loading * {
+        cursor: progress !important;
+    }
 }
 
 body {

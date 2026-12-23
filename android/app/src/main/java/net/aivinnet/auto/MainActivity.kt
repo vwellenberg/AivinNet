@@ -2,8 +2,13 @@ package net.aivinnet.auto
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.autofill.AutofillManager
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,8 +55,16 @@ class MainActivity : AppCompatActivity() {
         /** Changes on the screen that are not in the store yet. A reading would undo them for a moment. */
         var unsaved = 0
 
-        /** The lists belong to one account. */
+        /** What the last server check found. */
+        var server = ServerStatus.CHECKING
+
+        /** Until when (elapsed time) an unreachable server is asked again, after Tailscale was asked to connect. */
+        var waitForServerUntil = 0L
+
+        /** The lists and the server belong to one account. */
         fun clear() {
+            server = ServerStatus.CHECKING
+            waitForServerUntil = 0
             catalog = Catalog(Catalog.Source.LOADING)
             copies = OfflineCopies()
             edits++
@@ -65,9 +78,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var api: AivinApi
     private lateinit var phoneOffline: PhoneOffline
     private lateinit var memory: Memory
+    private lateinit var tailscale: Tailscale
 
+    private var serverCheck: Job? = null
     private var listsLoad: Job? = null
     private var offlineWatch: Job? = null
+
+    /** Tailscale can also be switched in the quick settings, which this screen hears of only through the network. */
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = checkServer()
+        override fun onLost(network: Network) = checkServer()
+    }
 
     /** The first use loads the index of the media cache from the disk: only inside [io]. */
     private val offline by lazy { OfflineEngine.get(this) }
@@ -85,11 +106,12 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        screen = PhoneScreen(binding, ::login, ::setOffline, ::setAllowMobile, ::loadCandidates)
+        screen = PhoneScreen(binding, ::login, ::setOffline, ::setAllowMobile, ::retry, ::askTailscale)
 
         api = AivinApi.create(this)
         phoneOffline = PhoneOffline(this)
         memory = ViewModelProvider(this)[Memory::class.java]
+        tailscale = Tailscale(this)
         binding.serverUrl.setText(api.store.baseUrl.orEmpty())
         binding.username.setText(api.store.username.orEmpty())
 
@@ -103,13 +125,21 @@ class MainActivity : AppCompatActivity() {
         if (api.isLoggedIn && savedInstanceState == null) scheduleSync()
     }
 
+    override fun onStart() {
+        super.onStart()
+        getSystemService(ConnectivityManager::class.java)
+            .registerDefaultNetworkCallback(networkCallback, Handler(Looper.getMainLooper()))
+    }
+
+    override fun onStop() {
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
-        when {
-            // The playback service or a sync found out in the background that the login is over.
-            screen.isSignedIn && !api.isLoggedIn -> showExpired()
-            api.isLoggedIn && memory.catalog.source == Catalog.Source.UNREACHABLE -> loadCandidates()
-        }
+        // The playback service or a sync found out in the background that the login is over.
+        if (screen.isSignedIn && !api.isLoggedIn) showExpired() else checkServer()
     }
 
     private fun login() {
@@ -130,6 +160,7 @@ class MainActivity : AppCompatActivity() {
                 binding.password.setText("")
                 WindowCompat.getInsetsController(window, binding.root).hide(WindowInsetsCompat.Type.ime())
                 render()
+                checkServer()
                 scheduleSync()
             } catch (e: IOException) {
                 screen.showLoginError(e)
@@ -158,15 +189,69 @@ class MainActivity : AppCompatActivity() {
     private fun render() {
         offlineWatch?.cancel()
         listsLoad?.cancel()
+        serverCheck?.cancel()
         if (!api.isLoggedIn) {
             screen.showSignedOut()
             return
         }
         screen.showSignedIn(api.store.username.orEmpty(), api.store.baseUrl.orEmpty())
+        screen.showServer(memory.server)
         showOffline()
         watchOffline()
         loadCandidates()
     }
+
+    // region Server
+
+    /**
+     * Asks the server whether it is there and shows the answer. Being signed in only means that the login is stored.
+     * After Tailscale was asked to connect, it keeps asking until [Memory.waitForServerUntil].
+     */
+    private fun checkServer() {
+        serverCheck?.cancel()
+        if (!api.isLoggedIn) return
+        serverCheck = lifecycleScope.launch {
+            if (SystemClock.elapsedRealtime() < memory.waitForServerUntil) screen.showServer(ServerStatus.CONNECTING)
+            var result: ServerCheck
+            while (true) {
+                // Sockets from before a network change lead nowhere. Closing one with TLS writes to the network,
+                // which Android forbids on the main thread.
+                withContext(Dispatchers.IO) { api.resetConnections() }
+                result = api.check()
+                if (result != ServerCheck.UNREACHABLE || SystemClock.elapsedRealtime() >= memory.waitForServerUntil) break
+                delay(SERVER_RETRY_MS)
+            }
+            memory.waitForServerUntil = 0
+            if (result == ServerCheck.SIGNED_OUT) showExpired() else showServer(result == ServerCheck.REACHABLE)
+        }
+    }
+
+    private fun showServer(reachable: Boolean) {
+        val wasDown = memory.server.isDown || memory.catalog.source == Catalog.Source.UNREACHABLE
+        val offer = if (reachable) TailscaleOffer.NONE else tailscale.offer(api.store.baseUrl)
+        memory.server = ServerStatus.of(reachable, offer)
+        screen.showServer(memory.server)
+        // The lists to mark could not be loaded without the server.
+        if (reachable && wasDown) loadCandidates()
+    }
+
+    /** The button below the hint. What it does, it says. */
+    private fun askTailscale() {
+        if (memory.server == ServerStatus.VPN_ON) {
+            tailscale.open(this)
+            return
+        }
+        memory.waitForServerUntil = SystemClock.elapsedRealtime() + TAILSCALE_WAIT_MS
+        tailscale.connect(this)
+        checkServer()
+    }
+
+    private fun retry() {
+        checkServer()
+        loadCandidates()
+    }
+
+    // endregion
 
     // region Dialogs
 
@@ -355,5 +440,9 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         /** The least time between two readings: many downloads can finish within a second. */
         const val REFRESH_PAUSE_MS = 500L
+
+        /** How long the screen waits for the server after Tailscale was asked to connect, and how often it asks. */
+        const val TAILSCALE_WAIT_MS = 20_000L
+        const val SERVER_RETRY_MS = 1_000L
     }
 }

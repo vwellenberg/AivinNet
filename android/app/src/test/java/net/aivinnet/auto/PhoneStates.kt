@@ -51,10 +51,20 @@ object PhoneStates {
         phase = SyncPhase.IDLE,
     )
 
-    private fun signedIn(activity: MainActivity, catalog: Catalog, copies: OfflineCopies, server: String = SERVER) {
+    private fun signedIn(
+        activity: MainActivity,
+        catalog: Catalog,
+        copies: OfflineCopies,
+        server: String = SERVER,
+        status: ServerStatus = ServerStatus.REACHABLE,
+    ) {
         activity.screen.showSignedIn("vincent", server)
+        activity.screen.showServer(status)
         activity.screen.showOffline(catalog, copies)
     }
+
+    private fun withoutServer(activity: MainActivity, server: String, status: ServerStatus) =
+        signedIn(activity, Catalog(Catalog.Source.UNREACHABLE), copies.copy(phase = SyncPhase.IDLE), server, status)
 
     val all: Map<String, (MainActivity) -> Unit> = linkedMapOf(
         "signed-out" to { it.screen.showSignedOut() },
@@ -70,14 +80,20 @@ object PhoneStates {
         "signed-in-lists" to { signedIn(it, catalog, copies) },
         "signed-in-complete" to { signedIn(it, catalog, complete) },
         "signed-in-waiting" to { signedIn(it, catalog, copies.copy(phase = SyncPhase.WAITING)) },
-        "signed-in-loading" to { signedIn(it, Catalog(Catalog.Source.LOADING), complete) },
-        "signed-in-unreachable" to { signedIn(it, Catalog(Catalog.Source.UNREACHABLE), copies.copy(phase = SyncPhase.IDLE)) },
+        "signed-in-loading" to {
+            signedIn(it, Catalog(Catalog.Source.LOADING), complete, status = ServerStatus.CHECKING)
+        },
+        "server-unreachable" to { withoutServer(it, SERVER, ServerStatus.UNREACHABLE) },
+        "server-tailscale-off" to { withoutServer(it, TAILNET_SERVER, ServerStatus.TAILSCALE_OFF) },
+        "server-tailscale-connecting" to { withoutServer(it, TAILNET_SERVER, ServerStatus.CONNECTING) },
+        "server-vpn-on" to { withoutServer(it, TAILNET_SERVER, ServerStatus.VPN_ON) },
         "signed-in-empty" to { signedIn(it, Catalog(Catalog.Source.SERVER), OfflineCopies()) },
         "signed-in-unencrypted" to { signedIn(it, catalog, OfflineCopies(), "http://musik.example.org:1970") },
         "signed-in-unreadable" to { signedIn(it, catalog, copies.copy(readable = false, phase = SyncPhase.IDLE)) },
     )
 
     const val SERVER = "https://musik.example.org"
+    private const val TAILNET_SERVER = "https://server.tail1234.ts.net"
 
     /** A phone screen of [qualifiers], signed out. Nothing asks a server. */
     fun <T> onPhone(qualifiers: String, fontScale: Float = 1f, use: (MainActivity) -> T): T {

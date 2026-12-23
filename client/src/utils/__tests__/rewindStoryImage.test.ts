@@ -4,7 +4,10 @@ import brandColors from '@/brand-colors.json'
 
 import type { RewindPayload } from '../rewind'
 import { STORY_HEIGHT, STORY_WIDTH, storyFilename } from '../rewindStory'
-import { canShareImage, loadCover, readPalette, renderStory, saveBlob, shareImage } from '../rewindStoryImage'
+import { brandRoles, canShareImage, loadCover, renderStory, saveBlob, shareImage } from '../rewindStoryImage'
+import { ACCENT } from '../rewindSlides'
+import { videoRoles } from '../rewindVideo/paint'
+import type { VideoCard } from '../rewindVideo/plan'
 
 // As GET /logger/rewind sends it (#527), with the artist's cover as the server names it.
 const payload = {
@@ -125,26 +128,20 @@ afterEach(() => {
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 
-describe('readPalette', () => {
-    it('reads each role from the computed style, not from the Memphis literals', () => {
-        const style = { getPropertyValue: (p: string) => PALETTE[p] ?? '' } as unknown as CSSStyleDeclaration
-        expect(readPalette(style)).toEqual({ ink: '#111111', paper: '#fafafa', lavender: '#aabbff', yellow: '#ffee00' })
-        expect(readPalette(style).ink).not.toBe(brandColors.memphis.ink)
+describe('brandRoles', () => {
+    it('gives the Memphis literals, whatever the page wears', () => {
+        // setPalette() above paints the page in other colours, as a season or a scheme does.
+        expect(brandRoles(['ink', 'lavender'])).toEqual({ ink: brandColors.memphis.ink, lavender: brandColors.memphis.lavender })
     })
 
-    it('trims the value the stylesheet gives', () => {
-        const style = { getPropertyValue: () => '  #123456 ' } as unknown as CSSStyleDeclaration
-        expect(readPalette(style).paper).toBe('#123456')
+    it('gives the ink for the shadow, which has no literal of its own', () => {
+        expect(brandRoles(['shadow'])).toEqual({ shadow: brandColors.memphis.ink })
     })
 
-    it('falls back to the Memphis literal only where no stylesheet sets the property', () => {
-        const style = { getPropertyValue: () => '' } as unknown as CSSStyleDeclaration
-        expect(readPalette(style)).toEqual({
-            ink: brandColors.memphis.ink,
-            paper: brandColors.memphis.paper,
-            lavender: brandColors.memphis.lavender,
-            yellow: brandColors.memphis.yellow,
-        })
+    it('knows every other colour the video paints: none falls back to the ink unseen', () => {
+        const cards = Object.values(ACCENT).map(accent => ({ accent })) as unknown as VideoCard[]
+        const unknown = videoRoles(cards).filter(role => role !== 'shadow' && !(role in brandColors.memphis))
+        expect(unknown).toEqual([])
     })
 })
 
@@ -170,11 +167,12 @@ describe('renderStory', () => {
         expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, STORY_WIDTH, STORY_HEIGHT)
     })
 
-    it('paints with the palette read from the page and the app font', async () => {
+    it('paints in the Memphis colours, not in those of the page, and with the app font', async () => {
         await renderStory(payload)
-        expect(bands.map(b => b.fill)).toEqual(['#fafafa', '#aabbff', '#ffee00'])
+        const { ink, paper, lavender, yellow } = brandColors.memphis
+        expect(bands.map(b => b.fill)).toEqual([paper, lavender, yellow])
         const year = drawn.find(d => d.text === '2026')
-        expect(year).toEqual({ text: '2026', fill: '#111111', font: '900 260px "Test Sans", sans-serif' })
+        expect(year).toEqual({ text: '2026', fill: ink, font: '900 260px "Test Sans", sans-serif' })
     })
 
     it('draws the year, the minutes, the artist and the track', async () => {

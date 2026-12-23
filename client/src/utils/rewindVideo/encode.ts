@@ -10,7 +10,7 @@
 import { paths } from '@/config'
 import type { RewindPayload, RewindStory } from '@/utils/rewind'
 import { type ReplayGainMode, replayGainFactor } from '@/utils/replayGain'
-import { readFamily, readRoles } from '@/utils/rewindStoryImage'
+import { brandRoles, readFamily } from '@/utils/rewindStoryImage'
 import { getUrl } from '@/utils/streamUrl'
 
 import { browserSource, loadSnippet, mixSoundtrack, snippetLengths } from './audio'
@@ -205,7 +205,7 @@ export async function makeVideo(p: RewindPayload, story: RewindStory, options: M
     try {
         const ctx = canvas.getContext('2d')
         if (!ctx) throw new Error('2D canvas is not available')
-        const palette = readRoles(getComputedStyle(document.documentElement), videoRoles(cards))
+        const palette = brandRoles(videoRoles(cards))
         const family = readFamily()
 
         const videoSource = new mb.CanvasSource(canvas, { codec: 'avc', bitrate: mb.QUALITY_HIGH, keyFrameInterval: 2 })

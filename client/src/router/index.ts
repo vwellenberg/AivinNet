@@ -1,3 +1,4 @@
+import { nextTick } from 'vue'
 import { createRouter, createWebHashHistory, RouterOptions } from 'vue-router'
 
 import state from '@/composables/state'
@@ -11,7 +12,7 @@ import useArtistPageStore from '@/stores/pages/artist'
 import useSettingsStore from '@/stores/settings'
 import { installChunkReload } from '@/utils/chunkReload'
 import { beginCoverMorph, finishCoverMorph } from '@/utils/coverMorph'
-import { pageEnters } from '@/utils/pageEnter'
+import { pageEnters, playPageEnter } from '@/utils/pageEnter'
 
 import HomeView from '@/views/HomeView'
 const Lyrics = () => import('@/views/LyricsView')
@@ -326,30 +327,19 @@ const router = createRouter({
  * herein. Der Doodle-Ground dahinter steht still — er driftete früher mit und
  * las sich als „der Hintergrund wackelt" (utils/pageEnter.ts).
  *
- * Warum das hier steht und nicht im Stylesheet: die Animation hängt an
- * `#acontent`, und das Element ÜBERLEBT den Routenwechsel. Eine CSS-Animation
- * startet, wenn ein Knoten entsteht oder ein Selektor zu greifen beginnt —
- * beides passiert hier nie wieder nach dem ersten Laden. Ein Versuch mit
- * `#acontent:has(.content-page)` lief deshalb genau einmal, beim App-Start.
- *
- * Die Seite selbst braucht das nicht: sie ist bei jeder Route eine neue
- * Komponenteninstanz und animiert sich über `.content-page` von allein.
- *
- * ⚠️ Die Klasse wird VOR dem nächsten Frame wieder entfernt und dann neu
- * gesetzt, sonst startet die Animation beim zweiten Wechsel in dieselbe
- * Richtung nicht erneut — ein laufender Name auf demselben Element wird von
- * der Engine nicht neu angestoßen.
+ * Warum das hier steht und nicht im Stylesheet: Ob eine Seite hereinkommt,
+ * entscheidet die Navigation (`pageEnters`: Album → Album nicht), und nicht jede
+ * Seite ist ein neues Element. Der Router markiert deshalb die neue Seite, sobald
+ * sie im DOM steht. ⚠️ Nie `#acontent` selbst: Das Umschalten dort berechnete
+ * alles darin neu, zweimal und noch auf der ALTEN Seite (`playPageEnter`).
  */
 router.afterEach((to, from) => {
     if (!pageEnters(to, from)) return
-    const content = document.getElementById('acontent')
-    if (!content) return
-
-    content.classList.remove('page-enter')
-    // Reflow erzwingen: ohne das fasst der Browser Entfernen und Setzen in
-    // einem Frame zusammen, und es passiert gar nichts.
-    void content.offsetWidth
-    content.classList.add('page-enter')
+    // Nach dem Tick steht die neue Seite im DOM, noch vor dem nächsten Frame.
+    nextTick(() => {
+        const content = document.getElementById('acontent')
+        if (content) playPageEnter(content)
+    })
 })
 
 // Cover-Übergang Karte → Detailkopf (utils/coverMorph.ts). `beforeEach` friert

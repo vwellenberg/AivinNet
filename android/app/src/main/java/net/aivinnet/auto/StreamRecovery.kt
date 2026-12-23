@@ -17,10 +17,14 @@ import java.io.IOException
 
 /** Why a track did not load or play, as far as the next step depends on it. */
 enum class PlayFailure {
-    /** The server was not reached: a dead spot, a tunnel, the change from Wi-Fi to mobile data. */
+    /**
+     * The server was not reached: a dead spot, a tunnel, the change from Wi-Fi to mobile data. Also when a proxy
+     * answers for a server that is down (502, 503, 504) or asks to come back later (408, 429): the next track
+     * would get the same answer.
+     */
     NETWORK,
 
-    /** The server, or the proxy before it, answered that it cannot right now (5xx, 408, 429). */
+    /** The server failed on this request (500 and other 5xx). It may pass, or be this track every time. */
     SERVER,
 
     /** This one track cannot play: its file is gone or broken. The next one may. */
@@ -75,7 +79,8 @@ object RecoveryRules {
 
     private fun ofStatus(code: Int): PlayFailure = when {
         code == 401 -> PlayFailure.LOGIN
-        code == 408 || code == 429 || code >= 500 -> PlayFailure.SERVER
+        code in TRY_LATER -> PlayFailure.NETWORK
+        code >= 500 -> PlayFailure.SERVER
         else -> PlayFailure.TRACK
     }
 
@@ -97,6 +102,17 @@ object RecoveryRules {
 
     /** Whether the next track is worth a try. Without a network or a login it would fail the same way. */
     fun skips(failure: PlayFailure): Boolean = failure == PlayFailure.TRACK || failure == PlayFailure.SERVER
+
+    /**
+     * Whether the same track gets another try first. A load that ran out of retries is reported only once the
+     * buffer is empty, which can be minutes later, and the server may be back by then. [playedSincePrepare] says
+     * that music was heard since the last try; without it the failure is the answer to that very try.
+     */
+    fun triesAgain(failure: PlayFailure, playedSincePrepare: Boolean): Boolean =
+        playedSincePrepare && (failure == PlayFailure.NETWORK || failure == PlayFailure.SERVER)
+
+    /** Timeout, rate limit, and a proxy whose server is away. */
+    private val TRY_LATER = setOf(408, 429, 502, 503, 504)
 
     /** Media3's codes for decoding errors (ERROR_CODE_DECODER_INIT_FAILED and following). */
     private val DECODING_ERRORS = 4000..4999
@@ -121,11 +137,21 @@ class PatientLoadPolicy : DefaultLoadErrorHandlingPolicy() {
     override fun getMinimumLoadableRetryCount(dataType: Int): Int = Int.MAX_VALUE
 }
 
-/** Goes on with the next track when one cannot play, at most [RecoveryRules.MAX_SKIPS] times in a row. */
+/**
+ * Asks again for a track whose load failed while its buffer was still playing, and goes on with the next one when a
+ * track cannot play, at most [RecoveryRules.MAX_SKIPS] times in a row.
+ */
 @UnstableApi
 class BrokenTrackSkipper(private val player: Player) : Player.Listener {
 
     private var skipped = 0
+
+    /** Whether music was heard since the player was last prepared here, see [RecoveryRules.triesAgain]. */
+    private var playedSincePrepare = false
+
+    override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (isPlaying) playedSincePrepare = true
+    }
 
     /** A track that played to its end, or a new queue: the count starts again. */
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -139,9 +165,19 @@ class BrokenTrackSkipper(private val player: Player) : Player.Listener {
     override fun onPlayerError(error: PlaybackException) {
         val failure = RecoveryRules.ofPlayback(error)
         Log.w(TAG, "Playback failed ($failure) at ${player.currentMediaItem?.mediaId}", error)
+        if (RecoveryRules.triesAgain(failure, playedSincePrepare)) {
+            prepare()
+            return
+        }
         if (!RecoveryRules.skips(failure) || skipped >= RecoveryRules.MAX_SKIPS || !player.hasNextMediaItem()) return
         skipped++
         player.seekToNextMediaItem()
+        prepare()
+    }
+
+    /** Loads again from the current position, which an error does not change. */
+    private fun prepare() {
+        playedSincePrepare = false
         player.prepare()
     }
 

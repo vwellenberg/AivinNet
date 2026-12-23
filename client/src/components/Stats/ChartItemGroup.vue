@@ -92,6 +92,9 @@ import CalendarSvg from '@/assets/icons/calendar.svg'
 
 const settings = useSettings()
 
+// The first answer, good or bad, gives the group its height (views/Stats/main.vue).
+const emit = defineEmits<{ (e: 'answered'): void }>()
+
 // Reactive variables
 const loading = ref(true)
 const loaded = ref(false)
@@ -182,6 +185,7 @@ async function getItems() {
         if (seq === fetchSeq) {
             loading.value = false
             loaded.value = true
+            emit('answered')
         }
     }
 }

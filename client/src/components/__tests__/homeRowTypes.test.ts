@@ -49,7 +49,9 @@ describe('Home rows', () => {
         // slot and the row comes up short. The slice must run on the filtered
         // list.
         expect(SCROLLER).toMatch(/const visible = computed\(\(\) => renderable\.value\.slice\(0, columns\.value\)\)/)
-        expect(SCROLLER).toMatch(/v-for="\(i, n\) in visible"/)
+        // What is drawn is that slice, or on a phone the start of it.
+        expect(SCROLLER).toMatch(/v-for="\(i, n\) in rendered"/)
+        expect(SCROLLER).toMatch(/const rendered = computed\(\(\) =>[^\n]*\n[^\n]*visible\.value\.slice\(0, SWIPE_FIRST_CARDS\) : visible\.value/)
         expect(SCROLLER).not.toMatch(/v-for="[^"]*\bitemlist\.slice\(/)
     })
 

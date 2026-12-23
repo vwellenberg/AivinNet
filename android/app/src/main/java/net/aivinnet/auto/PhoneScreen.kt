@@ -14,6 +14,37 @@ import java.io.IOException
 import javax.net.ssl.SSLException
 import net.aivinnet.auto.databinding.ActivityMainBinding
 
+/** What the car card says about the server, and what it offers to do. */
+enum class ServerStatus(
+    val chip: Int,
+    val hint: Int?,
+    val button: Int? = null,
+    /** The server does not answer. */
+    val isDown: Boolean = false,
+) {
+    /** Nothing is known yet. */
+    CHECKING(R.string.server_checking, hint = null),
+    REACHABLE(R.string.server_reachable, R.string.account_next_step),
+    UNREACHABLE(R.string.server_unreachable, R.string.unreachable_next_step, isDown = true),
+    TAILSCALE_OFF(
+        R.string.server_unreachable, R.string.unreachable_tailscale_off, R.string.tailscale_connect, isDown = true,
+    ),
+
+    /** Tailscale was asked to connect, and the server is asked until it answers. */
+    CONNECTING(R.string.server_connecting, R.string.unreachable_tailscale_off, R.string.tailscale_connect),
+    VPN_ON(R.string.server_unreachable, R.string.unreachable_vpn_on, R.string.tailscale_open, isDown = true),
+    ;
+
+    companion object {
+        fun of(reachable: Boolean, offer: TailscaleOffer): ServerStatus = when {
+            reachable -> REACHABLE
+            offer == TailscaleOffer.CONNECT -> TAILSCALE_OFF
+            offer == TailscaleOffer.OPEN -> VPN_ON
+            else -> UNREACHABLE
+        }
+    }
+}
+
 /**
  * Puts the states of the phone screen into its views. It knows no server and no storage, so every state can be
  * drawn in a test (PhoneScreenshotTest). What happens on a tap, and when which state shows, is [MainActivity]'s.
@@ -24,6 +55,7 @@ class PhoneScreen(
     private val onToggleList: (id: String, on: Boolean) -> Unit,
     private val onAllowMobile: (Boolean) -> Unit,
     private val onRetry: () -> Unit,
+    private val onTailscale: () -> Unit,
 ) {
     private val context get() = binding.root.context
     private val resources get() = context.resources
@@ -50,6 +82,7 @@ class PhoneScreen(
         binding.password.setOnFocusChangeListener { _, focused -> if (focused) revealLoginButton() }
         binding.passwordToggle.setOnClickListener { togglePassword() }
         binding.mobileDataSwitch.onToggle = onAllowMobile
+        binding.tailscaleButton.setOnClickListener { onTailscale() }
         showMobileData(false)
     }
 
@@ -144,6 +177,18 @@ class PhoneScreen(
             view.visibility = if (signedIn) View.VISIBLE else View.GONE
         }
         if (!signedIn) binding.warningText.visibility = View.GONE
+    }
+
+    fun showServer(status: ServerStatus) {
+        // The chip is read out when it changes. Each network change asks again, mostly with the same answer.
+        binding.serverChip.setTextIfChanged(context.getString(status.chip))
+        binding.serverChip.setBackgroundResource(if (status.isDown) R.drawable.bg_chip_warning else R.drawable.bg_chip)
+        // Until the first answer its place stays free, or everything below would jump a moment after the start.
+        binding.nextStepText.visibility = if (status.hint == null) View.INVISIBLE else View.VISIBLE
+        status.hint?.let { binding.nextStepText.setTextIfChanged(context.getString(it)) }
+        binding.tailscaleButton.visibility = if (status.button == null) View.GONE else View.VISIBLE
+        status.button?.let { binding.tailscaleButton.setText(it) }
+        binding.tailscaleButton.isEnabled = status != ServerStatus.CONNECTING
     }
 
     /** The overview above the lists and the lists themselves. Cheap enough to call on every step of a download. */

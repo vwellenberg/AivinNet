@@ -22,6 +22,7 @@ const NEEDS_OWN_PROCESS = [
   "src/utils/__tests__/chunkReload.test.ts",
   "src/stores/__tests__/fetchCardCount.test.ts",
   "src/components/__tests__/sassWarnings.test.ts",
+  "src/components/__tests__/rootClassRestyle.test.ts",
 ];
 
 export default defineConfig({

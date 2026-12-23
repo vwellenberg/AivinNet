@@ -111,7 +111,7 @@ export function listened(seconds: number): string {
     return rest ? `${hours} h ${rest} min` : `${hours} h`
 }
 
-/** What a square says under the pointer: "Oct 3, 2026 · 1 h 12 min". */
+/** What a picked square says under the grid: "Oct 3, 2026 · 1 h 12 min". */
 export function dayTitle(day: CalendarDay): string {
     return `${shortDate(day.date, true)} · ${day.seconds ? listened(day.seconds) : 'no music'}`
 }

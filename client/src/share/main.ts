@@ -1,5 +1,6 @@
-import { createApp } from 'vue'
+import { createApp, watch } from 'vue'
 
+import { storyMode } from '@/stores/rewindStory'
 import { themeBodyClasses } from '@/utils/theme'
 
 import ShareApp from './ShareApp.vue'
@@ -8,10 +9,15 @@ import ShareApp from './ShareApp.vue'
 import '@/assets/scss/index.scss'
 import 'vue-virtual-scroller/dist/vue-virtual-scroller.css'
 
-// The look the app starts in: Memphis, light or dark as the device says (the app's settings store is not loaded here).
-const dark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
-for (const [cls, on] of Object.entries(themeBodyClasses('memphis', dark ? 'dark' : 'light'))) {
-    document.body.classList.toggle(cls, on)
-}
+// The page wears the story's mode, not the device's: Memphis, light until the visitor taps the moon.
+watch(
+    storyMode,
+    mode => {
+        for (const [cls, on] of Object.entries(themeBodyClasses('memphis', mode))) {
+            document.body.classList.toggle(cls, on)
+        }
+    },
+    { immediate: true }
+)
 
 createApp(ShareApp).mount('#app')

@@ -1026,6 +1026,9 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   `PHONE_SWIPE_CARDS` (12) Karten je Reihe (`homeFetchCount` in `stores/content-width.ts`). Alle
   anderen Seiten mit `CardScroller` bleiben bei Spalten und Abfrage wie bisher. Zensus:
   `shared/__tests__/cardScrollerSwipe.test.ts`, `stores/__tests__/homeFetchCount.test.ts`.
+  ⚠️ **Eine Wischreihe startet mit vier Karten** (`SWIPE_FIRST_CARDS`, die Kacheln in Ruhe plus der
+  Anschnitt) und bekommt den Rest, sobald sie auf dem Schirm ist; einmal gefüllt bleibt sie es.
+  Alle auf einmal waren 165 Karten für sechs sichtbare (siehe *Seitenaufbau*).
   Beim Drehen über die 660-px-Grenze wird aus der Wischreihe ein Raster. Der Browser setzt
   dabei `scrollLeft` auf null und kann dafür ein Scroll-Event senden. `CardScroller` merkt
   sich die Position deshalb nur im Wischmodus und stellt sie nach dem Rendern aller Karten wieder her.
@@ -1963,8 +1966,8 @@ Real passiert bei #240 — der ganze Staffel-Effekt aus #279 wäre still gestorb
 - **Der Grund steht still.** Er driftete beim Seitenwechsel gegen den hereinwandernden Inhalt
   (Parallaxe, #143; #473 beschränkte es auf echte Seitenwechsel) und wurde als „Hintergrund
   wackelt bei jedem Screenwechsel" gemeldet. Es wandert nur noch der Inhalt
-  (`#acontent.page-enter > *`, `utils/pageEnter.ts`); `pageEnter.test.ts` verbietet eine
-  Animation auf `#acontent` selbst.
+  (`#acontent > [data-page-enter]`, gesetzt von `playPageEnter`, `utils/pageEnter.ts`);
+  `pageEnter.test.ts` verbietet eine Animation auf `#acontent` selbst.
 
 - **Abgeschnittene Titel im Player und in den Zeilen-Überschriften scrollen, sonst nirgends.** Der
   Now-Playing-Kopf und die Player-Leiste lassen Titel und Künstlerzeile über `shared/MarqueeText.vue`
@@ -2971,6 +2974,44 @@ nehmen jetzt dieselbe Anatomie (`.progress-wrap` + `.progress-fill-sprinkle` +
   in `app-grid.scss` malt den Verlauf daraus — nicht pro View duplizieren (siehe „Ein Verlauf
   lässt sich nicht überblenden" unten).
 - **Brand-Farben haben eine Quelle:** `src/brand-colors.json`. Nicht hardcoden.
+
+## ⚠️ Seitenaufbau: was den ersten Frame aufhält
+
+„Am Handy nicht flüssig“ (2026-12-23) waren keine Animationen, sondern **ein Block im
+Main-Thread, in dem kein Frame gezeichnet wird**. Gemessen auf Home (360×780, CPU sechsfach
+gebremst): längster Block 1,6 s → 0,17 s, gesperrte Zeit 5,4 s → 1,1 s. Fünf Ursachen, jede eine Regel:
+
+- **Beim Mounten wird nichts vermessen.** Ein `offsetWidth` nach einer Schreibung zwingt das
+  ganze Layout sofort, einmal **pro Karte**. `v-tooltip` klonte und maß so jeden Namen beim
+  Mounten und bei jedem Update (656-mal auf Home), für Tooltips, die ein Finger nie sieht. Er
+  misst jetzt beim `pointerenter`. Was nur beim Zeigen gebraucht wird, wird beim Zeigen gemessen.
+- **Keine Klasse auf `<html>` oder `#acontent`, die im Betrieb umschaltet und unter der ein `*`
+  oder ein blankes `::pseudo` steht.** Jedes Umschalten berechnet jedes Element der Seite neu,
+  auf Home 90–120 ms: `html.loading *` bei jeder Anfrage, `.is-scrolling … ::-webkit-scrollbar-thumb`
+  zu Beginn und Ende jedes Scrollens, `#acontent.page-enter > *` zweimal pro Tipp, noch auf der
+  alten Seite. Die Markierung gehört **auf das betroffene Element** (`data-scrolling`,
+  `data-page-enter`). Benannte Elemente unter einer solchen Klasse sind billig
+  (`.season-scrolled .season-tile-emoji`), der Browser sieht nur dort nach.
+  Zensus am kompilierten CSS: `rootClassRestyle.test.ts`; eine neue Klasse dieser Art dort eintragen.
+  Als **Attribut**, nicht als Klasse: Vue schreibt `class` bei jeder gebundenen Änderung neu.
+- **Eine teure Regel, die es am Handy nicht braucht, steht hinter
+  `@media (hover: hover) and (pointer: fine)`.** Dann gibt es sie dort nicht, und auch das Umschalten
+  kostet nichts (`html.loading *`, der Warte-Mauszeiger). `hover: hover` allein reicht hier nicht:
+  Manche Android-Handys melden es auch für den Touchscreen.
+- **Zuerst nur, was man sieht.** Wischreihen starten mit vier Karten, und Home hängt die Reihen
+  unter der Falz einzeln an, eine pro Frame (`composables/useGrowingCount.ts`). Angehängt wird
+  immer **unten**, sonst springt der sichtbare Teil. ⚠️ Zurück an eine tiefere Stelle braucht die
+  volle Höhe sofort, dort wächst nichts. ⚠️ Ein `requestAnimationFrame` läuft **vor** dem Zeichnen
+  des nächsten Frames: Wer erst zeichnen lassen will, wartet zwei.
+- **Ein Abschnitt, der selbst lädt, wird nie von einem darüber weggeschoben.** Auf /stats lädt
+  jeder Teil für sich, und die Charts oben bekommen ihre Höhe erst mit der Antwort: Antworteten die
+  Kacheln darunter zuerst, standen sie oben und flogen aus dem Bild (Layout-Verschiebung 0,28, je
+  nachdem, wer schneller war). Alles unter den Charts ist deshalb gebaut und fragt sofort, wird aber
+  erst nach deren Antwort gezeigt (`.stats-below.is-waiting`, per `visibility`, damit Messungen
+  beim Mounten stimmen), und „Records“ nimmt vor seiner Antwort keinen Platz ein.
+  Test: `views/__tests__/statsBuildOrder.test.ts`.
+
+Messen: [docs/verification.md](../../docs/verification.md), Abschnitt *Seitenaufbau messen*.
 
 ## ⚠️ Eine Daueranimation muss aufhören können
 

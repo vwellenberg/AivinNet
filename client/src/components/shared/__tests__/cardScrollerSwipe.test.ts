@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs'
-import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
 import CardScroller from '../CardScroller.vue'
@@ -94,6 +94,83 @@ describe('CardScroller swipe rows', () => {
 
         expect(wrapper.findAll('.card')).toHaveLength(3)
         expect(wrapper.classes()).toContain('is-swipe')
+    })
+})
+
+// Home has a dozen rows with twelve to thirty cards each. All of them at once
+// were one block of about a second on a phone before its first frame.
+describe('CardScroller swipe rows fill once they are on screen', () => {
+    let seen: ((entries: { isIntersecting: boolean }[]) => void)[] = []
+
+    beforeEach(() => {
+        seen = []
+        vi.stubGlobal(
+            'IntersectionObserver',
+            class {
+                constructor(callback: (typeof seen)[number]) {
+                    seen.push(callback)
+                }
+                observe() {}
+                unobserve() {}
+                disconnect() {}
+            }
+        )
+    })
+    afterEach(() => vi.unstubAllGlobals())
+
+    const cards = (wrapper: VueWrapper) => wrapper.findAll('.card').length
+    async function report(isIntersecting: boolean) {
+        seen.forEach(callback => callback([{ isIntersecting }]))
+        await flushPromises()
+    }
+
+    it('starts with what a phone shows at rest, and takes the rest when it comes into view', async () => {
+        setWidth(390)
+        const wrapper = mountRow({ swipe: true }, 12)
+        await flushPromises()
+        expect(cards(wrapper)).toBe(4)
+
+        // The first report of a row under the fold: it is NOT on screen.
+        await report(false)
+        expect(cards(wrapper)).toBe(4)
+
+        await report(true)
+        expect(cards(wrapper)).toBe(12)
+        wrapper.unmount()
+    })
+
+    it('stays filled through a turn of the phone', async () => {
+        setWidth(390)
+        const wrapper = mountRow({ swipe: true }, 12)
+        await flushPromises()
+        await report(true)
+
+        setWidth(844)
+        await flushPromises()
+        expect(cards(wrapper)).toBe(3)
+
+        setWidth(390)
+        await flushPromises()
+        expect(cards(wrapper)).toBe(12)
+        wrapper.unmount()
+    })
+
+    it('leaves a grid row alone: its columns are the cards in view', async () => {
+        setWidth(1024)
+        const wrapper = mountRow({ swipe: true }, 12)
+        await flushPromises()
+
+        expect(cards(wrapper)).toBe(3)
+        wrapper.unmount()
+    })
+
+    it('starts with enough cards for the widest swipe row: its tiles plus the slice of the next', () => {
+        const source = readFileSync('src/components/shared/CardScroller.vue', 'utf8')
+        const first = Number(source.match(/const SWIPE_FIRST_CARDS = (\d+)/)?.[1])
+        const tiles = [...source.matchAll(/--swipe-tiles: (\d+);/g)].map(m => Number(m[1]))
+
+        expect(tiles.length).toBeGreaterThan(1)
+        expect(first).toBeGreaterThan(Math.max(...tiles))
     })
 })
 

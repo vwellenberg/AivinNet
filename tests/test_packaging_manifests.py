@@ -121,6 +121,27 @@ class TestAppimageWorkflow:
             "file's Name=, so the literal is a guess — and it was wrong."
         )
 
+    def test_the_base_python_is_looked_up_with_a_token(self):
+        """python-appimage asks api.github.com anonymously unless it is handed a base image.
+
+        Anonymous calls share a small hourly limit per IP address, and hosted
+        runners share theirs: two builds in a row died with "HTTP Error 403:
+        rate limit exceeded" while 2026.12.2 was being released.
+        """
+        workflow = _release_workflow()
+        builds = [line.strip() for line in workflow.splitlines() if "python-appimage build app" in line]
+        assert builds, "no `python-appimage build app` found: update this test"
+        assert all(' -b "$BASE_PYTHON" ' in line for line in builds), (
+            f"Without -b, python-appimage does the anonymous lookup itself: {builds}"
+        )
+        fetch = workflow.split("- name: Fetch the base Python", 1)[1].split("- name:", 1)[0]
+        assert "GH_TOKEN: ${{ github.token }}" in fetch
+        assert "gh release download python3.11 --repo niess/python-appimage" in fetch
+        folder = re.search(r"--dir (\S+)", fetch)
+        assert folder and "python" not in folder.group(1), (
+            "python-appimage takes the version from the first `python` in the path"
+        )
+
     def test_the_assembled_appdir_is_verified_before_packaging(self):
         workflow = _release_workflow()
         assert "Verify the AppDir is complete" in workflow, (
@@ -137,6 +158,37 @@ class TestClientReleaseSource:
             "The client fallback download must use this fork's releases. Pointing it at "
             "swingmx/swingmusic makes installations pull the upstream web client."
         )
+
+
+class TestAndroidAppInRelease:
+    """The release carries the APK of android.yml. A build of its own would get this workflow's
+    run number as versionCode, and the phone refuses the lower one as a downgrade."""
+
+    WORKFLOWS = REPO_ROOT / ".github" / "workflows"
+
+    def _step(self, name: str) -> str:
+        """The text of one step of build.yml, up to the next one."""
+        text = (self.WORKFLOWS / "build.yml").read_text(encoding="utf-8")
+        assert text.count(f"- name: {name}\n") == 1
+        return text.split(f"- name: {name}\n")[1].split("\n      - name: ")[0]
+
+    def test_the_apk_is_copied_from_android_latest(self):
+        fetch = self._step("Fetch the Android app")
+        assert "gh release download android-latest" in fetch
+        assert "::warning" in fetch, "a missing APK must not stop the server's release"
+
+    def test_it_is_fetched_before_the_checksums_and_listed_in_them(self):
+        text = (self.WORKFLOWS / "build.yml").read_text(encoding="utf-8")
+        assert text.index("- name: Fetch the Android app") < text.index(
+            "- name: Collect assets and generate SHA256SUMS"
+        )
+        collect = self._step("Collect assets and generate SHA256SUMS")
+        assert collect.index("cp android/aivinnet-auto.apk release/") < collect.index("sha256sum *")
+
+    def test_no_other_workflow_builds_the_app(self):
+        for workflow in self.WORKFLOWS.glob("*.yml"):
+            if workflow.name != "android.yml":
+                assert "gradlew" not in workflow.read_text(encoding="utf-8"), workflow.name
 
 
 def _decode_png_rgba(data: bytes) -> tuple[int, int, bytes]:

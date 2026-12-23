@@ -46,7 +46,9 @@ class RecoveryRulesTest {
 
     @Test
     fun `an answer from the server is told apart by its status`() {
-        for (code in listOf(500, 502, 503, 408, 429)) assertEquals("$code", PlayFailure.SERVER, RecoveryRules.ofLoad(status(code)))
+        for (code in listOf(500, 501, 507)) assertEquals("$code", PlayFailure.SERVER, RecoveryRules.ofLoad(status(code)))
+        // The proxy of a server that is down: the next track would get the same answer, so wait instead.
+        for (code in listOf(502, 503, 504, 408, 429)) assertEquals("$code", PlayFailure.NETWORK, RecoveryRules.ofLoad(status(code)))
         for (code in listOf(400, 403, 404, 410)) assertEquals("$code", PlayFailure.TRACK, RecoveryRules.ofLoad(status(code)))
         assertEquals(PlayFailure.LOGIN, RecoveryRules.ofLoad(status(401)))
     }
@@ -55,7 +57,8 @@ class RecoveryRulesTest {
     @Test
     fun `the app's own errors are found inside Media3's`() {
         assertEquals(PlayFailure.LOGIN, RecoveryRules.ofLoad(http(AuthExpiredException())))
-        assertEquals(PlayFailure.SERVER, RecoveryRules.ofLoad(http(ServerException(503, "refresh"))))
+        assertEquals(PlayFailure.NETWORK, RecoveryRules.ofLoad(http(ServerException(503, "refresh"))))
+        assertEquals(PlayFailure.SERVER, RecoveryRules.ofLoad(http(ServerException(500, "refresh"))))
         assertEquals(PlayFailure.OTHER, RecoveryRules.ofLoad(http(AivinException("another server"))))
     }
 

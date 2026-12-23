@@ -302,7 +302,7 @@ cmd_verify() {  # tag, e.g. 2026.11.11
     if [ "$latest" = "v$tag" ]; then v_ok "latest ist v$tag"; else v_fail "latest" "ist '${latest:-unbekannt}', erwartet v$tag"; fi
 
     # 3. Assets
-    want="aivinnet-$tag-py3-none-any.whl aivinnet-v$tag-aarch64.AppImage aivinnet-v$tag-x86_64.AppImage aivinnet_darwin_arm64 aivinnet_linux_aarch64 aivinnet_linux_x86_64 aivinnet_windows_amd64.exe aivinnet_windows_arm64.exe client.zip SHA256SUMS"
+    want="aivinnet-$tag-py3-none-any.whl aivinnet-v$tag-aarch64.AppImage aivinnet-v$tag-x86_64.AppImage aivinnet_darwin_arm64 aivinnet_linux_aarch64 aivinnet_linux_x86_64 aivinnet_windows_amd64.exe aivinnet_windows_arm64.exe aivinnet-auto.apk client.zip SHA256SUMS"
     names=""
     if [ -n "$rel" ]; then
         names=$(printf '%s' "$rel" | jget '"\n".join(a["name"] for a in d["assets"])') || names=""
@@ -316,6 +316,8 @@ cmd_verify() {  # tag, e.g. 2026.11.11
             elif [ "$a" = aivinnet_darwin_arm64 ]; then
                 v_wait "Asset $a" "fehlt (GitHub hat oft keinen macOS-Runner)"
                 V_MAC=1
+            elif [ "$a" = aivinnet-auto.apk ]; then
+                v_wait "Asset $a" "fehlt (android-latest hatte beim Bauen kein APK)"
             else
                 v_fail "Asset $a" "fehlt"
             fi

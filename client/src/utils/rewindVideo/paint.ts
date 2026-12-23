@@ -1,7 +1,7 @@
 /**
  * Paints one frame of the Rewind video on a 2D canvas: every card active at a moment,
  * laid out by layout.ts and drawn item by item. Pure drawing: no clock, no encoder.
- * Colours come from a palette read once by the caller (rewindStoryImage.readRoles).
+ * Colours come from a palette the caller passes (rewindStoryImage.brandRoles).
  */
 
 import { PATH, DOTS, SCRIBBLE, SOLO } from '@/components/RewindStory/shapePaths'
@@ -11,7 +11,7 @@ import { type Measure, fitText } from '@/utils/rewindStory'
 import { TAPE_ASPECT, type VideoItem, layoutCard, shapeRoles } from './layout'
 import { VIDEO_HEIGHT, VIDEO_WIDTH, type VideoCard, type VideoCardId } from './plan'
 
-/** Role name → colour, as CSS reads it (`--mem-<role>`). */
+/** Role name → colour. */
 export type Palette = Readonly<Record<string, string>>
 
 /** The cover image of a card, by card id (a loaded image or bitmap); a card without one has no entry. */

@@ -277,7 +277,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="@string/account_chip" />
+                    android:accessibilityLiveRegion="polite"
+                    android:text="@string/server_checking" />
 
                 <TextView
                     android:id="@+id/nextStepText"
@@ -286,6 +287,15 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="@string/account_next_step" />
+
+                <Button
+                    android:id="@+id/tailscaleButton"
+                    style="@style/Aivin.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="@string/tailscale_connect"
+                    android:visibility="gone" />
 
                 <Button
                     android:id="@+id/carHelpButton"

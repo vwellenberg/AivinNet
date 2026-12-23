@@ -134,8 +134,13 @@ GitHub-Werkzeug, das Releases löscht.
   Build ab. Updates bringt **Dependabot** (`.github/dependabot.yml`): einmal pro Woche ein
   gruppierter PR mit neuen SHAs (seit #573 auch für `uv.lock` und `client/yarn.lock`, siehe
   `CLAUDE.md`). Wächter: `TestPinnedBuildInputs` in
-  `tests/test_packaging_manifests.py`. Noch frei bleibt das Python, das `python-appimage` beim
-  Bauen herunterlädt. Bricht ein Schritt „ohne Zutun", zuerst im Log die Versionen ablesen.
+  `tests/test_packaging_manifests.py`. Noch frei bleibt das Python im AppImage: Der
+  Schritt „Fetch the base Python“ holt das neueste 3.11 (manylinux2014) mit `gh` und Token und
+  reicht es per `-b` weiter. ⚠️ Nicht zurück zu `build app -p 3.11`: `python-appimage` fragt
+  api.github.com dann ohne Anmeldung, und die Runner teilen sich das Limit pro IP („HTTP Error
+  403: rate limit exceeded“, 2026-12-23 zweimal in Folge). Nicht auf eine Datei festnageln:
+  Upstream ersetzt sie bei jedem neuen 3.11.x, der alte Link ist dann tot. Bricht
+  ein Schritt „ohne Zutun", zuerst im Log die Versionen ablesen.
 - **Ein übersprungener `needs`-Job überspringt den abhängigen Job.** Mit `binary_build=false`
   entstand früher gar kein Release, bei grüner Übersicht. `upload-builds` prüft die Job-Results
   jetzt explizit.
@@ -232,6 +237,11 @@ GitHub-Werkzeug, das Releases löscht.
   `--client` aus dem squashfs holt, deshalb fiel es niemandem auf. Jetzt startet der Release-
   Workflow jedes Binary mit `--version` (Schritt „Smoke test the binary“), und
   `TestFrozenLauncher` in `tests/test_packaging_manifests.py` hält `run.py` und das Spec zusammen.
+
+- **Das APK im Release ist eine Kopie, kein Build.** `upload-builds` holt `aivinnet-auto.apk` von
+  `android-latest`. Nur `android.yml` darf es bauen: Dessen Laufnummer ist der `versionCode`, und mit der
+  Nummer eines anderen Workflows lehnt das Telefon das Update in einer der beiden Richtungen als Downgrade ab.
+  Fehlt es, warnt der Lauf nur. Wächter: `TestAndroidAppInRelease`.
 
 ## Der entpackte Client überlebt das Update — seit v2026.8.3 wird er erneuert
 

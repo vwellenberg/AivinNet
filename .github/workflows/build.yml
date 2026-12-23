@@ -224,6 +224,31 @@ jobs:
             || { echo "::error::appimagetool-$APPIMAGE_ARCH.AppImage is not the reviewed build"; exit 1; }
           chmod +x "appimagetool-$APPIMAGE_ARCH.AppImage"
 
+      # ⚠️ The Python that goes into the AppImage, fetched here and not by
+      # python-appimage: `build app -p 3.11` looks it up at api.github.com
+      # without a token. That is 60 requests an hour per IP address, and the
+      # hosted runners share theirs with strangers, so the build died with
+      # "HTTP Error 403: rate limit exceeded" twice in a row (2026-12-23)
+      # through no fault of its own. `gh` sends the job's token. Same choice as
+      # before: the newest 3.11 for the oldest glibc (manylinux2014). No
+      # "python" in the folder name: python-appimage reads the version from the
+      # first "python" in the path it is given.
+      - name: Fetch the base Python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir base-image
+          gh release download python3.11 --repo niess/python-appimage --dir base-image \
+            --pattern "python3.11.*-cp311-cp311-manylinux2014_$APPIMAGE_ARCH.AppImage"
+          mapfile -t images < <(find base-image -name '*.AppImage')
+          if [ "${#images[@]}" -ne 1 ]; then
+            echo "::error::expected exactly one base Python, found ${#images[@]}: ${images[*]}"
+            exit 1
+          fi
+          chmod +x "${images[0]}"
+          sha256sum "${images[0]}"
+          echo "BASE_PYTHON=${images[0]}" >> $GITHUB_ENV
+
       - name: Download client artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -263,7 +288,7 @@ jobs:
       # identified by containing AppRun, so that is what we look for.
       - name: Build AppDir
         run: |
-          python-appimage build app -p 3.11 appimage/ -n "aivinnet-$APPIMAGE_ARCH" -x client --no-packaging
+          python-appimage build app -b "$BASE_PYTHON" appimage/ -n "aivinnet-$APPIMAGE_ARCH" -x client --no-packaging
 
           mapfile -t appdirs < <(find . -mindepth 1 -maxdepth 1 -type d -exec test -e '{}/AppRun' \; -print)
           if [ "${#appdirs[@]}" -ne 1 ]; then
@@ -609,6 +634,19 @@ jobs:
           path: appimage
           merge-multiple: true
 
+      # The signed APK of android.yml, copied and not built again: a build here would
+      # get this workflow's run number as its versionCode, and the phone refuses to
+      # install one APK over the other in one of the two directions. Without it the
+      # release still goes out, as with the macOS binary.
+      - name: Fetch the Android app
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p android
+          if ! gh release download android-latest --repo "${{ github.repository }}" --pattern aivinnet-auto.apk --dir android; then
+            echo "::warning title=No Android app::android-latest did not deliver aivinnet-auto.apk; the release goes out without it."
+          fi
+
       # INFO: Everything ends up in one flat directory so SHA256SUMS lists bare
       # asset names — install.sh downloads a single asset and verifies it
       # against this file, so the names have to match the release assets.
@@ -623,6 +661,9 @@ jobs:
               cp "$dir"/* release/
             fi
           done
+          if [ -f android/aivinnet-auto.apk ]; then
+            cp android/aivinnet-auto.apk release/
+          fi
           if [ "${{ github.event.inputs.binary_build }}" = "true" ] && ! ls release/aivinnet_darwin_* >/dev/null 2>&1; then
             echo "::warning title=No macOS binary::The macOS job did not deliver aivinnet_darwin_*; the release goes out without it (#710)."
           fi

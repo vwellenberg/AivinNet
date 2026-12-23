@@ -72,6 +72,7 @@ import useHome from "@/stores/home";
 import { content_height, content_width, isMobile, resizer_width } from "@/stores/content-width";
 import useLyrics from "@/stores/lyrics";
 import useModal from "@/stores/modal";
+import { rewindStoryOpen, storyMode } from "@/stores/rewindStory";
 import { shortcutsHelpOpen } from "@/stores/shortcutsHelp";
 import usePlaylistPage from "@/stores/pages/playlist";
 import useQueue from "@/stores/queue";
@@ -82,8 +83,9 @@ import useTracker from "@/stores/tracker";
 import handleShortcuts from "@/helpers/useKeyboard";
 import { countDownOnStart } from "@/helpers/almostCompleteCountdown";
 import { lauflichtClasses, syncLauflicht } from "@/utils/lauflicht";
-import { paletteHtmlClasses, themeBodyClasses } from "@/utils/theme";
+import { appBodyClasses, paletteHtmlClasses } from "@/utils/theme";
 import { createTopBarWriter, isPageScroller } from "@/utils/phoneTopBar";
+import { createScrollMark } from "@/utils/scrollMark";
 import { activeSeason, paintedPalette } from "@/utils/seasons";
 import { SEASON_KEY } from "@/utils/seasonLogo";
 import { applyPageWidth } from "@/utils/pageWidth";
@@ -187,11 +189,11 @@ onBeforeUnmount(() => clearInterval(autoThemeTimer));
 
 // Look + mode -> body classes (utils/theme.ts): body.theme-dark flips the
 // --mem-* custom properties to the dark ground, body.theme-stream reshapes it
-// (Global/index.scss).
+// (Global/index.scss). An open Rewind story brings its own mode.
 watch(
-    () => [settings.look, settings.theme] as const,
-    ([look, mode]) => {
-        for (const [cls, on] of Object.entries(themeBodyClasses(look, mode))) {
+    () => [settings.look, settings.theme, rewindStoryOpen.value ? storyMode.value : null] as const,
+    ([look, mode, story]) => {
+        for (const [cls, on] of Object.entries(appBodyClasses(look, mode, story))) {
             document.body.classList.toggle(cls, on);
         }
     },
@@ -355,8 +357,9 @@ import { defineComponent } from "vue";
 
 // Reveal the scrollbar only while the user is actively scrolling. Scroll events
 // don't bubble, so we listen in the capture phase to catch inner scroll
-// containers too. The `is-scrolling` class is removed shortly after scrolling
-// stops, so the bar auto-hides again.
+// containers too. The mark goes shortly after scrolling stops, so the bar
+// auto-hides again (utils/scrollMark.ts: on the scroller, never on <html>).
+const markScrolling = createScrollMark();
 // The phone's top bar fades on scroll (utils/phoneTopBar.ts).
 let pageScroller: HTMLElement | null = null;
 const topBar = createTopBarWriter(() => document.querySelector<HTMLElement>(".topnav"));
@@ -368,12 +371,8 @@ function onTopBarResize() {
     updateTopBar(pageScroller?.isConnected ? pageScroller.scrollTop : 0);
 }
 
-let scrollHideTimer: ReturnType<typeof setTimeout> | undefined;
 function handleGlobalScroll(event: Event) {
-    const el = document.documentElement;
-    el.classList.add("is-scrolling");
-    if (scrollHideTimer) clearTimeout(scrollHideTimer);
-    scrollHideTimer = setTimeout(() => el.classList.remove("is-scrolling"), 700);
+    markScrolling(event.target);
 
     // Drag the cover veil along with the content it belongs to. The veil is
     // painted as the background of `.v-scroll-page` — BEHIND the scroller,
