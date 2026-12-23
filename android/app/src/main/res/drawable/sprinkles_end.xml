@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The web's sprinkle texture (_candy.scss, mem-sprinkle), cut to the free right of a button. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="26dp"
+    android:height="38dp"
+    android:viewportWidth="31.5"
+    android:viewportHeight="46">
+    <path
+        android:pathData="M15,8L21,4M23,26L28,31M11,41L18,39M5,20L11,17"
+        android:strokeWidth="2.6"
+        android:strokeColor="@color/aivin_sprinkle"
+        android:strokeLineCap="round" />
+</vector>

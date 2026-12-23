@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A list row on a phone, as in the web client ($phone-list-row). -->
+    <dimen name="row_height">56dp</dimen>
+    <!-- Between the edge of the screen and the cards; on a wide screen the cards stop at content_width. -->
+    <dimen name="screen_side">16dp</dimen>
+    <dimen name="content_width">560dp</dimen>
+    <!-- What stays free between the login button and the keyboard. -->
+    <dimen name="reveal_gap">10dp</dimen>
+</resources>

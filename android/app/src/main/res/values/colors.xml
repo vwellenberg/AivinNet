@@ -1,20 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The web client's Memphis palette (client/src/assets/scss/_candy.scss): paper ground with a grid,
-    ink lines, teal for the primary action, yellow for states, coral as the second accent.
-    values-night/colors.xml carries the dark theme's indigo ground and paper lines.
+    The web client's Memphis palette (client/src/assets/scss/_candy.scss). values-night/colors.xml
+    replaces the roles that change in the dark theme. Accents, ink and the shadow stay the same there:
+    a shadow is ink in both themes, and a control on an accent fill keeps its ink frame.
 -->
 <resources>
     <color name="aivin_ground">#F4F2ED</color>
     <color name="aivin_surface">#FFFFFF</color>
-    <color name="aivin_field">#F4F2ED</color>
+    <!-- Input fields, a switch that is off, a pressed row. -->
+    <color name="aivin_field">#FBE3E7</color>
+    <!-- The frame of cards, fields and stickers. -->
     <color name="aivin_line">#17171A</color>
+    <color name="aivin_focus">#17171A</color>
     <color name="aivin_text">#17171A</color>
-    <color name="aivin_text_muted">#5B5B66</color>
+    <color name="aivin_text_muted">#6D6A62</color>
+    <!-- The muted tone is too light on a field (4.4:1). -->
+    <color name="aivin_hint">#5F5D56</color>
+
     <color name="aivin_teal">#2FBFA3</color>
     <color name="aivin_yellow">#F5B23C</color>
     <color name="aivin_coral">#E2574C</color>
-    <color name="aivin_pink">#F2799F</color>
-    <color name="aivin_on_accent">#17171A</color>
-    <color name="aivin_disabled">#C9C7C0</color>
+    <color name="aivin_blush">#F5C6CE</color>
+    <!-- Text, frame and texture on an accent, and every shadow. -->
+    <color name="aivin_ink">#17171A</color>
+    <color name="aivin_sprinkle">#6B17171A</color>
+    <color name="aivin_knob">#FFFFFF</color>
 </resources>

@@ -12,6 +12,19 @@
         <item name="android:windowBackground">@color/aivin_ground</item>
         <item name="android:textColorPrimary">@color/aivin_text</item>
         <item name="android:textColorSecondary">@color/aivin_text_muted</item>
+        <item name="android:fontFamily">@font/space_grotesk</item>
+        <item name="fontFamily">@font/space_grotesk</item>
+        <item name="alertDialogTheme">@style/Theme.AivinNet.Dialog</item>
+    </style>
+
+    <style name="Theme.AivinNet.Dialog" parent="ThemeOverlay.AppCompat.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:textColorPrimary">@color/aivin_text</item>
+        <item name="android:windowTitleStyle">@style/Aivin.DialogTitle</item>
+        <item name="android:fontFamily">@font/space_grotesk</item>
+        <item name="fontFamily">@font/space_grotesk</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Aivin.Button.Dialog</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Aivin.Button.Dialog</item>
     </style>
 
     <!-- Parent of the dotted names below (Aivin.Heading inherits from Aivin implicitly). -->
@@ -24,40 +37,78 @@
         <item name="android:textStyle">bold</item>
     </style>
 
+    <!-- Two lines: a question must not end in an ellipsis. -->
+    <style name="Aivin.DialogTitle" parent="Aivin.Heading">
+        <item name="android:maxLines">3</item>
+    </style>
+
     <!-- Small bold label above a field. -->
     <style name="Aivin.Label">
         <item name="android:textColor">@color/aivin_text</item>
         <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:layout_marginTop">16dp</item>
-        <item name="android:layout_marginBottom">6dp</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
     </style>
 
+    <!-- A sentence that explains. -->
     <style name="Aivin.Body">
         <item name="android:textColor">@color/aivin_text_muted</item>
         <item name="android:textSize">15sp</item>
-        <item name="android:lineSpacingMultiplier">1.15</item>
     </style>
 
-    <!-- Paper field with an ink line; the focus ring turns teal. -->
+    <!-- A sentence that says what to do or how things stand. -->
+    <style name="Aivin.Lead" parent="Aivin.Body">
+        <item name="android:textColor">@color/aivin_text</item>
+    </style>
+
+    <!-- A sentence on a coral plate. -->
+    <style name="Aivin.Notice" parent="Aivin.Body">
+        <item name="android:background">@drawable/bg_notice</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:textColor">@color/aivin_ink</item>
+    </style>
+
+    <!-- A word or two on a sticker. The larger end and bottom padding is the shadow's 2dp. -->
+    <style name="Aivin.Chip">
+        <item name="android:background">@drawable/bg_chip</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:textColor">@color/aivin_ink</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- 48dp to touch, plus the 3dp the field lifts by. -->
     <style name="Aivin.Field">
         <item name="android:background">@drawable/bg_field</item>
-        <item name="android:minHeight">52dp</item>
-        <item name="android:paddingStart">16dp</item>
-        <item name="android:paddingEnd">16dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:minHeight">51dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">17dp</item>
+        <item name="android:paddingBottom">3dp</item>
         <item name="android:textColor">@color/aivin_text</item>
-        <item name="android:textColorHint">@color/aivin_text_muted</item>
+        <item name="android:textColorHint">@color/aivin_hint</item>
+        <item name="android:textCursorDrawable">@drawable/cursor</item>
         <item name="android:textSize">16sp</item>
     </style>
 
-    <!-- The candy button: fill, ink line, hard offset shadow that it presses into. -->
+    <!-- The button: 48dp face, 3dp shadow. The uneven padding centres the label on the face. -->
     <style name="Aivin.Button" parent="Widget.AppCompat.Button">
         <item name="android:background">@drawable/bg_button_primary</item>
-        <item name="android:minHeight">60dp</item>
-        <item name="android:paddingBottom">4dp</item>
+        <item name="android:minHeight">51dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingEnd">19dp</item>
+        <item name="android:paddingBottom">11dp</item>
         <item name="android:textAllCaps">false</item>
-        <item name="android:textColor">@color/aivin_on_accent</item>
-        <item name="android:textSize">17sp</item>
+        <item name="android:textColor">@color/button_text_primary</item>
+        <item name="android:textSize">16sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:stateListAnimator">@null</item>
     </style>
@@ -67,14 +118,26 @@
         <item name="android:textColor">@color/aivin_text</item>
     </style>
 
-    <!-- A card: surface, ink line, hard shadow 6dp down-right (the padding keeps content off it). -->
+    <style name="Aivin.Button.Dialog" parent="Aivin.Button.Secondary">
+        <!-- With the bar's own gravity (bottom) the margin above ends up below: it is counted into the baseline. -->
+        <item name="android:layout_gravity">top</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:layout_marginEnd">6dp</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <!-- The width of "Abbrechen", the longest label, so two buttons side by side are the same size. -->
+        <item name="android:minWidth">112dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">15dp</item>
+    </style>
+
+    <!-- A card (bg_card). The larger end and bottom padding is the shadow's 4dp. -->
     <style name="Aivin.Card">
         <item name="android:background">@drawable/bg_card</item>
         <item name="android:orientation">vertical</item>
-        <item name="android:paddingStart">20dp</item>
-        <item name="android:paddingTop">20dp</item>
-        <item name="android:paddingEnd">26dp</item>
-        <item name="android:paddingBottom">26dp</item>
-        <item name="android:layout_marginTop">24dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingTop">16dp</item>
+        <item name="android:paddingEnd">22dp</item>
+        <item name="android:paddingBottom">22dp</item>
+        <item name="android:layout_marginTop">16dp</item>
     </style>
 </resources>

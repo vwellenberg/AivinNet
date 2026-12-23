@@ -9,6 +9,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import java.io.IOException
@@ -58,7 +59,16 @@ class OfflineSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
 /** The two schedules of the sync: the periodic cycle and the one-off run after a change. */
 object OfflineScheduling {
     private const val PERIODIC_NAME = "offline-sync-periodic"
-    private const val NOW_NAME = "offline-sync-now"
+
+    /** The phone screen watches this work to say whether a sync is open. */
+    internal const val NOW_NAME = "offline-sync-now"
+
+    /**
+     * Whether a sync is about to run or running. One that failed is queued too, but for WorkManager's backoff, which
+     * grows to hours: counting it would claim progress and keep "Jetzt aktualisieren" disabled all that time.
+     */
+    internal fun isOpen(state: WorkInfo.State, attempts: Int): Boolean =
+        !state.isFinished && !(state == WorkInfo.State.ENQUEUED && attempts > 0)
 
     /**
      * Unmetered network unless the user allowed mobile data. Both schedules take their constraints

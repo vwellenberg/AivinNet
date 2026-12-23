@@ -49,6 +49,17 @@ jobs:
       - name: Build, unit-test and lint
         run: ./gradlew assembleDebug testDebugUnitTest lintDebug --no-daemon --console=plain
 
+      # The phone screen in every state, light and dark, drawn by PhoneScreenshotTest: the way to look
+      # at it without a phone. Also after a red build, because a broken layout is when it helps most.
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aivinnet-auto-screenshots
+          path: android/app/build/outputs/screenshots/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

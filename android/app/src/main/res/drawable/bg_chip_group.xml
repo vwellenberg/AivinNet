@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sticker above a group of lists (the web uses blush for labels). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:left="2dp" android:top="2dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/aivin_ink" />
+            <corners android:radius="4dp" />
+        </shape>
+    </item>
+    <item android:bottom="2dp" android:right="2dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/aivin_blush" />
+            <stroke android:width="2dp" android:color="@color/aivin_line" />
+            <corners android:radius="4dp" />
+        </shape>
+    </item>
+</layer-list>
