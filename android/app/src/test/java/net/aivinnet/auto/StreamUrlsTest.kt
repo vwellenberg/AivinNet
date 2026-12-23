@@ -1,6 +1,8 @@
 package net.aivinnet.auto
 
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class StreamUrlsTest {
@@ -54,6 +56,40 @@ class StreamUrlsTest {
             listOf("https://musik.example.org", "https://musik.example.org:1970"),
             ServerUrl.candidates("https://musik.example.org"),
         )
+    }
+
+    @Test
+    fun `a domain without a scheme is asked encrypted first`() {
+        assertEquals(
+            listOf("https://musik.example.org", "http://musik.example.org", "http://musik.example.org:1970"),
+            ServerUrl.candidates("musik.example.org"),
+        )
+        assertEquals(listOf("https://example.org:8443", "http://example.org:8443"), ServerUrl.candidates("example.org:8443/"))
+        assertEquals(
+            "what was typed is meant",
+            listOf("http://musik.example.org", "http://musik.example.org:1970"),
+            ServerUrl.candidates("http://musik.example.org"),
+        )
+    }
+
+    private fun secured(asked: String, answered: String) =
+        ServerUrl.secured("$asked/auth/login".toHttpUrl(), answered.toHttpUrl())
+
+    @Test
+    fun `a proxy that sends http on to https gives its address away`() {
+        assertEquals("https://musik.example.org", secured("http://Musik.example.org", "https://musik.example.org/auth/login"))
+        assertEquals(
+            "https://example.org:8443/musik",
+            secured("http://example.org/musik", "https://example.org:8443/musik/auth/login"),
+        )
+    }
+
+    @Test
+    fun `no other redirect changes the address`() {
+        assertNull("not sent on", secured("http://example.org", "http://example.org/auth/login"))
+        assertNull("encrypted already", secured("https://example.org", "https://example.org:8443/auth/login"))
+        assertNull("another host", secured("http://example.org", "https://login.example.net/auth/login"))
+        assertNull("another page", secured("http://example.org", "https://example.org/start"))
     }
 
     @Test
