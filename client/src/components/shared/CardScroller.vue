@@ -63,7 +63,7 @@
             >
                 <component
                     :is="getComponent(i.type)"
-                    v-for="(i, n) in visible"
+                    v-for="(i, n) in rendered"
                     :key="keys[n]"
                     class="hlistitem"
                     v-bind="getProps(i)"
@@ -92,7 +92,7 @@ import { isSmallPhone, maxAbumCards } from '@/stores/content-width'
 import useScrollEdges from '@/composables/useScrollEdges'
 import useCardGridColumns from '@/helpers/useCardGridColumns'
 
-import { useElementSize } from '@vueuse/core'
+import { useElementSize, useIntersectionObserver } from '@vueuse/core'
 import { computed, nextTick, onMounted, provide, ref, watch } from 'vue'
 import type { Component } from 'vue'
 import { CARD_MENU_EXTRAS, CardMenuExtras } from '@/utils/cardMenu'
@@ -133,7 +133,8 @@ const props = defineProps<{
     // utils/homeRowIcons.ts).
     icon?: Component
     // A phone row swipes sideways: on a phone it renders every item, not the
-    // columns' worth (see `visible`). Only Home passes it.
+    // columns' worth (see `visible`), the ones off screen a moment later (see
+    // `rendered`). Only Home passes it.
     swipe?: boolean
     // A DESKTOP row scrolls sideways too: above the phone breakpoint it renders
     // every item as a whole tile on the columns of the rows around it, with
@@ -254,8 +255,33 @@ const renderable = computed(() => {
     return props.mixSettings ? mixRow(cards, columns.value, props.mixSettings) : cards
 })
 const visible = computed(() => renderable.value.slice(0, columns.value))
+
+/**
+ * A swipe row starts with the cards a phone can show at rest and takes the
+ * rest once the row itself is on screen.
+ *
+ * Home has a dozen of these rows with twelve to thirty cards each. All of them
+ * at once were 165 cards for the six in view: one block of about a second on a
+ * phone-like CPU before the page could draw its first frame, and again on every
+ * return to Home. The cards of a row are equally tall, so nothing moves when the
+ * others join, and a row is seen well before a finger can swipe it. Filled once,
+ * a row stays filled: turning the phone must find its place again.
+ */
+const SWIPE_FIRST_CARDS = 4
+const filled = ref(typeof IntersectionObserver === 'undefined')
+const rendered = computed(() =>
+    swipes.value && !filled.value ? visible.value.slice(0, SWIPE_FIRST_CARDS) : visible.value
+)
+if (!filled.value) {
+    const { stop } = useIntersectionObserver(grid, entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return
+        filled.value = true
+        stop()
+    })
+}
+
 watch(
-    [() => visible.value.length, swipes],
+    [() => rendered.value.length, swipes],
     ([, swipe], [, wasSwipe]) => {
         // Restore only after Vue has put all the cards back in the row.
         if (swipe && !wasSwipe && grid.value) grid.value.scrollLeft = swipeLeft
@@ -267,7 +293,7 @@ watch(
 // dragged sidebar changes the row's width with no resize event.
 const { width: gridWidth } = useElementSize(grid)
 watch(
-    [gridWidth, measuredColumns, scrolls, visible],
+    [gridWidth, measuredColumns, scrolls, rendered],
     () => {
         edges.sync()
         measureArrows()
@@ -282,7 +308,7 @@ onMounted(() => {
 // By what a card shows, never by the item object: a refetch hands out new
 // objects for the same cards, and keyed by object every card was rebuilt
 // (utils/cardKeys.ts).
-const keys = computed(() => cardKeys(visible.value))
+const keys = computed(() => cardKeys(rendered.value))
 
 function getComponent(type: string) {
     if (type == 'placeholder') {

@@ -22,8 +22,9 @@
 }
 
 /* Main content scrollbar (the right-hand one) auto-hides: the thumb only shows
-   while the user is actively scrolling — App.vue sets a global `is-scrolling`
-   class on <html> and removes it ~700ms after scrolling stops. At rest the
+   while the user is actively scrolling — App.vue sets `data-scrolling` on the
+   scroller itself and removes it ~700ms after scrolling stops
+   (utils/scrollMark.ts; as a class on <html> it restyled the whole page). At rest the
    track + thumb are transparent (clean, overlay-style), but the gutter stays
    reserved (scrollbar-gutter: stable on the scrollers) so there's no layout
    shift. Scoped to #acontent so the sidebars, modals and queue keep their
@@ -39,12 +40,12 @@
     border-color: transparent;
 }
 
-.designatedOS.is-scrolling #acontent ::-webkit-scrollbar-thumb {
+.designatedOS #acontent [data-scrolling]::-webkit-scrollbar-thumb {
     background-color: var(--mem-scrollbar-thumb);
     border-color: transparent;
 }
 
-.designatedOS.is-scrolling #acontent ::-webkit-scrollbar-thumb:hover {
+.designatedOS #acontent [data-scrolling]::-webkit-scrollbar-thumb:hover {
     background-color: var(--mem-scrollbar-thumb-hover);
 }
 

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { pageEnters } from '@/utils/pageEnter'
+import { PAGE_ENTER_ATTR, pageEnters, playPageEnter } from '@/utils/pageEnter'
 
 // The page enters on a page change and holds still on a switch between
 // entities of the same page (playlist to playlist), where the route name stays.
@@ -21,6 +21,48 @@ describe('pageEnters', () => {
     })
 })
 
+describe('playPageEnter', () => {
+    afterEach(() => (document.body.innerHTML = ''))
+
+    function content(html: string) {
+        document.body.innerHTML = `<div id="acontent">${html}</div>`
+        return document.getElementById('acontent')!
+    }
+
+    it('marks the page and nothing around or inside it', () => {
+        const el = content('<div class="albums"><p></p></div>')
+        playPageEnter(el)
+
+        const marked = [...document.querySelectorAll(`[${PAGE_ENTER_ATTR}]`)]
+        expect(marked.map(n => n.className)).toEqual(['albums'])
+        expect(el.className).toBe('')
+    })
+
+    it('leaves the snow ground layer and the measuring strip out: the snow falls on through a page change', () => {
+        const el = content('<div id="contentresizer"></div><canvas class="season-particles"></canvas><div class="home"></div>')
+        playPageEnter(el)
+
+        const marked = [...document.querySelectorAll(`[${PAGE_ENTER_ATTR}]`)]
+        expect(marked.map(n => n.className)).toEqual(['home'])
+    })
+
+    it('starts over on an element two routes share: gone for one layout, then back', () => {
+        const el = content('<div class="page"></div>')
+        playPageEnter(el)
+        const page = el.firstElementChild as HTMLElement
+        const marked: boolean[] = []
+        vi.spyOn(page, 'offsetWidth', 'get').mockImplementation(() => {
+            marked.push(page.hasAttribute(PAGE_ENTER_ATTR))
+            return 0
+        })
+
+        playPageEnter(el)
+
+        expect(marked).toEqual([false])
+        expect(page.hasAttribute(PAGE_ENTER_ATTR)).toBe(true)
+    })
+})
+
 // The ground (#acontent's own background) never moves on a navigation: it
 // drifted against the entrance and read as the whole background wobbling.
 describe('the page ground holds still', () => {
@@ -32,10 +74,6 @@ describe('the page ground holds still', () => {
     const MOVES_A_LAYER: Record<string, string> = {
         'mem-marker-in': "the active nav entry's zigzag layer slides in from under its frame (mem-row-marker)",
     }
-
-    it('leaves the snow ground layer out of the page entrance: the snow falls on through a page change', () => {
-        expect(CSS).toMatch(/#acontent\.page-enter > [^{]*:not\(\.season-particles\)/)
-    })
 
     it('has no drift keyframes and no animation on #acontent itself', () => {
         expect(CSS).not.toMatch(/mem-ground-drift/)
@@ -49,14 +87,15 @@ describe('the page ground holds still', () => {
         // Outside keyframes, nothing here sets a background position at all.
         const outside = code.replace(/@keyframes\s+[\w-]+\s*\{(?:[^{}]|\{[^{}]*\})*\}/g, '')
         expect(outside).not.toMatch(/background-position/)
-        // Only the CHILDREN of #acontent animate on a page change.
-        expect(CSS).not.toMatch(/#acontent\.page-enter\s*\{/)
-        expect(CSS).toMatch(/#acontent\.page-enter > \*:not\(#contentresizer\):not\(\.season-particles\) \{\s*animation: mem-page-enter/)
+        // Only the marked page inside #acontent animates on a page change.
+        expect(code).not.toMatch(/#acontent[^\s>{]*\s*\{\s*animation/)
+        expect(CSS).toContain(`#acontent > [${PAGE_ENTER_ATTR}] {\n  animation: mem-page-enter`)
     })
 
-    it('the router still sets the class that plays the entrance', () => {
+    it('the router still plays the entrance, once the new page stands', () => {
         const ROUTER = readFileSync('src/router/index.ts', 'utf-8')
-        expect(ROUTER).toContain("content.classList.add('page-enter')")
         expect(ROUTER).toContain('pageEnters(to, from)')
+        // Before the tick #acontent still holds the page that is being left.
+        expect(ROUTER).toMatch(/nextTick\(\(\) => \{[^}]*playPageEnter\(content\)/)
     })
 })
