@@ -4,16 +4,12 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
 import android.view.View
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -38,11 +34,11 @@ import java.io.IOException
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+
+    /** Draws the states. Internal, so a test can show a state that would need a server. */
+    internal lateinit var screen: PhoneScreen
     private lateinit var api: AivinApi
     private lateinit var offline: OfflineEngine
-
-    /** A mix or playlist the user can mark, as the server shows it (or as it was last synced). */
-    private data class Candidate(val id: String, val name: String, val count: Int)
 
     // The media notification needs the permission on Android 13+. Denying it is harmless
     // here, so the result is ignored.
@@ -57,6 +53,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        screen = PhoneScreen(binding, ::setOffline)
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or
@@ -106,12 +103,12 @@ class MainActivity : AppCompatActivity() {
         val username = binding.username.text.toString().trim()
         val password = binding.password.text.toString()
         if (server.isEmpty() || username.isEmpty() || password.isEmpty()) {
-            showLoginMessage(getString(R.string.status_fields_missing))
+            screen.showLoginMessage(getString(R.string.status_fields_missing))
             return
         }
 
         binding.loginButton.isEnabled = false
-        showLoginMessage(getString(R.string.status_logging_in))
+        screen.showLoginMessage(getString(R.string.status_logging_in))
         lifecycleScope.launch {
             try {
                 api.login(server, username, password)
@@ -120,33 +117,21 @@ class MainActivity : AppCompatActivity() {
                 render()
                 scheduleSync()
             } catch (e: IOException) {
-                showLoginMessage(getString(R.string.status_login_failed, e.message.orEmpty()))
+                screen.showLoginMessage(getString(R.string.status_login_failed, e.message.orEmpty()))
             } finally {
                 binding.loginButton.isEnabled = true
             }
         }
     }
 
-    private fun showLoginMessage(message: String) {
-        binding.loginMessage.text = message
-        binding.loginMessage.visibility = View.VISIBLE
-    }
-
     /** Signed out: the login card. Signed in: the account card and the offline card. */
     private fun render() {
-        val store = api.store
-        val signedIn = store.isLoggedIn
-        binding.loginCard.visibility = if (signedIn) View.GONE else View.VISIBLE
-        binding.accountCard.visibility = if (signedIn) View.VISIBLE else View.GONE
+        val signedIn = api.store.isLoggedIn
         if (signedIn) {
-            val base = store.baseUrl.orEmpty()
-            binding.statusText.text = getString(R.string.status_logged_in, store.username.orEmpty())
-            binding.serverText.text = base
-            binding.warningText.visibility =
-                if (Transport.isUnencryptedRemote(base)) View.VISIBLE else View.GONE
+            screen.showSignedIn(api.store.username.orEmpty(), api.store.baseUrl.orEmpty())
+        } else {
+            screen.showSignedOut()
         }
-
-        binding.offlineSection.visibility = if (signedIn) View.VISIBLE else View.GONE
         if (signedIn) {
             refreshOfflineStatus()
             loadCandidates()
@@ -259,7 +244,7 @@ class MainActivity : AppCompatActivity() {
         val fromStore = stored
             .filterKeys { it !in listedIds }
             .map { (id, snapshot) -> Candidate(id, snapshot?.name ?: id, snapshot?.tracks?.size ?: 0) }
-        renderRows(online + fromStore, marked)
+        screen.showLists(online + fromStore, marked)
     }
 
     private suspend fun fetchCandidates(): List<Candidate> = withContext(Dispatchers.IO) {
@@ -269,57 +254,6 @@ class MainActivity : AppCompatActivity() {
         val playlists = BrowseGroups.withFavorites(api.playlists(), api.favoritesCount())
             .map { Candidate(it.id, it.name, it.count) }
         mixes + playlists
-    }
-
-    private fun renderRows(candidates: List<Candidate>, marked: Set<String>) {
-        binding.offlineList.removeAllViews()
-        if (candidates.isEmpty()) {
-            binding.offlineList.addView(TextView(this).apply {
-                setText(R.string.offline_no_lists)
-                setTextColor(ContextCompat.getColor(context, R.color.aivin_text_muted))
-            })
-            return
-        }
-        for (candidate in candidates) {
-            // One row per list: name in bold, track count muted, the switch on the right; a hairline
-            // in the card's line colour between rows.
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(56)
-                setPadding(0, dp(8), 0, dp(8))
-            }
-            val text = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            text.addView(TextView(this).apply {
-                this.text = candidate.name
-                setTextColor(ContextCompat.getColor(context, R.color.aivin_text))
-                textSize = 16f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-            })
-            text.addView(TextView(this).apply {
-                this.text = resources.getQuantityString(R.plurals.track_count, candidate.count, candidate.count)
-                setTextColor(ContextCompat.getColor(context, R.color.aivin_text_muted))
-                textSize = 14f
-            })
-            val toggle = SwitchCompat(this).apply {
-                isChecked = candidate.id in marked
-                contentDescription = candidate.name
-                setOnCheckedChangeListener { _, checked -> setOffline(candidate.id, checked) }
-            }
-            row.addView(text)
-            row.addView(toggle)
-            if (binding.offlineList.childCount > 0) {
-                binding.offlineList.addView(View(this).apply {
-                    setBackgroundColor(ContextCompat.getColor(context, R.color.aivin_line))
-                    alpha = 0.15f
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
-                })
-            }
-            binding.offlineList.addView(row)
-        }
     }
 
     private fun confirmDeleteOffline() {
@@ -345,8 +279,6 @@ class MainActivity : AppCompatActivity() {
         refreshOfflineStatus()
         loadCandidates()
     }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     // endregion
 }
