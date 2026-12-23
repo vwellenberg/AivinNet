@@ -42,6 +42,9 @@ object TileSpec {
 
     const val SPRINKLE_COUNT = 14
 
+    /** The key of the tile above a playlist's tracks, a [Kind.ROW] beside the home rows. */
+    const val SHUFFLE = "shuffle"
+
     /**
      * Part of every cached tile's name. Cached PNGs stay on the phone across updates, so a change to
      * the drawing ([TileRenderer]) must bump this, or the old pictures keep being served. A colour
@@ -75,6 +78,7 @@ object TileSpec {
         "recentlyplayed" to MINT,
         "forgottenfavorites" to PINK,
         MediaIds.FAVORITES to TEAL,
+        SHUFFLE to LAVENDER,
     )
 
     // The glyphs. Their paths are the design's, in the 256 px space of the card.
@@ -104,7 +108,15 @@ object TileSpec {
         listOf("M128 84v70M100 128l28 28 28-28", "M90 176h76"),
     )
 
-    /** The glyph of each home row and of the favorites. Every row of [MediaIds.HOME_IDS] has one. */
+    private val CROSSING = Content.Glyph(
+        "shuffle",
+        listOf(
+            "M84 100h14c28 0 32 56 62 56h12M160 144l12 12-12 12",
+            "M84 156h14c10 0 16-7 21-16M137 116c5-9 11-16 23-16h12M160 88l12 12-12 12",
+        ),
+    )
+
+    /** The glyph of each home row, of the favorites and of the shuffle entry. Every row of [MediaIds.HOME_IDS] has one. */
     private val ROW_GLYPHS = mapOf(
         "becauseyoulistened" to HEART,
         "onrepeat" to REPEAT,
@@ -116,6 +128,7 @@ object TileSpec {
         "almostcomplete" to STAR,
         "recentlyadded" to DOWNLOAD,
         MediaIds.FAVORITES to HEART,
+        SHUFFLE to CROSSING,
     )
 
     /**

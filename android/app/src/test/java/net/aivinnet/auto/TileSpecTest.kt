@@ -146,4 +146,10 @@ class TileSpecTest {
         val recoloured = tile.copy(color = TileSpec.INK)
         org.junit.Assert.assertNotEquals(TileSpec.cacheName(tile), TileSpec.cacheName(recoloured))
     }
+
+    /** The car's entry above a playlist; an unknown key would leave it without a picture. */
+    @Test
+    fun `the shuffle entry has its glyph`() {
+        assertEquals("shuffle", (parse("tile", "row", TileSpec.SHUFFLE)?.content as? Content.Glyph)?.name)
+    }
 }

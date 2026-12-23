@@ -89,4 +89,23 @@ class MediaIdsTest {
         assertEquals(MediaRef.Unknown, MediaIds.parse("tr:7:a:b"))
         assertEquals(MediaRef.Unknown, MediaIds.parse("something-else"))
     }
+
+    /** The two must stay apart: an offline entry is answered from the phone, without asking the server. */
+    @Test
+    fun `an entry of an offline copy has ids of its own`() {
+        assertEquals(MediaRef.Track("7", "abc", offline = true), MediaIds.parse(MediaIds.track("7", "abc", offline = true)))
+        assertEquals(MediaRef.Track("7", "abc"), MediaIds.parse(MediaIds.track("7", "abc")))
+        assertEquals(MediaRef.Shuffle("7", offline = true), MediaIds.parse(MediaIds.shuffle("7", offline = true)))
+        assertEquals(MediaRef.Shuffle("mix1"), MediaIds.parse(MediaIds.shuffle("mix1")))
+        for (broken in listOf("otr:7", "otr::abc", "otr:7:a:b", "sh:", "osh:", "sh:a:b")) {
+            assertEquals(broken, MediaRef.Unknown, MediaIds.parse(broken))
+        }
+    }
+
+    @Test
+    fun `a play from an offline copy counts for its playlist`() {
+        val ref = MediaIds.parse(MediaIds.track("7", "abc", offline = true))
+        assertEquals("abc", MediaIds.trackhashOf(ref))
+        assertEquals("pl:7", MediaIds.scrobbleSource(ref))
+    }
 }

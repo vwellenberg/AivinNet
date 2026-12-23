@@ -23,6 +23,19 @@ object OfflineBrowse {
         fun playlistComplete(id: String): Boolean = isComplete(snapshots[id], completed)
     }
 
+    /**
+     * The tabs that have something to show without network. The others would answer with an error, so when the
+     * network goes the car had better keep what it shows there.
+     */
+    fun tabsWithCopies(snapshots: Map<String, PlaylistDetail?>, completed: Set<String>): List<String> =
+        listed(snapshots, completed) { true }.map { tabOf(it.id) }.distinct()
+
+    private fun tabOf(id: String): String = when {
+        id in MediaIds.HOME_IDS -> MediaIds.HOME
+        MediaIds.isGenerated(id) -> MediaIds.MIXES
+        else -> MediaIds.PLAYLISTS
+    }
+
     /** [snapshot] reduced to the tracks whose download is complete, in the playlist's order. */
     fun playable(snapshot: PlaylistDetail, completed: Set<String>): PlaylistDetail =
         snapshot.copy(tracks = snapshot.tracks.filter { it.trackhash in completed })

@@ -12,6 +12,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.Loader
+import java.io.EOFException
 import java.io.FileNotFoundException
 import java.io.IOException
 
@@ -60,8 +61,13 @@ object RecoveryRules {
     const val MAX_SKIPS = 10
 
     /** The outermost known cause decides; an unknown [IOException] is a connection that failed. */
-    fun ofLoad(error: IOException): PlayFailure =
-        generateSequence<Throwable>(error) { it.cause }.take(MAX_CAUSES).firstNotNullOfOrNull(::known) ?: PlayFailure.NETWORK
+    fun ofLoad(error: IOException): PlayFailure = when {
+        // Only as the error itself: that is the extractor at the end of a file that is cut off. As the cause of an
+        // HTTP error it is a connection that broke.
+        error is EOFException -> PlayFailure.TRACK
+        else -> generateSequence<Throwable>(error) { it.cause }.take(MAX_CAUSES).firstNotNullOfOrNull(::known)
+            ?: PlayFailure.NETWORK
+    }
 
     private fun known(cause: Throwable): PlayFailure? = when (cause) {
         is AuthExpiredException -> PlayFailure.LOGIN

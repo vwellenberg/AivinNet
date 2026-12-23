@@ -142,9 +142,30 @@ class BrowseItems(private val context: Context) {
         )
     }
 
-    /** Browse entry of a track: no URI yet. The URI is added when the track is chosen. */
-    fun track(playlistId: String, track: TrackInfo, style: ItemStyle = ItemStyle.NONE): MediaItem = MediaItem.Builder()
-        .setMediaId(MediaIds.track(playlistId, track.trackhash))
+    /** The entry above the tracks of a playlist that plays them in random order. */
+    fun shuffle(playlistId: String, offline: Boolean): MediaItem = MediaItem.Builder()
+        .setMediaId(MediaIds.shuffle(playlistId, offline))
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(context.getString(R.string.browse_shuffle))
+                .setArtworkUri(TileProvider.uri(context.packageName, TileSpec.Kind.ROW, TileSpec.SHUFFLE))
+                .setIsBrowsable(false)
+                .setIsPlayable(true)
+                .build(),
+        )
+        .build()
+
+    /**
+     * Browse entry of a track: no URI yet. The URI is added when the track is chosen. [offline]: the entry stands
+     * in the list's copy on the phone.
+     */
+    fun track(
+        playlistId: String,
+        track: TrackInfo,
+        style: ItemStyle = ItemStyle.NONE,
+        offline: Boolean = false,
+    ): MediaItem = MediaItem.Builder()
+        .setMediaId(MediaIds.track(playlistId, track.trackhash, offline))
         .setMediaMetadata(metadataOf(track).setIsBrowsable(false).setIsPlayable(true).styled(style).build())
         .build()
 
@@ -152,8 +173,8 @@ class BrowseItems(private val context: Context) {
      * The cache key is the trackhash, so a download made under another filepath (or another server
      * address) is still found. Downloads use the same key, see [OfflineEngine.request].
      */
-    fun playable(playlistId: String, track: TrackInfo, base: String): MediaItem =
-        playableAs(MediaIds.track(playlistId, track.trackhash), track, base)
+    fun playable(playlistId: String, track: TrackInfo, base: String, offline: Boolean = false): MediaItem =
+        playableAs(MediaIds.track(playlistId, track.trackhash, offline), track, base)
 
     /** A search result's track in the car: its group heading and badge, no URI until it is chosen. */
     fun searchTrack(track: TrackInfo, style: ItemStyle = ItemStyle.NONE): MediaItem = MediaItem.Builder()
