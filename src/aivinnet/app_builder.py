@@ -1,6 +1,7 @@
 import datetime as dt
 import logging
 import pathlib
+import re
 
 from flask import Response, request
 from flask_compress import Compress
@@ -300,10 +301,33 @@ def check_auth_need() -> bool:
 # # # # # # # # # # # # #
 
 
+# A file the client build named after its content (`AlbumView-Dlv9oh8W.js`): what
+# the name stands for never changes, a new build brings a new name.
+HASHED_ASSET = re.compile(r"assets/[^/]+-[\w-]{8}\.\w+")
+
+
 @app.route("/<path:path>")
 def serve_client_files(path: str):
     """
     Serves the static files in the client folder.
+
+    The hashed ones may stay in the browser. Flask's default is `no-cache`, and
+    with that every start of the app asked about each of its files again, one
+    round trip per file, before the first thing was drawn. Everything else keeps
+    the default: `index.html` names the hashed files, and a kept copy of it
+    would hide every deploy.
+    """
+    response = send_client_file(path)
+
+    if HASHED_ASSET.fullmatch(path):
+        response.headers["Cache-Control"] = "max-age=31536000, immutable"
+
+    return response
+
+
+def send_client_file(path: str) -> Response:
+    """
+    The file itself, or its precompressed `.gz` for a browser that takes it.
     """
 
     # TODO: rule out possible double /client path.

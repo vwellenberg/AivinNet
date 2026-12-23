@@ -392,6 +392,9 @@ entry=$(grep -oE "assets/index[A-Za-z0-9._-]*\.js" $S/index.html | head -1)
 grep -c "<neuer Text>" "$S/$entry"
 ```
 
+**Kopiert wird per Rename** (`scripts/copy-into-serve.sh`), denn Browser behalten Hash-Dateien ein Jahr:
+nie mit `cp` in den laufenden Ordner schreiben (`.claude/rules/api-endpoints.md`, „Client-Dateien“).
+
 ⚠️ **Der Deploy kopiert, er räumt nicht sofort auf.** `scripts/prune-serve-assets.sh` (vom
 Deploy aufgerufen, getestet in `tests/test_prune_serve_assets.py`) löscht verwaiste Assets erst
 nach `GRACE_MINUTES` (1440 = ein Tag) — absichtlich, damit ein Tab mit dem vorherigen Bundle

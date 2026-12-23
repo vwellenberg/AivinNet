@@ -187,6 +187,24 @@ sich nicht listen lässt (verschoben, NAS offline), heißt „kein Cover“; er 
 500. Wächter: `tests_api/test_getall_artwork.py` vergleicht das Flag mit den ausgelieferten
 Bildern.
 
+## Client-Dateien: was im Browser bleiben darf
+
+`serve_client_files` erlaubt genau den Dateien unter `assets/`, deren Name den Inhalts-Hash trägt,
+ein Jahr (`max-age=31536000, immutable`). Alles andere behält Flasks `no-cache`, vor allem
+`index.html`: Sie nennt die Hash-Namen, eine gemerkte Kopie würde jeden Deploy verstecken.
+
+- **Warum:** Einen Service Worker gibt es bewusst nicht. Mit `no-cache` fragte jeder App-Start alle
+  37 Dateien einzeln nach, und nach jedem Deploy lud er auch die unveränderten neu (`cp` gibt ihnen
+  ein neues Datum, damit ein neues ETag). Handy-Profil, gefüllter Cache, 30 ms Leitung: erstes Bild
+  nach 848 statt 524 ms.
+- ⚠️ **Eine solche Datei muss beim ersten Ausliefern ganz sein**, sonst behält ein Handy die halbe.
+  Deshalb tauscht `client/scripts/copy-into-serve.sh` per Rename und legt `index.html` zuletzt hin.
+  Nie mit `cp` in den laufenden Ordner schreiben, nie eine Datei unter gleichem Hash-Namen ändern.
+- **Cover bleiben bei `no-cache`**: Ihr Name ist der `albumhash`, das Bild dahinter kann sich ändern.
+  `stale-while-revalidate` gemessen und verworfen: mehr Anfragen, die Cover nicht früher da.
+
+Wächter: `tests_api/test_client_asset_caching.py`, `tests/test_copy_into_serve.py`.
+
 ## Auth
 
 SQLite vergibt gelöschte IDs erneut. Neue Konten immer über `UserTable.insert_one` anlegen.
