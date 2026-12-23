@@ -3,6 +3,7 @@ package net.aivinnet.auto
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import org.json.JSONTokener
 
 /** Tokens returned by `POST /auth/login` and `POST /auth/refresh` (same shape). */
 data class LoginResult(
@@ -77,6 +78,17 @@ object AivinJson {
         block()
     } catch (e: JSONException) {
         throw AivinException("Unerwartete Antwort vom Server – stimmt die Server-URL?")
+    }
+
+    /**
+     * Whether [body] is a JSON object or array, as every answer of the server's own handlers is, the refusals too
+     * (a failed validation is an array). A login page of a Wi-Fi is not.
+     */
+    fun isJson(body: String): Boolean = try {
+        val value = JSONTokener(body).nextValue()
+        value is JSONObject || value is JSONArray
+    } catch (e: JSONException) {
+        false
     }
 
     fun parseLogin(body: String): LoginResult = parsing {

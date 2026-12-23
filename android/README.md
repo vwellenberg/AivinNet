@@ -209,6 +209,7 @@ Ein Druck ändert den Knopf sofort, dann geht die Änderung über `POST /ratings
 schickt nur den Endstand. Abgleich ist wie bei den Scrobbles (Start der App bzw. des Dienstes, jeder
 Sync). Antwortet der Server mit einem 4xx außer 401, 408 und 429 (z. B. 404, Titel unbekannt), wird die
 Änderung verworfen; 401, 408, 429, 5xx und Netzfehler lassen sie in der Warteschlange.
+Für beide Schlangen zählt nur eine Antwort in JSON: Die Anmeldeseite eines WLANs beantwortet auch einen `POST`.
 
 **Grenzen:** Eine Playlist, die im Netz gestartet wurde, behält ihre volle Warteschlange, auch die
 nicht geladenen Titel. Fährt man danach in ein Funkloch, bricht die Wiedergabe beim ersten nicht
