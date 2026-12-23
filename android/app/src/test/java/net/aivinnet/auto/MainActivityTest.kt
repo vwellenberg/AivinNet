@@ -76,7 +76,8 @@ class MainActivityTest {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
         while (!condition()) {
             assertTrue("Timed out waiting for $what", System.nanoTime() < deadline)
-            shadowOf(Looper.getMainLooper()).idle()
+            // Moves the main thread's clock along, which stands still otherwise: the screen pauses between two readings.
+            shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MILLISECONDS)
             Thread.sleep(10)
         }
     }

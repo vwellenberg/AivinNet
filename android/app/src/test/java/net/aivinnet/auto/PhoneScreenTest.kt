@@ -136,8 +136,10 @@ class PhoneScreenTest {
 
     @Test
     fun `a password manager can fill the login`() = PhoneStates.onPhone(phone) { activity ->
-        assertEquals(listOf(View.AUTOFILL_HINT_USERNAME), activity.findViewById<View>(R.id.username).autofillHints?.toList())
-        assertEquals(listOf(View.AUTOFILL_HINT_PASSWORD), activity.findViewById<View>(R.id.password).autofillHints?.toList())
+        fun hints(id: Int) = activity.findViewById<View>(id).autofillHints.orEmpty().toList()
+        // Android may add hints of its own.
+        assertTrue("${hints(R.id.username)}", View.AUTOFILL_HINT_USERNAME in hints(R.id.username))
+        assertTrue("${hints(R.id.password)}", View.AUTOFILL_HINT_PASSWORD in hints(R.id.password))
     }
 
     @Test

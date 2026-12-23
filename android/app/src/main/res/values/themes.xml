@@ -119,6 +119,8 @@
     </style>
 
     <style name="Aivin.Button.Dialog" parent="Aivin.Button.Secondary">
+        <!-- With the bar's own gravity (bottom) the margin above ends up below: it is counted into the baseline. -->
+        <item name="android:layout_gravity">top</item>
         <item name="android:layout_marginTop">12dp</item>
         <item name="android:layout_marginEnd">6dp</item>
         <item name="android:layout_marginStart">4dp</item>
