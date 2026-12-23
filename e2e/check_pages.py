@@ -236,6 +236,22 @@ if albums:
     if marks.get("items"):
         failures.append("a 'Not interested' mark is still listed after it was taken back")
 
+# ---------------------------------------------------------------- similar music at the end of the queue (#1063)
+# Off by default. A fresh library has no listening history and these files no
+# genre, so the answer is the last fallback: more by the same artist.
+dawn = next((t for t in tracks if t.get("title") == "Dawn"), None)
+if dawn:
+    end_of_queue = {"seeds": [dawn["trackhash"]], "exclude": [dawn["trackhash"]]}
+    if (call("POST", "/autoplay/next", end_of_queue) or {}).get("enabled") is not False:
+        failures.append("/autoplay/next: not off on a fresh server")
+    call("PUT", "/autoplay/settings", {"enabled": True})
+    if (call("GET", "/autoplay/settings") or {}).get("enabled") is not True:
+        failures.append("/autoplay/settings: still off after it was switched on")
+    similar = (call("POST", "/autoplay/next", end_of_queue) or {}).get("tracks", [])
+    if not similar or dawn["trackhash"] in [t["trackhash"] for t in similar]:
+        failures.append(f"/autoplay/next: {[t.get('title') for t in similar]}, expected more by Northern Lights")
+    call("PUT", "/autoplay/settings", {"enabled": False})
+
 # ---------------------------------------------------------------- verdict
 print(f"{checked} requests, {len(failures)} failed")
 for f in failures:
