@@ -11,8 +11,10 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
+import java.util.Base64
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -48,17 +50,29 @@ internal class AuthManager(
      * and sign the user out. The lock is therefore per process, not per instance.
      */
     fun refreshAfter(usedAccessToken: String): Boolean = synchronized(REFRESH_LOCK) {
-        refreshLocked(usedAccessToken)
+        refreshLocked(usedAccessToken, endsSession = true)
     }
 
-    private fun refreshLocked(usedAccessToken: String): Boolean {
+    /**
+     * Swaps a login that has reached [TokenAge.RENEW_AFTER_S] for a new one. The server gives both tokens the
+     * same 30 days, so waiting for the 401 means that the refresh token has expired too: the app would be signed
+     * out every month, also in the middle of a drive. A refusal here changes nothing, since the access token
+     * still works; if it does not, the next request finds out.
+     */
+    fun renewIfOld(nowSeconds: Long) = synchronized(REFRESH_LOCK) {
+        val token = store.accessToken
+        if (token != null && TokenAge.isOld(token, nowSeconds)) refreshLocked(token, endsSession = false)
+    }
+
+    /** [endsSession]: a refused refresh token ends the login. */
+    private fun refreshLocked(usedAccessToken: String, endsSession: Boolean): Boolean {
         val current = store.accessToken
         if (current != null && current != usedAccessToken) return true
 
         val base = store.baseUrl
         val refresh = store.refreshToken
         if (base == null || refresh == null) {
-            store.clear()
+            if (endsSession) store.expire(refresh)
             return false
         }
 
@@ -73,15 +87,15 @@ internal class AuthManager(
         // Only the server refusing the refresh token itself ends the session.
         plain.newCall(request).execute().use { response ->
             if (RefreshRules.isRefused(response.code)) {
-                store.clear()
+                if (endsSession) store.expire(refresh)
                 return false
             }
             if (!response.isSuccessful) {
                 throw ServerException(response.code, "Anmeldung nicht erneuerbar (HTTP ${response.code})")
             }
             val tokens = AivinJson.parseLogin(response.body.string())
-            store.saveTokens(tokens.accessToken, tokens.refreshToken)
-            return true
+            store.replaceTokens(refresh, tokens.accessToken, tokens.refreshToken)
+            return store.isLoggedIn
         }
     }
 
@@ -97,6 +111,25 @@ object RefreshRules {
      * answer for a malformed token. Everything else (5xx, a proxy's 502) leaves the session alone.
      */
     fun isRefused(code: Int): Boolean = code == 401 || code == 422
+}
+
+/** How old a login is. Read from the token itself, so it also works for a login made before this rule. */
+object TokenAge {
+    /** A week of the server's 30 days: a phone that is offline for three weeks still renews in time. */
+    const val RENEW_AFTER_S = 7 * 24 * 60 * 60L
+
+    fun isOld(token: String, nowSeconds: Long): Boolean =
+        issuedAt(token)?.let { nowSeconds - it >= RENEW_AFTER_S } ?: false
+
+    /** The `iat` claim of a JWT in seconds, or null when this is not one. */
+    fun issuedAt(token: String): Long? = try {
+        val payload = token.split('.').getOrNull(1).orEmpty()
+        JSONObject(String(Base64.getUrlDecoder().decode(payload), Charsets.UTF_8)).getLong("iat")
+    } catch (e: IllegalArgumentException) {
+        null
+    } catch (e: JSONException) {
+        null
+    }
 }
 
 /** Adds the bearer token to every request. A 401 triggers one refresh and one retry. */
@@ -137,6 +170,7 @@ class AivinApi private constructor(
     val store: SessionStore,
     private val plainClient: OkHttpClient,
     val authedClient: OkHttpClient,
+    private val auth: AuthManager,
 ) {
 
     val isLoggedIn: Boolean get() = store.isLoggedIn
@@ -178,6 +212,15 @@ class AivinApi private constructor(
         }
 
     fun logout() = store.clear()
+
+    /** Keeps the login alive, see [AuthManager.renewIfOld]. Never fails: without network the next call tries again. */
+    suspend fun renewLogin(nowSeconds: Long = System.currentTimeMillis() / 1000) = withContext(Dispatchers.IO) {
+        try {
+            auth.renewIfOld(nowSeconds)
+        } catch (e: IOException) {
+            offlineLog("Login not renewed yet", e)
+        }
+    }
 
     /**
      * Drops the idle pooled connections. Sockets opened on the previous network point at a route that
@@ -352,6 +395,12 @@ class AivinApi private constructor(
     }
 
     /** The server URL, or [AuthExpiredException] when nobody is signed in. */
+    /**
+     * The server address for the queue. Unlike [requireBaseUrl] it needs no login: downloaded tracks play from the
+     * phone after the server has ended it. Signed out there is nothing to play.
+     */
+    fun playBaseUrl(): String = store.baseUrl?.takeIf { store.dataOwner != null } ?: throw AuthExpiredException()
+
     fun requireBaseUrl(): String = store.baseUrl?.takeIf { store.isLoggedIn }
         ?: throw AuthExpiredException()
 
@@ -386,10 +435,11 @@ class AivinApi private constructor(
                 .readTimeout(10, TimeUnit.SECONDS)
                 .writeTimeout(10, TimeUnit.SECONDS)
                 .build()
+            val auth = AuthManager(store, plain)
             val authed = plain.newBuilder()
-                .addInterceptor(AuthInterceptor(store, AuthManager(store, plain)))
+                .addInterceptor(AuthInterceptor(store, auth))
                 .build()
-            return AivinApi(store, plain, authed)
+            return AivinApi(store, plain, authed, auth)
         }
     }
 }

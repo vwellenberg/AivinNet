@@ -178,15 +178,26 @@ class MainActivity : AppCompatActivity() {
     private fun setOffline(candidateId: String, marked: Boolean) {
         val account = api.store.accountKey ?: return
         lifecycleScope.launch {
-            val allowMobile = io {
-                val next = offline.store.update {
-                    if (marked) it.withOffline(account, candidateId) else it.withoutOffline(account, candidateId)
-                }
-                next.allowMobile
-            }
-            OfflineScheduling.syncNow(this@MainActivity, allowMobile)
+            val next = changeOffline {
+                if (marked) it.withOffline(account, candidateId) else it.withoutOffline(account, candidateId)
+            } ?: return@launch
+            OfflineScheduling.syncNow(this@MainActivity, next.allowMobile)
             refreshOfflineStatus()
         }
+    }
+
+    /**
+     * Changes the stored offline state. When the file cannot be read or written, the user is told, the switches go
+     * back to what is stored, and the answer is null.
+     */
+    private suspend fun changeOffline(change: (OfflineState) -> OfflineState): OfflineState? = try {
+        io { offline.store.update(change) }
+    } catch (e: IOException) {
+        offlineLog("Offline state not changed", e)
+        Toast.makeText(this, R.string.offline_status_unreadable, Toast.LENGTH_LONG).show()
+        refreshOfflineStatus()
+        loadCandidates()
+        null
     }
 
     /**
@@ -194,7 +205,7 @@ class MainActivity : AppCompatActivity() {
      * schedules, so none of them keeps the old constraints.
      */
     private fun setAllowMobile(allowed: Boolean) = lifecycleScope.launch {
-        io { offline.store.update { it.copy(allowMobile = allowed) } }
+        changeOffline { it.copy(allowMobile = allowed) } ?: return@launch
         DownloadService.sendSetRequirements(
             this@MainActivity,
             OfflineDownloadService::class.java,
@@ -336,11 +347,9 @@ class MainActivity : AppCompatActivity() {
      * cannot write its snapshots back after the store was emptied.
      */
     private fun deleteOffline() = lifecycleScope.launch {
-        withContext(Dispatchers.IO) {
-            offline.syncLock.withLock {
-                offline.store.update { state -> OfflineState(allowMobile = state.allowMobile) }
-            }
-        }
+        offline.syncLock.withLock {
+            changeOffline { state -> OfflineState(allowMobile = state.allowMobile) }
+        } ?: return@launch
         DownloadService.sendRemoveAllDownloads(this@MainActivity, OfflineDownloadService::class.java, false)
         refreshOfflineStatus()
         loadCandidates()

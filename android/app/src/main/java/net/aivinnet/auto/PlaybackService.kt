@@ -188,6 +188,7 @@ class PlaybackService : MediaLibraryService() {
         scrobbleScope.launch {
             offline.flushScrobbles(api)
             offline.flushRatings(api)
+            api.renewLogin()
         }
 
         // Downloaded tracks play from disk, the rest streams. The cache is read-only here, and that is
@@ -914,9 +915,12 @@ class PlaybackService : MediaLibraryService() {
             .filter { it.tracks.isNotEmpty() }
     }
 
-    /** A playlist from the cache, or fetched (and cached) when [fresh] or not cached. */
+    /**
+     * A playlist from the cache, or fetched (and cached) when [fresh] or not cached. Not from the cache once the
+     * login has ended: most of that list could not play, the offline copy can.
+     */
     private suspend fun playlist(id: String, fresh: Boolean = false): PlaylistDetail? {
-        if (!fresh) playlists.get(id)?.let { return it.detail }
+        if (!fresh && api.isLoggedIn) playlists.get(id)?.let { return it.detail }
         return api.playlist(id).also { playlists.put(id, it) }
     }
 
@@ -961,9 +965,9 @@ class PlaybackService : MediaLibraryService() {
         return OfflineBrowse.playable(snapshot, offline.completedTrackhashes())
     }
 
-    /** The snapshots of this account's offline playlists; empty when nobody is signed in. */
+    /** The snapshots of this account's offline playlists, also with an expired login; empty when nobody is signed in. */
     private fun offlineSnapshots(): Map<String, PlaylistDetail?> {
-        val account = api.store.accountKey ?: return emptyMap()
+        val account = api.store.dataOwner ?: return emptyMap()
         return offline.store.load().snapshots(account)
     }
 
@@ -999,7 +1003,7 @@ class PlaybackService : MediaLibraryService() {
      * its whole timeout, and with a network the server may have refilled the mix since.
      */
     private suspend fun playlistStart(single: MediaRef.Track): MediaSession.MediaItemsWithStartPosition {
-        val base = api.requireBaseUrl()
+        val base = api.playBaseUrl()
         if (single.offline) {
             val copy = offlineCopy(single.playlistId)
             val at = copy?.tracks?.indexOfFirst { it.trackhash == single.trackhash } ?: -1
@@ -1021,7 +1025,7 @@ class PlaybackService : MediaLibraryService() {
         fromCopy: Boolean,
         shuffled: Boolean,
     ): MediaSession.MediaItemsWithStartPosition {
-        val base = api.requireBaseUrl()
+        val base = api.playBaseUrl()
         val answer = (if (fromCopy) offlineCopy(id)?.let { PlaylistAnswer(it, fromOffline = true) } else null)
             ?: listToStart(id)
         val detail = answer.detail ?: throw AivinException(getString(R.string.playlist_missing))
@@ -1059,7 +1063,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Resolves bare ids to playable items with stream URIs. Unknown items are dropped. */
     private suspend fun resolve(items: List<MediaItem>): List<MediaItem> {
-        val base = api.requireBaseUrl()
+        val base = api.playBaseUrl()
         val details = HashMap<String, PlaylistDetail?>()
         val out = ArrayList<MediaItem>(items.size)
         for (item in items) {
