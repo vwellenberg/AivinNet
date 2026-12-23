@@ -2,8 +2,14 @@ package net.aivinnet.auto
 
 import android.app.ActivityManager.RunningAppProcessInfo
 import android.app.Application
+import android.os.Bundle
 import android.os.Looper
+import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.WritableDownloadIndex
+import androidx.media3.session.MediaBrowser
+import androidx.media3.session.MediaSession
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.concurrent.TimeUnit
@@ -20,6 +26,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -111,5 +118,33 @@ class OfflineSyncTest {
         engine.store.update { it.withoutOffline(requireNotNull(api.store.accountKey), "7") }
         sync(api, engine, RunningAppProcessInfo.IMPORTANCE_FOREGROUND)
         assertNotNull(shadowOf(app).nextStartedService)
+
+        downloadedTracksPlayAfterTheLoginEnded(api, engine)
+    }
+
+    /** The car shows the offline copies then, so a tap on one must play. */
+    private fun downloadedTracksPlayAfterTheLoginEnded(api: AivinApi, engine: OfflineEngine) {
+        val account = requireNotNull(api.store.accountKey)
+        val track = TrackInfo("b", "B", "Album", listOf("Wer"), 200, "music/b.mp3", "")
+        engine.store.update {
+            it.withOffline(account, "8").withSnapshot(account, "8", PlaylistDetail("8", "Reise", listOf(track)))
+        }
+        (engine.downloads.downloadIndex as WritableDownloadIndex).putDownload(
+            Download(OfflineEngine.request("b", "http://127.0.0.1/b"), Download.STATE_COMPLETED, 0, 0, 1, 0, 0),
+        )
+        api.store.expire(api.store.refreshToken)
+
+        val service = Robolectric.buildService(PlaybackService::class.java).create()
+        val session = service.get().onGetSession(MediaSession.ControllerInfo.createTestOnlyControllerInfo(
+            app.packageName, 0, 0, 0, 0, true, Bundle.EMPTY, true,
+        ))
+        val connecting = MediaBrowser.Builder(app, session.token).buildAsync()
+        waitFor("the browser") { connecting.isDone }
+        val browser = connecting.get()
+        browser.setMediaItem(MediaItem.Builder().setMediaId(MediaIds.track("8", "b")).build())
+        waitFor("the queue") { session.player.mediaItemCount == 1 }
+        assertEquals("b", MediaIds.trackhashOf(MediaIds.parse(session.player.currentMediaItem?.mediaId)))
+        browser.release()
+        service.destroy()
     }
 }

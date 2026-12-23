@@ -72,7 +72,7 @@ internal class AuthManager(
         val base = store.baseUrl
         val refresh = store.refreshToken
         if (base == null || refresh == null) {
-            if (endsSession) store.expire()
+            if (endsSession) store.expire(refresh)
             return false
         }
 
@@ -87,15 +87,15 @@ internal class AuthManager(
         // Only the server refusing the refresh token itself ends the session.
         plain.newCall(request).execute().use { response ->
             if (RefreshRules.isRefused(response.code)) {
-                if (endsSession) store.expire()
+                if (endsSession) store.expire(refresh)
                 return false
             }
             if (!response.isSuccessful) {
                 throw ServerException(response.code, "Anmeldung nicht erneuerbar (HTTP ${response.code})")
             }
             val tokens = AivinJson.parseLogin(response.body.string())
-            store.saveTokens(tokens.accessToken, tokens.refreshToken)
-            return true
+            store.replaceTokens(refresh, tokens.accessToken, tokens.refreshToken)
+            return store.isLoggedIn
         }
     }
 
@@ -395,6 +395,12 @@ class AivinApi private constructor(
     }
 
     /** The server URL, or [AuthExpiredException] when nobody is signed in. */
+    /**
+     * The server address for the queue. Unlike [requireBaseUrl] it needs no login: downloaded tracks play from the
+     * phone after the server has ended it. Signed out there is nothing to play.
+     */
+    fun playBaseUrl(): String = store.baseUrl?.takeIf { store.dataOwner != null } ?: throw AuthExpiredException()
+
     fun requireBaseUrl(): String = store.baseUrl?.takeIf { store.isLoggedIn }
         ?: throw AuthExpiredException()
 

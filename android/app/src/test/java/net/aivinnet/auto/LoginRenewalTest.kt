@@ -49,7 +49,7 @@ class LoginRenewalTest {
     private fun signIn(access: String) = store.saveLogin(base, "alice", access, "refresh-1")
 
     /** Every request to `/auth/refresh` gets this answer, every other one a 401. */
-    private fun serve(refreshStatus: Int, refreshBody: String = "{}") = thread(isDaemon = true) {
+    private fun serve(refreshStatus: Int, refreshBody: String = "{}", beforeAnswer: () -> Unit = {}) = thread(isDaemon = true) {
         while (!socket.isClosed) {
             val client = runCatching { socket.accept() }.getOrNull() ?: break
             runCatching {
@@ -58,6 +58,7 @@ class LoginRenewalTest {
                     val path = reader.readLine().split(' ')[1]
                     while (!reader.readLine().isNullOrEmpty()) Unit
                     requests += path
+                    beforeAnswer()
                     val (status, body) = if (path == "/auth/refresh") refreshStatus to refreshBody else 401 to "{}"
                     it.getOutputStream().write(
                         "HTTP/1.1 $status Status\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".toByteArray(),
@@ -78,7 +79,7 @@ class LoginRenewalTest {
     /** Both tokens expire together after 30 days, so waiting for the 401 signed the app out every month. */
     @Test
     fun `an old login is renewed while it still works`() {
-        serve(200, """{"accesstoken": "access-2", "refreshtoken": "refresh-2", "maxage": 2592000}""")
+        serve(200, RENEWED)
         signIn(token(days = 8))
         runBlocking { AivinApi.create(app).renewLogin(now) }
         assertEquals("access-2", store.accessToken)
@@ -107,6 +108,27 @@ class LoginRenewalTest {
         assertEquals(access, store.accessToken)
     }
 
+    @Test
+    fun `a sign-out while the login is renewed stands`() {
+        serve(200, RENEWED) { AivinApi.create(app).logout() }
+        signIn(token(days = 8))
+        runBlocking { AivinApi.create(app).renewLogin(now) }
+        assertEquals(listOf("/auth/refresh"), requests)
+        assertFalse(store.isLoggedIn)
+        assertNull(store.dataOwner)
+    }
+
+    @Test
+    fun `a new login meanwhile is neither replaced nor ended by the answer to the old one`() {
+        serve(200, RENEWED) { store.saveLogin(base, "bob", "bobs-access", "bobs-refresh") }
+        signIn(token(days = 8))
+        runBlocking { AivinApi.create(app).renewLogin(now) }
+        assertEquals("bobs-access", store.accessToken)
+
+        store.expire(sentRefresh = "refresh-1")
+        assertTrue(store.isLoggedIn)
+    }
+
     /** The offline lists, the queued plays and the ratings hang on this key. */
     @Test
     fun `an ended login keeps the account, signing out does not`() {
@@ -126,5 +148,9 @@ class LoginRenewalTest {
 
         api.logout()
         assertNull(store.dataOwner)
+    }
+
+    private companion object {
+        const val RENEWED = """{"accesstoken": "access-2", "refreshtoken": "refresh-2", "maxage": 2592000}"""
     }
 }
