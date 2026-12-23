@@ -85,6 +85,24 @@ class CarPlayerTest {
     }
 
     @Test
+    fun `a proxy whose server is down is waited out as well`() {
+        var down = true
+        val proxy = TinyServer { if (down) 502 else null }.also { server = it }
+        val player = play(proxy.port, listOf("a", "b"))
+
+        // Longer than the 45 seconds a failing server gets before its track is skipped.
+        pass(120)
+        assertNull(player.playerError)
+        assertEquals("the same track, not the next one", 0, player.currentMediaItemIndex)
+        assertEquals(setOf("/a"), proxy.requests.toSet())
+
+        down = false
+        val before = proxy.requests.size
+        pass(30) { proxy.requests.size > before }
+        assertEquals("/a", proxy.requests.last())
+    }
+
+    @Test
     fun `a track whose file is gone is skipped`() {
         val running = TinyServer { path -> if (path == "/c") null else 404 }.also { server = it }
         val player = play(running.port, listOf("a", "b", "c", "d"))

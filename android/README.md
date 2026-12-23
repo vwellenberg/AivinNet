@@ -201,12 +201,14 @@ Auch Titel, die nicht heruntergeladen sind, sollen ein Funkloch überstehen:
   nicht Stunden später von selbst Musik losgeht; dann genügt „Play“. Startet inzwischen eine andere App
   Musik oder drückt jemand Pause, bleibt AivinNet still.
 - **Kaputte Titel:** Fehlt die Datei auf dem Server oder lässt sie sich nicht abspielen, kommt der nächste
-  Titel, höchstens 10-mal hintereinander. Bei einem Serverfehler (5xx) versucht es die App vorher rund
-  45 Sekunden lang, das überbrückt einen Neustart des Servers.
+  Titel, höchstens 10-mal hintereinander. Bei einem Serverfehler (500) versucht es die App vorher rund
+  45 Sekunden lang. Meldet ein Proxy, dass der Server gerade weg ist (502, 503, 504), wartet sie wie im Funkloch.
+- **Alte Fehler:** Media3 meldet einen gescheiterten Ladeversuch erst, wenn der Vorrat leer ist, oft Minuten
+  später. Deshalb fragt die App dann erst noch einmal nach, bevor sie überspringt oder aufgibt.
 - **Anmeldung abgelaufen:** Dann stoppt die Wiedergabe sofort; Warten hilft da nicht.
 
-Regeln: `StreamRecovery.kt`, Aufbau des Players: `CarPlayer.kt`; Tests: `RecoveryRulesTest` und `CarPlayerTest`
-(echter Player gegen einen echten Socket). ⚠️ Eigene Fehler der App (`AivinException`) sind `IOException`s und
+Regeln: `StreamRecovery.kt`, Aufbau des Players: `CarPlayer.kt`; Tests: `RecoveryRulesTest`, `BrokenTrackSkipperTest`
+und `CarPlayerTest` (echter Player gegen einen echten Socket). ⚠️ Eigene Fehler der App (`AivinException`) sind `IOException`s und
 kommen in Media3s Ausnahmen verpackt an: Wer eine neue einführt, ordnet sie in `RecoveryRules` ein, sonst gilt
 sie als Funkloch, und der Player wartet 10 Minuten.
 
