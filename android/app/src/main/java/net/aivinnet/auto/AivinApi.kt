@@ -159,6 +159,10 @@ internal class AuthInterceptor(
      * a download queued under another account (another server) must not resume carrying this one's token.
      */
     private fun authorized(request: Request, login: Login): Request {
+        val meant = request.tag(ForAccount::class.java)
+        if (meant != null && meant.account != login.account) {
+            throw AivinException("Anfrage für ein anderes Konto als das angemeldete")
+        }
         val url = ServerAddress.now(request.url, login.baseUrl, store.addresses)
             ?: throw AivinException("Anfrage an einen anderen Server als den angemeldeten")
         return request.newBuilder().url(url).header("Authorization", "Bearer ${login.accessToken}").build()
@@ -187,8 +191,30 @@ class AivinApi private constructor(
 
     val isLoggedIn: Boolean get() = store.isLoggedIn
 
-    /** Signs in and stores the server URL and both tokens. Throws [AivinException] on failure. */
-    suspend fun login(serverUrl: String, username: String, password: String): LoginResult =
+    /**
+     * The same API for work that belongs to [account], such as a sync. The user can sign in to another account at any
+     * moment, and playlist 7 is another list there: from then on these requests fail instead of being answered.
+     */
+    fun forAccount(account: String): AivinApi {
+        val client = authedClient.newBuilder()
+        val mark = Interceptor { chain ->
+            chain.proceed(chain.request().newBuilder().tag(ForAccount::class.java, ForAccount(account)).build())
+        }
+        // Before the one that signs the request in and looks at the mark.
+        client.interceptors().add(0, mark)
+        return AivinApi(store, plainClient, client.build(), auth)
+    }
+
+    /**
+     * Signs in and stores the server URL and both tokens. Throws [AivinException] on failure. [sameServer]: see
+     * [SessionStore.saveLogin].
+     */
+    suspend fun login(
+        serverUrl: String,
+        username: String,
+        password: String,
+        sameServer: Boolean = false,
+    ): LoginResult =
         withContext(Dispatchers.IO) {
             val candidates = ServerUrl.candidates(serverUrl).filter { it.toHttpUrlOrNull() != null }
             if (candidates.isEmpty()) throw AivinException("Ungültige Server-URL")
@@ -217,7 +243,7 @@ class AivinApi private constructor(
                 if (code !in 200..299) throw loginError(code)
 
                 val tokens = AivinJson.parseLogin(text)
-                store.saveLogin(base, username, tokens.accessToken, tokens.refreshToken, tokens.server)
+                store.saveLogin(base, username, tokens.accessToken, tokens.refreshToken, tokens.server, sameServer)
                 return@withContext tokens
             }
             throw failure ?: AivinException("Server nicht erreichbar")
@@ -489,6 +515,9 @@ class AivinApi private constructor(
         }
     }
 }
+
+/** On a request: it is meant for this account only, see [AivinApi.forAccount]. */
+private class ForAccount(val account: String)
 
 /**
  * Where a request goes now. The queue in the player and the downloads that still wait keep the address they were made

@@ -1,6 +1,7 @@
 package net.aivinnet.auto
 
 import android.app.Application
+import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Looper
 import android.view.View
@@ -16,7 +17,9 @@ import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -68,7 +71,7 @@ class MainActivityTest {
 
     /** A server with one mix, one playlist and three favorites. */
     private fun library(path: String): Pair<Int, String> = when {
-        path == "/auth/login" ->
+        path == "/auth/login" || path == "/auth/refresh" ->
             200 to """{"accesstoken": "access", "refreshtoken": "refresh", "maxage": 60, "server": "home"}"""
         path == "/auth/user" -> 200 to MiniServer.USER
         path.startsWith("/playlists?") -> 200 to """{"data": [{"id": 7, "name": "Abends", "count": 38}]}"""
@@ -248,6 +251,76 @@ class MainActivityTest {
         }
     }
 
+    private fun MainActivity.signIn(port: Int) {
+        findViewById<EditText>(R.id.serverUrl).setText("http://127.0.0.1:$port")
+        findViewById<EditText>(R.id.password).setText("geheim")
+        findViewById<Button>(R.id.loginButton).performClick()
+    }
+
+    /** What the app stored before it asked servers who they are. */
+    private fun forgetServer() =
+        app.getSharedPreferences("aivinnet_session", Context.MODE_PRIVATE).edit().clear()
+            .putString("base_url", session.baseUrl).putString("username", "alice")
+            .putString("access_token", "access").putString("refresh_token", "refresh").commit()
+
+    @Test
+    fun `the first look at the server learns which one it is`() {
+        val running = JsonServer(::library).also { server = it }
+        session.saveLogin("http://127.0.0.1:${running.port}", "alice", "access", "refresh")
+        forgetServer()
+        assertNull(session.serverId)
+        onScreen { waitFor("the server's name") { session.serverId == "home" } }
+        assertEquals(1, running.requests.count { "/auth/refresh" in it })
+    }
+
+    @Test
+    fun `a new address keeps the account even if the old one never said who it is`() {
+        session.saveLogin("http://127.0.0.1:${MiniServer.freePort()}", "alice", "access", "refresh")
+        forgetServer()
+        val account = session.accountKey
+        val running = JsonServer(::library).also { server = it }
+        onScreen { activity ->
+            activity.openAddressChange()
+            activity.signIn(running.port)
+            waitFor("the account") { activity.isVisible(R.id.accountCard) }
+            assertEquals(account, session.accountKey)
+            assertNull(ShadowToast.getLatestToast())
+        }
+    }
+
+    /** The request goes on when the phone is turned, so the new screen has to know of it. */
+    @Test
+    fun `turning the phone does not lose the login`() {
+        val answer = CountDownLatch(1)
+        val refused = AtomicBoolean(true)
+        val running = JsonServer({ path ->
+            if (path == "/auth/login") answer.await(20, TimeUnit.SECONDS)
+            if (path == "/auth/login" && refused.get()) 401 to "{}" else library(path)
+        }).also { server = it }
+        session.saveLogin("http://127.0.0.1:${MiniServer.freePort()}", "alice", "access", "refresh", "home")
+        Robolectric.buildActivity(MainActivity::class.java).use { controller ->
+            controller.setup().get().openAddressChange()
+            controller.get().signIn(running.port)
+
+            controller.recreate()
+            val turned = controller.get()
+            assertTrue(turned.isVisible(R.id.loginCard))
+            assertFalse("still under way", turned.findViewById<View>(R.id.loginButton).isEnabled)
+            turned.onBackPressedDispatcher.onBackPressed()
+            assertTrue("no way back from what cannot be called back", turned.isVisible(R.id.loginCard))
+
+            answer.countDown()
+            waitFor("the refusal") { turned.isVisible(R.id.loginMessage) }
+            assertTrue(turned.findViewById<View>(R.id.loginButton).isEnabled)
+
+            refused.set(false)
+            turned.signIn(running.port)
+            controller.recreate()
+            waitFor("the account") { controller.get().isVisible(R.id.accountCard) }
+            assertEquals("http://127.0.0.1:${running.port}", session.baseUrl)
+        }
+    }
+
     @Test
     fun `another server says that it has other lists`() {
         val running = JsonServer(::library).also { server = it }
@@ -296,7 +369,7 @@ class MainActivityTest {
             engine.scrobbles.record("http://away:1970|alice", ScrobblePlay("a", 1, 30, "pl:8")) { SendOutcome.RETRY }
             engine.ratings.record("http://away:1970|alice", "a", 4) { SendOutcome.RETRY }
 
-            repeat(2) { engine.adoptFormerAccount(session) }
+            repeat(2) { engine.adoptFormerAccount(session, account) }
 
             assertEquals(mapOf(account to setOf("7", "8")), engine.store.load().accounts.mapValues { it.value.keys })
             assertEquals(4, engine.ratings.pending(account, "a")?.rating)

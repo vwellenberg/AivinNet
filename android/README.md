@@ -57,7 +57,9 @@ ersten Test zu Hause im WLAN geht die LAN-Adresse.
 **Adresse ändern:** Konto-Knopf oben rechts → **Adresse ändern**, neue Adresse und Passwort eingeben. Offline-Listen,
 geladene Titel, wartende Plays und die letzte Warteschlange bleiben, auch nach Abmelden und neuer Anmeldung. Die App
 erkennt den Server an einer Kennung, die er mit jedem Token mitschickt (`server`, `utils/auth.py::server_identity`).
-Ein Server ohne diese Kennung (älterer Stand) gilt unter jeder Adresse als ein anderer.
+Kennt die App die Kennung noch nicht (Anmeldung von vor dieser Funktion, Server mit älterem Stand), glaubt sie dem
+Nutzer: Über **Adresse ändern** bleibt es dasselbe Konto. Nach Abmelden und neuer Anmeldung gilt ein Server ohne
+Kennung unter jeder Adresse als ein anderer.
 
 Technisch (`SessionStore`): Ein Konto heißt `<erste Adresse>|<Benutzer>` und behält diesen Namen; angesprochen wird
 immer `baseUrl`. Was noch eine frühere Adresse trägt (wartende Downloads, die Queue im Player), lenkt der
