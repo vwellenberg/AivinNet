@@ -3,6 +3,7 @@ package net.aivinnet.auto
 import android.app.Application
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Looper
 import android.view.KeyEvent
 import android.widget.TextView
@@ -30,6 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowNetwork
 
 /**
  * Playback resumption through the real pieces: the receiver from the manifest, the real service and the real
@@ -183,11 +185,28 @@ class PlaybackResumptionTest {
             assertEquals(2, player.currentMediaItemIndex)
         }
 
+        // A start in a dead spot with nothing downloaded: Tailscale is asked once the network is back.
+        // 100.64.0.1 is not routed anywhere, like a tailnet address without Tailscale.
+        val tailnet = "http://100.64.0.1:9"
+        player.clearMediaItems()
+        player.pause()
+        SessionStore.of(app).saveLogin(tailnet, "alice", "access-secret", "refresh-secret")
+        store.save(last.copy(owner = "$tailnet|alice"))
+        downloadIndex.run { removeDownload("a"); removeDownload("c") }
+        FakePhone.installTailscale(app)
+        FakePhone.network(app, NetworkCapabilities.TRANSPORT_CELLULAR, validated = false)
+        service.onStartCommand(playButton, 0, 3)
+        waitFor("the whole queue, for want of a download") { player.mediaItemCount == 3 }
+        assertEquals(0, FakePhone.connectRequests(app).size)
+        val back = FakePhone.network(app, NetworkCapabilities.TRANSPORT_CELLULAR, validated = true)
+        networkCallbacks().forEach { it.onCapabilitiesChanged(ShadowNetwork.newInstance(77), back) }
+        waitFor("the request to Tailscale") { FakePhone.connectRequests(app).size == 1 }
+
         // Signed out with an empty player: the button gets an empty queue, not an error.
         SessionStore.of(app).clear()
         player.clearMediaItems()
         player.pause()
-        service.onStartCommand(playButton, 0, 3)
+        service.onStartCommand(playButton, 0, 4)
         waitFor("the answer") { player.playWhenReady }
         assertEquals(0, player.mediaItemCount)
 
@@ -214,18 +233,22 @@ class PlaybackResumptionTest {
 
     private fun Player.ids() = (0 until mediaItemCount).map { getMediaItemAt(it).mediaId }
 
+    private val downloadIndex get() = OfflineEngine.get(app).downloads.downloadIndex as WritableDownloadIndex
+
     private fun markDownloaded(vararg hashes: String) {
-        val index = OfflineEngine.get(app).downloads.downloadIndex as WritableDownloadIndex
         for (hash in hashes) {
             val request = OfflineEngine.request(hash, "$SERVER/file/$hash")
-            index.putDownload(Download(request, Download.STATE_COMPLETED, 0, 0, 0, 0, Download.FAILURE_REASON_NONE))
+            downloadIndex.putDownload(Download(request, Download.STATE_COMPLETED, 0, 0, 0, 0, Download.FAILURE_REASON_NONE))
         }
     }
 
+    private val connectivity get() = app.getSystemService(ConnectivityManager::class.java)
+
+    private fun networkCallbacks() = shadowOf(connectivity).networkCallbacks.toList()
+
     private fun networkChanged() {
-        val connectivity = app.getSystemService(ConnectivityManager::class.java)
         val network = connectivity.activeNetwork!!
-        shadowOf(connectivity).networkCallbacks.toList().forEach { it.onAvailable(network) }
+        networkCallbacks().forEach { it.onAvailable(network) }
     }
 
     private fun anyController() = MediaSession.ControllerInfo.createTestOnlyControllerInfo(

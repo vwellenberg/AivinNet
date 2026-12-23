@@ -56,15 +56,10 @@ class TailscaleRulesTest {
     }
 }
 
-/** What really leaves the app, with a phone that has Tailscale installed. */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
-class TailscaleTest {
+/** The parts of the phone around the app that Tailscale's state depends on. */
+object FakePhone {
 
-    private val app: Application = RuntimeEnvironment.getApplication()
-    private val base = "http://100.64.0.1:1970"
-
-    private fun installTailscale() {
+    fun installTailscale(app: Application) {
         val main = ComponentName(Tailscale.PACKAGE, "${Tailscale.PACKAGE}.MainActivity")
         val packages = shadowOf(app.packageManager)
         packages.addActivityIfNotPresent(main)
@@ -74,15 +69,35 @@ class TailscaleTest {
         )
     }
 
-    private fun network(vararg transports: Int, validated: Boolean = true) {
+    /** Gives the active network these properties and returns them. */
+    fun network(app: Application, vararg transports: Int, validated: Boolean): NetworkCapabilities {
         val capabilities = ShadowNetworkCapabilities.newInstance()
         transports.forEach { shadowOf(capabilities).addTransportType(it) }
         if (validated) shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         val connectivity = app.getSystemService(ConnectivityManager::class.java)
         shadowOf(connectivity).setNetworkCapabilities(connectivity.activeNetwork, capabilities)
+        return capabilities
     }
 
-    private fun requests() = shadowOf(app).broadcastIntents.filter { it.action == Tailscale.ACTION_CONNECT }
+    fun connectRequests(app: Application): List<Intent> =
+        shadowOf(app).broadcastIntents.filter { it.action == Tailscale.ACTION_CONNECT }
+}
+
+/** What really leaves the app, with a phone that has Tailscale installed. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class TailscaleTest {
+
+    private val app: Application = RuntimeEnvironment.getApplication()
+    private val base = "http://100.64.0.1:1970"
+
+    private fun installTailscale() = FakePhone.installTailscale(app)
+
+    private fun network(vararg transports: Int, validated: Boolean = true) {
+        FakePhone.network(app, *transports, validated = validated)
+    }
+
+    private fun requests() = FakePhone.connectRequests(app)
 
     @Test
     fun `the car asks Tailscale to connect, once`() {

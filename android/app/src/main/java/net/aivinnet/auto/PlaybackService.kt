@@ -115,6 +115,9 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var connectivity: ConnectivityManager
     private lateinit var tailscale: Tailscale
 
+    /** Whether somebody opened the app or pressed play since the service started. Before that Tailscale is left alone. */
+    @Volatile private var appUsed = false
+
     /** Set first in onDestroy; posted notifications check it, since the session is released then. */
     @Volatile private var destroyed = false
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -140,6 +143,8 @@ class PlaybackService : MediaLibraryService() {
                     offline.flushScrobbles(api)
                     offline.flushRatings(api)
                 }
+                // The drive began in a dead spot, where Tailscale could not be asked.
+                if (appUsed) browseScope.launch { nudgeIfUnreachable() }
             }
             probeIfStale()
         }
@@ -335,7 +340,8 @@ class PlaybackService : MediaLibraryService() {
             } else {
                 // The car opens the app. If the server does not answer, the lists take up to 10 s to fail; Tailscale
                 // is asked before that, and not before somebody wants to use the app.
-                browseScope.launch { if (api.check() == ServerCheck.UNREACHABLE) tailscale.nudge(api.store.baseUrl) }
+                appUsed = true
+                browseScope.launch { nudgeIfUnreachable() }
                 // The root's params carry the default content styles (grid tabs, list items).
                 LibraryResult.ofItem(browse.root(), browse.rootParams())
             }
@@ -494,7 +500,13 @@ class PlaybackService : MediaLibraryService() {
                 state.positionMs,
             )
         }
-        val reachable = api.check(RESUME_CHECK_MS) == ServerCheck.REACHABLE
+        appUsed = true
+        // An idle socket of the previous network would use up the time.
+        api.resetConnections()
+        // With Tailscale off no answer will come. Otherwise a slow one is likely (a tunnel that wakes up), and giving
+        // up on it would leave the track that was playing for the next downloaded one.
+        val tailscaleOff = tailscale.offer(base) == TailscaleOffer.CONNECT
+        val reachable = api.check(if (tailscaleOff) RESUME_CHECK_OFF_MS else RESUME_CHECK_MS) == ServerCheck.REACHABLE
         val plan = ResumeRules.plan(state, onDisk = if (reachable) null else offline.completedTrackhashes())
         recorder.onResumed(state, plan)
         if (!reachable) {
@@ -506,6 +518,11 @@ class PlaybackService : MediaLibraryService() {
             plan.index,
             plan.positionMs,
         )
+    }
+
+    /** Asks Tailscale to connect if the server does not answer (see [Tailscale.nudge]). */
+    private suspend fun nudgeIfUnreachable() {
+        if (api.check() == ServerCheck.UNREACHABLE) tailscale.nudge(api.store.baseUrl)
     }
 
     /** The server answers again: a queue that started with the downloaded tracks only gets the others back. */
@@ -1222,8 +1239,12 @@ class PlaybackService : MediaLibraryService() {
         /** How often the server is probed while it is unreachable and something waits for it. */
         private const val RETRY_INTERVAL_MS = 30_000L
 
-        /** How long "Play" waits for the server before it starts with the downloaded tracks. */
-        private const val RESUME_CHECK_MS = 2_000L
+        /**
+         * How long "Play" waits for the server before it starts with the downloaded tracks, and how long with Tailscale
+         * off. Android asks a service started by a button to play within 5 seconds.
+         */
+        private const val RESUME_CHECK_MS = 3_500L
+        private const val RESUME_CHECK_OFF_MS = 1_000L
 
         /** The custom command of the rating button. The action is what the car sends back on a press. */
         const val ACTION_TOGGLE_RATING = "net.aivinnet.auto.TOGGLE_RATING"

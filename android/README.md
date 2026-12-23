@@ -227,8 +227,8 @@ Technisch (Media3 „playback resumption“):
   (`ResumeReceiver`), und fragt dann `onPlaybackResumption` im `PlaybackService`. ⚠️ Der Empfänger darf den
   Dienst nur starten, wenn es etwas zu spielen gibt: Ein so gestarteter Dienst muss binnen Sekunden spielen,
   sonst beendet Android die App (`ForegroundServiceDidNotStartInTimeException`). Aus demselben Grund stehen die
-  Titel vollständig in der Datei, nicht nur ihre Hashes, und der Server bekommt nur eine Frage mit 2 Sekunden
-  Frist: ob er da ist. „Das Telefon hat Netz“ reicht dafür nicht, denn das stimmt auch mit ausgeschaltetem VPN.
+  Titel vollständig in der Datei, nicht nur ihre Hashes, und der Server bekommt nur eine Frage mit höchstens
+  3,5 Sekunden Frist: ob er da ist. „Das Telefon hat Netz“ reicht dafür nicht, denn das stimmt auch mit ausgeschaltetem VPN.
 - Eine „recent“-Anfrage an `onGetLibraryRoot` beantwortet Media3 für die Mediensteuerung des Systems selbst.
   Fragt ein anderer Browser danach, bekommt er eine eigene Wurzel (`recent`) mit einem Eintrag, dem letzten
   Titel (`resume`); wählt er ihn, geht die ganze Warteschlange weiter. Ohne gespeicherte Warteschlange gibt
@@ -247,7 +247,7 @@ installiert, hilft die App nach:
 - **Am Telefon** steht der Knopf **Tailscale verbinden**. Ist schon ein VPN verbunden und der Server antwortet
   trotzdem nicht, heißt er **Tailscale öffnen**.
 - **Im Auto** stößt die App Tailscale von selbst an, wenn AivinNet geöffnet oder „Play“ gedrückt wird und der
-  Server nicht antwortet. Höchstens einmal je Fahrt (genauer: je Lauf des Dienstes): Wer Tailscale danach
+  Server nicht antwortet, nach einem Start im Funkloch sobald wieder Netz da ist. Höchstens einmal je Fahrt (genauer: je Lauf des Dienstes): Wer Tailscale danach
   ausschaltet, meint das so. Ist irgendein VPN verbunden, lässt sie es in Ruhe, denn Android erlaubt nur eines.
 - Ausschalten tut die App Tailscale nie.
 

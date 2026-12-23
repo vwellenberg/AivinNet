@@ -212,8 +212,9 @@ class MainActivity : AppCompatActivity() {
             }
             var result: ServerCheck
             while (true) {
-                // Sockets from before a network change lead nowhere.
-                api.resetConnections()
+                // Sockets from before a network change lead nowhere. Closing one with TLS writes to the network,
+                // which Android forbids on the main thread.
+                withContext(Dispatchers.IO) { api.resetConnections() }
                 result = api.check()
                 if (result != ServerCheck.UNREACHABLE || SystemClock.elapsedRealtime() >= waitForServerUntil) break
                 delay(SERVER_RETRY_MS)
