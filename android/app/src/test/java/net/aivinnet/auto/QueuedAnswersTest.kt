@@ -7,6 +7,8 @@ import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,6 +60,17 @@ class QueuedAnswersTest {
     fun tearDown() {
         socket.close()
         SessionStore.of(app).clear()
+    }
+
+    /** Otherwise the next sync would empty the offline copy of the list and delete its downloads. */
+    @Test
+    fun `a login page does not say that a playlist is gone`() {
+        val api = AivinApi.create(app)
+        answer = 404 to """{"msg": "Playlist not found"}"""
+        assertNull(runBlocking { api.playlist("7") })
+
+        answer = 404 to "<html>Please sign in</html>"
+        assertThrows(AivinException::class.java) { runBlocking { api.playlist("7") } }
     }
 
     /** What becomes of a play, of a rating and of a cleared rating when the server answers this. */

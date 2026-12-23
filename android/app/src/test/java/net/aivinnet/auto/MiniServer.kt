@@ -32,7 +32,7 @@ class MiniServer(private val answers: Map<String, String?>, port: Int = 0) : Aut
             synchronized(silent) { silent += client }
             return
         }
-        val body = answers[path].orEmpty().toByteArray()
+        val body = (answers[path] ?: """{"msg": "Not found"}""").toByteArray()
         val status = if (path in answers) "200 OK" else "404 Not Found"
         client.getOutputStream().apply {
             write("HTTP/1.1 $status\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())

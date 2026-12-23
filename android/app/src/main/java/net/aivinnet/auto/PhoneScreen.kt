@@ -231,6 +231,12 @@ class PhoneScreen(
         showRows(PhoneLists.rows(catalog, copies))
     }
 
+    /** Deleting waits for a running sync, so the button says that the tap has arrived. */
+    fun showDeleting(deleting: Boolean) {
+        binding.deleteOfflineButton.isEnabled = !deleting
+        binding.deleteOfflineButton.setText(if (deleting) R.string.offline_deleting else R.string.offline_delete_button)
+    }
+
     private fun showOverview(copies: OfflineCopies, serverAnswers: Boolean) {
         binding.offlineOverview.visibility =
             if (copies.snapshots.isEmpty() && copies.readable) View.GONE else View.VISIBLE

@@ -372,13 +372,15 @@ class AivinApi private constructor(
 
     /**
      * Null when the server does not know the id (404), e.g. a mix the user does not have. [MediaIds.FAVORITES]
-     * answers with the favorite tracks.
+     * answers with the favorite tracks. Only the server's own 404 counts: taken at its word, the 404 of a Wi-Fi login
+     * page or of a proxy would empty the offline copy and delete its downloads.
      */
     suspend fun playlist(id: String): PlaylistDetail? = withContext(Dispatchers.IO) {
         if (id == MediaIds.FAVORITES) return@withContext favorites()
         val (code, text) = authedGet("/playlists/$id?limit=-1")
         when {
-            code == 404 -> null
+            code == 404 && AivinJson.isJson(text) -> null
+            code == 404 -> throw AivinException("Playlist nicht abrufbar (HTTP 404, nicht von AivinNet)")
             code !in 200..299 -> throw ServerException(code, "Playlist nicht abrufbar (HTTP $code)")
             else -> AivinJson.parsePlaylistDetail(id, text)
         }
