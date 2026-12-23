@@ -164,7 +164,9 @@ dann auch ohne Netz.
   läuft die Anzeige von selbst mit. Antwortet der Server nicht, stehen dort nur die eingeschalteten Listen und
   **Erneut versuchen**.
 - **Laden:** Standardmäßig nur über unbegrenztes WLAN. Der Schalter **Auch über Mobilfunk laden**
-  erlaubt Mobilfunk. Ohne Erlaubnis wartet die Übertragung, bis passendes Netz da ist.
+  erlaubt Mobilfunk. Ohne Erlaubnis wartet die Übertragung, bis passendes Netz da ist. Meldet Android zu wenig
+  Speicherplatz, wartet sie ebenfalls (`Requirements.DEVICE_STORAGE_NOT_LOW`), und die Karte sagt es: Sonst füllte
+  die App das Telefon bis zum letzten Byte, und auch ihre Warteschlangen ließen sich nicht mehr speichern.
 - **Aktualisieren:** Alle 12 Stunden, beim App-Start und nach jeder Änderung wird jede markierte
   Liste frisch abgerufen. Neue Titel werden geladen, entfernte gelöscht. Ein Titel, der noch in einer
   anderen markierten Liste steht, bleibt. **Jetzt aktualisieren** erzwingt den Lauf. Kommt ein Mix leer
@@ -204,7 +206,8 @@ ohne Grenze.
 und mit dem ursprünglichen Zeitstempel nachgereicht, in Reihenfolge, beim nächsten App-Start, Abgleich
 oder erfolgreichen Play. Antwortet der Server mit 400, 404 oder 422, ist der Play abgelehnt und fällt
 weg. 401, 408, 429, 5xx und Netzfehler lassen ihn in der Schlange. Höchstens 5000 Plays; danach fallen
-die ältesten weg.
+die ältesten weg. Ein Play gehört dem Konto, das die Warteschlange gestartet hat (`PlayCounter`), auch wenn sich
+während der Musik jemand ab- oder anmeldet. Er wartet dann, bis dieses Konto wieder angemeldet ist.
 
 **Bewertungs-Knopf (Details):** Der Knopf wirkt auf den Titel, der gerade läuft. Sein Stand kommt in
 dieser Reihenfolge: eine noch wartende Änderung in der Warteschlange, sonst `GET /ratings/<trackhash>`

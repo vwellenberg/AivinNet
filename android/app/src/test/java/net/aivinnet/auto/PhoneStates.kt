@@ -84,6 +84,7 @@ object PhoneStates {
         "signed-in-lists" to { signedIn(it, catalog, copies) },
         "signed-in-complete" to { signedIn(it, catalog, complete) },
         "signed-in-waiting" to { signedIn(it, catalog, copies.copy(phase = SyncPhase.WAITING)) },
+        "signed-in-storage-low" to { signedIn(it, catalog, copies.copy(phase = SyncPhase.IDLE, storageLow = true)) },
         "signed-in-loading" to {
             signedIn(it, Catalog(Catalog.Source.LOADING), complete, status = ServerStatus.CHECKING)
         },

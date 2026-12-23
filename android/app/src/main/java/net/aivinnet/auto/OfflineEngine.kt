@@ -120,13 +120,12 @@ class OfflineEngine private constructor(context: Context) {
     }
 
     /**
-     * Sends [play] now. If the server cannot take it, it waits in the outbox for the next flush. With an expired
-     * login it waits for the next one.
+     * Sends [queued] now. If the server cannot take it, it waits in the outbox for the next flush. If its owner is not
+     * signed in (the login has expired, they signed out, or somebody else is), it waits until they are again.
      */
-    suspend fun recordScrobble(api: AivinApi, play: ScrobblePlay) {
-        val owner = api.store.dataOwner ?: return
-        val own = api.forAccount(owner)
-        scrobbles.record(owner, play) { sendScrobble(it, own::logPlay, ::offlineLog) }
+    suspend fun recordScrobble(api: AivinApi, queued: QueuedPlay) {
+        val own = api.forAccount(queued.owner)
+        scrobbles.record(queued.owner, queued.play) { sendScrobble(it, own::logPlay, ::offlineLog) }
     }
 
     /** Sends the plays waiting for the signed-in account, oldest first. */
@@ -187,9 +186,15 @@ class OfflineEngine private constructor(context: Context) {
                 .setCustomCacheKey(trackhash)
                 .build()
 
-        /** Unmetered Wi-Fi by default; mobile data only when the user allows it. */
-        fun requirementsFor(allowMobile: Boolean): Requirements =
-            Requirements(if (allowMobile) Requirements.NETWORK else Requirements.NETWORK_UNMETERED)
+        /**
+         * Unmetered Wi-Fi by default; mobile data only when the user allows it. And only while Android does not call
+         * the storage low: the downloads would fill the phone to the last byte, and then neither the queued plays nor
+         * other apps could write anything.
+         */
+        fun requirementsFor(allowMobile: Boolean): Requirements = Requirements(
+            (if (allowMobile) Requirements.NETWORK else Requirements.NETWORK_UNMETERED) or
+                Requirements.DEVICE_STORAGE_NOT_LOW,
+        )
 
         fun scheduler(context: Context): PlatformScheduler = PlatformScheduler(context, SCHEDULER_JOB_ID)
     }

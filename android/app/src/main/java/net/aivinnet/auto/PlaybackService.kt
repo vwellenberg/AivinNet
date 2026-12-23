@@ -1402,46 +1402,30 @@ class PlaybackService : MediaLibraryService() {
      */
     private inner class Scrobbler : Player.Listener {
 
-        private val timer = ListeningTimer()
+        private val counter = PlayCounter(
+            account = { api.store.dataOwner },
+            elapsedMs = SystemClock::elapsedRealtime,
+            epochSeconds = { System.currentTimeMillis() / 1000L },
+        )
 
-        /** The track being timed, identified from its media id (a playlist, a search or an album track). */
-        private var current: MediaRef? = null
-
-        override fun onIsPlayingChanged(isPlaying: Boolean) {
-            val now = SystemClock.elapsedRealtime()
-            if (isPlaying) timer.onPlaying(now) else timer.onNotPlaying(now)
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) counter.onQueue()
         }
 
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            flush()
-            current = MediaIds.parse(mediaItem?.mediaId)
-            if (player.isPlaying) timer.onPlaying(SystemClock.elapsedRealtime())
-        }
+        override fun onIsPlayingChanged(isPlaying: Boolean) = counter.onPlaying(isPlaying)
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) =
+            send(counter.onTrack(mediaItem?.mediaId, player.isPlaying))
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED) flush()
         }
 
         /** Sends the listened time of the current track, if it reaches the minimum. Never blocks. */
-        fun flush() {
-            // Read and reset first, even without a track: time timed while no track was set
-            // must not be credited to the next one.
-            val listened = timer.listenedMs(SystemClock.elapsedRealtime())
-            timer.reset()
-            if (player.isPlaying) timer.onPlaying(SystemClock.elapsedRealtime())
-            val ref = current ?: return
-            val trackhash = MediaIds.trackhashOf(ref) ?: return
-            val source = MediaIds.scrobbleSource(ref) ?: return
+        fun flush() = send(counter.take(player.isPlaying))
 
-            val seconds = ScrobbleRules.seconds(listened)
-            if (!ScrobbleRules.shouldSend(seconds)) return
-
-            val play = ScrobblePlay(
-                trackhash = trackhash,
-                timestamp = System.currentTimeMillis() / 1000L,
-                duration = seconds,
-                source = source,
-            )
+        private fun send(play: QueuedPlay?) {
+            if (play == null) return
             // A play the server cannot take now waits in the outbox (dead spots), and any error is
             // contained there: an uncaught one in this scope would kill the service mid-drive.
             scrobbleScope.launch { offline.recordScrobble(api, play) }

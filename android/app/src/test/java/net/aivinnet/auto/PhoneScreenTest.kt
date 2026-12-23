@@ -273,6 +273,18 @@ class PhoneScreenTest {
         )
         assertEquals(activity.getString(R.string.offline_status_missing), status(partly.copy(phase = SyncPhase.IDLE)))
         assertTrue(activity.findViewById<Button>(R.id.syncButton).isEnabled)
+        for (phase in SyncPhase.entries) {
+            assertEquals(
+                "with a full phone nothing else helps",
+                activity.getString(R.string.offline_status_storage_low),
+                status(partly.copy(phase = phase, storageLow = true)),
+            )
+        }
+        assertEquals(
+            "nothing is missing",
+            activity.getString(R.string.offline_status_complete),
+            status(PhoneStates.complete.copy(storageLow = true)),
+        )
         assertEquals(activity.getString(R.string.offline_status_complete), status(PhoneStates.complete))
         assertEquals("228 von 462 Titeln geladen", status(partly).let { activity.text(R.id.offlineCount) })
 

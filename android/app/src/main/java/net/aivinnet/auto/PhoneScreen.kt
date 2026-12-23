@@ -262,6 +262,8 @@ class PhoneScreen(
                 if (copies.allowMobile) R.string.offline_status_complete_wait_network
                 else R.string.offline_status_complete_wait_wifi
         }
+        // Before all else: neither Wi-Fi nor another try would bring the tracks.
+        copies.storageLow -> R.string.offline_status_storage_low
         else -> when (copies.phase) {
             SyncPhase.IDLE ->
                 if (serverAnswers) R.string.offline_status_missing else R.string.offline_status_missing_no_server

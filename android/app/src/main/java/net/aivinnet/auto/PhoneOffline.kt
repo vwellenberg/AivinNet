@@ -49,10 +49,11 @@ class PhoneOffline(context: Context) {
                 stored
             }
         }
-        val allowed: Requirements = OfflineEngine.requirementsFor(copies.allowMobile)
+        val notMet = OfflineEngine.requirementsFor(copies.allowMobile).getNotMetRequirements(context)
         return copies.copy(
+            storageLow = notMet and Requirements.DEVICE_STORAGE_NOT_LOW != 0,
             phase = SyncPhase.of(
-                blocked = allowed.getNotMetRequirements(context) != 0,
+                blocked = notMet and Requirements.DEVICE_STORAGE_NOT_LOW.inv() != 0,
                 syncOpen = syncs().first(),
                 downloading = !engine.downloads.isIdle,
                 missing = !copies.isComplete,
