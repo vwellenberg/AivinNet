@@ -20,7 +20,9 @@ class ResumeReceiver : MediaButtonReceiver() {
     override fun shouldStartForegroundService(context: Context, intent: Intent): Boolean {
         val session = SessionStore.of(context)
         val queue = ResumeStore.get(context).load(session.dataOwner) ?: return false
-        return session.isLoggedIn || queue.entries.any { it.track.trackhash in onDisk(context) }
+        if (session.isLoggedIn) return true
+        val onDisk = onDisk(context)
+        return queue.entries.any { it.track.trackhash in onDisk }
     }
 
     /** What plays once the server has ended the login: nothing else would, and it would fail at once. */
