@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Dark Memphis (_candy.scss $mem-dark-*): indigo ground and panels. The frames are paper at 42 % over
-    the ground (Global/index.scss, dark line share), which reads as grey; full paper glares.
+    Dark Memphis: `memphisDark` in client/src/brand-colors.json, which the web build puts over the older
+    indigo fallbacks in _candy.scss. The frames are paper at 42 % over the ground ($mem-dark-line-share),
+    which reads as grey; full paper glares. tests/test_android_web_colours.py compares both files.
 -->
 <resources>
-    <color name="aivin_ground">#1E1F4B</color>
-    <color name="aivin_surface">#2A2B5E</color>
-    <color name="aivin_field">#3A3B7A</color>
-    <color name="aivin_line">#78788F</color>
+    <color name="aivin_ground">#101012</color>
+    <color name="aivin_surface">#141416</color>
+    <color name="aivin_field">#222226</color>
+    <color name="aivin_line">#706F6E</color>
     <color name="aivin_focus">#F4F2ED</color>
     <color name="aivin_text">#F4F2ED</color>
-    <color name="aivin_text_muted">#C9C9E8</color>
-    <color name="aivin_hint">#C9C9E8</color>
+    <color name="aivin_text_muted">#B9B9C0</color>
+    <color name="aivin_hint">#B9B9C0</color>
 </resources>

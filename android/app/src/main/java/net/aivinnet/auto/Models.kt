@@ -9,6 +9,8 @@ data class LoginResult(
     val accessToken: String,
     val refreshToken: String,
     val maxAge: Long,
+    /** What the server calls itself, the same under each of its addresses. Null from a server that is too old to say. */
+    val server: String? = null,
 )
 
 /** One entry of `GET /playlists?no_images=true` (`{"data": [...]}`). */
@@ -83,6 +85,7 @@ object AivinJson {
             accessToken = json.getString("accesstoken"),
             refreshToken = json.getString("refreshtoken"),
             maxAge = json.optLong("maxage", 0L),
+            server = json.optString("server").takeIf { it.isNotEmpty() },
         )
     }
 

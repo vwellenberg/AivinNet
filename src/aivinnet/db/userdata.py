@@ -560,6 +560,27 @@ class ScrobbleTable(Base):
         return cls.rows(select(cls).where(cls.id == play_id, cls.userid == userid)).scalars().first()
 
     @classmethod
+    def same_play(cls, trackhash: str, timestamp: int, userid: int | None = None) -> "ScrobbleTable | None":
+        """The play ONE user already has of this track at this second, the oldest if there are several."""
+        if userid is None:
+            userid = get_current_userid()
+
+        # `+ 0` keeps SQLite off the index on `userid`: it ties with the one on
+        # `trackhash`, the order they were created in decides, and SQLAlchemy
+        # creates them from a set. On some installations every play would
+        # otherwise read the user's whole history.
+        return (
+            cls.rows(
+                select(cls)
+                .where(cls.trackhash == trackhash, cls.timestamp == timestamp, cls.userid + 0 == userid)
+                .order_by(cls.id)
+                .limit(1)
+            )
+            .scalars()
+            .first()
+        )
+
+    @classmethod
     def set_duration(cls, play_id: int, duration: int) -> None:
         next(cls.execute(update(cls).where(cls.id == play_id).values(duration=duration), commit=True))
 

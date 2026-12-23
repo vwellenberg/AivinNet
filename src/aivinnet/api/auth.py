@@ -28,7 +28,7 @@ from aivinnet.db.userdata import UserTable
 from aivinnet.lib import loginguard
 from aivinnet.settings import Paths
 from aivinnet.store.homepage import HomepageStore
-from aivinnet.utils.auth import check_password, hash_password
+from aivinnet.utils.auth import check_password, hash_password, server_identity
 
 bp_tag = Tag(name="Auth", description="Authentication stuff")
 api = APIBlueprint("auth", __name__, url_prefix="/auth", abp_tags=[bp_tag])
@@ -72,6 +72,7 @@ def create_new_token(user: dict):
         "accesstoken": access_token,
         "refreshtoken": create_refresh_token(identity=user),
         "maxage": max_age,
+        "server": server_identity(),
     }
 
 

@@ -52,8 +52,9 @@ $mem-blush: #f5c6ce !default; // soft fills (nav active, buttons)
 $mem-blush-soft: #fbe3e7 !default; // input fills, hover on white
 $mem-text-muted: #6d6a62 !default; // subtitles, captions
 
-// True-dark theme ("classic 90s": deep indigo, grid stays visible) — the
-// roles that CHANGE between themes. Accents (teal/yellow/coral/lavender/
+// True-dark theme (near-black, grid stays visible) — the roles that CHANGE
+// between themes. ⚠️ These indigo values are only fallbacks: the build sets
+// all of them from `memphisDark` in brand-colors.json (vite.config.ts). Accents (teal/yellow/coral/lavender/
 // blush) and $mem-ink stay identical.
 $mem-dark-ground: #1e1f4b !default;
 $mem-dark-panel: #2a2b5e !default;

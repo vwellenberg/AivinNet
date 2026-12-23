@@ -111,12 +111,42 @@ class PhoneScreen(
 
     // region Signed out
 
-    fun showSignedOut() = showCards(signedIn = false)
+    fun showSignedOut() = showLogin(changesAddress = false)
+
+    /** The login card for a new address of the server. The user is signed in meanwhile, and can go back. */
+    fun showAddressChange() = showLogin(changesAddress = true)
+
+    private var changesAddress = false
+
+    private fun showLogin(changesAddress: Boolean) {
+        this.changesAddress = changesAddress
+        showCards(signedIn = false)
+        binding.hero.visibility = if (changesAddress) View.GONE else View.VISIBLE
+        binding.loginTitle.setText(if (changesAddress) R.string.address_change else R.string.login_title)
+        binding.loginIntro.setText(if (changesAddress) R.string.address_change_intro else R.string.login_intro)
+        binding.loginCancel.visibility = if (changesAddress) View.VISIBLE else View.GONE
+        showLoginButton()
+    }
+
+    /** What is in the fields when the login card opens. An old message goes. */
+    fun fillLogin(server: String, username: String) {
+        binding.serverUrl.setText(server)
+        binding.username.setText(username)
+        binding.password.setText("")
+        binding.loginMessage.visibility = View.GONE
+        binding.scroll.scrollTo(0, 0)
+    }
+
+    private fun showLoginButton() {
+        val label = if (changesAddress) R.string.address_change else R.string.login_button
+        binding.loginButton.setText(if (binding.loginButton.isEnabled) label else R.string.status_logging_in)
+    }
 
     /** While the server is asked, the button says so and cannot be pressed twice. */
     fun showLoginBusy(busy: Boolean) {
         binding.loginButton.isEnabled = !busy
-        binding.loginButton.setText(if (busy) R.string.status_logging_in else R.string.login_button)
+        binding.loginCancel.isEnabled = !busy
+        showLoginButton()
         if (busy) binding.loginMessage.visibility = View.GONE
     }
 

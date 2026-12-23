@@ -215,6 +215,10 @@ explizit entfernen (wie `lastfmSessionKeys` daneben) und mit einem Test absicher
 **Rohantwort** gegen einen Sentinel prüft — sonst wandert das Secret beim nächsten neuen Feld
 unter anderem Namen wieder hinaus (`tests_api/test_admin_boundaries.py`).
 
+Was nach außen darf, ist `utils/auth.py::server_identity()`: ein Einweg-HMAC davon, als `server` in jeder
+Token-Antwort. Die Android-App erkennt daran denselben Server unter LAN- und VPN-Adresse. Den Text im HMAC nicht
+ändern, sonst gilt jeder Server als neu.
+
 ### ⚠️ Eine `id` aus dem Body ist keine Berechtigung
 
 `PUT /auth/profile/update` nahm die Ziel-`id` aus dem Request und prüfte nirgends, ob der
@@ -473,6 +477,8 @@ ID wird persistiert (`loggedEarly`, `logId`), damit ein Reload denselben Play ve
 ein zweites Mal zu loggen. ⚠️ Caches von Zahlen aus **Hördauer** (Kalender, Uhr, Skip-Quote,
 Geräte, Bibliothek) keyen deshalb auf `ScrobbleTable.listening_marker` (mit Sekundensumme), nicht auf
 `change_marker`: Ein `extend` fügt keinen Play hinzu, der alte Schlüssel ließ den Play bei 5 s stehen.
+**Derselbe Play zweimal (User, aktueller Trackhash, Sekunde) zählt einmal:** Die Android-App schickt ihn nach
+verlorener Antwort erneut. `log_track` antwortet dann 200 mit der `id` des ersten, ohne jede Nebenwirkung.
 
 ## Bibliotheks-Kacheln: Cache am Store-Generation-Zähler (#536)
 

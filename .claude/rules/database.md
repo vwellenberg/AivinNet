@@ -138,6 +138,10 @@ ein `DELETE … WHERE hash` ohne User (löschte fremde Zeilen) und Lookups/Zähl
 aller User zusammenwarfen. Wer eine Methode dort anfasst, prüft alle Geschwister-Methoden mit:
 `unique=True` gehört bei diesen Tabellen in ein `UniqueConstraint(<spalte>, "userid")`.
 
+⚠️ **Zwei gleichwertige Indizes: Welchen SQLite nimmt, entscheidet die Anlege-Reihenfolge**, und SQLAlchemy legt
+sie aus einem Set an, also je Installation anders. `scrobble` hat `userid` und `trackhash`: Wer nach beidem filtert,
+schreibt `cls.userid + 0 == userid`, sonst liest die Abfrage womöglich die ganze Historie (`ScrobbleTable.same_play`).
+
 ## ⚠️ SQLite vergibt die höchste ID neu — ein Verweis per Text erbt dann fremde Daten
 
 Die Tabellen haben `INTEGER PRIMARY KEY` **ohne** `AUTOINCREMENT`: Wird die Zeile mit der

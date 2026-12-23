@@ -61,6 +61,15 @@ class ScrobbleQueue(initial: List<QueuedPlay> = emptyList(), private val capacit
         while (entries.size > capacity) entries.removeFirst()
     }
 
+    /** The plays of [from] wait for [to] now: the same user on the same server. Returns whether there were any. */
+    fun reassign(from: String, to: String): Boolean {
+        val moved = entries.map { if (it.owner == from) it.copy(owner = to) else it }
+        if (moved == entries.toList()) return false
+        entries.clear()
+        entries.addAll(moved)
+        return true
+    }
+
     /**
      * Sends the plays of [owner] oldest first. Stops at the first [SendOutcome.RETRY], so a play
      * is never overtaken by a newer one. [SendOutcome.REJECTED] plays are removed without a retry.
@@ -124,6 +133,11 @@ class ScrobbleOutbox(
         owner: String,
         send: suspend (ScrobblePlay) -> SendOutcome,
     ): ScrobbleQueue.DrainResult = mutex.withLock { drainAndPersist(owner, send) }
+
+    /** See [ScrobbleQueue.reassign]. */
+    suspend fun reassign(from: String, to: String) = mutex.withLock {
+        if (queue.reassign(from, to)) persist()
+    }
 
     private suspend fun drainAndPersist(
         owner: String,

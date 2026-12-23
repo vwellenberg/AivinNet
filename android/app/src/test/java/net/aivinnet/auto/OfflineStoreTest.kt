@@ -32,6 +32,25 @@ class OfflineStoreTest {
     )
 
     @Test
+    fun `two names of one account become one, and no copy is lost`() {
+        val synced = PlaylistDetail("7", "Reise", listOf(track("a")))
+        val newer = PlaylistDetail("8", "Neu", listOf(track("b")))
+        val older = PlaylistDetail("8", "Alt", listOf(track("c")))
+        val state = OfflineState()
+            .withOffline("old", "7").withSnapshot("old", "7", synced)
+            .withOffline("old", "8").withSnapshot("old", "8", older)
+            .withOffline("alice", "7")
+            .withOffline("alice", "8").withSnapshot("alice", "8", newer)
+            .withOffline("alice", "9")
+            .withOffline("bob", "7")
+
+        val merged = state.merged("old", "alice")
+        assertEquals(mapOf("7" to synced, "8" to newer, "9" to null), merged.snapshots("alice"))
+        assertEquals(setOf("alice", "bob"), merged.accounts.keys)
+        assertEquals("nothing to take over", merged, merged.merged("old", "alice"))
+    }
+
+    @Test
     fun `state survives a round trip through the file`() {
         val file = File(folder.root, "offline.json")
         val store = OfflineStore(file, ::log)
