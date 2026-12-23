@@ -330,7 +330,9 @@ def test_the_answer_is_quick_on_a_whole_library(autoplay, monkeypatch):
 
     queue = trackhashes[:5000]
     body = {"seeds": queue[-10:], "exclude": queue}
-    autoplay.post("/autoplay/next", json=body)  # the genre index, built after every scan
+    AutoplayStore.enabled.clear()
+    # The first one after a start reads the switch, and builds the genre index.
+    autoplay.post("/autoplay/next", json=body)
 
     statements: list[str] = []
 
