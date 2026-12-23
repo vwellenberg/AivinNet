@@ -1,5 +1,6 @@
 package net.aivinnet.auto
 
+import androidx.work.WorkInfo
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
@@ -129,6 +130,15 @@ class PhoneListsTest {
         assertEquals(SyncPhase.WAITING, phase(blocked = true, missing = true))
         assertEquals(SyncPhase.WAITING, phase(blocked = true, syncOpen = true))
         assertEquals("nothing to wait for", SyncPhase.IDLE, phase(blocked = true))
+    }
+
+    @Test
+    fun `a failed sync that waits for its next attempt is not under way`() {
+        assertTrue("just asked for, or waiting for Wi-Fi", OfflineScheduling.isOpen(WorkInfo.State.ENQUEUED, attempts = 0))
+        assertTrue(OfflineScheduling.isOpen(WorkInfo.State.RUNNING, attempts = 1))
+        assertTrue("the next attempt", OfflineScheduling.isOpen(WorkInfo.State.RUNNING, attempts = 2))
+        assertFalse("hours of backoff must not lock the button", OfflineScheduling.isOpen(WorkInfo.State.ENQUEUED, attempts = 1))
+        assertFalse(OfflineScheduling.isOpen(WorkInfo.State.SUCCEEDED, attempts = 1))
     }
 
     @Test

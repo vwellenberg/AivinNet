@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.View
 import androidx.appcompat.app.AlertDialog
-import androidx.core.view.isVisible
 import androidx.media3.common.util.UnstableApi
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -91,7 +90,7 @@ class PhoneScreenshotTest {
                     write("dialog-$name-${look.name.lowercase()}", PhoneStates.draw(window))
                     val dialog = ShadowDialog.getLatestDialog() as AlertDialog
                     val widths = listOf(DialogInterface.BUTTON_NEGATIVE, DialogInterface.BUTTON_POSITIVE)
-                        .map(dialog::getButton).filter { button -> button.isVisible }.map { button -> button.width }
+                        .map(dialog::getButton).filter { button -> button.visibility == View.VISIBLE }.map { button -> button.width }
                     // A larger font may need more than the common minimum.
                     if (look.fontScale == 1f) assertEquals("$name: buttons of one size", 1, widths.toSet().size)
                     ShadowDialog.getLatestDialog().dismiss()

@@ -87,7 +87,7 @@ class PhoneOffline(context: Context) {
         awaitClose { engine.downloads.removeListener(listener) }
     }.conflate().flowOn(Dispatchers.Main.immediate) // the DownloadManager wants its listeners on its own thread
 
-    /** Whether a sync is queued or running. */
+    /** Whether a sync is queued or running, see [OfflineScheduling.isOpen]. */
     private fun syncs(): Flow<Boolean> = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(OfflineScheduling.NOW_NAME)
-        .map { works -> works.any { !it.state.isFinished } }
+        .map { works -> works.any { OfflineScheduling.isOpen(it.state, it.runAttemptCount) } }
 }
