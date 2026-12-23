@@ -66,6 +66,23 @@ describe('playingFrom', () => {
         expect(playingFrom({ type: FromOptions.playlistFolder, name: 'Moods' } as From).type).toBe('Playlist folder')
     })
 
+    // Tracks the app appended at the end of the queue (#1063).
+    it('a similar track names the album it followed, and leads there', () => {
+        const album = { type: FromOptions.album, name: 'By the Way', albumhash: 'abc' } as From
+
+        const plate = playingFrom({ type: FromOptions.similar, to: album })
+
+        expect(plate).toEqual({ ...playingFrom(album), type: 'Similar to' })
+        expect(plate.name).toBe('By the Way')
+    })
+
+    it('a similar track after a queue without a source says what it is', () => {
+        const plate = playingFrom({ type: FromOptions.similar, to: {} as From })
+
+        expect(plate.name).toBe('Similar music')
+        expect(plate.icon).toBeTruthy()
+    })
+
     // An empty queue renders neither image nor glyph (icon: ''); the caption
     // row is guarded on the same emptiness in PlayingFrom.vue.
     it('has no caption when there is no source', () => {

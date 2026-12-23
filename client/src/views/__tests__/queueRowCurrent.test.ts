@@ -152,3 +152,63 @@ describe('the split queue', () => {
         expect(buildQueueRows(QUEUE, 99, layout()).every(r => r.kind === 'track')).toBe(true)
     })
 })
+
+// "Keep playing similar music" (#1063): what the app appended is told apart
+// from what the user queued.
+describe('appended tracks in the queue', () => {
+    const similar = new Set(['wings', 'small'])
+    const tracks = ['once', 'ladders', 'selfcare', 'wings', 'small'].map(track)
+
+    it('stand under a caption of their own, counted from 1', () => {
+        expect(outline(buildQueueRows(tracks, 0, layout({ similar })))).toEqual([
+            '# Now playing',
+            '1. once',
+            '# Up next (2)',
+            '1. ladders',
+            '2. selfcare',
+            '# Similar music (2)',
+            '1. wings',
+            '2. small',
+        ])
+    })
+
+    it('are not called "Up next" twice when nothing else follows', () => {
+        expect(outline(buildQueueRows(tracks, 2, layout({ similar })))).toEqual([
+            '# Played (2)',
+            '# Now playing',
+            '1. selfcare',
+            '# Similar music (2)',
+            '1. wings',
+            '2. small',
+        ])
+    })
+
+    it('a track queued by hand behind them is not one of them', () => {
+        const rows = buildQueueRows([...tracks, track('mine')], 2, layout({ similar }))
+        expect(outline(rows).slice(-3)).toEqual(['2. small', '# Added to queue (1)', '1. mine'])
+    })
+
+    it('are marked in the one list shuffle shows, too', () => {
+        const rows = buildQueueRows([...tracks, track('mine')], 2, layout({ split: false, similar }))
+        expect(outline(rows)).toEqual([
+            '1. once',
+            '2. ladders',
+            '3. selfcare',
+            '# Similar music',
+            '4. wings',
+            '5. small',
+            '# Added to queue',
+            '6. mine',
+        ])
+    })
+
+    it('every row keeps an id of its own and its queue position', () => {
+        for (const split of [true, false]) {
+            const rows = buildQueueRows([...tracks, track('mine')], 1, layout({ split, similar, historyOpen: true }))
+            const ids = rows.map(row => row.id)
+            expect(new Set(ids).size).toBe(ids.length)
+            const positions = rows.flatMap(row => (row.kind === 'track' ? [row.queueIndex] : []))
+            expect(positions).toEqual([0, 1, 2, 3, 4, 5])
+        }
+    })
+})
