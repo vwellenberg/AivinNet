@@ -115,7 +115,7 @@
 
     <style name="Aivin.Button.Secondary">
         <item name="android:background">@drawable/bg_button_secondary</item>
-        <item name="android:textColor">@color/aivin_text</item>
+        <item name="android:textColor">@color/button_text_secondary</item>
     </style>
 
     <style name="Aivin.Button.Dialog" parent="Aivin.Button.Secondary">

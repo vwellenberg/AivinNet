@@ -22,8 +22,7 @@ MASTER = Image.open(Path(__file__).with_name("planet.png")).convert("RGBA")
 # Fixed colours: the icons do not follow the theme.
 PAPER = (0xF4, 0xF2, 0xED, 255)  # $mem-paper, also the PWA theme/background colour
 INK = (0x17, 0x17, 0x1A, 255)  # $mem-line on paper
-CORAL = (0xE2, 0x57, 0x4C, 255)  # $mem-coral, the moon of the logo's hover orbit
-WHITE = (255, 255, 255, 255)
+NIGHT_LINE = (0x70, 0x6F, 0x6E, 255)  # --mem-line in the dark theme
 
 # Rim width as a share of the rimmed planet's diameter: 3 / (44 + 2 * 3), a 3px
 # rim on a 44px planet. Bolder than the in-app logo's 2px ring on purpose: the
@@ -41,7 +40,13 @@ def planet(diameter: int) -> Image.Image:
     return disc.resize((diameter, diameter), Image.LANCZOS)
 
 
-def on_canvas(size: int, share: float, ground: tuple[int, ...] | None = None, rim: bool = True) -> Image.Image:
+def on_canvas(
+    size: int,
+    share: float,
+    ground: tuple[int, ...] | None = None,
+    rim: bool = True,
+    rim_colour: tuple[int, ...] = INK,
+) -> Image.Image:
     """Planet centred on a `size` canvas, its diameter `share` of the side.
 
     `rim` adds the round ink rim (RIM of the diameter, the web logo's ratio),
@@ -53,43 +58,53 @@ def on_canvas(size: int, share: float, ground: tuple[int, ...] | None = None, ri
     off = (size * ss - d) // 2
     inner = d
     if rim:
-        ImageDraw.Draw(big).ellipse([off, off, off + d - 1, off + d - 1], fill=INK)
+        ImageDraw.Draw(big).ellipse([off, off, off + d - 1, off + d - 1], fill=rim_colour)
         inner = round(d * (1 - 2 * RIM))
     io = (size * ss - inner) // 2
     big.alpha_composite(planet(inner), (io, io))
     return big.resize((size, size), Image.LANCZOS)
 
 
-def with_moon(
-    cells: int,
-    px: int,
-    planet_box: tuple[int, int, int],
-    moon_box: tuple[int, int],
-    mono: bool,
-    rim_colour: tuple[int, ...] = INK,
-) -> Image.Image:
-    """Planet with an ink rim plus the coral moon, laid out on a cell grid.
+# Opacity of the master's colours in the monochrome layer: the dark bands (purple,
+# dark red) are holes, the pink ones half, the light ones full.
+MONO_LEVELS = {
+    (118, 66, 138): 0,
+    (172, 50, 50): 0,
+    (217, 87, 99): 128,
+    (217, 160, 102): 255,
+    (223, 113, 38): 255,
+}
 
-    `planet_box` = (x, y, size) of the planet including its rim (RIM of size),
-    `moon_box` = (x, y) of the 4-cell moon including its rim. Drawn 4x larger
-    and scaled down, so rims and the moon's corners are anti-aliased too.
+
+def monochrome(size: int, share: float) -> Image.Image:
+    """The rimmed planet for Android's themed icons, which only read the opacity.
+
+    A plain disc would be any app's icon, so the bands stay visible in it.
     """
-    ss = 4
-    unit = px * ss / cells
-    big = Image.new("RGBA", (px * ss, px * ss), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(big)
-    x, y, s = planet_box
-    rim = WHITE if mono else rim_colour
-    draw.ellipse([x * unit, y * unit, (x + s) * unit - 1, (y + s) * unit - 1], fill=rim)
-    if not mono:
-        r = s * RIM
-        inner = round((s - 2 * r) * unit)
-        big.alpha_composite(planet(inner), (round((x + r) * unit), round((y + r) * unit)))
-    mx, my = moon_box
-    draw.rectangle([mx * unit, my * unit, (mx + 4) * unit - 1, (my + 4) * unit - 1], fill=rim)
-    if not mono:
-        draw.rectangle([(mx + 1) * unit, (my + 1) * unit, (mx + 3) * unit - 1, (my + 3) * unit - 1], fill=CORAL)
-    return big.resize((px, px), Image.LANCZOS)
+    icon = on_canvas(size * 4, share)
+    levels = {**MONO_LEVELS, INK[:3]: 255}
+    out = Image.new("RGBA", icon.size, (255, 255, 255, 0))
+    known: dict[tuple[int, ...], int] = {}
+    src, dst = icon.load(), out.load()
+    for y in range(icon.size[1]):
+        for x in range(icon.size[0]):
+            r, g, b, a = src[x, y]
+            if not a:
+                continue
+            if (r, g, b) not in known:
+                nearest = min(levels, key=lambda c: (c[0] - r) ** 2 + (c[1] - g) ** 2 + (c[2] - b) ** 2)
+                known[(r, g, b)] = levels[nearest]
+            dst[x, y] = (255, 255, 255, known[(r, g, b)] * a // 255)
+    return out.resize((size, size), Image.LANCZOS)
+
+
+def grid_tile(line: tuple[int, ...]) -> Image.Image:
+    """One cell of the phone screen's grid: only the lines, the ground is a colour resource."""
+    tile = Image.new("RGBA", (72, 72), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(tile)
+    draw.rectangle([0, 0, 71, 1], fill=line)
+    draw.rectangle([0, 0, 1, 71], fill=line)
+    return tile
 
 
 # The seasonal logos (utils/seasonLogo.ts): pixel art like the old planet, a
@@ -198,16 +213,21 @@ def main() -> None:
         sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
     )
 
-    # Android: adaptive-icon layers on a 72-cell grid (1 cell = 1.5 dp of 108 dp),
-    # planet and moon inside the 66 dp safe circle; same layout as before.
+    # Android: adaptive-icon layers, 108 dp of which a launcher shows the middle 72.
+    # In those the planet is as large as on the iPhone's home screen (0.74), 53 dp,
+    # inside the 66 dp every mask keeps.
     res = "android/app/src/main/res"
+    shown = 0.74 * 72 / 108
     for dens, px in {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}.items():
-        for layer, mono in (("foreground", False), ("monochrome", True)):
-            save(with_moon(72, px, (21, 21, 30), (48, 20), mono), f"{res}/mipmap-{dens}/ic_launcher_{layer}.png")
-    # Login screen: 36-cell layout, drawn at 132 dp (xxxhdpi = 528 px).
-    save(with_moon(36, 576, (1, 4, 30), (30, 2), False), f"{res}/drawable-nodpi/login_planet.png")
-    # Night: the rim turns paper on the dark ground, like $mem-line in the web's dark theme.
-    save(with_moon(36, 576, (1, 4, 30), (30, 2), False, PAPER), f"{res}/drawable-night-nodpi/login_planet.png")
+        save(on_canvas(px, shown), f"{res}/mipmap-{dens}/ic_launcher_foreground.png")
+        save(monochrome(px, shown), f"{res}/mipmap-{dens}/ic_launcher_monochrome.png")
+    # The phone screen: the same planet, its rim in the theme's line colour like the
+    # web's logo, and the grid of its ground (light quieter than the web's, because
+    # the app's name stands on it without a plate).
+    save(on_canvas(576, 0.92), f"{res}/drawable-nodpi/login_planet.png")
+    save(on_canvas(576, 0.92, rim_colour=NIGHT_LINE), f"{res}/drawable-night-nodpi/login_planet.png")
+    save(grid_tile((0xE2, 0xDF, 0xD6, 255)), f"{res}/drawable-nodpi/grid_tile.png")
+    save(grid_tile((255, 255, 255, 46)), f"{res}/drawable-night-nodpi/grid_tile.png")
 
     # Seasonal logos, same canvas proportions as their pixel originals.
     for name in SEASONAL:
