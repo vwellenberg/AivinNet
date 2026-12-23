@@ -259,12 +259,40 @@ berührt.
 
 Repeat „one" lässt einen frisch gestarteten Album, eine Playlist oder eine Suche denselben Song
 immer wieder spielen. Deshalb setzt jedes `setFromX` (Album, Playlist, Ordner, Suche, Künstler,
-Favoriten, Smart-Playlist) Repeat von „one" auf „all", **bevor** die Liste getauscht wird. Der Reset
+Favoriten, Smart-Playlist) Repeat von „one" auf „all", **bevor** die Liste getauscht wird — oder auf
+„none", solange „Keep playing similar music" an ist (nächster Abschnitt). Der Reset
 steht nicht in `setNewList`: Spiegelung von einem anderen Gerät tauscht die Liste ebenfalls, und
 die darf den Repeat-Modus hier nicht ändern (`ds.applying`). Hinzufügen, Einfügen und das
 Wiederherstellen aus dem Local Storage lösen ihn nicht aus. Repeat „all" und „none" bleiben, Shuffle
 bleibt. In der Gruppe geht die Änderung über `settings.setRepeatMode` (→ `ds.intercept('toggleRepeat')`)
 und wirkt erst, wenn der Befehl zurückkommt.
+
+## Ähnliche Musik am Ende der Queue (`stores/autoplay.ts`, #1063)
+
+`keepGoing()` läuft bei **jedem** `timeupdate` (Player, solo) und in jedem Steer-Tick (Gruppe,
+**vor** `bookNextTrack`) und tut fast immer nichts. Auf dem letzten Track — genau dort, wo
+`stopsAtQueueEnd` heute anhält — fragt es einmal nach und hängt die Antwort an.
+
+- **Ein Ende, ein Schub.** `asked` merkt sich Liste (Identität), Länge und letzten Trackhash. Ohne
+  das hängt jeder weitere `timeupdate` einen Schub an. Nach der Antwort wird das Ende **neu**
+  bestimmt: Wurde inzwischen etwas anderes gestartet, Repeat eingeschaltet oder die Queue beendet,
+  verfällt sie.
+- **Nie der Musik im Weg.** Fehler sind still (kein Toast), nächster Versuch frühestens nach 20 s;
+  ohne Antwort endet die Queue wie immer. Eine zu späte Antwort startet nichts mehr.
+- **Anhängen nur über `tracklist.appendSimilar`** → `insertAt(tracks, length)` (Seam, Shuffle-Indizes,
+  Preload-Prüfung). Welche Titel angehängt sind, steht als **Hash-Liste** in `tracklist.similar`,
+  nicht als Flag am Track: Der Gruppen-Spiegel baut die Track-Objekte neu. Wer die Queue tauscht,
+  leert, wiederherstellt oder Hashes ändert, zieht `similar` mit.
+- **Seeds sind nur eigene Titel**, nie die angehängten: Sonst driftet die Musik mit jedem Schub.
+- **Woher ein Titel kam, sagt `tracklist.sourceOf(track)`**, nicht `from`. Tracker (`sm:`) und
+  Source-Plate lesen es. `from` bleibt das Album.
+- **Einschalten stellt Repeat „all" auf „none"**, einmal pro Gerät (`repeat_turned_off`,
+  persistiert): „all" ist der Standard und hat kein Ende. Wer es danach wieder einschaltet, meint es so.
+- ⚠️ **`onAudioEnded` hält nur auf der letzten Zeile an.** Vorher pausierte Repeat „none" auch mitten
+  in der Queue, wenn der Nachfolger nicht rechtzeitig vorgeladen war.
+- ⚠️ **Testfalle:** Mit den echten Queue-Stores fragt `currenttrack` bei jedem Track
+  `/favorites/check`. Ungemockt scheitert der Request erst im **nächsten** Test und schaltet dabei
+  dessen aktive Pinia um — wechselnde Fehlschläge an unbeteiligten Stellen. `@/requests/favorite` mocken.
 
 ## Requests
 
