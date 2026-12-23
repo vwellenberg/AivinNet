@@ -24,6 +24,7 @@ class OfflineSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
     override suspend fun doWork(): Result {
         val api = AivinApi.create(applicationContext)
         if (!api.isLoggedIn) return Result.success()
+        api.renewLogin()
         val engine = OfflineEngine.get(applicationContext)
         return try {
             val report = OfflineSync(applicationContext, api, engine).run()
