@@ -164,7 +164,8 @@ dann auch ohne Netz.
   jedem Tipp zu scheitern.
   Sobald das Netz zurück ist, fordert die App Android Auto auf, Mixes und Playlists neu zu laden; so zeigt
   das Auto wieder die Listen vom Server statt der Offline-Kopien. Ist der Server dann noch nicht erreichbar,
-  wiederholt die App das alle 30 Sekunden.
+  fragt die App nach 3 und nach weiteren 10 Sekunden erneut, danach alle 30 Sekunden. Ist Tailscale aus, wartet
+  keine Liste mehr als 1,5 Sekunden auf eine Verbindung. Scheitert eine, zeigen auch die wartenden ihre Kopie.
 - **Speicher** (alles App-privat, bei der Deinstallation weg):
   - `files/media/`: die Titel (SimpleCache, Schlüssel = Trackhash)
   - `files/offline.json`: welche Listen offline sind, mit dem Stand beim letzten Abgleich
@@ -328,6 +329,10 @@ gibt und welche Abzeichen.
   sie in zufälliger Reihenfolge.
 - **Fehler:** Lässt sich ein Tipp oder ein Sprachbefehl nicht ausführen, sagt das Auto, warum (z. B. „Keine
   Verbindung zum Server“).
+- **Zwei Tipps kurz nacheinander:** Es zählt der letzte. Wartet der erste noch auf den Server, verfällt er
+  (`PlayRequests`), und „Play“ holt dann auch nicht die alte Warteschlange zurück.
+- **Anmeldung abgelaufen:** Die App öffnet im Auto trotzdem und spielt, was auf dem Telefon liegt. Erst nach dem
+  Abmelden bleibt sie zu.
 - **Kacheln:** Mixes zeigen ihre Nummer, Home-Zeilen und Sender ein Symbol, Playlists ihren
   Anfangsbuchstaben (zwei, wenn der zweite klein ist: „Ch“), Offline-Listen das Download-Symbol.
   Die Kacheln werden lokal gezeichnet, ohne Netz, und im Cache abgelegt (`TileProvider`, die Regeln
@@ -347,14 +352,16 @@ Assistenten (Assistant oder Gemini).
   besten zuerst) und **Alben** (bis 8). Ein Tipp auf einen Titel spielt die Trefferliste ab diesem Titel,
   so dass Weiter und Zurück die übrigen Treffer nehmen. Ein Tipp auf ein Album öffnet dessen Titel.
 - **Sprache:** „Hey Google, spiel Nightcall auf AivinNet“ spielt den besten Titel-Treffer, danach die übrigen
-  als Warteschlange. Gibt es keinen Titel, aber ein Album, spielt das Album. Ohne Treffer meldet das Auto
+  als Warteschlange. „… spiel Nightcall von Kavinsky“ beginnt mit genau diesem Titel, auch wenn der Server einen
+  anderen des Interpreten nach vorn stellt. Nennt der Satz ein Album und keinen gleichnamigen Titel, spielt das
+  Album von vorn (`VoiceRules.pickForQuery`). Ohne Treffer meldet das Auto
   „Keine Treffer für …“. „Hey Google, spiel AivinNet“ ohne Suchbegriff spielt Mix 1, ohne Netz die erste
   markierte Offline-Liste.
 - **Playlists per Sprache:** „Hey Google, spiel meine Favoriten auf AivinNet“ oder „spiel Playlist Reise auf
   AivinNet“ spielt die Liste. Der Name muss ganz stimmen, sonst sucht die App nach Titeln.
 - **Ohne Netz:** Die Suche durchsucht die heruntergeladenen Titel der markierten Listen. Ein Titel trifft,
   wenn Titel, Interpret oder Album den Suchbegriff enthalten (Groß- und Kleinschreibung und Akzente egal).
-  Die Reihenfolge: Titel gleich dem Suchbegriff, dann Titel beginnt damit, dann Titel enthält ihn, zuletzt
+  Die Reihenfolge: Titel gleich dem Suchbegriff (oder Titel und Interpret darin), dann Titel beginnt damit, dann Titel enthält ihn, zuletzt
   Interpret oder Album. Alben gibt es ohne Netz nicht, und ein Album aus der Suche spielt nur mit Netz.
 - **Wo die Sprache greift:** Im Auto. Auf dem Telefon allein öffnet „spiel … auf AivinNet“ nur die App.
 - **Grenze:** Taucht derselbe Titel in mehreren der letzten drei Suchen auf, nimmt ein Tipp die neueste

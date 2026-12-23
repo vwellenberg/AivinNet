@@ -72,6 +72,11 @@ class BrowseFreshnessTest {
     }
 
     @Test
+    fun `the server is asked again soon at first, then every 30 s`() {
+        assertEquals(listOf(3_000L, 10_000L, 30_000L, 30_000L), (0..3).map(BrowseFreshness::retryDelayMs))
+    }
+
+    @Test
     fun `a refusal is not asked again, or the car would reload every 30 s`() {
         assertFalse(BrowseFreshness.retries(ServerException(404, "Playlist nicht gefunden")))
         assertFalse(BrowseFreshness.retries(AuthExpiredException()))

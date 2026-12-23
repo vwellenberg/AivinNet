@@ -16,6 +16,16 @@ class BrowseFreshness {
 
     companion object {
         /**
+         * How long to wait before the server is asked again for the [attempt]th time (from 0). Quick at first: the
+         * car opens the app before a VPN is up, and the tabs would show the copies for half a minute more.
+         */
+        fun retryDelayMs(attempt: Int): Long = when (attempt) {
+            0 -> 3_000L
+            1 -> 10_000L
+            else -> 30_000L
+        }
+
+        /**
          * Whether a browse answered with [failure] (null: the offline copy stood in) is asked again
          * once the server is back. A refusal does not count: a 4xx (a deleted playlist) or an expired
          * login would answer the same again, and while the server answers the probe, the car would

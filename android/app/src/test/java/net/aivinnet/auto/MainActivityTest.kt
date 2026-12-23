@@ -182,7 +182,7 @@ class MainActivityTest {
             File(app.filesDir, "offline.json").apply { delete() }.mkdir()
 
             activity.row("Abends").performClick()
-            assertTrue(activity.row("Abends").isOn)
+            // That it is on in between cannot be asserted: the write may fail before the click returns.
             waitFor("the switch") { !activity.row("Abends").isOn }
             assertEquals(activity.getString(R.string.offline_status_unreadable), ShadowToast.getTextOfLatestToast())
             waitFor("the notice") {

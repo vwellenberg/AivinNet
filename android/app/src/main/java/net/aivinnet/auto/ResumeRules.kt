@@ -92,7 +92,13 @@ class QueueRecorder {
         return stored?.copy(index = storedIndex, positionMs = positionMs.coerceAtLeast(0))
     }
 
-    /** What to store when the queue has played to its end: the next resumption starts it over. */
+    /**
+     * What to store when the queue has played to its end: the next resumption starts it over. A shortened one goes on
+     * behind its last downloaded track instead, since the list itself is not finished.
+     */
     @Synchronized
-    fun finished(): ResumeState? = stored?.copy(index = 0, positionMs = 0)
+    fun finished(): ResumeState? {
+        val next = if (shortened) (storedIndices.lastOrNull() ?: -1) + 1 else 0
+        return stored?.let { it.copy(index = if (next in it.entries.indices) next else 0, positionMs = 0) }
+    }
 }

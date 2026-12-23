@@ -7,6 +7,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -58,6 +60,26 @@ class QueueRestoreTest {
 
     @Test
     fun `the last track stays the last`() = restore(items("a", "c"), at = 1, whole = items("a", "b", "c"), index = 2)
+
+    @Test
+    fun `when the downloaded tracks have run out the next one starts`() {
+        player.setMediaItems(items("b"), 0, 5_000)
+
+        QueueRestore.extend(player, items("a", "b", "c"), index = 1, goOn = true)
+
+        assertEquals(listOf("a", "b", "c"), ids())
+        assertEquals(2, player.currentMediaItemIndex)
+        assertEquals(0, player.currentPosition)
+    }
+
+    @Test
+    fun `music goes on by itself only shortly after it ran out`() {
+        val minute = 60_000L
+        assertTrue(QueueRestore.goesOn(ended = true, playWhenReady = true, endedForMs = 2 * minute))
+        assertFalse(QueueRestore.goesOn(ended = true, playWhenReady = true, endedForMs = 30 * minute))
+        assertFalse(QueueRestore.goesOn(ended = true, playWhenReady = false, endedForMs = 0))
+        assertFalse(QueueRestore.goesOn(ended = false, playWhenReady = true, endedForMs = 0))
+    }
 
     @Test
     fun `a single downloaded track is enough`() = restore(items("b"), at = 0, whole = items("a", "b", "c"), index = 1)

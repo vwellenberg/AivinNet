@@ -13,6 +13,9 @@ class MiniServer(private val answers: Map<String, String?>, port: Int = 0) : Aut
 
     private val socket = ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))
     private val silent = mutableListOf<Socket>()
+
+    /** How many requests wait for an answer that never comes. */
+    val waiting: Int get() = synchronized(silent) { silent.size }
     val baseUrl = "http://127.0.0.1:${socket.localPort}"
 
     init {

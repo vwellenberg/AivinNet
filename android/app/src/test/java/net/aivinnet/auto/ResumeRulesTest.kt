@@ -130,6 +130,16 @@ class QueueRecorderTest {
     }
 
     @Test
+    fun `after the last downloaded track the next resumption goes on behind it`() {
+        val state = stateOf("a", "b", "c", "d", index = 0)
+        val plan = ResumeRules.plan(state, onDisk = setOf("a", "b"))
+        recorder.onResumed(state, plan)
+        recorder.onQueue(account, plan.entries)
+
+        assertEquals(state.copy(index = 2, positionMs = 0), recorder.finished())
+    }
+
+    @Test
     fun `the whole queue behind a shortened one is handed out once, at the track that plays`() {
         val state = stateOf("a", "b", "c", "d", index = 1)
         val plan = ResumeRules.plan(state, onDisk = setOf("b", "d"))

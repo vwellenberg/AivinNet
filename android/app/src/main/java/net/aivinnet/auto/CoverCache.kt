@@ -46,9 +46,17 @@ object CoverCache {
     /** How long the car's requests skip the network after the server could not be reached. */
     private const val UNREACHABLE_PAUSE_MS = 60_000L
 
+    /** The same after a cover that only took too long. A server busy with the lists of all tabs is there. */
+    private const val SLOW_PAUSE_MS = 15_000L
+
     /** [SystemClock.elapsedRealtime] until which the car's requests do not fetch. Internal for tests. */
     @Volatile
     internal var unreachableUntil = 0L
+
+    /** The server was reached: the car's covers are fetched again at once. */
+    fun serverAnswers() {
+        unreachableUntil = 0L
+    }
 
     enum class Outcome {
         /** The file is there (cached before or fetched now). */
@@ -125,7 +133,7 @@ object CoverCache {
                 Result(null, Outcome.FAILED)
             }
         } ?: run {
-            unreachableUntil = SystemClock.elapsedRealtime() + UNREACHABLE_PAUSE_MS
+            unreachableUntil = SystemClock.elapsedRealtime() + SLOW_PAUSE_MS
             Result(null, Outcome.FAILED)
         }
     }

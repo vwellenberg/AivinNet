@@ -81,6 +81,7 @@ class TransportTest {
         assertFalse(Transport.isUnencryptedRemote("http://172.20.1.1:1970"))
         assertFalse(Transport.isUnencryptedRemote("http://100.101.102.103:1970"))
         assertFalse(Transport.isUnencryptedRemote("http://nas.local:1970"))
+        assertFalse(Transport.isUnencryptedRemote("http://server.tail1234.ts.net:1970"))
         assertFalse(Transport.isUnencryptedRemote("http://localhost:1970"))
     }
 

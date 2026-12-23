@@ -7,9 +7,14 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,6 +24,30 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowNetworkCapabilities
+
+class NoTunnelInterceptorTest {
+
+    /** The connect timeout that a request to [url] ends up with, while the tailnet cannot be reached. */
+    private fun connectTimeout(url: String): Int {
+        var seen = -1
+        val client = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .addInterceptor(NoTunnelInterceptor(TailscaleRules::isTailnet))
+            .addInterceptor { chain ->
+                seen = chain.connectTimeoutMillis()
+                throw IOException("far enough")
+            }
+            .build()
+        assertThrows(IOException::class.java) { client.newCall(Request.Builder().url(url).build()).execute() }
+        return seen
+    }
+
+    @Test
+    fun `without a tunnel the tailnet is given up early, other addresses are not`() {
+        assertEquals(NoTunnelInterceptor.CONNECT_MS, connectTimeout("http://100.64.0.1:1970/playlists"))
+        assertEquals(10_000, connectTimeout("http://192.168.0.4:1970/playlists"))
+    }
+}
 
 class TailscaleRulesTest {
 
