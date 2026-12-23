@@ -27,8 +27,10 @@
         android:theme="@style/Theme.AivinNet"
         tools:targetApi="36">
 
+        <!-- uiMode: light or dark is the app's own switch (DarkMode.kt). The phone's must not restart the screen. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="uiMode"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

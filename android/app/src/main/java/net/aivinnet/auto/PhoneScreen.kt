@@ -56,6 +56,7 @@ class PhoneScreen(
     private val onAllowMobile: (Boolean) -> Unit,
     private val onRetry: () -> Unit,
     private val onTailscale: () -> Unit,
+    private val onDark: (Boolean) -> Unit,
 ) {
     private val context get() = binding.root.context
     private val resources get() = context.resources
@@ -82,6 +83,8 @@ class PhoneScreen(
         binding.password.setOnFocusChangeListener { _, focused -> if (focused) revealLoginButton() }
         binding.passwordToggle.setOnClickListener { togglePassword() }
         binding.mobileDataSwitch.onToggle = onAllowMobile
+        binding.darkSwitch.onToggle = onDark
+        binding.darkSwitch.hasLine = true
         binding.tailscaleButton.setOnClickListener { onTailscale() }
         showMobileData(false)
     }
@@ -200,6 +203,8 @@ class PhoneScreen(
         binding.accountText.text = server.substringAfter("://")
         binding.warningText.visibility = if (Transport.isUnencryptedRemote(server)) View.VISIBLE else View.GONE
     }
+
+    fun showDark(on: Boolean) = binding.darkSwitch.show(context.getString(R.string.dark_switch), "", on)
 
     private fun showCards(signedIn: Boolean) {
         for (view in listOf(binding.hero, binding.loginCard)) {

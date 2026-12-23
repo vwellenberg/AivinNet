@@ -40,7 +40,7 @@
     <string name="rating_rate">5 Sterne geben</string>
     <string name="rating_rated">Mit 5 Sternen bewertet</string>
     <string name="offline_title">Offline</string>
-    <string name="offline_hint">Eingeschaltete Listen liegen auf dem Telefon und spielen im Auto auch ohne Netz.</string>
+    <string name="offline_hint">Eingeschaltete Listen spielen im Auto auch ohne Netz.</string>
     <string name="offline_status_loading">Lädt gerade …</string>
     <string name="offline_status_syncing">Wird abgeglichen …</string>
     <string name="offline_status_complete">Alles auf dem Telefon.</string>
@@ -67,6 +67,7 @@
     <string name="offline_delete_message">Alle heruntergeladenen Titel und alle Markierungen werden entfernt. Die Listen auf dem Server bleiben unverändert.</string>
     <string name="offline_delete_confirm">Löschen</string>
     <string name="offline_delete_cancel">Abbrechen</string>
+    <string name="dark_switch">Dark Mode</string>
     <string name="account_button">Konto</string>
     <string name="account_title">Angemeldet als %1$s</string>
     <string name="account_message">Server: %1$s\n\nErreichst du ihn unter einer anderen Adresse? „Adresse ändern“ behält alle Offline-Listen.\n\nNach dem Abmelden spielt AivinNet im Auto erst wieder, wenn du dich neu anmeldest. Geladene Titel bleiben auf dem Telefon.</string>

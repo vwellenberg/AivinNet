@@ -3,7 +3,9 @@
 The master `planet.png` (1024 px, transparent) is the 28x28 pixel planet with
 its pixel interior kept as is, cut by a round anti-aliased circle instead of
 the old stair-stepped silhouette. Standalone icons add a round ink rim. Every
-icon below is a resample of it, so there is exactly one artwork to edit.
+icon below is a resample of it, except the Android app's: that is the pixel
+original with its stair steps, `planet-pixel.png` (one pixel per cell). Whoever
+changes the planet changes both.
 
 Run from the repo root (only Pillow is needed):
 
@@ -18,6 +20,7 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = Image.open(Path(__file__).with_name("planet.png")).convert("RGBA")
+PIXELS = Image.open(Path(__file__).with_name("planet-pixel.png")).convert("RGBA")
 
 # Fixed colours: the icons do not follow the theme.
 PAPER = (0xF4, 0xF2, 0xED, 255)  # $mem-paper, also the PWA theme/background colour
@@ -65,37 +68,38 @@ def on_canvas(
     return big.resize((size, size), Image.LANCZOS)
 
 
-# Opacity of the master's colours in the monochrome layer: the dark bands (purple,
-# dark red) are holes, the pink ones half, the light ones full.
+# Opacity of the planet's colours in the monochrome layer. The dark bands (purple,
+# dark red) are faint, not holes: without a rim they are the planet's edge.
 MONO_LEVELS = {
-    (118, 66, 138): 0,
-    (172, 50, 50): 0,
-    (217, 87, 99): 128,
+    (118, 66, 138): 90,
+    (172, 50, 50): 90,
+    (217, 87, 99): 165,
     (217, 160, 102): 255,
     (223, 113, 38): 255,
 }
 
 
-def monochrome(size: int, share: float) -> Image.Image:
-    """The rimmed planet for Android's themed icons, which only read the opacity.
+def monochrome() -> Image.Image:
+    """The pixel planet for Android's themed icons, which only read the opacity.
 
     A plain disc would be any app's icon, so the bands stay visible in it.
     """
-    icon = on_canvas(size * 4, share)
-    levels = {**MONO_LEVELS, INK[:3]: 255}
-    out = Image.new("RGBA", icon.size, (255, 255, 255, 0))
-    known: dict[tuple[int, ...], int] = {}
-    src, dst = icon.load(), out.load()
-    for y in range(icon.size[1]):
-        for x in range(icon.size[0]):
-            r, g, b, a = src[x, y]
-            if not a:
-                continue
-            if (r, g, b) not in known:
-                nearest = min(levels, key=lambda c: (c[0] - r) ** 2 + (c[1] - g) ** 2 + (c[2] - b) ** 2)
-                known[(r, g, b)] = levels[nearest]
-            dst[x, y] = (255, 255, 255, known[(r, g, b)] * a // 255)
-    return out.resize((size, size), Image.LANCZOS)
+    out = Image.new("RGBA", PIXELS.size, (255, 255, 255, 0))
+    for y in range(PIXELS.size[1]):
+        for x in range(PIXELS.size[0]):
+            r, g, b, a = PIXELS.getpixel((x, y))
+            if a:
+                out.putpixel((x, y), (255, 255, 255, MONO_LEVELS[(r, g, b)]))
+    return out
+
+
+def android_layer(cells: Image.Image, cell_dp: float, size: int) -> Image.Image:
+    """`cells` centred on the 108 dp of an adaptive-icon layer, `size` px wide, each cell `cell_dp` wide."""
+    per_dp = 20
+    side = round(cells.size[0] * cell_dp * per_dp)
+    big = Image.new("RGBA", (108 * per_dp, 108 * per_dp), (0, 0, 0, 0))
+    big.paste(cells.resize((side, side), Image.NEAREST), ((big.size[0] - side) // 2,) * 2)
+    return big.resize((size, size), Image.BOX)
 
 
 def grid_tile(line: tuple[int, ...]) -> Image.Image:
@@ -214,13 +218,15 @@ def main() -> None:
     )
 
     # Android: adaptive-icon layers, 108 dp of which a launcher shows the middle 72.
-    # In those the planet is as large as on the iPhone's home screen (0.74), 53 dp,
-    # inside the 66 dp every mask keeps.
+    # At 2.5 dp a cell the outermost corners of the planet just touch the edge of a round
+    # icon (35.8 of 36 dp), so nothing is cut off and hardly anything else shows. What does,
+    # between the steps and in the corners of squarer icons, is a darker purple of the
+    # planet (ic_launcher_background.xml). It cannot be left out, Android paints it black.
+    # A themed icon stands on the launcher's own ground and keeps to the 66 dp of every mask.
     res = "android/app/src/main/res"
-    shown = 0.74 * 72 / 108
     for dens, px in {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}.items():
-        save(on_canvas(px, shown), f"{res}/mipmap-{dens}/ic_launcher_foreground.png")
-        save(monochrome(px, shown), f"{res}/mipmap-{dens}/ic_launcher_monochrome.png")
+        save(android_layer(PIXELS, 2.5, px), f"{res}/mipmap-{dens}/ic_launcher_foreground.png")
+        save(android_layer(monochrome(), 2, px), f"{res}/mipmap-{dens}/ic_launcher_monochrome.png")
     # The phone screen: the same planet, its rim in the theme's line colour like the
     # web's logo, and the grid of its ground (light quieter than the web's, because
     # the app's name stands on it without a plate).

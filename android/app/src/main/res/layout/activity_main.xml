@@ -198,63 +198,76 @@
                     android:visibility="gone" />
             </LinearLayout>
 
-            <!-- Signed in: who and where. Signing out is rare, so it is behind the button. -->
+            <!-- Signed in: who and where, and light or dark. Signing out is rare, so it is behind the button. -->
             <LinearLayout
                 android:id="@+id/accountCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_card"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
+                android:orientation="vertical"
                 android:paddingStart="12dp"
                 android:paddingTop="10dp"
                 android:paddingEnd="13dp"
-                android:paddingBottom="14dp"
+                android:paddingBottom="7dp"
                 android:visibility="gone">
 
-                <ImageView
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:contentDescription="@null"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/login_planet" />
-
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:layout_marginEnd="10dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                    <TextView
-                        android:id="@+id/accountTitle"
-                        style="@style/Aivin.Heading"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:maxLines="1" />
+                    <ImageView
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:contentDescription="@null"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/login_planet" />
 
-                    <TextView
-                        android:id="@+id/accountText"
-                        style="@style/Aivin.Body"
-                        android:layout_width="match_parent"
+                    <LinearLayout
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:maxLines="2"
-                        android:textSize="14sp" />
+                        android:layout_marginStart="10dp"
+                        android:layout_marginEnd="10dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/accountTitle"
+                            style="@style/Aivin.Heading"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1" />
+
+                        <TextView
+                            android:id="@+id/accountText"
+                            style="@style/Aivin.Body"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <ImageButton
+                        android:id="@+id/logoutButton"
+                        android:layout_width="51dp"
+                        android:layout_height="51dp"
+                        android:background="@drawable/bg_button_secondary"
+                        android:contentDescription="@string/account_button"
+                        android:paddingEnd="3dp"
+                        android:paddingBottom="3dp"
+                        android:scaleType="center"
+                        android:src="@drawable/ic_account" />
                 </LinearLayout>
 
-                <ImageButton
-                    android:id="@+id/logoutButton"
-                    android:layout_width="51dp"
-                    android:layout_height="51dp"
-                    android:background="@drawable/bg_button_secondary"
-                    android:contentDescription="@string/account_button"
-                    android:paddingEnd="3dp"
-                    android:paddingBottom="3dp"
-                    android:scaleType="center"
-                    android:src="@drawable/ic_account" />
+                <net.aivinnet.auto.SwitchRow
+                    android:id="@+id/darkSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="48dp" />
             </LinearLayout>
 
             <TextView

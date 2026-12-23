@@ -399,6 +399,9 @@ Assistenten (Assistant oder Gemini).
   3-dp-Rahmen und hartem Versatzschatten, türkiser Haupt-Knopf, gelbe Schalter, rosa Etiketten, Koralle für
   Warnungen. Farben stehen nur in `values/colors.xml` und `values-night/colors.xml`, Rahmen und Schatten nur in
   `drawable/bg_*.xml`, Schrift und Maße nur in `values/themes.xml`.
+- **Hell oder dunkel** entscheidet der Schalter **Dark Mode** in der Konto-Karte, nicht das Telefon. Ohne Wahl ist die
+  App hell (Nutzer, 2026-12-23). `DarkMode.kt` merkt sich die Wahl und sagt sie ab Android 12 auch dem System, weil
+  das den Startbildschirm malt. Im Auto hat Android Auto seine eigenen Farben.
 - **Dunkelmodus:** fast schwarzer Grund und graue Rahmen, Werte aus `memphisDark` in `client/src/brand-colors.json`.
   ⚠️ Nicht aus `_candy.scss`: Dort stehen nur alte Ersatzwerte (indigo), die der Client-Build überschreibt. Daher war
   die App bis 2026-12-23 blau. `tests/test_android_web_colours.py` vergleicht beide Seiten. Der Schatten bleibt **Tinte**, und auf Türkis, Gelb und Koralle
@@ -411,11 +414,13 @@ Assistenten (Assistant oder Gemini).
   schmal, Tastatur, quer, Dialoge) nach `app/build/outputs/screenshots/`. In der CI liegen die Bilder 7 Tage als
   Artefakt `aivinnet-auto-screenshots` am Lauf. Ein neuer Zustand kommt in `PhoneStates.kt`; die Tests für
   Tippflächen und abgeschnittenen Text prüfen ihn dann mit.
-- **App-Icon = das Icon der Web-App:** der Planet mit Tintenrand auf Papier, ohne Mond und ohne Raster, als
-  adaptives Icon mit Monochrom-Ebene (die Streifen des Planeten in einer Farbe). Der Planet misst 53 dp und liegt
-  damit im 66-dp-Sicherheitskreis jeder Launcher-Maske. `login_planet.png` ist derselbe Planet für den Bildschirm der
+- **App-Icon = nur der Pixel-Planet** mit seinen Stufen, ohne Rand und ohne helle Fläche dahinter (Nutzer,
+  2026-12-23). Seine äußersten Ecken berühren den Rand eines runden Icons. Zwischen den Stufen und in den Ecken
+  eckigerer Icons liegt ein dunkleres Lila des Planeten: Ganz ohne Grund geht es nicht, Android malt ihn sonst
+  schwarz. Die Monochrom-Ebene zeigt die Streifen des Planeten in einer Farbe. `login_planet.png` ist der runde Planet der Web-App für den Bildschirm der
   App (Rand hell in Tinte, dunkel im Grau der Rahmen). Alle PNGs, auch das Raster des Grunds, erzeugt
-  `scripts/icons/render.py` aus der einen Vorlage `scripts/icons/planet.png`. Icons dort ändern, nie einzeln.
+  `scripts/icons/render.py` aus den Vorlagen `planet-pixel.png` (App-Icon) und `planet.png` daneben. Icons dort
+  ändern, nie einzeln.
 
 ## Technisches
 

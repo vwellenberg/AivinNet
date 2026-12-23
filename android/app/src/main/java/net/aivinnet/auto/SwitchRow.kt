@@ -49,7 +49,8 @@ class SwitchRow @JvmOverloads constructor(context: Context, attrs: AttributeSet?
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = resources.getDimensionPixelSize(R.dimen.row_height)
+        // The layout can ask for less with android:minHeight.
+        if (minimumHeight == 0) minimumHeight = resources.getDimensionPixelSize(R.dimen.row_height)
         isClickable = true
         isFocusable = true
         setBackgroundResource(R.drawable.bg_row)

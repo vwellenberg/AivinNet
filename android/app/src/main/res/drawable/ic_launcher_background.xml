@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icon ground: the web's paper (a fixed colour, the icon does not follow night mode). -->
+<!-- Icon ground: a darker purple of the planet, seen between its pixel steps and in the corners of squarer icons. -->
 <color xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#F4F2ED" />
+    android:color="#5B3370" />

@@ -181,6 +181,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun attachBaseContext(base: Context) {
+        DarkMode.apply(base)
+        super.attachBaseContext(base)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Edge-to-edge on every version, not only where Android 15+ forces it, so the insets
         // (PhoneScreen) are the single source of the margins. Without them the server field sat
@@ -189,7 +194,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        screen = PhoneScreen(binding, ::login, ::setOffline, ::setAllowMobile, ::retry, ::askTailscale)
+        screen = PhoneScreen(binding, ::login, ::setOffline, ::setAllowMobile, ::retry, ::askTailscale, ::setDark)
+        screen.showDark(DarkMode.isOn(this))
 
         api = AivinApi.create(this)
         phoneOffline = PhoneOffline(this)
@@ -231,6 +237,12 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         // The playback service or a sync found out in the background that the login is over.
         if (screen.isSignedIn && !api.isLoggedIn) showExpired() else checkServer()
+    }
+
+    /** The colours are read when the views are built, so they are built anew. Everything shown is in [memory]. */
+    private fun setDark(on: Boolean) {
+        DarkMode.set(this, on)
+        recreate()
     }
 
     private fun login() {
