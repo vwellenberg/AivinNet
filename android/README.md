@@ -7,7 +7,7 @@ Browse-Baum auf.
 
 - **Baum:** Home · Mixes · Playlists · Offline → Playlist → Titel (Auswahl setzt die ganze Playlist als Warteschlange; was das Auto genau zeigt, steht unten)
 - **Streaming:** `GET /file/<trackhash>/legacy` mit Bearer-Token, Token-Refresh bei 401
-- **Offline:** markierte Mixes und Playlists werden aufs Telefon geladen und spielen auch ohne Netz (unten)
+- **Offline:** markierte Mixes, Playlists und die Favoriten werden aufs Telefon geladen und spielen auch ohne Netz (unten)
 - **Scrobbles:** `POST /logger/track/log` für jeden Titel, der mindestens 5 s lief; was ohne Netz
   nicht ankommt, wird gespeichert und nachgereicht
 - **Bewertung:** Im Player gibt es einen Knopf (Stern), der den laufenden Titel mit 5 bewertet. Ein
@@ -132,7 +132,7 @@ möglich“ erscheint, auf dem Telefon neu anmelden.
 
 ## Offline (Funklöcher im Auto)
 
-Markierte Mixes und Playlists werden aufs Telefon geladen und bleiben aktuell. Im Auto spielen sie
+Markierte Mixes, Playlists und die Favoriten werden aufs Telefon geladen und bleiben aktuell. Im Auto spielen sie
 dann auch ohne Netz.
 
 - **Markieren:** In der App unter der Anmeldung den Abschnitt **Offline** öffnen und den Schalter
@@ -267,7 +267,8 @@ gibt und welche Abzeichen.
   der Reihenfolge von `MediaIds.HOME_IDS`.
 - **Mixes:** „Deine Mixes“ (mix1 bis mix4) und „Sender“ (Genre-, Jahrzehnt- und Saisonsender aus
   `MediaIds.STATION_IDS`).
-- **Playlists:** angepinnte zuerst unter „Angepinnt“, dann alle übrigen unter „Alle Playlists“, je in
+- **Playlists:** ganz oben die **Favoriten** (alle Titel mit Herz, die neuesten zuerst; ohne Favoriten fehlt
+  der Eintrag), dann die angepinnten unter „Angepinnt“, dann alle übrigen unter „Alle Playlists“, je in
   der Reihenfolge des Servers. Ist nichts angepinnt, gibt es keine Überschriften. Hat eine Playlist ein
   eigenes Bild auf dem Server, zeigt das Auto dieses Cover; sonst die Kachel.
 - **Cover:** Jeder Titel zeigt das Albumcover, auch in der Titelliste und im Now-Playing-Bildschirm.
@@ -285,8 +286,8 @@ gibt und welche Abzeichen.
   Provider liest nie einen Dateipfad aus ihr.
 - **Abzeichen:** Eine Playlist oder ein Mix, dessen Offline-Kopie vollständig auf dem Telefon
   liegt, trägt das Download-Abzeichen, ebenso jeder Titel, der dort liegt. Home-Zeilen und Sender
-  lassen sich (noch) nicht offline markieren, die Offline-Liste auf dem Telefon bietet nur Mixes
-  und Playlists an.
+  lassen sich (noch) nicht offline markieren, die Offline-Liste auf dem Telefon bietet nur Mixes,
+  Favoriten und Playlists an.
 
 ## Suchen
 

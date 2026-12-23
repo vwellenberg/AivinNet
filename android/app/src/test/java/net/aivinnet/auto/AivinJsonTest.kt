@@ -97,6 +97,24 @@ class AivinJsonTest {
     }
 
     @Test
+    fun `parses the favorites as a playlist of their own, and their count`() {
+        val body = """
+            {"tracks":[{"trackhash":"9f8e7d6c5b4a3210","title":"Für Elise","album":"Klavier Ö",
+              "artists":[{"name":"Beethoven","artisthash":"aa"}],"duration":215,
+              "filepath":"/music/Beethoven/Für Elise.flac","image":"x.webp?pathhash=x","is_favorite":true}],
+             "total":311}
+        """.trimIndent()
+
+        val detail = AivinJson.parseFavorites(body)
+
+        assertEquals(MediaIds.FAVORITES, detail.id)
+        assertEquals("Favoriten", detail.name)
+        assertEquals(listOf("9f8e7d6c5b4a3210"), detail.tracks.map { it.trackhash })
+        assertEquals(311, AivinJson.parseFavoritesCount(body))
+        assertEquals(0, AivinJson.parseFavoritesCount("""{"tracks":[],"total":0}"""))
+    }
+
+    @Test
     fun `playlist detail without a name falls back to the id`() {
         val detail = AivinJson.parsePlaylistDetail("mix3", """{"info":{},"tracks":[]}""")
 

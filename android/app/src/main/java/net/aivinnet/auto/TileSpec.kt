@@ -74,6 +74,7 @@ object TileSpec {
         "toprated" to LAVENDER,
         "recentlyplayed" to MINT,
         "forgottenfavorites" to PINK,
+        MediaIds.FAVORITES to TEAL,
     )
 
     // The glyphs. Their paths are the design's, in the 256 px space of the card.
@@ -103,7 +104,7 @@ object TileSpec {
         listOf("M128 84v70M100 128l28 28 28-28", "M90 176h76"),
     )
 
-    /** The glyph of each home row. Every row of [MediaIds.HOME_IDS] has one. */
+    /** The glyph of each home row and of the favorites. Every row of [MediaIds.HOME_IDS] has one. */
     private val ROW_GLYPHS = mapOf(
         "becauseyoulistened" to HEART,
         "onrepeat" to REPEAT,
@@ -114,6 +115,7 @@ object TileSpec {
         "onthisday" to CLOCK,
         "almostcomplete" to STAR,
         "recentlyadded" to DOWNLOAD,
+        MediaIds.FAVORITES to HEART,
     )
 
     /**
