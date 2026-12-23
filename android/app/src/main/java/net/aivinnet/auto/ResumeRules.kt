@@ -67,7 +67,7 @@ class QueueRecorder {
         resumed = null
         stored = state ?: account?.takeIf { entries.isNotEmpty() }?.let { ResumeState(it, entries, 0, 0) }
         storedIndices = plan?.storedIndices ?: entries.indices.toList()
-        shortened = plan != null && plan.entries.size < state.entries.size
+        shortened = state != null && entries.size < state.entries.size
     }
 
     /** Whether the player has only the downloaded part of the queue, so the rest can follow. */
