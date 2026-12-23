@@ -473,6 +473,8 @@ ID wird persistiert (`loggedEarly`, `logId`), damit ein Reload denselben Play ve
 ein zweites Mal zu loggen. ⚠️ Caches von Zahlen aus **Hördauer** (Kalender, Uhr, Skip-Quote,
 Geräte, Bibliothek) keyen deshalb auf `ScrobbleTable.listening_marker` (mit Sekundensumme), nicht auf
 `change_marker`: Ein `extend` fügt keinen Play hinzu, der alte Schlüssel ließ den Play bei 5 s stehen.
+**Derselbe Play zweimal (User, aktueller Trackhash, Sekunde) zählt einmal:** Die Android-App schickt ihn nach
+verlorener Antwort erneut. `log_track` antwortet dann 200 mit der `id` des ersten, ohne jede Nebenwirkung.
 
 ## Bibliotheks-Kacheln: Cache am Store-Generation-Zähler (#536)
 

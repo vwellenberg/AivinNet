@@ -31,8 +31,11 @@ def records(logger, monkeypatch):
     return logger
 
 
-def seed(userid: int, count: int, start: int = TIMESTAMP, duration: int = 200):
-    """`count` plays of the library track, one per `duration` seconds from `start`."""
+def seed(userid: int, count: int, start: int = TIMESTAMP + 200, duration: int = 200):
+    """
+    `count` plays of the library track, one per `duration` seconds from `start`
+    (by default after TIMESTAMP: a seeded play there would be the one `play` logs).
+    """
     from aivinnet.db.userdata import ScrobbleTable
 
     ScrobbleTable.insert_many(
@@ -49,8 +52,8 @@ def seed(userid: int, count: int, start: int = TIMESTAMP, duration: int = 200):
     )
 
 
-def play(api):
-    res = log(api)
+def play(api, timestamp: int = TIMESTAMP):
+    res = log(api, timestamp=timestamp)
     assert res.status_code == 201, res.json
     return res.json
 
@@ -84,10 +87,21 @@ def test_a_milestone_fires_once_for_the_same_user(records):
     seed(records.api.userid, 999)
     play(records.api)  # the 1,000th
 
-    body = play(records.api)  # the 1,001st
+    body = play(records.api, TIMESTAMP - 200)  # the 1,001st
 
     assert body["plays"] == 1_001
     assert body["milestone"] is None
+
+
+def test_a_milestone_play_sent_again_is_not_celebrated_again(records):
+    # The Android app sends a play again when the answer got lost.
+    seed(records.api.userid, 999)
+    first = play(records.api)
+    assert first["milestone"] is not None
+
+    again = log(records.api).json
+
+    assert (again["plays"], again["milestone"], again["id"]) == (1_000, None, first["id"])
 
 
 def test_the_count_is_each_users_own(records):
