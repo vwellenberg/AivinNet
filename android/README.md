@@ -1,7 +1,8 @@
 # AivinNet für Android Auto (Prototyp)
 
 Eine kleine native Android-App, die **nur einen Zweck** hat: den AivinNet-Server im Auto
-spielbar machen. Auf dem Telefon gibt es einen Anmeldebildschirm, mehr nicht. Die eigentliche
+spielbar machen. Auf dem Telefon gibt es einen einzigen Bildschirm: anmelden, sehen, ob der Server
+erreichbar ist, und Listen für unterwegs aufs Telefon laden. Die eigentliche
 Arbeit macht ein Media3-`MediaLibraryService`; Android Auto baut seine Oberfläche selbst aus dem
 Browse-Baum auf.
 
@@ -43,7 +44,7 @@ und öffnen. Dafür muss die Installation aus unbekannten Quellen erlaubt sein.
 Dann die App öffnen, Server-URL, Benutzername und Passwort eingeben und **Anmelden** drücken. Ohne
 Port in der Adresse probiert die App auch den Standard-Port `1970` (bei einer LAN-/VPN-Adresse
 zuerst, bei einer Domain nach der Adresse ohne Port, die meist ein Reverse-Proxy ist).
-Die Anmeldung gilt für das Auto, bis man auf dem Telefon **Abmelden** drückt; ein Funkloch beim
+Die Anmeldung gilt für das Auto, bis man sich auf dem Telefon über den Konto-Knopf oben rechts **abmeldet**; ein Funkloch beim
 Token-Refresh meldet **nicht** ab, nur eine Ablehnung durch den Server (401/422). Der Server gibt einer Anmeldung
 30 Tage; die App erneuert sie nach 7 Tagen von selbst (beim Abgleich und beim Start der Wiedergabe). Endet sie
 trotzdem, etwa nach einer Passwortänderung, bleiben Offline-Listen und wartende Plays für die nächste Anmeldung liegen.
@@ -132,6 +133,8 @@ Entwicklermodus an ist:
 2. Im ⋮-Menü **Entwicklereinstellungen** öffnen.
 3. **Unbekannte Quellen** aktivieren.
 
+Dieselben Schritte zeigt die App nach der Anmeldung unter **AivinNet fehlt im Auto?**.
+
 Danach erscheint „AivinNet“ unter den Medien-Apps im Auto. Wenn die App als „angemeldet nicht
 möglich“ erscheint, auf dem Telefon neu anmelden.
 
@@ -140,8 +143,12 @@ möglich“ erscheint, auf dem Telefon neu anmelden.
 Markierte Mixes, Playlists und die Favoriten werden aufs Telefon geladen und bleiben aktuell. Im Auto spielen sie
 dann auch ohne Netz.
 
-- **Markieren:** In der App unter der Anmeldung den Abschnitt **Offline** öffnen und den Schalter
-  neben der Liste einschalten. Die Änderung startet sofort einen Abgleich.
+- **Markieren:** In der App in der Karte **Offline** den Schalter der Liste einschalten. Die Änderung
+  startet sofort einen Abgleich. Die Listen stehen in derselben Reihenfolge wie im Auto.
+- **Stand:** Die Karte zeigt, wie viele Titel auf dem Telefon sind, wie viel Speicher sie belegen und ob gerade
+  geladen oder auf WLAN gewartet wird; jede Liste hat ihren eigenen Stand. Solange der Bildschirm offen ist,
+  läuft die Anzeige von selbst mit. Antwortet der Server nicht, stehen dort nur die eingeschalteten Listen und
+  **Erneut versuchen**.
 - **Laden:** Standardmäßig nur über unbegrenztes WLAN. Der Schalter **Auch über Mobilfunk laden**
   erlaubt Mobilfunk. Ohne Erlaubnis wartet die Übertragung, bis passendes Netz da ist.
 - **Aktualisieren:** Alle 12 Stunden, beim App-Start und nach jeder Änderung wird jede markierte
@@ -354,9 +361,20 @@ Assistenten (Assistant oder Gemini).
 
 ## Aussehen
 
-- **Look der Web-App** (Memphis, `client/src/assets/scss/_candy.scss`): Papiergrund mit Raster,
-  Karten mit Tintenlinie und hartem Versatzschatten, türkiser Haupt-Knopf, gelbe/korallene
-  Sticker; im Dunkelmodus der indigo Grund der Web-App (`values-night/colors.xml`).
+- **Look der Web-App** (Memphis, Spec: `client/docs/design.md`): Papiergrund mit Raster, Karten mit
+  3-dp-Rahmen und hartem Versatzschatten, türkiser Haupt-Knopf, gelbe Schalter, rosa Etiketten, Koralle für
+  Warnungen. Farben stehen nur in `values/colors.xml` und `values-night/colors.xml`, Rahmen und Schatten nur in
+  `drawable/bg_*.xml`, Schrift und Maße nur in `values/themes.xml`.
+- **Dunkelmodus:** indigo Grund und graue Rahmen. Der Schatten bleibt **Tinte**, und auf Türkis, Gelb und Koralle
+  bleiben auch Rahmen und Schrift Tinte. Ein heller Schatten sähe aus wie ein zweiter Rahmen.
+- **Schalter** (`SwitchRow.kt`): selbst gezeichnet nach dem Schalter der Web-App. Die ganze Zeile ist ein
+  Schalter, für den Finger wie für TalkBack.
+- **Schrift:** Space Grotesk wie in der Web-App. `scripts/android-fonts.py` baut die zwei Dateien in `res/font` aus
+  den Schriften des Clients; die Lizenz (OFL) liegt im APK unter `assets/licenses/`.
+- **Bildschirm ansehen ohne Telefon:** `PhoneScreenshotTest` zeichnet jeden Zustand (hell, dunkel, große Schrift,
+  schmal, Tastatur, quer, Dialoge) nach `app/build/outputs/screenshots/`. In der CI liegen die Bilder 7 Tage als
+  Artefakt `aivinnet-auto-screenshots` am Lauf. Ein neuer Zustand kommt in `PhoneStates.kt`; die Tests für
+  Tippflächen und abgeschnittenen Text prüfen ihn dann mit.
 - **App-Icon = der Planet der Web-App** (`client/src/assets/icons/logos/logo-subspaceradio.png`)
   mit Tintenrand und dem korallenen Mond seiner Hover-Umlaufbahn, als adaptives Icon mit
   Monochrom-Ebene. Ausgelegt auf eine 72-Zellen-Fläche (1 Zelle = 1,5 dp), damit Planet *und*
@@ -374,6 +392,10 @@ Assistenten (Assistant oder Gemini).
 - Versionen: `gradle/libs.versions.toml`
 - Die Logik, die sich ohne Android testen lässt (Media-IDs, JSON, Stream-URLs, Scrobble-Regel),
   liegt in reinen Klassen mit Tests unter `app/src/test`.
+- **Bildschirm am Telefon:** `PhoneLists.kt` entscheidet, welche Zeilen da stehen, `PhoneOffline.kt` liest den Stand
+  der Downloads und meldet jede Änderung, `PhoneScreen.kt` bringt beides in die Views, und `MainActivity.kt` macht den
+  Rest (Server fragen, speichern, Abgleich anstoßen). `PhoneScreen` kennt weder Server noch Speicher, deshalb lässt
+  sich jeder Zustand im Test zeichnen.
 - **Wer die Bibliothek durchblättern darf** (`ControllerTrust.kt`): Der Dienst ist exportiert,
   damit Android Auto ihn binden kann — also kann sich jede App verbinden. Blättern dürfen nur das
   System, Android Auto (Paketname gegen die UID geprüft) und die App selbst; alle anderen
@@ -399,8 +421,9 @@ Assistenten (Assistant oder Gemini).
     Titel antippt, bekommt die volle Online-Liste als Warteschlange, nicht nur die geladenen Titel.
   - Der Cache-Schlüssel ist der Trackhash; ersetzt der Server eine Datei bei gleichen Tags (z. B.
     FLAC → MP3), wird ein fertiger Download nicht erneuert.
-  - Der erste Zugriff auf die Offline-Daten (`OfflineEngine.get`) lädt den Cache-Index auf dem
-    Main-Thread — bei sehr vielen geladenen Titeln kann der erste Start spürbar hängen.
+  - Der erste Zugriff auf die Offline-Daten (`OfflineEngine.get`) lädt den Cache-Index. Der Bildschirm macht das
+    neben dem Main-Thread, der `PlaybackService` noch darauf: Bei sehr vielen geladenen Titeln kann der erste Start
+    im Auto spürbar hängen.
   - „Offline-Daten löschen“ wartet auf einen laufenden Sync, ohne Fortschrittsanzeige.
 - Cleartext-HTTP ist erlaubt (`res/xml/network_security_config.xml`), weil die Heimserver im LAN
   ohne TLS laufen.
