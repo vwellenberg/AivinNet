@@ -189,6 +189,29 @@ nicht geladenen Titel. Fährt man danach in ein Funkloch, bricht die Wiedergabe 
 geladenen Titel mit einem Fehler ab; Media3 überspringt ihn nicht von selbst. Wer offline startet,
 bekommt dagegen nur die geladenen Titel in die Warteschlange.
 
+## Funkloch beim Streamen
+
+Auch Titel, die nicht heruntergeladen sind, sollen ein Funkloch überstehen:
+
+- **Vorrat:** Der Player lädt bis zu 5 Minuten voraus (höchstens 32 MB), auch schon in den nächsten Titel
+  hinein. Die meisten Funklöcher hört man so gar nicht. Wer viele Titel überspringt, verbraucht dadurch
+  etwas mehr Datenvolumen.
+- **Warten:** Ist der Vorrat leer, wartet der Player und spielt an derselben Stelle weiter, sobald der Server
+  wieder antwortet, spätestens nach 5 Sekunden und ohne Tastendruck. Nach 10 Minuten gibt er auf, damit
+  nicht Stunden später von selbst Musik losgeht; dann genügt „Play“. Startet inzwischen eine andere App
+  Musik oder drückt jemand Pause, bleibt AivinNet still.
+- **Kaputte Titel:** Fehlt die Datei auf dem Server oder lässt sie sich nicht abspielen, kommt der nächste
+  Titel, höchstens 10-mal hintereinander. Bei einem Serverfehler (500) versucht es die App vorher rund
+  45 Sekunden lang. Meldet ein Proxy, dass der Server gerade weg ist (502, 503, 504), wartet sie wie im Funkloch.
+- **Alte Fehler:** Media3 meldet einen gescheiterten Ladeversuch erst, wenn der Vorrat leer ist, oft Minuten
+  später. Deshalb fragt die App dann erst noch einmal nach, bevor sie überspringt oder aufgibt.
+- **Anmeldung abgelaufen:** Dann stoppt die Wiedergabe sofort; Warten hilft da nicht.
+
+Regeln: `StreamRecovery.kt`, Aufbau des Players: `CarPlayer.kt`; Tests: `RecoveryRulesTest`, `BrokenTrackSkipperTest`
+und `CarPlayerTest` (echter Player gegen einen echten Socket). ⚠️ Eigene Fehler der App (`AivinException`) sind `IOException`s und
+kommen in Media3s Ausnahmen verpackt an: Wer eine neue einführt, ordnet sie in `RecoveryRules` ein, sonst gilt
+sie als Funkloch, und der Player wartet 10 Minuten.
+
 ## Weiterspielen nach einer Pause
 
 Android beendet die App, wenn sie eine Weile nichts spielt. Beim nächsten „Play“ startet sie trotzdem
@@ -214,7 +237,7 @@ nicht. **Abmelden** löscht sie. Ein Token steht nicht darin.
 
 **Ohne Netz** spielen nur die heruntergeladenen Titel der Warteschlange. Ist der laufende nicht dabei, beginnt
 der nächste heruntergeladene. Gespeichert bleibt die ganze Liste, also ist sie beim nächsten Mal mit Netz
-wieder vollständig. Ist gar nichts heruntergeladen, versucht die App die ganze Liste und meldet den Netzfehler.
+wieder vollständig. Ist gar nichts heruntergeladen, wartet die App auf das Netz (oben: „Funkloch beim Streamen“).
 
 **Noch nichts gespielt oder niemand angemeldet:** Ein Tastendruck startet die App dann nicht.
 
