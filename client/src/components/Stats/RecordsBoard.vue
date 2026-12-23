@@ -1,7 +1,9 @@
 <template>
     <!-- The records board (#540): facts about the whole history, not one period,
-         so it has no period tabs. Counted hourly on the server. -->
-    <section class="records" :aria-busy="loading">
+         so it has no period tabs. Counted hourly on the server.
+         It joins with its answer, as every section above it does. Its heading
+         alone stood in their place first and was pushed down by each of them. -->
+    <section v-if="data || failed" class="records">
         <h3 class="section-title">Records</h3>
         <p v-if="failed" class="records-note">The records could not be loaded.</p>
         <p v-else-if="data && !data.plays" class="records-note">Nothing played yet.</p>
@@ -62,7 +64,6 @@ interface RecordsPayload {
 
 const data = ref<RecordsPayload | null>(null)
 const failed = ref(false)
-const loading = ref(false)
 
 // A track that has left the library has no card to name it by.
 const GONE = 'No longer in your library'
@@ -82,15 +83,12 @@ function trackTitle(track: RecordTrack | null): string {
 }
 
 onMounted(async () => {
-    loading.value = true
     try {
         const res = await getRecords()
         failed.value = res.status !== 200
         data.value = failed.value ? null : res.data
     } catch {
         failed.value = true
-    } finally {
-        loading.value = false
     }
 })
 </script>

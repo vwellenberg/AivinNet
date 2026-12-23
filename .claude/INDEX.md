@@ -68,6 +68,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
     Daueranimationen müssen aufhören können und laufen nur über `transform`/`opacity`.
     Angekommen wird beim Seitenaufbau, nur Kachelraster (`CardRow`) kommen auch beim Scrollen an; ein
     Cover zeigt bis zum Laden nichts statt des alten Bilds (`useCoverLanding`).
+  - Beim Mounten nichts vermessen; keine Klasse auf `<html>`/`#acontent`, die im Betrieb umschaltet und unter der
+    `*` steht (`rootClassRestyle.test.ts`). Was unter der Falz steht, kommt nach dem ersten Frame.
 - **`client/.claude/rules/stores-and-state.md`** (`src/stores/**`, Queue-/Playlist-Utils,
   `src/requests/**`): Nie die geladene Tracklist als ganze Liste senden. Optimistisch
   heißt Rollback. Kein Zufall im Getter. Shuffle merkt sich Indizes, jede Queue-Mutation zieht sie

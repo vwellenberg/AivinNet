@@ -39,7 +39,7 @@
              shows (utils/radioDial.ts::dialIsWorthShowing). -->
         <RadioDial />
         <PageItem
-            v-for="item in home.homepageItems"
+            v-for="item in rows"
             :key="item.key"
             :title="item.title || ''"
             :class="'home-row-' + item.key"
@@ -135,7 +135,7 @@
 </template>
 
 <script setup lang="ts">
-import { inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 
 import { playSources } from '@/enums'
@@ -166,6 +166,7 @@ import GenericHeader from '@/components/shared/GenericHeader.vue'
 import PageItem from '@/components/shared/CardScroller.vue'
 import { brandGradient } from '@/utils/colortools/pageGradient'
 import { homeScroll, scrollWhenReady } from '@/utils/scrollMemory'
+import { useGrowingCount } from '@/composables/useGrowingCount'
 
 const home = useHome()
 
@@ -217,9 +218,16 @@ function keepPlace() {
     if (page.value) homeScroll.keep(historyEntry, page.value.scrollTop)
 }
 
+// The rows under the fold join after the first frame, one per frame: built in
+// one go they held back what IS in view. Coming back to a place further down
+// needs the full height at once.
+const startTop = homeScroll.enter(historyEntry)
+const shownRows = useGrowingCount(() => home.homepageItems.length, startTop > 0 ? Infinity : 2)
+const rows = computed(() => home.homepageItems.slice(0, shownRows.value))
+
 onMounted(async () => {
     updatePageTitle('Home')
-    if (page.value) stopRestore = scrollWhenReady(page.value, homeScroll.enter(historyEntry))
+    if (page.value) stopRestore = scrollWhenReady(page.value, startTop)
     await home.fetchAll(season.value)
 })
 onBeforeUnmount(() => stopRestore())

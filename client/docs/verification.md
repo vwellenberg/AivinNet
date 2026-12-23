@@ -240,6 +240,27 @@ Implementierung musste die Form erst noch elastisch machen (siehe die `space-bet
 `.claude/rules/styling.md`). Also **jede Variante auch bei 320px durchlaufen lassen** — es kostet
 einen Schleifendurchlauf.
 
+## Seitenaufbau messen
+
+Die Frage „ist der Aufbau flüssig?“ beantwortet nicht die Ladezeit, sondern der **längste Block**
+im Main-Thread: So lange steht das Bild. Rezept (Playwright auf dem Arbeitsrechner, `channel: "chrome"`,
+der Build aus dem Worktree, die API über einen kleinen Proxy, der alles Schreibende ablehnt):
+
+- Handy-Kontext: 360×780, `isMobile`, `hasTouch`, Android-User-Agent. CPU per CDP bremsen
+  (`Emulation.setCPUThrottlingRate`, Faktor 6), aber **erst nach** dem ersten Laden.
+- Eine Seitennavigation ist `location.hash = …` aus der laufenden App, nicht `goto`: Der Kaltstart
+  misst den Bundle, nicht die Seite.
+- `PerformanceObserver` auf `longtask`: Der längste und die Summe über 50 ms sind die zwei Zahlen.
+  Dazu `layout-shift` mit `sources`: Sie nennt das verschobene Element, nicht das schuldige darüber.
+- Median aus mindestens fünf Durchläufen, und Vorher/Nachher auf derselben Maschine **im Wechsel**.
+- Die Ursache zeigt ein Trace (`devtools.timeline` plus `…invalidationTracking` und `…timeline.stack`):
+  `UpdateLayoutTree` mit `elementCount` nahe der Knotenzahl der Seite heißt „eine Klasse weit oben“,
+  viele kleine `Layout` mit Stack heißen „jemand misst beim Mounten“.
+
+⚠️ **Git Bash schreibt ein Argument mit führendem `/` in einen Windows-Pfad um.** Aus `ROUTES="/albums"`
+wurde `C:/Program Files/Git/albums`, die App zeigte ihre 404-Seite, und die Messung war schnell und
+falsch. Routen ohne führenden Schrägstrich übergeben und die Knotenzahl der Seite mitschreiben.
+
 ## ⚠️ Fallen beim Messen
 
 - **⚠️ Eine feste Wartezeit misst auf einem belasteten Server den Einflug, nicht die Seite.**

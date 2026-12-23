@@ -449,9 +449,10 @@ form .btn-pill[type="submit"] {
 //
 // Stattdessen der Router-Auslöser und die STRUKTUR: alles, was in `#acontent`
 // liegt, außer dem Messpunkt. Damit gilt es für jede Seite, auch für die
-// nächste, die jemand hinzufügt. `#acontent` überlebt den Routenwechsel, also
-// setzt der Router die Klasse (src/router/index.ts, `afterEach`).
+// nächste, die jemand hinzufügt. Der Router markiert die neue Seite
+// (`playPageEnter`, utils/pageEnter.ts), nicht ihren Rahmen: Als Klasse auf
+// `#acontent` mit `> *` berechnete jeder Wechsel zweimal alles darin neu.
 // Not the snow's ground layer (`.season-particles`): it is the ground, and the snow falls on through a page change.
-#acontent.page-enter > *:not(#contentresizer):not(.season-particles) {
+#acontent > [data-page-enter] {
   animation: mem-page-enter $motion-move $motion-curve-settle;
 }

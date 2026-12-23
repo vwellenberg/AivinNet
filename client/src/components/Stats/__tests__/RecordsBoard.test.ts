@@ -93,4 +93,14 @@ describe('RecordsBoard', () => {
         expect(w.text()).toContain('The records could not be loaded.')
         expect(w.findAll('.record')).toHaveLength(0)
     })
+
+    // It is the last of seven sections that each load themselves. Standing there
+    // from the start, its heading was pushed down by every one of them.
+    it('takes no room before its answer is there', async () => {
+        const w = mount(RecordsBoard)
+        expect(w.find('section').exists()).toBe(false)
+
+        await flushPromises()
+        expect(w.get('section').classes()).toContain('records')
+    })
 })

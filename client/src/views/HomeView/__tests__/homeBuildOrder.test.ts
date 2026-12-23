@@ -128,6 +128,19 @@ describe('Home build order', () => {
         expect(w.find('.browse-stub').exists()).toBe(true)
     })
 
+    it('draws the rows in view first, the ones under the fold in later frames', async () => {
+        const row = (n: number) => ({
+            [`row_${n}`]: { title: `Row ${n}`, items: [{ type: 'album', item: { albumhash: `${n}22311ed9c1e527` } }] },
+        })
+        getHomePageData.mockResolvedValueOnce({ ...answer, rows: [1, 2, 3, 4, 5].map(row) })
+        const w = mountHome()
+        await flushPromises()
+        expect(w.findAll('.row-stub')).toHaveLength(2)
+
+        await vi.waitFor(() => expect(w.findAll('.row-stub')).toHaveLength(5))
+        w.unmount()
+    })
+
     it('shows Browse when Home failed: a failed answer is an answer', async () => {
         // useAxios resolves on errors; getHomePageData then hands back no rows.
         getHomePageData.mockResolvedValueOnce({ rows: [], stations: [], recap: null, advent: null, rewind: null })

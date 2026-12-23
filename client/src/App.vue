@@ -85,6 +85,7 @@ import { countDownOnStart } from "@/helpers/almostCompleteCountdown";
 import { lauflichtClasses, syncLauflicht } from "@/utils/lauflicht";
 import { appBodyClasses, paletteHtmlClasses } from "@/utils/theme";
 import { createTopBarWriter, isPageScroller } from "@/utils/phoneTopBar";
+import { createScrollMark } from "@/utils/scrollMark";
 import { activeSeason, paintedPalette } from "@/utils/seasons";
 import { SEASON_KEY } from "@/utils/seasonLogo";
 import { applyPageWidth } from "@/utils/pageWidth";
@@ -356,8 +357,9 @@ import { defineComponent } from "vue";
 
 // Reveal the scrollbar only while the user is actively scrolling. Scroll events
 // don't bubble, so we listen in the capture phase to catch inner scroll
-// containers too. The `is-scrolling` class is removed shortly after scrolling
-// stops, so the bar auto-hides again.
+// containers too. The mark goes shortly after scrolling stops, so the bar
+// auto-hides again (utils/scrollMark.ts: on the scroller, never on <html>).
+const markScrolling = createScrollMark();
 // The phone's top bar fades on scroll (utils/phoneTopBar.ts).
 let pageScroller: HTMLElement | null = null;
 const topBar = createTopBarWriter(() => document.querySelector<HTMLElement>(".topnav"));
@@ -369,12 +371,8 @@ function onTopBarResize() {
     updateTopBar(pageScroller?.isConnected ? pageScroller.scrollTop : 0);
 }
 
-let scrollHideTimer: ReturnType<typeof setTimeout> | undefined;
 function handleGlobalScroll(event: Event) {
-    const el = document.documentElement;
-    el.classList.add("is-scrolling");
-    if (scrollHideTimer) clearTimeout(scrollHideTimer);
-    scrollHideTimer = setTimeout(() => el.classList.remove("is-scrolling"), 700);
+    markScrolling(event.target);
 
     // Drag the cover veil along with the content it belongs to. The veil is
     // painted as the background of `.v-scroll-page` — BEHIND the scroller,

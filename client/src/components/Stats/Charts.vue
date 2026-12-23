@@ -2,7 +2,7 @@
     <div class="stats-charts">
         <GenericHeader />
         <div class="chartitemgroupsgrid">
-            <ChartItemGroup />
+            <ChartItemGroup @answered="$emit('answered')" />
         </div>
     </div>
 </template>
@@ -10,6 +10,8 @@
 <script setup lang="ts">
 import GenericHeader from '@/components/shared/GenericHeader.vue'
 import ChartItemGroup from './ChartItemGroup.vue'
+
+defineEmits<{ (e: 'answered'): void }>()
 </script>
 
 <style lang="scss">
