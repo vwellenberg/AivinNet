@@ -22,6 +22,9 @@ data class OfflineState(
     /** Every snapshot of every account: a track any of them still lists must stay on disk. */
     fun allSnapshots(): List<PlaylistDetail> = accounts.values.flatMap { it.values.filterNotNull() }
 
+    /** Whether every offline list of every account was synced once. Until then nobody knows which tracks they need. */
+    val allKnown: Boolean get() = accounts.values.none { lists -> lists.values.any { it == null } }
+
     fun withOffline(account: String, id: String): OfflineState =
         changeAccount(account) { if (id in it) it else it + (id to null) }
 

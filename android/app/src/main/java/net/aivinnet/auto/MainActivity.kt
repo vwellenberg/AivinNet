@@ -1,6 +1,7 @@
 package net.aivinnet.auto
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -82,6 +83,39 @@ class MainActivity : AppCompatActivity() {
                     SignIn.Done(otherAccount = account != null && account != api.store.accountKey)
                 } catch (e: IOException) {
                     SignIn.Failed(e)
+                }
+            }
+        }
+
+        /** The offline data is being deleted, which can take a while: a running sync comes to its end first. */
+        val deleting = MutableStateFlow(false)
+
+        /**
+         * Removes every download and every mark. The sync lock is held so a sync running at this moment cannot write
+         * its snapshots back after the store was emptied. Runs here like the login: after a rotation everything would
+         * still be there, without a word. The manager is asked directly, because the app may be in the background by
+         * then, where Android lets no service start.
+         */
+        fun deleteOffline(app: Context) {
+            if (deleting.value) return
+            deleting.value = true
+            edits++
+            unsaved++
+            viewModelScope.launch {
+                try {
+                    val offline = withContext(Dispatchers.IO) { OfflineEngine.get(app) }
+                    offline.syncLock.withLock {
+                        withContext(Dispatchers.IO) {
+                            offline.store.update { state -> OfflineState(allowMobile = state.allowMobile) }
+                        }
+                        offline.downloads.removeAllDownloads()
+                    }
+                } catch (e: IOException) {
+                    offlineLog("Offline data not deleted", e)
+                    Toast.makeText(app, R.string.offline_status_unreadable, Toast.LENGTH_LONG).show()
+                } finally {
+                    unsaved--
+                    deleting.value = false
                 }
             }
         }
@@ -172,6 +206,12 @@ class MainActivity : AppCompatActivity() {
 
         render()
         lifecycleScope.launch { memory.signInState.collect(::showSignIn) }
+        lifecycleScope.launch {
+            memory.deleting.collect { deleting ->
+                screen.showDeleting(deleting)
+                refreshOfflineStatus()
+            }
+        }
         // Not on a rotation: syncNow REPLACEs, and would cancel a running sync that keeps downloads alive.
         if (api.isLoggedIn && savedInstanceState == null) scheduleSync()
     }
@@ -359,7 +399,7 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.offline_delete_title)
             .setMessage(R.string.offline_delete_message)
-            .setPositiveButton(R.string.offline_delete_confirm) { _, _ -> deleteOffline() }
+            .setPositiveButton(R.string.offline_delete_confirm) { _, _ -> memory.deleteOffline(applicationContext) }
             .setNegativeButton(R.string.offline_delete_cancel, null)
             .showWithEqualButtons()
     }
@@ -521,6 +561,12 @@ class MainActivity : AppCompatActivity() {
             if (account != api.store.accountKey) return@launch
             memory.catalog = answer
             showOffline()
+            // The lists have come from the server, so it is there again, whatever the last check said.
+            if (answer.source == Catalog.Source.SERVER && memory.server.isDown) {
+                serverCheck?.cancel()
+                memory.server = ServerStatus.REACHABLE
+                screen.showServer(memory.server)
+            }
         }
     }
 
@@ -528,20 +574,6 @@ class MainActivity : AppCompatActivity() {
         mix = api::playlist,
         playlists = { BrowseGroups.withFavorites(api.playlists(), api.favoritesCount()) },
     )
-
-    /**
-     * Removes every download and every mark. The sync lock is held so a sync running at this moment
-     * cannot write its snapshots back after the store was emptied.
-     */
-    private fun deleteOffline() {
-        lifecycleScope.launch {
-            io { offline.syncLock }.withLock {
-                changeOffline { state -> OfflineState(allowMobile = state.allowMobile) }
-            } ?: return@launch
-            DownloadService.sendRemoveAllDownloads(this@MainActivity, OfflineDownloadService::class.java, false)
-            refreshOfflineStatus()
-        }
-    }
 
     // endregion
 

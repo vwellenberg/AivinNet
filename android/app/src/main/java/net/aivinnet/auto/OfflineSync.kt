@@ -18,7 +18,8 @@ import kotlinx.coroutines.withContext
  *
  * Each offline playlist is fetched fresh and its snapshot replaced. A failed fetch keeps the old
  * snapshot, so a dead spot during a sync costs nothing. Then downloads are started and removed to
- * match all snapshots of all accounts (see [OfflinePlan]). Finally the scrobble outbox is flushed.
+ * match all snapshots of all accounts (see [OfflinePlan]); nothing is removed while a list has no
+ * snapshot yet. Finally the scrobble outbox is flushed.
  */
 @UnstableApi
 class OfflineSync(
@@ -33,6 +34,8 @@ class OfflineSync(
         val signedIn: Boolean,
         val refreshed: Int = 0,
         val failed: Int = 0,
+        /** How many of [failed] may work on the next attempt, see [SyncRetry.canClearUp]. */
+        val failedForNow: Int = 0,
         val queued: Int = 0,
         val removed: Int = 0,
         /**
@@ -60,6 +63,7 @@ class OfflineSync(
 
         var refreshed = 0
         var failed = 0
+        var failedForNow = 0
         for (id in engine.store.loadOrThrow().offlineIds(account)) {
             val previous = engine.store.loadOrThrow().snapshots(account)[id]
             try {
@@ -70,12 +74,18 @@ class OfflineSync(
             } catch (e: IOException) {
                 offlineLog("Sync of playlist $id failed, keeping its last snapshot", e)
                 failed++
+                if (SyncRetry.canClearUp(e)) failedForNow++
             }
         }
 
         val state = engine.store.loadOrThrow()
         val unfinished = engine.hasUnfinishedDownloads()
-        val diff = OfflinePlan.diff(state.allSnapshots(), engine.heldTrackhashes(), engine.failedTrackhashes())
+        val diff = OfflinePlan.diff(
+            state.allSnapshots(),
+            engine.heldTrackhashes(),
+            engine.failedTrackhashes(),
+            allKnown = state.allKnown,
+        )
 
         // Only this account's tracks can be fetched now: they need this server and this login.
         // Another account's offline tracks stay as they are until that account syncs again.
@@ -96,6 +106,7 @@ class OfflineSync(
             signedIn = true,
             refreshed = refreshed,
             failed = failed,
+            failedForNow = failedForNow,
             queued = adds.size,
             removed = diff.toRemove.size,
             needsKeepAlive = direct && (adds.isNotEmpty() || unfinished),

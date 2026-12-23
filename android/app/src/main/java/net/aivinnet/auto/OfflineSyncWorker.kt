@@ -31,22 +31,24 @@ class OfflineSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
             val report = OfflineSync(applicationContext, api, engine).run()
             // Downloads handed straight to the manager run only while this process lives; once the
             // worker returns, Android may kill it. So wait, bounded by WorkManager's 10-minute limit.
-            // What is left stays queued in the download index and resumes on the next run.
-            if (report.needsKeepAlive) awaitIdle(engine)
-            Result.success()
+            // What is left stays queued in the download index and resumes on the next attempt.
+            val downloadsOpen = report.needsKeepAlive && !awaitIdle(engine)
+            if (SyncRetry.wanted(report.failedForNow, downloadsOpen, runAttemptCount)) Result.retry() else Result.success()
         } catch (e: IOException) {
             // The next attempt comes with WorkManager's backoff, not in a tight loop.
             Result.retry()
         }
     }
 
-    private suspend fun awaitIdle(engine: OfflineEngine) {
+    /** False when the time was up first. */
+    private suspend fun awaitIdle(engine: OfflineEngine): Boolean {
         val deadline = System.currentTimeMillis() + KEEP_ALIVE_MS
         while (System.currentTimeMillis() < deadline) {
             val idle = withContext(Dispatchers.Main) { engine.downloads.isIdle }
-            if (idle) return
+            if (idle) return true
             delay(POLL_MS)
         }
+        return false
     }
 
     private companion object {
@@ -54,6 +56,26 @@ class OfflineSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
         const val KEEP_ALIVE_MS = 8 * 60 * 1000L
         const val POLL_MS = 5_000L
     }
+}
+
+/** When a sync that ran to its end is worth another attempt before the next cycle, up to 12 hours later. */
+internal object SyncRetry {
+    /**
+     * With WorkManager's backoff (30 s, doubled each time) the attempts spread over about an hour. That outlasts a
+     * restart of the server; one that stays away is left to the next cycle, which starts to count again.
+     */
+    const val MAX_ATTEMPTS = 8
+
+    /** No network, a server fault or a foreign answer (a Wi-Fi login page) pass. A refusal or an ended login stay. */
+    fun canClearUp(error: IOException): Boolean = when (error) {
+        is AuthExpiredException -> false
+        is ServerException -> error.code >= 500
+        else -> true
+    }
+
+    /** [attempt] counts from 0, like `runAttemptCount` inside a worker. */
+    fun wanted(failedForNow: Int, downloadsOpen: Boolean, attempt: Int): Boolean =
+        (failedForNow > 0 || downloadsOpen) && attempt + 1 < MAX_ATTEMPTS
 }
 
 /** The two schedules of the sync: the periodic cycle and the one-off run after a change. */

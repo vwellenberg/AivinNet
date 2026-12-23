@@ -61,6 +61,7 @@
     <string name="offline_mobile_switch">Auch über Mobilfunk laden</string>
     <string name="offline_sync_button">Jetzt aktualisieren</string>
     <string name="offline_delete_button">Offline-Daten löschen</string>
+    <string name="offline_deleting">Wird gelöscht …</string>
     <string name="offline_delete_title">Offline-Daten löschen?</string>
     <string name="offline_delete_message">Alle heruntergeladenen Titel und alle Markierungen werden entfernt. Die Listen auf dem Server bleiben unverändert.</string>
     <string name="offline_delete_confirm">Löschen</string>

@@ -398,13 +398,15 @@ class AivinApi private constructor(
 
     /**
      * Null when the server does not know the id (404), e.g. a mix the user does not have. [MediaIds.FAVORITES]
-     * answers with the favorite tracks.
+     * answers with the favorite tracks. Only the server's own 404 counts: taken at its word, the 404 of a Wi-Fi login
+     * page or of a proxy would empty the offline copy and delete its downloads.
      */
     suspend fun playlist(id: String): PlaylistDetail? = withContext(Dispatchers.IO) {
         if (id == MediaIds.FAVORITES) return@withContext favorites()
         val (code, text) = authedGet("/playlists/$id?limit=-1")
         when {
-            code == 404 -> null
+            code == 404 && AivinJson.isJson(text) -> null
+            code == 404 -> throw AivinException("Playlist nicht abrufbar (HTTP 404, nicht von AivinNet)")
             code !in 200..299 -> throw ServerException(code, "Playlist nicht abrufbar (HTTP $code)")
             else -> AivinJson.parsePlaylistDetail(id, text)
         }
@@ -460,8 +462,7 @@ class AivinApi private constructor(
             .toString()
             .toRequestBody(JSON_TYPE)
         val request = Request.Builder().url("$base/logger/track/log").post(body).build()
-        val (code, _) = execute(authedClient, request)
-        if (code !in 200..299) throw ServerException(code, "Play nicht gemeldet (HTTP $code)")
+        requireAccepted(execute(authedClient, request), "Play nicht gemeldet")
     }
 
     /** `POST /ratings/set`: rates the track (1–5), overwriting an earlier rating. */
@@ -486,7 +487,17 @@ class AivinApi private constructor(
             .url(requireBaseUrl() + path)
             .post(body.toRequestBody(JSON_TYPE))
             .build()
-        val (code, _) = execute(authedClient, request)
+        requireAccepted(execute(authedClient, request), failure)
+    }
+
+    /**
+     * Throws unless the server took what was sent. Only JSON is its own answer: the login page of a Wi-Fi answers a
+     * POST to any http address too, with 200 or a 4xx. Taken at its word, the queues would drop what they hold, so
+     * it is no [ServerException], which stands for a decision of the server.
+     */
+    private fun requireAccepted(answer: Pair<Int, String>, failure: String) {
+        val (code, body) = answer
+        if (!AivinJson.isJson(body)) throw AivinException("$failure (HTTP $code, nicht von AivinNet)")
         if (code !in 200..299) throw ServerException(code, "$failure (HTTP $code)")
     }
 

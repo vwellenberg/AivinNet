@@ -29,16 +29,20 @@ object OfflinePlan {
      * @param failed downloads that failed. A wanted one is queued again (it is not in [downloaded]);
      *   an unwanted one is removed — the cache never evicts, so its partial bytes would otherwise
      *   stay on disk for good, invisible to the storage line that only counts completed downloads.
+     * @param allKnown whether every offline list has a snapshot, see [OfflineState.allKnown]. If not, nothing is
+     *   removed: a list switched off and on again has lost its snapshot, and while the server is away its
+     *   downloads would look unwanted. The next sync that knows every list cleans up.
      */
     fun diff(
         snapshots: Collection<PlaylistDetail>,
         downloaded: Set<String>,
         failed: Set<String> = emptySet(),
+        allKnown: Boolean = true,
     ): Diff {
         val wanted = referenced(snapshots)
         return Diff(
             toDownload = wanted - downloaded,
-            toRemove = (downloaded + failed) - wanted,
+            toRemove = if (allKnown) (downloaded + failed) - wanted else emptySet(),
         )
     }
 }

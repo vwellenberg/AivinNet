@@ -215,6 +215,52 @@ class MainActivityTest {
         }
     }
 
+    /** The check has a shorter deadline than the lists, so it can fail while they are still on their way. */
+    @Test
+    fun `lists from the server show that it is there again`() {
+        val checked = CountDownLatch(1)
+        val answers = { path: String ->
+            if (path.startsWith("/playlists?")) checked.await(5, TimeUnit.SECONDS)
+            if (path == "/auth/user") 503 to "{}" else library(path)
+        }
+        val running = JsonServer(answers).also { server = it }
+        session.saveLogin("http://127.0.0.1:${running.port}", "alice", "access", "refresh")
+        onScreen { activity ->
+            waitFor("the failed check") { activity.chip() == activity.getString(R.string.server_unreachable) }
+            checked.countDown()
+            waitFor("the lists") { "Abends" in activity.texts(R.id.rowTitle) }
+            assertEquals(activity.getString(R.string.server_reachable), activity.chip())
+        }
+    }
+
+    @Test
+    fun `deleting the offline data says so while it waits for a sync, and outlives a rotation`() {
+        val running = JsonServer(::library).also { server = it }
+        session.saveLogin("http://127.0.0.1:${running.port}", "alice", "access", "refresh")
+        val account = session.accountKey!!
+        val engine = OfflineEngine.get(app)
+        engine.store.update { it.withOffline(account, "7").withSnapshot(account, "7", PlaylistDetail("7", "Abends", emptyList())) }
+        assertTrue(engine.syncLock.tryLock())
+
+        Robolectric.buildActivity(MainActivity::class.java).use { controller ->
+            val button = { controller.get().findViewById<Button>(R.id.deleteOfflineButton) }
+            controller.setup()
+            waitFor("the button") { button().visibility == View.VISIBLE }
+            button().performClick()
+            (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            waitFor("the notice") { button().text == app.getString(R.string.offline_deleting) }
+            assertFalse(button().isEnabled)
+
+            controller.recreate()
+            waitFor("the notice after the rotation") { button().text == app.getString(R.string.offline_deleting) }
+
+            engine.syncLock.unlock()
+            waitFor("the end") { button().text == app.getString(R.string.offline_delete_button) }
+            assertEquals(emptyList<PlaylistDetail>(), engine.store.loadOrThrow().allSnapshots())
+            waitFor("the button to go") { button().visibility == View.GONE }
+        }
+    }
+
     private fun MainActivity.openAddressChange() {
         findViewById<View>(R.id.logoutButton).performClick()
         (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
