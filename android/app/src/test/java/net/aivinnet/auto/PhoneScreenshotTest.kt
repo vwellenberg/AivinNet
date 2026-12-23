@@ -104,6 +104,7 @@ class PhoneScreenshotTest {
             for ((name, opener) in openers) {
                 PhoneStates.onPhone(look.qualifiers, look.fontScale) {
                     PhoneStates.all.getValue("signed-in-lists")(it)
+                    SessionStore.of(it).saveLogin(PhoneStates.SERVER, "vincent", "access", "refresh")
                     it.findViewById<View>(opener).performClick()
                     val window = assertNotNullAnd(ShadowDialog.getLatestDialog()?.window?.decorView)
                     val width = it.resources.displayMetrics.widthPixels
@@ -114,6 +115,7 @@ class PhoneScreenshotTest {
                     window.layout(0, 0, width, window.measuredHeight)
                     write("dialog-$name-${look.name.lowercase()}", PhoneStates.draw(window))
                     ShadowDialog.getLatestDialog().dismiss()
+                    SessionStore.of(it).clear()
                 }
             }
         }

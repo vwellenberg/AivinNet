@@ -5,4 +5,6 @@
     <!-- Between the edge of the screen and the cards; on a wide screen the cards stop at content_width. -->
     <dimen name="screen_side">16dp</dimen>
     <dimen name="content_width">560dp</dimen>
+    <!-- What stays free between the login button and the keyboard. -->
+    <dimen name="reveal_gap">10dp</dimen>
 </resources>

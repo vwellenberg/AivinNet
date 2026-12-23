@@ -119,7 +119,9 @@
     </style>
 
     <style name="Aivin.Button.Dialog" parent="Aivin.Button.Secondary">
-        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:layout_marginEnd">6dp</item>
+        <item name="android:layout_marginStart">4dp</item>
         <item name="android:minWidth">88dp</item>
         <item name="android:paddingStart">12dp</item>
         <item name="android:paddingEnd">15dp</item>

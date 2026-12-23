@@ -1,6 +1,7 @@
 package net.aivinnet.auto
 
 import android.app.Application
+import android.net.ConnectivityManager
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -8,7 +9,9 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import androidx.media3.common.util.UnstableApi
+import androidx.work.Configuration
 import androidx.work.WorkManager
+import androidx.work.impl.WorkManagerImpl
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.concurrent.CopyOnWriteArrayList
@@ -38,10 +41,17 @@ class MainActivityTest {
     private var server: JsonServer? = null
 
     @Before
-    fun signedOut() = session.clear()
+    fun setUp() {
+        session.clear()
+        // Robolectric does not start it as a phone does. A new one per test: its database goes with the app's files.
+        WorkManagerImpl.setDelegate(WorkManagerImpl(app, Configuration.Builder().build()))
+        // Without a network a sync stays queued, so nothing here depends on how far one gets.
+        shadowOf(app.getSystemService(ConnectivityManager::class.java)).setActiveNetworkInfo(null)
+    }
 
     @After
-    fun closeServer() {
+    fun tearDown() {
+        WorkManagerImpl.setDelegate(null)
         server?.close()
     }
 
@@ -85,7 +95,7 @@ class MainActivityTest {
             waitFor("the lists") { "Abends" in activity.texts(R.id.rowTitle) }
             assertFalse(activity.isVisible(R.id.loginCard))
             assertTrue("Favoriten" in activity.texts(R.id.rowTitle))
-            assertEquals("alice · 127.0.0.1:${running.port}", activity.findViewById<TextView>(R.id.accountText).text.toString())
+            assertEquals("127.0.0.1:${running.port}", activity.findViewById<TextView>(R.id.accountText).text.toString())
             assertEquals("the password does not stay in the field", "", activity.findViewById<EditText>(R.id.password).text.toString())
         }
     }
@@ -132,11 +142,29 @@ class MainActivityTest {
             row.performClick()
             assertTrue(row.isOn)
             assertTrue("the overview comes with the first list", activity.isVisible(R.id.offlineOverview))
+            waitFor("what it waits for") {
+                activity.findViewById<TextView>(R.id.offlineStatus).text == activity.getString(R.string.offline_status_wait_wifi)
+            }
             waitFor("the store") { "7" in OfflineEngine.get(app).store.load().offlineIds(account) }
 
             row.performClick()
             assertFalse(row.isOn)
             waitFor("the store") { OfflineEngine.get(app).store.load().offlineIds(account).isEmpty() }
+        }
+    }
+
+    @Test
+    fun `a change from the background shows without a tap`() {
+        val running = JsonServer(::library).also { server = it }
+        session.saveLogin("http://127.0.0.1:${running.port}", "alice", "access", "refresh")
+        val account = session.accountKey!!
+        onScreen { activity ->
+            waitFor("the lists") { "Abends" in activity.texts(R.id.rowTitle) }
+            assertFalse(activity.isVisible(R.id.offlineOverview))
+
+            OfflineEngine.get(app).store.update { it.withOffline(account, "7") }
+            OfflineScheduling.syncNow(app, allowMobile = false)
+            waitFor("the overview") { activity.isVisible(R.id.offlineOverview) }
         }
     }
 

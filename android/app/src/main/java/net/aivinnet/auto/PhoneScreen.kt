@@ -61,12 +61,16 @@ class PhoneScreen(
         val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
         val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
         val width = resources.displayMetrics.widthPixels - bars.left - bars.right
-        val side = maxOf(0, (width - resources.getDimensionPixelSize(R.dimen.content_width)) / 2)
-        binding.root.setPadding(bars.left + side, bars.top, bars.right + side, keyboard)
+        // The margin is the content's, so that a swipe beside the column scrolls it, too.
+        val side = maxOf(
+            resources.getDimensionPixelSize(R.dimen.screen_side),
+            (width - resources.getDimensionPixelSize(R.dimen.content_width)) / 2,
+        )
+        binding.root.setPadding(bars.left, bars.top, bars.right, keyboard)
         binding.content.setPadding(
-            binding.content.paddingLeft,
+            side,
             binding.content.paddingTop,
-            binding.content.paddingRight,
+            side,
             contentBottom + if (keyboard > 0) 0 else bars.bottom,
         )
         if (keyboard > 0) revealLoginButton()
@@ -116,7 +120,8 @@ class PhoneScreen(
     }
 
     private fun reveal(view: View) {
-        binding.scroll.post { view.requestRectangleOnScreen(Rect(0, 0, view.width, view.height), true) }
+        val gap = resources.getDimensionPixelSize(R.dimen.reveal_gap)
+        binding.scroll.post { view.requestRectangleOnScreen(Rect(0, 0, view.width, view.height + gap), true) }
     }
 
     // endregion
@@ -126,7 +131,8 @@ class PhoneScreen(
     fun showSignedIn(username: String, server: String) {
         if (!isSignedIn) binding.scroll.scrollTo(0, 0)
         showCards(signedIn = true)
-        binding.accountText.text = context.getString(R.string.account_line, username, server.substringAfter("://"))
+        binding.accountTitle.text = username
+        binding.accountText.text = server.substringAfter("://")
         binding.warningText.visibility = if (Transport.isUnencryptedRemote(server)) View.VISIBLE else View.GONE
     }
 
@@ -142,13 +148,13 @@ class PhoneScreen(
 
     /** The overview above the lists and the lists themselves. Cheap enough to call on every step of a download. */
     fun showOffline(catalog: Catalog, copies: OfflineCopies) {
-        showOverview(copies)
+        showOverview(copies, serverAnswers = catalog.source != Catalog.Source.UNREACHABLE)
         showMobileData(copies.allowMobile)
         binding.deleteOfflineButton.visibility = if (copies.hasData) View.VISIBLE else View.GONE
         showRows(PhoneLists.rows(catalog, copies))
     }
 
-    private fun showOverview(copies: OfflineCopies) {
+    private fun showOverview(copies: OfflineCopies, serverAnswers: Boolean) {
         binding.offlineOverview.visibility = if (copies.snapshots.isEmpty()) View.GONE else View.VISIBLE
         binding.offlineProgress.visibility = if (copies.readable && copies.total > 0) View.VISIBLE else View.GONE
         binding.offlineCount.setTextIfChanged(
@@ -157,11 +163,13 @@ class PhoneScreen(
         binding.offlineStorage.setTextIfChanged(ByteFormat.storage(copies.bytes))
         binding.offlineBar.max = maxOf(1, copies.total)
         binding.offlineBar.progress = copies.loaded
-        binding.offlineStatus.setTextIfChanged(context.getString(statusText(copies)))
+        binding.offlineStatus.setTextIfChanged(context.getString(statusText(copies, serverAnswers)))
+        // Without the server there is nothing to update from, and "try again" is one button, not two.
+        binding.syncButton.visibility = if (serverAnswers) View.VISIBLE else View.GONE
         binding.syncButton.isEnabled = copies.phase != SyncPhase.RUNNING
     }
 
-    private fun statusText(copies: OfflineCopies): Int = when {
+    private fun statusText(copies: OfflineCopies, serverAnswers: Boolean): Int = when {
         !copies.readable -> R.string.offline_status_unreadable
         copies.isComplete -> when (copies.phase) {
             SyncPhase.IDLE -> R.string.offline_status_complete
@@ -171,7 +179,8 @@ class PhoneScreen(
                 else R.string.offline_status_complete_wait_wifi
         }
         else -> when (copies.phase) {
-            SyncPhase.IDLE -> R.string.offline_status_missing
+            SyncPhase.IDLE ->
+                if (serverAnswers) R.string.offline_status_missing else R.string.offline_status_missing_no_server
             SyncPhase.RUNNING -> R.string.offline_status_loading
             SyncPhase.WAITING ->
                 if (copies.allowMobile) R.string.offline_status_wait_network else R.string.offline_status_wait_wifi
@@ -220,7 +229,7 @@ class PhoneScreen(
         row.loaded == null -> resources.getQuantityString(R.plurals.track_count, row.total, row.total)
         !row.synced -> context.getString(R.string.offline_row_not_loaded)
         row.loaded == row.total -> resources.getQuantityString(R.plurals.offline_row_complete, row.total, row.total)
-        else -> resources.getQuantityString(R.plurals.offline_row_partial, row.total, row.loaded, row.total)
+        else -> resources.getQuantityString(R.plurals.offline_status_progress, row.total, row.loaded, row.total)
     }
 
     private fun titleOf(group: PhoneRow.Group): Int = when (group) {

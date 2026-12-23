@@ -14,8 +14,4 @@
         <item quantity="one">%d Titel auf dem Telefon</item>
         <item quantity="other">%d Titel auf dem Telefon</item>
     </plurals>
-    <plurals name="offline_row_partial">
-        <item quantity="one">%1$d von %2$d Titel auf dem Telefon</item>
-        <item quantity="other">%1$d von %2$d Titeln auf dem Telefon</item>
-    </plurals>
 </resources>

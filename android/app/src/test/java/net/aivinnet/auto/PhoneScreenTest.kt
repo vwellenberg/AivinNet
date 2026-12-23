@@ -201,12 +201,12 @@ class PhoneScreenTest {
         activity.screen.showOffline(many, marked)
         val before = activity.rows()
         assertEquals(60, before.size)
-        assertEquals("0 von 2 Titeln auf dem Telefon", before[3].status())
+        assertEquals("0 von 2 Titeln geladen", before[3].status())
 
         activity.screen.showOffline(many, marked.copy(completed = setOf("a")))
         val after = activity.rows()
         before.zip(after).forEach { (old, new) -> assertSame(old, new) }
-        assertEquals("1 von 2 Titeln auf dem Telefon", after[3].status())
+        assertEquals("1 von 2 Titeln geladen", after[3].status())
 
         // A list went away on the server: its row goes, the others stay where they were.
         activity.screen.showOffline(many.copy(playlists = many.playlists.filter { it.id != "5" }), marked)
@@ -234,6 +234,11 @@ class PhoneScreenTest {
         assertTrue(activity.findViewById<Button>(R.id.syncButton).isEnabled)
         assertEquals(activity.getString(R.string.offline_status_complete), status(PhoneStates.complete))
         assertEquals("228 von 462 Titeln geladen", status(partly).let { activity.text(R.id.offlineCount) })
+
+        // Without the server there is nothing to update from.
+        activity.screen.showOffline(Catalog(Catalog.Source.UNREACHABLE), partly.copy(phase = SyncPhase.IDLE))
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.syncButton).visibility)
+        assertEquals(activity.getString(R.string.offline_status_missing_no_server), activity.text(R.id.offlineStatus))
 
         status(OfflineCopies())
         assertEquals(View.GONE, activity.findViewById<View>(R.id.offlineOverview).visibility)

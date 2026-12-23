@@ -19,7 +19,8 @@ from fontTools.varLib import instancer
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "client/src/assets/fonts"
 TARGET = ROOT / "android/app/src/main/res/font"
-WEIGHTS = {"regular": 400, "bold": 700}
+# The client sets its text in 500 (Global/index.scss). The app maps that to its normal weight.
+WEIGHTS = {"medium": 500, "bold": 700}
 
 
 def build(style: str, weight: int) -> None:

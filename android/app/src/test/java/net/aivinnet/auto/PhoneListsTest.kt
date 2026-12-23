@@ -9,8 +9,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** What the phone screen lists, in which order, and what it says about the offline copies. */
+@RunWith(RobolectricTestRunner::class) // only for the log
+@Config(sdk = [36])
 class PhoneListsTest {
 
     private fun track(hash: String) = TrackInfo(hash, "Titel $hash", "Album", listOf("Wer"), 200, "music/$hash.mp3", "")

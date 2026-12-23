@@ -2,7 +2,7 @@
 <!-- The web client's typeface. Both files are built by scripts/android-fonts.py, never edited by hand. -->
 <font-family xmlns:android="http://schemas.android.com/apk/res/android">
     <font
-        android:font="@font/space_grotesk_regular"
+        android:font="@font/space_grotesk_medium"
         android:fontStyle="normal"
         android:fontWeight="400" />
     <font
