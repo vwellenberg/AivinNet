@@ -241,11 +241,14 @@ class AivinApi private constructor(
         })
     }
 
-    /** How many tracks the user marked as favorites. Asks for one track, because the count comes with the first page. */
+    /**
+     * How many tracks the user marked as favorites. Asks for one track, because the count comes with the first page.
+     * 0 when the server refuses or fails: the count is asked for together with the playlists, and an error here
+     * must not hide those. No network and an expired login are thrown, as for the playlists.
+     */
     suspend fun favoritesCount(): Int = withContext(Dispatchers.IO) {
         val (code, text) = authedGet("/favorites/tracks?start=0&limit=1")
-        if (code !in 200..299) throw ServerException(code, "Favoriten nicht abrufbar (HTTP $code)")
-        AivinJson.parseFavoritesCount(text)
+        if (code in 200..299) AivinJson.parseFavoritesCount(text) else 0
     }
 
     private fun favorites(): PlaylistDetail {
