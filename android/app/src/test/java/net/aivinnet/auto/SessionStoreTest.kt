@@ -21,6 +21,8 @@ class SessionStoreTest {
     private fun signIn(address: String, user: String = "alice", server: String? = "home") =
         store.saveLogin(address, user, "access of $address", "refresh of $address", server)
 
+    private fun SessionStore.formerOwner() = formerOwner(accountKey.orEmpty())
+
     @Test
     fun `another address of the same server is the same account`() {
         signIn(LAN)
@@ -103,18 +105,54 @@ class SessionStoreTest {
         assertEquals(account, store.accountKey)
     }
 
+    /** Updated on the road: the address of home does not answer, so its server was never asked who it is. */
+    @Test
+    fun `a change of address keeps the account when the server is not known yet`() {
+        signedInBefore(LAN)
+        val account = store.accountKey
+        store.saveLogin(VPN, "alice", "access", "refresh", "home", sameServer = true)
+        assertEquals(account, store.accountKey)
+        assertEquals(setOf(LAN, VPN), store.addresses)
+        signIn(LAN)
+        assertEquals("known from now on", account, store.accountKey)
+    }
+
+    @Test
+    fun `a change of address keeps the account when the server is too old to say who it is`() {
+        signIn(LAN, server = null)
+        val account = store.accountKey
+        store.saveLogin(VPN, "alice", "access", "refresh", null, sameServer = true)
+        assertEquals(account, store.accountKey)
+    }
+
+    @Test
+    fun `a change of address to another server or user is another account all the same`() {
+        signIn(LAN, server = "home")
+        val account = store.accountKey
+        for (server in listOf("friend", null)) {
+            store.saveLogin(VPN, "alice", "access", "refresh", server, sameServer = true)
+            assertNotEquals("$server", account, store.accountKey)
+            signIn(LAN, server = "home")
+        }
+        store.clear()
+        signedInBefore("http://old:1970")
+        store.saveLogin(VPN, "bob", "access", "refresh", "home", sameServer = true)
+        assertEquals("$VPN|bob", store.accountKey)
+    }
+
     @Test
     fun `what an address had of its own until now is named, but only once and never another server's`() {
         signIn(LAN)
-        assertNull("it is the account itself", store.formerOwner)
+        assertNull("it is the account itself", store.formerOwner())
         signIn(VPN)
-        assertEquals("$VPN|alice", store.formerOwner)
+        assertEquals("$VPN|alice", store.formerOwner())
+        assertNull("the user has signed in to another account meanwhile", store.formerOwner("$LAN|bob"))
 
         signIn("https://moved.example", server = "other")
         signIn("https://moved.example")
-        assertNull("that belongs to the other server", store.formerOwner)
+        assertNull("that belongs to the other server", store.formerOwner())
         store.clear()
-        assertNull(store.formerOwner)
+        assertNull(store.formerOwner())
     }
 
     private companion object {

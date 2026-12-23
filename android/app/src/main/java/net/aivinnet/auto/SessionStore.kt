@@ -3,8 +3,8 @@ package net.aivinnet.auto
 import android.content.Context
 import android.content.SharedPreferences
 
-/** Where the user is signed in, and the tokens of that login. */
-data class Login(val baseUrl: String, val accessToken: String, val refreshToken: String)
+/** Where the user is signed in, the tokens of that login, and the account it belongs to ([SessionStore.accountKey]). */
+data class Login(val baseUrl: String, val accessToken: String, val refreshToken: String, val account: String)
 
 /**
  * Server URL and tokens, kept in the app's private SharedPreferences.
@@ -30,6 +30,7 @@ class SessionStore(private val prefs: SharedPreferences) {
                 baseUrl ?: return@synchronized null,
                 accessToken ?: return@synchronized null,
                 refreshToken ?: return@synchronized null,
+                dataOwner ?: return@synchronized null,
             )
         }
 
@@ -63,28 +64,36 @@ class SessionStore(private val prefs: SharedPreferences) {
     val addresses: Set<String> get() = dataOwner?.let(::addressesOf).orEmpty()
 
     /**
-     * The name this account would have by its address alone, if that is another one and belongs to no other server.
+     * The name [account] would have by its address alone, if that is another one and belongs to no other server.
      * Until the app knew the servers, each address was an account of its own: what is stored under this name is
-     * the same user's on the same server, and nobody else will ever ask for it.
+     * the same user's on the same server, and nobody else will ever ask for it. Null when [account] is not the one
+     * that is signed in.
      */
-    val formerOwner: String?
-        get() {
-            val name = nameOf(baseUrl ?: return null, username ?: return null)
-            return name.takeIf { it != dataOwner && prefs.getString(KEY_SERVER_OF + it, null) == null }
-        }
+    fun formerOwner(account: String): String? = synchronized(LOCK) {
+        if (accountKey != account) return@synchronized null
+        val name = nameOf(baseUrl ?: return@synchronized null, username ?: return@synchronized null)
+        name.takeIf { it != account && serverOf(it) == null }
+    }
 
-    /** [server]: see [LoginResult.server]. */
+    /**
+     * [server]: see [LoginResult.server]. [sameServer]: the user says that this is another address of the server they
+     * are signed in at. That counts as long as the app does not know that server yet, because the login is from before
+     * it asked, or the server is too old to say. Otherwise [server] tells.
+     */
     fun saveLogin(
         baseUrl: String,
         username: String,
         accessToken: String,
         refreshToken: String,
         server: String? = null,
+        sameServer: Boolean = false,
     ) = synchronized(LOCK) {
-        val account = server?.let { accountOn(it, username) } ?: nameOf(baseUrl, username)
+        val account = server?.let { accountOn(it, username) }
+            ?: dataOwner?.takeIf { sameServer && username == this.username && serverOf(it) == null }
+            ?: nameOf(baseUrl, username)
         // Another server has moved in at this address, as after a new installation. The account is the new one's from
         // now on, like it was when the address was all there was to go by. The addresses were the old server's.
-        val before = prefs.getString(KEY_SERVER_OF + account, null)
+        val before = serverOf(account)
         val moved = server != null && before != null && before != server
         val edit = prefs.edit()
             .putString(KEY_BASE_URL, baseUrl)
@@ -99,6 +108,8 @@ class SessionStore(private val prefs: SharedPreferences) {
     }
 
     private fun nameOf(baseUrl: String, username: String) = "$baseUrl|$username"
+
+    private fun serverOf(account: String): String? = prefs.getString(KEY_SERVER_OF + account, null)
 
     /** The account of [username] on [server], or null when this phone has none yet. A server has one per user at most. */
     private fun accountOn(server: String, username: String): String? = prefs.all.entries

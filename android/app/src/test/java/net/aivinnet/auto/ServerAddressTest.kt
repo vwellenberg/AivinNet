@@ -101,6 +101,22 @@ class ServerAddressTest {
         assertEquals("a friend's", ask(friends.baseUrl).first)
     }
 
+    /** A sync that runs while the user signs in to another account must not store that one's answers. */
+    @Test
+    fun `work for one account stops when another one signs in`() {
+        val home = MiniServer(mapOf("/playlists/7" to """{"info": {"name": "Reise"}, "tracks": []}""")).also { servers += it }
+        store.saveLogin(home.baseUrl, "alice", "access", "refresh", "one")
+        val api = AivinApi.create(app)
+        val alices = api.forAccount(store.accountKey!!)
+        assertEquals("Reise", runBlocking { alices.playlist("7") }?.name)
+
+        store.saveLogin(home.baseUrl, "bob", "access-2", "refresh-2", "one")
+        assertThrows(IOException::class.java) { runBlocking { alices.playlist("7") } }
+        assertEquals("Reise", runBlocking { api.playlist("7") }?.name)
+        val play = ScrobblePlay("a", 1, 30, "pl:7")
+        assertEquals("it waits for alice", SendOutcome.RETRY, runBlocking { sendScrobble(play, alices::logPlay) { _, _ -> } })
+    }
+
     /** From the login on, against the answers a real server gives. */
     @Test
     fun `signing in at another address keeps the account`() {
