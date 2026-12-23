@@ -65,7 +65,7 @@ class QueueRestoreTest {
     fun `when the downloaded tracks have run out the next one starts`() {
         player.setMediaItems(items("b"), 0, 5_000)
 
-        QueueRestore.extend(player, items("a", "b", "c"), index = 1, goOn = true)
+        QueueRestore.extend(player, items("a", "b", "c"), index = 1, ranOut = true)
 
         assertEquals(listOf("a", "b", "c"), ids())
         assertEquals(2, player.currentMediaItemIndex)
@@ -75,10 +75,8 @@ class QueueRestoreTest {
     @Test
     fun `music goes on by itself only shortly after it ran out`() {
         val minute = 60_000L
-        assertTrue(QueueRestore.goesOn(ended = true, playWhenReady = true, endedForMs = 2 * minute))
-        assertFalse(QueueRestore.goesOn(ended = true, playWhenReady = true, endedForMs = 30 * minute))
-        assertFalse(QueueRestore.goesOn(ended = true, playWhenReady = false, endedForMs = 0))
-        assertFalse(QueueRestore.goesOn(ended = false, playWhenReady = true, endedForMs = 0))
+        assertTrue(QueueRestore.goesOn(endedForMs = 2 * minute))
+        assertFalse(QueueRestore.goesOn(endedForMs = 30 * minute))
     }
 
     @Test

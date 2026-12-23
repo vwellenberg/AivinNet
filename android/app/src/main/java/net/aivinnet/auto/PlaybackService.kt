@@ -600,12 +600,9 @@ class PlaybackService : MediaLibraryService() {
             val whole = recorder.takeWhole(player.currentMediaItemIndex) ?: return@post
             // Another account has signed in meanwhile: its login cannot stream these tracks.
             val base = api.store.baseUrl?.takeIf { api.store.accountKey == whole.owner } ?: return@post
-            val goOn = QueueRestore.goesOn(
-                ended = player.playbackState == Player.STATE_ENDED,
-                playWhenReady = player.playWhenReady,
-                endedForMs = SystemClock.elapsedRealtime() - queueSaver.endedAt,
-            )
-            QueueRestore.extend(player, whole.entries.map { browse.queued(it, base) }, whole.index, goOn)
+            val ranOut = player.playbackState == Player.STATE_ENDED
+            if (ranOut && !QueueRestore.goesOn(SystemClock.elapsedRealtime() - queueSaver.endedAt)) player.pause()
+            QueueRestore.extend(player, whole.entries.map { browse.queued(it, base) }, whole.index, ranOut)
         }
     }
 

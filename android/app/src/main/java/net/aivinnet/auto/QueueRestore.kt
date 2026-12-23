@@ -9,18 +9,17 @@ object QueueRestore {
     /** How long after its end a queue may go on by itself. Later the music would start out of nowhere. */
     private const val GO_ON_WITHIN_MS = 10 * 60_000L
 
-    /** Whether a queue that ended [endedForMs] ago, and that nobody paused ([playWhenReady]), goes on by itself. */
-    fun goesOn(ended: Boolean, playWhenReady: Boolean, endedForMs: Long): Boolean =
-        ended && playWhenReady && endedForMs <= GO_ON_WITHIN_MS
+    /** Whether a queue that ended [endedForMs] ago goes on by itself. If not, it waits for Play. */
+    fun goesOn(endedForMs: Long): Boolean = endedForMs <= GO_ON_WITHIN_MS
 
     /**
      * Puts the tracks of [full] around the one that plays, which is `full[index]`. That one is not touched, so the
      * music goes on without a gap. Main thread only.
      *
-     * With [goOn] the downloaded tracks have run out: the next one starts. The player would otherwise stay at its
-     * end, with 98 tracks behind it, and Play would repeat the last one.
+     * If the downloaded tracks have run out, the player moves to the next one, and plays it unless it is paused. It
+     * would otherwise stay at its end with the rest of the list behind it, and Play would repeat the last track.
      */
-    fun extend(player: Player, full: List<MediaItem>, index: Int, goOn: Boolean = false) {
+    fun extend(player: Player, full: List<MediaItem>, index: Int, ranOut: Boolean = false) {
         val current = player.currentMediaItemIndex
         if (current + 1 < player.mediaItemCount) player.removeMediaItems(current + 1, player.mediaItemCount)
         if (current > 0) player.removeMediaItems(0, current)
@@ -28,6 +27,6 @@ object QueueRestore {
         val before = full.take(index)
         if (after.isNotEmpty()) player.addMediaItems(after)
         if (before.isNotEmpty()) player.addMediaItems(0, before)
-        if (goOn && after.isNotEmpty()) player.seekToNextMediaItem()
+        if (ranOut && after.isNotEmpty()) player.seekToNextMediaItem()
     }
 }
