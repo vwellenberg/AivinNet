@@ -1,6 +1,7 @@
 package net.aivinnet.auto
 
 import android.app.Application
+import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.Looper
 import androidx.media3.common.MediaItem
@@ -89,7 +90,7 @@ class CarAnswersTest {
     }
 
     @Test
-    fun `without a server the car can subscribe, plays the offline copy and is told what fails`() {
+    fun `without a server the car can subscribe, plays what is on the phone and is told what fails`() {
         SessionStore.of(app).saveLogin(SERVER, "alice", "access-secret", "refresh-secret")
         markOffline()
         val service = Robolectric.buildService(PlaybackService::class.java).create()
@@ -145,12 +146,36 @@ class CarAnswersTest {
         assertEquals(SessionError.ERROR_IO, errors.single().code)
         assertEquals(app.getString(R.string.play_no_connection), errors.single().message)
 
+        // Opened with the server there, then a dead spot: the kept list has all tracks, the phone only two.
+        player.clearMediaItems()
+        MiniServer(mapOf("/playlists/7" to PLAYLIST), PORT).use {
+            val online = await("the list", browser.getChildren(MediaIds.playlist("7"), 0, 10, null)).value
+            val all = listOf("a", "b", "c").map { MediaIds.track("7", it) }
+            assertEquals(listOf(MediaIds.shuffle("7")) + all, online?.map { it.mediaId })
+        }
+        browser.setMediaItem(item(MediaIds.shuffle("7")))
+        waitFor("the kept list") { player.mediaItemCount == 3 }
+
+        val connectivity = app.getSystemService(ConnectivityManager::class.java)
+        val network = requireNotNull(connectivity.activeNetwork)
+        shadowOf(connectivity).networkCallbacks.toList().forEach { it.onLost(network) }
+        player.clearMediaItems()
+        browser.setMediaItem(item(MediaIds.shuffle("7")))
+        waitFor("what is on the phone") { player.mediaItemCount == 2 }
+        assertEquals(tracks.toSet(), player.ids().toSet())
+
         browser.release()
         service.destroy()
     }
 
     private companion object {
-        /** Port 9 (discard) on this machine: refused at once, so no request leaves it. */
-        const val SERVER = "http://127.0.0.1:9"
+        /** Nobody answers there, except while a [MiniServer] runs on it. */
+        val PORT = MiniServer.freePort()
+        val SERVER = "http://127.0.0.1:$PORT"
+
+        val PLAYLIST = listOf("a", "b", "c").joinToString(",", """{"info": {"name": "Reise"}, "tracks": [""", "]}") {
+            """{"trackhash": "$it", "title": "Titel $it", "album": "Album", "filepath": "music/$it.mp3", "duration": 200,
+                "artists": [{"name": "Wer"}]}"""
+        }
     }
 }
