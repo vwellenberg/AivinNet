@@ -431,7 +431,7 @@ Assistenten (Assistant oder Gemini).
   `startService`, den Android 8+ aus dem Hintergrund mit `IllegalStateException` ablehnt — genau
   dort läuft der 12-h-Worker. Dann bekommt der `DownloadManager` die Aufträge direkt (auf dem
   Main-Looper, auf dem er gebaut wurde), und der Worker hält den Prozess bis zu 8 min am Leben.
-- **Token nur an den eigenen Server** (`SameServer`): Ein Download, der noch unter einem anderen
+- **Token nur an den eigenen Server** (`ServerAddress`): Ein Download, der noch unter einem anderen
   Konto/Server in der Warteschlange steht, bekommt nicht das Token des aktuell angemeldeten.
 - **Offen:**
   - `gradle-wrapper.properties` hat noch keine `distributionSha256Sum`.
