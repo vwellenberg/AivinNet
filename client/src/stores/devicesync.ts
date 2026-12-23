@@ -464,7 +464,6 @@ export default defineStore('devicesync', {
         others(state): DeviceSummary[] {
             return state.devices.filter(d => d.device_id !== state.deviceId)
         },
-        /** Three or more devices in the group: the PARTY sticker and the faster Lauflicht (#548). */
         /**
          * Whether the list on this device is the group's queue. Not while a new
          * album was just started here: the local list is swapped at once, the
@@ -474,6 +473,7 @@ export default defineStore('devicesync', {
             const hashes = useTracklist().tracklist.map(t => t.trackhash)
             return state.joined && hashes.join('\n') === state.lastMirroredHashKey
         },
+        /** Three or more devices in the group: the PARTY sticker and the faster Lauflicht (#548). */
         partyActive(state): boolean {
             return isParty(state.devices)
         },
