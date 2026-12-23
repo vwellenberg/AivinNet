@@ -13,6 +13,8 @@ Browse-Baum auf.
 - **Bewertung:** Im Player gibt es einen Knopf (Stern), der den laufenden Titel mit 5 bewertet. Ein
   zweiter Druck auf einen Titel mit 5 entfernt die Bewertung. Der Knopf zeigt den Stand als gefüllten
   Stern („Mit 5 Sternen bewertet“) oder leeren Stern („5 Sterne geben“). Unten: Offline-Verhalten
+- **Weiterspielen:** Die letzte Warteschlange bleibt gespeichert. Auf „Play“ macht die App dort weiter,
+  auch wenn sie inzwischen beendet war (unten: „Weiterspielen nach einer Pause“)
 - **Cover:** Album- und eigene Playlist-Cover holt die App selbst (mit der Anmeldung) und reicht sie
   ans Auto weiter; Details unten unter „Was das Auto zeigt“.
 
@@ -155,8 +157,9 @@ dann auch ohne Netz.
   - `files/offline.json`: welche Listen offline sind, mit dem Stand beim letzten Abgleich
   - `files/scrobble-queue.json`: Plays, die der Server noch nicht bekommen hat
   - `files/rating-queue.json`: Bewertungswünsche, die der Server noch nicht bekommen hat
+  - `files/last-queue.json`: die letzte Warteschlange zum Weiterspielen (nächster Abschnitt)
   - Die Anzeige in der App zählt die fertigen Downloads. **Offline-Daten löschen** entfernt Titel
-    und Markierungen. **Abmelden** lässt sie liegen: wer sich wieder anmeldet, hat sie sofort.
+    und Markierungen. **Abmelden** lässt beides liegen: wer sich wieder anmeldet, hat es sofort.
 - **Konten:** Markierungen gelten pro Server und Benutzer, denn `mix1` ist für jeden Benutzer eine
   andere Liste. Die Titel selbst teilen sich alle Konten über den Trackhash.
 
@@ -185,6 +188,49 @@ Sync). Antwortet der Server mit einem 4xx außer 401, 408 und 429 (z. B. 404, Ti
 nicht geladenen Titel. Fährt man danach in ein Funkloch, bricht die Wiedergabe beim ersten nicht
 geladenen Titel mit einem Fehler ab; Media3 überspringt ihn nicht von selbst. Wer offline startet,
 bekommt dagegen nur die geladenen Titel in die Warteschlange.
+
+## Weiterspielen nach einer Pause
+
+Android beendet die App, wenn sie eine Weile nichts spielt. Beim nächsten „Play“ startet sie trotzdem
+wieder und macht dort weiter, wo sie war: gleiche Liste, gleicher Titel, gleiche Stelle.
+
+**Was „Play“ auslösen kann:** die Taste am Lenkrad oder Kopfhörer, Android Auto selbst und die
+Mediensteuerung des Telefons (dort kann AivinNet auch nach einem Neustart als letzter Player stehen).
+
+**Welche App Android Auto nach dem Verbinden zeigt oder startet, entscheidet Android Auto**, meist die,
+die zuletzt gespielt hat. AivinNet kann sich nicht vordrängen, nur auf „Play“ antworten. Deshalb:
+
+- Hat zuletzt eine andere App gespielt, nimmt Android Auto eher diese. AivinNet einmal im Auto öffnen und
+  etwas abspielen, dann ist es die letzte.
+- Ob beim Verbinden von selbst Musik startet, steht in den Einstellungen von **Android Auto** auf dem
+  Telefon: **Musik automatisch starten** (der Name kann je nach Version anders lauten). Ist das aus,
+  wartet Android Auto auf „Play“.
+
+**Was gespeichert wird** (`files/last-queue.json`): die Titel mit der Liste, aus der sie kamen, der laufende
+Titel und die Stelle. Geschrieben wird bei jedem Titelwechsel, Start, Stopp und Sprung und wenn der Dienst
+endet. Stürzt das Telefon mitten im Titel ab, geht es an der zuletzt gespeicherten Stelle weiter. Es gibt
+eine Warteschlange, die letzte. Sie gehört dem Konto, das sie gestartet hat; ein anderes Konto bekommt sie
+nicht. **Abmelden** löscht sie. Ein Token steht nicht darin.
+
+**Ohne Netz** spielen nur die heruntergeladenen Titel der Warteschlange. Ist der laufende nicht dabei, beginnt
+der nächste heruntergeladene. Gespeichert bleibt die ganze Liste, also ist sie beim nächsten Mal mit Netz
+wieder vollständig. Ist gar nichts heruntergeladen, versucht die App die ganze Liste und meldet den Netzfehler.
+
+**Noch nichts gespielt oder niemand angemeldet:** Ein Tastendruck startet die App dann nicht.
+
+Technisch (Media3 „playback resumption“):
+
+- Media3 bietet das nur an, wenn im Manifest **genau ein** Empfänger für `MEDIA_BUTTON` steht
+  (`ResumeReceiver`), und fragt dann `onPlaybackResumption` im `PlaybackService`. ⚠️ Der Empfänger darf den
+  Dienst nur starten, wenn es etwas zu spielen gibt: Ein so gestarteter Dienst muss binnen Sekunden spielen,
+  sonst beendet Android die App (`ForegroundServiceDidNotStartInTimeException`). Aus demselben Grund fragt
+  das Weiterspielen nie den Server, und die Titel stehen vollständig in der Datei, nicht nur ihre Hashes.
+- Eine „recent“-Anfrage an `onGetLibraryRoot` beantwortet Media3 für die Mediensteuerung des Systems selbst.
+  Fragt ein anderer Browser danach, bekommt er eine eigene Wurzel (`recent`) mit einem Eintrag, dem letzten
+  Titel (`resume`); wählt er ihn, geht die ganze Warteschlange weiter. Ohne gespeicherte Warteschlange gibt
+  es die normale Wurzel.
+- Regeln und Speicher: `ResumeRules.kt`, `ResumeState.kt`; Tests: `ResumeRulesTest`, `ResumeStoreTest` und
+  `PlaybackResumptionTest` (echter Dienst und echter Player unter Robolectric).
 
 ## Was das Auto zeigt
 

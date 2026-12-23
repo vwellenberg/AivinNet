@@ -38,6 +38,21 @@ class BrowseItems(private val context: Context) {
     /** The root folder. The car reads its children as tabs. */
     fun root(): MediaItem = folder(MediaIds.ROOT, context.getString(R.string.app_name), artwork = null)
 
+    /** The root of a "recent" request ([recentParams]): its one child is [resume]. */
+    fun recentRoot(): MediaItem = folder(MediaIds.RECENT, context.getString(R.string.app_name), artwork = null)
+
+    /** The answer to a "recent" request says that it is one, as Media3 asks for ([LibraryParams.isRecent]). */
+    fun recentParams(): LibraryParams = LibraryParams.Builder().setRecent(true).build()
+
+    /** The track that played last, standing for the whole last queue: choosing it resumes there. */
+    fun resume(track: TrackInfo): MediaItem = MediaItem.Builder()
+        .setMediaId(MediaIds.RESUME)
+        .setMediaMetadata(metadataOf(track).setIsBrowsable(false).setIsPlayable(true).build())
+        .build()
+
+    /** An entry of the stored queue as it was played, with its stream URI. */
+    fun queued(entry: QueueEntry, base: String): MediaItem = playableAs(entry.mediaId, entry.track, base)
+
     /** A root tab: a browsable folder with the monochrome vector [icon]. */
     fun tab(id: String, title: String, @DrawableRes icon: Int): MediaItem = folder(id, title, drawable(icon))
 
@@ -179,10 +194,12 @@ class BrowseItems(private val context: Context) {
         )
         .build()
 
+    /** Every item the player gets is built here. The tag keeps the track for the stored queue ([queueEntry]). */
     private fun playableAs(mediaId: String, track: TrackInfo, base: String): MediaItem = MediaItem.Builder()
         .setMediaId(mediaId)
         .setUri(StreamUrls.build(base, track.trackhash, track.filepath))
         .setCustomCacheKey(track.trackhash)
+        .setTag(track)
         .setMediaMetadata(metadataOf(track).setIsBrowsable(false).setIsPlayable(true).build())
         .build()
 
@@ -235,3 +252,7 @@ class BrowseItems(private val context: Context) {
         .appendPath(context.resources.getResourceEntryName(id))
         .build()
 }
+
+/** The stored form of an item of the player's queue; null for one that [BrowseItems] did not build. */
+@UnstableApi
+fun MediaItem.queueEntry(): QueueEntry? = (localConfiguration?.tag as? TrackInfo)?.let { QueueEntry(mediaId, it) }

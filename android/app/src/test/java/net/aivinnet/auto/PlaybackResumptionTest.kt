@@ -1,0 +1,187 @@
+package net.aivinnet.auto
+
+import android.app.Application
+import android.content.Intent
+import android.os.Looper
+import android.view.KeyEvent
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaBrowser
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaSession
+import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * Playback resumption through the real pieces: the receiver from the manifest, the real service and the real
+ * player. The server is an address nobody answers at, so everything here also has to work without one.
+ */
+@UnstableApi
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class PlaybackResumptionTest {
+
+    private val app: Application get() = RuntimeEnvironment.getApplication()
+    private val store get() = ResumeStore.get(app)
+    private val account = "$SERVER|alice"
+
+    private fun entry(hash: String) = QueueEntry(
+        MediaIds.track("mix1", hash),
+        TrackInfo(hash, "Titel $hash", "Album", listOf("Wer"), 200, "music/$hash.mp3", "$hash.webp?pathhash=x"),
+    )
+
+    private val last = ResumeState(account, listOf(entry("a"), entry("b"), entry("c")), index = 1, positionMs = 83_000)
+
+    private val playButton
+        get() = Intent(Intent.ACTION_MEDIA_BUTTON)
+            .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
+
+    /** The stores live as long as the process, so a test must not start with what another one left. */
+    @Before
+    fun startEmpty() {
+        SessionStore.of(app).clear()
+        store.clear()
+    }
+
+    private fun signIn() = SessionStore.of(app).saveLogin(SERVER, "alice", "access-secret", "refresh-secret")
+
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
+        while (!condition()) {
+            assertTrue("Timed out waiting for $what", System.nanoTime() < deadline)
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+    }
+
+    private fun <T> await(what: String, future: ListenableFuture<T>): T {
+        waitFor(what) { future.isDone }
+        return future.get()
+    }
+
+    @Test
+    fun `the manifest declares one receiver for the play button, ours`() {
+        val receivers = app.packageManager
+            .queryBroadcastReceivers(Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(app.packageName), 0)
+
+        assertEquals(listOf(ResumeReceiver::class.java.name), receivers.map { it.activityInfo.name })
+    }
+
+    @Test
+    fun `the play button starts the service when there is a queue to resume`() {
+        signIn()
+        store.save(last)
+
+        ResumeReceiver().onReceive(app, playButton)
+
+        assertEquals(PlaybackService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
+    }
+
+    /** A service started here without anything to play would be ended by Android, and the app with it. */
+    @Test
+    fun `the play button is ignored when nothing was played, nobody is signed in or another account is`() {
+        signIn()
+        ResumeReceiver().onReceive(app, playButton)
+        assertNull(shadowOf(app).nextStartedService)
+
+        store.save(last.copy(owner = "$SERVER|bob"))
+        ResumeReceiver().onReceive(app, playButton)
+        assertNull(shadowOf(app).nextStartedService)
+
+        store.save(last)
+        SessionStore.of(app).clear()
+        ResumeReceiver().onReceive(app, playButton)
+        assertNull(shadowOf(app).nextStartedService)
+    }
+
+    /**
+     * One test for the whole life of the service, because the offline engine (its cache and its database) exists
+     * once per process and does not survive Robolectric's reset between two tests.
+     */
+    @Test
+    fun `the service resumes the last queue, keeps it up to date and answers cleanly without one`() {
+        signIn()
+        store.save(last)
+        val controller = Robolectric.buildService(PlaybackService::class.java, playButton).create()
+        val service = controller.get()
+        val session = service.onGetSession(anyController())
+        val player = session.player
+        assertEquals("nothing plays before it is asked to", 0, player.mediaItemCount)
+
+        // The system's "recent" question, asked by a browser that is not the system.
+        val browser = await("the browser", MediaBrowser.Builder(app, session.token).buildAsync())
+        val root = await("the root", browser.getLibraryRoot(LibraryParams.Builder().setRecent(true).build()))
+        assertEquals(LibraryResult.RESULT_SUCCESS, root.resultCode)
+        assertEquals(MediaIds.RECENT, root.value?.mediaId)
+        assertEquals(true, root.params?.isRecent)
+        val children = await("the children", browser.getChildren(MediaIds.RECENT, 0, 10, null)).value
+        assertEquals(listOf(MediaIds.RESUME), children?.map { it.mediaId })
+        assertEquals("Titel b", children?.first()?.mediaMetadata?.title)
+        assertEquals("the normal root stays", MediaIds.ROOT, await("the root", browser.getLibraryRoot(null)).value?.mediaId)
+
+        // The play button from the receiver.
+        controller.startCommand(0, 1)
+        waitFor("the queue") { player.mediaItemCount == 3 }
+        assertEquals(last.entries.map { it.mediaId }, (0 until 3).map { player.getMediaItemAt(it).mediaId })
+        assertEquals(1, player.currentMediaItemIndex)
+        assertEquals(83_000, player.currentPosition)
+        assertTrue(player.playWhenReady)
+        val uri = player.currentMediaItem?.localConfiguration?.uri
+        assertNotNull(uri)
+        assertTrue("$uri", uri.toString().startsWith("$SERVER/file/b/"))
+
+        // What the player does from here on is what the next resumption finds.
+        player.pause()
+        player.seekTo(2, 5_000)
+        waitFor("the stored seek") { store.load(account)?.index == 2 }
+        assertEquals(last.copy(index = 2, positionMs = 5_000), store.load(account))
+        assertFalse("no token in the stored queue", "secret" in ResumeJson.encode(store.load(account)))
+
+        // The one item of the recent root stands for that queue, which an emptied player leaves on disk.
+        player.clearMediaItems()
+        browser.setMediaItem(MediaItem.Builder().setMediaId(MediaIds.RESUME).build())
+        waitFor("the queue behind the recent item") { player.mediaItemCount == 3 && player.currentMediaItemIndex == 2 }
+        assertEquals(5_000, player.currentPosition)
+
+        // Signed out with an empty player: the button gets an empty queue, not an error.
+        SessionStore.of(app).clear()
+        player.clearMediaItems()
+        player.pause()
+        service.onStartCommand(playButton, 0, 2)
+        waitFor("the answer") { player.playWhenReady }
+        assertEquals(0, player.mediaItemCount)
+
+        browser.release()
+        controller.destroy()
+    }
+
+    private fun anyController() = MediaSession.ControllerInfo.createTestOnlyControllerInfo(
+        app.packageName,
+        /* pid = */ 0,
+        /* uid = */ 0,
+        /* libraryVersion = */ 0,
+        /* interfaceVersion = */ 0,
+        /* trusted = */ true,
+        /* connectionHints = */ android.os.Bundle.EMPTY,
+        /* isPackageNameVerified = */ true,
+    )
+
+    companion object {
+        /** Port 9 (discard) on this machine: refused at once, so no request leaves it. */
+        private const val SERVER = "http://127.0.0.1:9"
+    }
+}

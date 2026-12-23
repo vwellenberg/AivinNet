@@ -160,7 +160,8 @@ object OfflineJson {
         )
     }
 
-    private fun encodeTrack(track: TrackInfo): JSONObject = JSONObject()
+    /** Also the track format of the last queue ([ResumeJson]). */
+    internal fun encodeTrack(track: TrackInfo): JSONObject = JSONObject()
         .put("trackhash", track.trackhash)
         .put("title", track.title)
         .put("album", track.album)
@@ -169,7 +170,7 @@ object OfflineJson {
         .put("filepath", track.filepath)
         .put("image", track.image)
 
-    private fun decodeTrack(obj: JSONObject): TrackInfo {
+    internal fun decodeTrack(obj: JSONObject): TrackInfo {
         val artists = obj.optJSONArray("artists") ?: JSONArray()
         return TrackInfo(
             trackhash = obj.getString("trackhash"),

@@ -72,6 +72,12 @@ class MediaIdsTest {
     }
 
     @Test
+    fun `parses the recent root and its item`() {
+        assertEquals(MediaRef.Recent, MediaIds.parse("recent"))
+        assertEquals(MediaRef.Resume, MediaIds.parse("resume"))
+    }
+
+    @Test
     fun `rejects malformed ids`() {
         assertEquals(MediaRef.Unknown, MediaIds.parse(null))
         assertEquals(MediaRef.Unknown, MediaIds.parse(""))

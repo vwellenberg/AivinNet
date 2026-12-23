@@ -49,6 +49,19 @@
             </intent-filter>
         </service>
 
+        <!--
+            Playback resumption: a play button (headset, car, the system's media controls) starts the service again
+            after it has stopped. Media3 offers resumption only when a receiver for this action is declared, and it
+            must be the only one. Exported, because the system sends the button from outside the app.
+        -->
+        <receiver
+            android:name=".ResumeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".OfflineDownloadService"
             android:exported="false"

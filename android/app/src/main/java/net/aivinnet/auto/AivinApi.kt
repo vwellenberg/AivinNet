@@ -1,7 +1,6 @@
 package net.aivinnet.auto
 
 import android.content.Context
-import android.content.SharedPreferences
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Interceptor
@@ -361,9 +360,7 @@ class AivinApi private constructor(
 
         /** Each caller (the service, the activity) builds its own instance; they share the prefs. */
         fun create(context: Context): AivinApi {
-            val prefs: SharedPreferences =
-                context.applicationContext.getSharedPreferences(SessionStore.PREFS_NAME, Context.MODE_PRIVATE)
-            val store = SessionStore(prefs)
+            val store = SessionStore.of(context)
             val plain = OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(10, TimeUnit.SECONDS)

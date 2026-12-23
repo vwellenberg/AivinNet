@@ -13,6 +13,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -80,6 +81,14 @@ class PlaybackService : MediaLibraryService() {
     private val scrobbleScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val scrobbler = Scrobbler()
+
+    /** The last queue on disk, for playback resumption ([LibraryCallback.onPlaybackResumption]). */
+    private lateinit var resumeStore: ResumeStore
+    private val recorder = QueueRecorder()
+    private val queueSaver = QueueSaver()
+
+    /** Writes the last queue, one after the other and off the main thread. Not cancelled, like the scrobbles. */
+    private val queueWrites = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
     /** Playlists as last shown in the car, so a tap plays exactly that list. */
     private val playlists = PlaylistCache(now = SystemClock::elapsedRealtime)
@@ -162,6 +171,7 @@ class PlaybackService : MediaLibraryService() {
         api = AivinApi.create(this)
         browse = BrowseItems(this)
         offline = OfflineEngine.get(this)
+        resumeStore = ResumeStore.get(this)
         browseScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         // Plays and ratings that failed without network (a dead spot) are sent now, before anything else.
@@ -191,6 +201,7 @@ class PlaybackService : MediaLibraryService() {
             .build()
         player.addListener(scrobbler)
         player.addListener(RatingTracker())
+        player.addListener(queueSaver)
 
         session = MediaLibrarySession.Builder(this, player, LibraryCallback()).build()
 
@@ -213,6 +224,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         destroyed = true
         scrobbler.flush()
+        queueSaver.save()
         // Before the session goes: a callback after release would notify a dead session.
         connectivity.unregisterNetworkCallback(networkCallback)
         mainHandler.removeCallbacksAndMessages(null)
@@ -277,10 +289,10 @@ class PlaybackService : MediaLibraryService() {
             args: Bundle,
         ): ListenableFuture<SessionResult> {
             if (customCommand.customAction != ACTION_TOGGLE_RATING || !mayBrowse(controller)) {
-                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+                return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
             }
             val trackhash = ratedTrack
-                ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+                ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
 
             val known = ratingKnown
             val shown = shownRating
@@ -313,6 +325,11 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<LibraryResult<MediaItem>> = browseScope.future<LibraryResult<MediaItem>> {
             if (!api.isLoggedIn) {
                 LibraryResult.ofError(SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED, params)
+            } else if (params?.isRecent == true && lastQueue() != null) {
+                // "What played last?" gets a root with that one item. The system's own media controls never get
+                // here: Media3 answers them itself, from onPlaybackResumption. Nothing played yet: the normal
+                // root below, whose params say that it is not a recent one.
+                LibraryResult.ofItem(browse.recentRoot(), browse.recentParams())
             } else {
                 // The root's params carry the default content styles (grid tabs, list items).
                 LibraryResult.ofItem(browse.root(), browse.rootParams())
@@ -384,6 +401,22 @@ class PlaybackService : MediaLibraryService() {
             }
 
         /**
+         * Play was requested while the player is empty: after the service was gone, from a media button
+         * ([ResumeReceiver]), the car or the system's media controls. Resumes the last queue. Without
+         * [isForPlayback] the system only wants to show what would play (after a restart of the phone), so the
+         * current track is enough.
+         *
+         * Nobody signed in or nothing played yet is not a failure: the answer is an empty queue.
+         */
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = browseScope.future {
+            resumption(isForPlayback)
+        }
+
+        /**
          * Android Auto sends bare ids. Tracks get their stream URI here. A voice request (no id, the words in its
          * request metadata) expands to its queue, the same as a voice request set as the playlist.
          */
@@ -417,6 +450,9 @@ class PlaybackService : MediaLibraryService() {
                 is MediaRef.SearchTrack -> searchStart(ref.trackhash)
                 is MediaRef.AlbumTrack -> albumStart(ref.albumhash, ref.trackhash)
                 is MediaRef.Album -> albumStart(ref.albumhash, trackhash = null)
+                MediaRef.Resume -> resumption(isForPlayback = true).also {
+                    if (it.mediaItems.isEmpty()) throw AivinException(getString(R.string.search_nothing_to_play))
+                }
                 else -> {
                     val resolved = resolve(mediaItems)
                     val index = if (resolved.isEmpty()) 0 else startIndex.coerceIn(0, resolved.lastIndex)
@@ -425,6 +461,90 @@ class PlaybackService : MediaLibraryService() {
             }
         }
     }
+
+    // region Playback resumption
+
+    /** The queue the signed-in account played last, or null (see [ResumeStore.load]). */
+    private fun lastQueue(): ResumeState? = resumeStore.load(api.store.accountKey)
+
+    /**
+     * The last queue for the player, or only its current track when it is not [isForPlayback]. Reads the disk and
+     * nothing else: the system gives a service started by a media button a few seconds to play, less than a
+     * request to the server may take.
+     */
+    private fun resumption(isForPlayback: Boolean): MediaSession.MediaItemsWithStartPosition {
+        val state = lastQueue()
+        if (state == null) {
+            Log.i(TAG, "Nothing to resume")
+            return MediaSession.MediaItemsWithStartPosition(emptyList(), 0, 0)
+        }
+        val base = api.requireBaseUrl()
+        if (!isForPlayback) {
+            return MediaSession.MediaItemsWithStartPosition(
+                listOf(browse.queued(state.current, base)),
+                0,
+                state.positionMs,
+            )
+        }
+        val plan = ResumeRules.plan(state, onDisk = if (isOnline()) null else offline.completedTrackhashes())
+        recorder.onResumed(state, plan)
+        return MediaSession.MediaItemsWithStartPosition(
+            plan.entries.map { browse.queued(it, base) },
+            plan.index,
+            plan.positionMs,
+        )
+    }
+
+    /** Whether the phone has a network that works, by the same measure as [networkCallback]. */
+    private fun isOnline(): Boolean = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+        ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+
+    /**
+     * Keeps the last queue on disk up to date: when the queue or the track changes, on a seek, on every start and
+     * stop, and when the service ends. Not while a track simply plays on: the car pauses before it goes, and
+     * after a crash the track starts from its last such point.
+     */
+    private inner class QueueSaver : Player.Listener {
+
+        private var saved: ResumeState? = null
+
+        /** Runs before [onEvents]. The timeline also changes when a track's length is known; that is no new queue. */
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
+            val entries = (0 until player.mediaItemCount).mapNotNull { player.getMediaItemAt(it).queueEntry() }
+            // Every item is built by BrowseItems. Should one not be, the positions would not match: no queue.
+            recorder.onQueue(api.store.accountKey, if (entries.size == player.mediaItemCount) entries else emptyList())
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(
+                    Player.EVENT_TIMELINE_CHANGED,
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_POSITION_DISCONTINUITY,
+                    Player.EVENT_IS_PLAYING_CHANGED,
+                )
+            ) {
+                save()
+            }
+        }
+
+        /** Stores the queue as it is now, unless that is what is stored already. Main thread only. */
+        fun save() {
+            val state = if (player.playbackState == Player.STATE_ENDED) {
+                recorder.finished()
+            } else {
+                recorder.at(player.currentMediaItemIndex, player.currentPosition)
+            }
+            if (state == null || state == saved) return
+            saved = state
+            queueWrites.launch {
+                // Signed out while the music went on: the queue is forgotten and must not come back.
+                if (api.store.accountKey == state.owner) resumeStore.save(state)
+            }
+        }
+    }
+
+    // endregion
 
     // region Search and albums
 
@@ -594,6 +714,7 @@ class PlaybackService : MediaLibraryService() {
         is MediaRef.Album -> albumListing(ref.albumhash)
         // The offline folder reads only the snapshots and the download index: it works without any network.
         MediaRef.Offline -> offlineListing(offlineBadges()) { true }
+        MediaRef.Recent -> listOfNotNull(lastQueue()?.let { browse.resume(it.current.track) })
         // Every track of an offline copy is on disk, so each one is badged.
         is MediaRef.OfflinePlaylist -> offlineCopy(ref.id)?.tracks
             ?.map { browse.track(ref.id, it, ItemStyle(downloaded = true)) }
