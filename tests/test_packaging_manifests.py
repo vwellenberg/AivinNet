@@ -160,6 +160,37 @@ class TestClientReleaseSource:
         )
 
 
+class TestAndroidAppInRelease:
+    """The release carries the APK of android.yml. A build of its own would get this workflow's
+    run number as versionCode, and the phone refuses the lower one as a downgrade."""
+
+    WORKFLOWS = REPO_ROOT / ".github" / "workflows"
+
+    def _step(self, name: str) -> str:
+        """The text of one step of build.yml, up to the next one."""
+        text = (self.WORKFLOWS / "build.yml").read_text(encoding="utf-8")
+        assert text.count(f"- name: {name}\n") == 1
+        return text.split(f"- name: {name}\n")[1].split("\n      - name: ")[0]
+
+    def test_the_apk_is_copied_from_android_latest(self):
+        fetch = self._step("Fetch the Android app")
+        assert "gh release download android-latest" in fetch
+        assert "::warning" in fetch, "a missing APK must not stop the server's release"
+
+    def test_it_is_fetched_before_the_checksums_and_listed_in_them(self):
+        text = (self.WORKFLOWS / "build.yml").read_text(encoding="utf-8")
+        assert text.index("- name: Fetch the Android app") < text.index(
+            "- name: Collect assets and generate SHA256SUMS"
+        )
+        collect = self._step("Collect assets and generate SHA256SUMS")
+        assert collect.index("cp android/aivinnet-auto.apk release/") < collect.index("sha256sum *")
+
+    def test_no_other_workflow_builds_the_app(self):
+        for workflow in self.WORKFLOWS.glob("*.yml"):
+            if workflow.name != "android.yml":
+                assert "gradlew" not in workflow.read_text(encoding="utf-8"), workflow.name
+
+
 def _decode_png_rgba(data: bytes) -> tuple[int, int, bytes]:
     """Minimal stdlib PNG decoder: 8-bit RGBA, non-interlaced — what Pillow writes.
 

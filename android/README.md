@@ -55,7 +55,8 @@ ersten Test zu Hause im WLAN geht die LAN-Adresse.
 
 Immer der neueste signierte Build von `master`, ohne GitHub-Anmeldung und ohne ZIP: auf dem Telefon
 öffnen, herunterladen, installieren. Der Link bleibt gleich; jeder Build ersetzt die Datei
-(Vorab-Release `android-latest`, Job `publish` in `android.yml`).
+(Vorab-Release `android-latest`, Job `publish` in `android.yml`). Jedes Server-Release trägt eine Kopie
+des APKs, das beim Bauen aktuell war.
 
 ### Welches APK? Das signierte (`aivinnet-auto-apk`)
 
