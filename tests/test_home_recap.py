@@ -1,10 +1,10 @@
 """The recap card's rules (#530): which period on which day, and when it is news."""
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
-from aivinnet.lib.home.recap import has_plays, is_news, is_recap_key, recap_period
+from aivinnet.lib.home.recap import has_plays, is_news, is_recap_key, recap_period, seconds_by_day
 
 
 def test_monday_recaps_the_week_before():
@@ -84,6 +84,37 @@ def test_a_recap_key_is_well_formed(key):
 @pytest.mark.parametrize("key", ["", "week", "week:2026-10", "day:2026-10-19", "week:2026-10-19 ", "x" * 40])
 def test_anything_else_is_no_recap_key(key):
     assert not is_recap_key(key)
+
+
+def test_every_day_of_the_week_is_there_and_a_silent_one_is_zero():
+    week = recap_period(date(2026, 10, 26))
+
+    # Unordered, with days missing, and a row SQLite could not date or sum.
+    totals = [("2026-10-25", 100), ("2026-10-19", 300), ("2026-10-22", 45), (None, 60), ("2026-10-20", None)]
+
+    assert seconds_by_day(week, totals) == [300, 0, 0, 45, 0, 0, 100]
+
+
+@pytest.mark.parametrize(
+    ("first_of_next", "length"),
+    [(date(2026, 3, 1), 28), (date(2028, 3, 1), 29), (date(2026, 12, 1), 30), (date(2026, 11, 1), 31)],
+)
+def test_a_month_has_as_many_days_as_the_calendar(first_of_next, length):
+    month = recap_period(first_of_next)
+
+    days = seconds_by_day(month, [((first_of_next - timedelta(days=1)).isoformat(), 90)])
+
+    assert days == [0] * (length - 1) + [90]
+
+
+def test_a_play_dated_by_the_other_zone_counts_for_the_edge_day():
+    # The period's bounds are pendulum's, the dates the C library's: where the
+    # two zones differ, a play of the week can carry the day before or after.
+    week = recap_period(date(2026, 10, 26))
+
+    totals = [("2026-10-18", 10), ("2026-10-19", 300), ("2026-10-25", 100), ("2026-10-26", 20)]
+
+    assert seconds_by_day(week, totals) == [310, 0, 0, 0, 0, 0, 120]
 
 
 def test_the_dismissal_stays_out_of_the_user_json():

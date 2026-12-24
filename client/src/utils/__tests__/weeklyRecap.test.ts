@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { WeeklyRecap } from '@/requests/home'
-import { recapLines, recapStatsPeriod } from '@/utils/weeklyRecap'
+import { recapColumns, recapLines, recapStatsPeriod } from '@/utils/weeklyRecap'
 
 // As GET /nothome/recap sends it (#530).
 const week: WeeklyRecap = {
@@ -12,34 +12,51 @@ const week: WeeklyRecap = {
     top_artist: { artisthash: 'a1', name: 'Dream.Corp' },
     new_albums: 3,
     top_track: { trackhash: 't1', title: 'Stoned', artist: 'Dream.Corp', image: null },
+    days: [300, 0, 600, 150, 600, 90, 0],
 }
 
 describe('recapLines (#530)', () => {
-    it('says the week in the server’s words: time, mostly, new albums, top track', () => {
+    it('names the artist, and keeps the numbers for the stickers', () => {
         expect(recapLines(week)).toEqual({
-            kicker: 'Last week',
-            headline: '24 mins',
-            detail: 'mostly Dream.Corp · 3 new albums · top track Stoned',
+            kicker: 'Star of the week',
+            headline: 'Dream.Corp',
+            size: 'large',
+            listened: '24 mins',
+            newAlbums: '3 new albums',
         })
     })
 
     it('names the month for a monthly recap', () => {
-        expect(recapLines({ ...week, kind: 'month', key: 'month:2026-10' }).kicker).toBe('Last month')
-    })
+        const month: WeeklyRecap = { ...week, kind: 'month', key: 'month:2026-10' }
 
-    it('reads one new album in the singular', () => {
-        expect(recapLines({ ...week, new_albums: 1 }).detail).toContain('1 new album ·')
+        expect(recapLines(month).kicker).toBe('Star of the month')
+        expect(recapLines({ ...month, top_artist: null }).kicker).toBe('Last month')
     })
 
     it('leaves out what it has not got, instead of writing a 0', () => {
-        const lines = recapLines({ ...week, new_albums: 0, top_artist: null, top_track: null })
-
-        expect(lines.detail).toBe('')
-        expect(lines.headline).toBe('24 mins')
+        expect(recapLines({ ...week, new_albums: 0 }).newAlbums).toBe('')
     })
 
-    it('keeps the top track when there is no artist', () => {
-        expect(recapLines({ ...week, top_artist: null }).detail).toBe('3 new albums · top track Stoned')
+    it('makes the hours the headline without an artist, and says them once', () => {
+        const lines = recapLines({ ...week, top_artist: null })
+
+        expect(lines).toMatchObject({ kicker: 'Last week', headline: '24 mins', listened: '' })
+    })
+})
+
+describe('recapColumns', () => {
+    it('measures every day against the busiest one', () => {
+        expect(recapColumns(week)).toEqual([0.5, 0, 1, 0.25, 1, 0.15, 0])
+    })
+
+    it('stands a single day of listening alone, and equal days equally tall', () => {
+        expect(recapColumns({ ...week, days: [0, 0, 40, 0, 0, 0, 0] })).toEqual([0, 0, 1, 0, 0, 0, 0])
+        expect(recapColumns({ ...week, days: Array(7).fill(1800) })).toEqual(Array(7).fill(1))
+    })
+
+    it('draws nothing for a server without the field, or for a period of zeros', () => {
+        expect(recapColumns({ ...week, days: undefined })).toEqual([])
+        expect(recapColumns({ ...week, days: [0, 0, 0, 0, 0, 0, 0] })).toEqual([])
     })
 })
 

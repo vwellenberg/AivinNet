@@ -114,6 +114,9 @@ with upstream.
   page already existed upstream but had no navigation entry — it could only be
   opened by typing the `/stats` URL.)*
 - 🔀 **Recently Played** is pinned to the top of the Home feed.
+- 🆕 **Star of the week** heads Home on Mondays, **Star of the month** on the 1st: your top
+  artist of the period, with the hours, the new albums and the top track. The days you listened
+  stand behind it as a quiet skyline, one column each. It opens the statistics of that period.
 - 🆕 **Folder view starts inside the library root** and clamps the breadcrumb to it,
   so you can no longer click above the root into a path the backend rejects.
 - 🔀 **Folder view defaults** — sort by name, and compact list mode, by default.

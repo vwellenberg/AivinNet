@@ -62,7 +62,16 @@ legt sie dort an — der ist dann ohnehin neuer als die Entfernung.
   leerem Zeitraum. Antippen setzt die Stats-Periode (`settings.setStatsPeriod`) und öffnet `/stats`.
   Weggeklickt wird pro User in `UserTable.extra["recap_dismissed"]` (Schlüssel `week:<Montag>` bzw.
   `month:<YYYY-MM>`, in `PRIVATE_EXTRA_KEYS`), bis der nächste Zeitraum dran ist. Das Gastkonto kann
-  nichts wegklicken (403).
+  nichts wegklicken (403). Seit 2026-12-24 ist sie der **„Star of the week/month“**: der Top-Artist im
+  Strahlenkranz, Stunden und neue Alben als Sticker, der Top-Track am Desktop auf eigenem Schild mit Cover,
+  schmal (Karte ≤ 54 rem) als dritter Sticker. Ohne nennbaren Artist werden die Stunden zur Überschrift.
+  Dahinter steht Ton in Ton eine Säule pro Tag aus `days` (Sekunden je Tag, erster Tag zuerst, stille
+  Tage als 0; `recap.seconds_by_day`). Reine Dekoration (`aria-hidden`), aber echte Daten; ein älterer
+  Server ohne das Feld ergibt die Karte ohne Säulen.
+  ⚠️ `days` trifft zwei Zeitzonen: Die Grenzen des Zeitraums rechnet pendulum, das Tagesdatum SQLites
+  `localtime` (`database.md`). Wo beide abweichen, trägt ein Play vom Rand das Datum des Nachbartags und
+  zählt dann für den ersten bzw. letzten Tag, statt zu verschwinden. `days` zählt außerdem auch Plays von
+  Titeln, die nicht mehr in der Bibliothek sind (wie der Hörkalender), `listened` nicht.
 - **„Rediscover“**: Alben mit ≥ 5 Plays insgesamt und keinem in den letzten 60 Tagen, täglich.
   Dazu der Button „Surprise me“ (`GET /nothome/surprise`, zufälliges Album, RAM).
 - **„On this day“** (stündlich, Server-Zeitzone): derselbe Kalendertag in den letzten 15 Jahren.

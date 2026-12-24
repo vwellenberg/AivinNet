@@ -141,6 +141,22 @@ describe('colour schemes: the rules Memphis was measured against', () => {
         expect(contrast(p['text-muted'], p.paper), `${scheme}: muted on paper`).toBeGreaterThanOrEqual(4.5)
         expect(contrast(p['text-muted'], '#FFFFFF'), `${scheme}: muted on white`).toBeGreaterThanOrEqual(4.5)
     })
+
+    // `pink` is a deep red in the Christmas scheme: ink on it is 3.3:1. The recap
+    // card's album sticker (Home, every Monday of December too) lightens the role.
+    it.each(SCHEMES)('%s keeps ink legible on the recap card’s album sticker', (scheme) => {
+        const card = readFileSync('src/components/HomeView/WeeklyRecap.vue', 'utf-8')
+        const share = card.match(/color-mix\(in srgb, #\{\$mem-pink\} (\d+)%, #\{\$mem-panel-static\}\)/)?.[1]
+        expect(share, 'the sticker mixes the pink role with white').toBeDefined()
+
+        const p = lightRoles(scheme)
+        const channel = (i: number) => {
+            const role = parseInt(p.pink.slice(i, i + 2), 16)
+            return Math.round(255 + ((role - 255) * Number(share)) / 100).toString(16).padStart(2, '0')
+        }
+        const fill = `#${channel(1)}${channel(3)}${channel(5)}`
+        expect(contrast(p.ink, fill), `${scheme}: ink on ${fill}`).toBeGreaterThanOrEqual(4.5)
+    })
 })
 
 // ---------------------------------------------------------------------------

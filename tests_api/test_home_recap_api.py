@@ -42,11 +42,17 @@ def recap(home, monkeypatch):  # noqa: F811 - the imported fixture
     return home
 
 
-def play(trackhash: str, when: pendulum.DateTime, duration: int = 200):
+def play(trackhash: str, when: pendulum.DateTime, duration: int = 200, userid: int = 1):
     from aivinnet.db.userdata import ScrobbleTable
 
     ScrobbleTable.add(
-        {"trackhash": trackhash, "timestamp": int(when.timestamp()), "duration": duration, "source": "", "userid": 1}
+        {
+            "trackhash": trackhash,
+            "timestamp": int(when.timestamp()),
+            "duration": duration,
+            "source": "",
+            "userid": userid,
+        }
     )
 
 
@@ -83,6 +89,60 @@ def test_monday_tells_last_week(recap):
     assert card["top_artist"] == {"artisthash": artisthash(RHCP), "name": TRACKS[(RHCP, 1)].albumartists[0]["name"]}
     assert card["top_track"]["trackhash"] == th(RHCP, 1)
     assert card["top_track"]["title"] == TRACKS[(RHCP, 1)].title
+
+
+def test_the_card_carries_the_seconds_of_every_day(recap):
+    last_week(recap)
+    # Not this week's: the Sunday before, the Monday itself. Not this user's.
+    play(th(RHCP, 1), at(2026, 10, 18, 23), duration=5000)
+    play(th(RHCP, 1), at(2026, 10, 26, 0), duration=5000)
+    play(th(RHCP, 1), at(2026, 10, 21), duration=5000, userid=2)
+    # Two plays on one day are one sum.
+    play(th(RHCP, 1), at(2026, 10, 25, 9), duration=50)
+
+    # Monday to Sunday; nothing was played on Monday.
+    assert get_recap(recap)["days"] == [0, 300, 300, 300, 240, 240, 150]
+    # Home's own answer carries the same card.
+    res = recap.get("/nothome/")
+    assert res.status_code == 200, res.text
+    assert res.get_json()["recap"]["days"] == [0, 300, 300, 300, 240, 240, 150]
+
+
+def test_a_monthly_card_has_a_day_for_every_date(recap, monkeypatch):
+    import aivinnet.api.home as home_api
+
+    # Clocks go back on 25 October in much of Europe: a day of 25 hours is one day.
+    play(th(RHCP, 1), at(2026, 10, 1, 0), duration=100)
+    play(th(RHCP, 1), at(2026, 10, 25, 23), duration=200)
+    play(th(RHCP, 1), at(2026, 10, 31, 23), duration=300)
+    monkeypatch.setattr(home_api, "recap_today", lambda: date(2026, 11, 1))
+
+    days = get_recap(recap)["days"]
+
+    assert len(days) == 31
+    assert {i + 1: s for i, s in enumerate(days) if s} == {1: 100, 25: 200, 31: 300}
+
+
+@pytest.mark.parametrize("zone", ["Pacific/Kiritimati", "Pacific/Pago_Pago"])
+def test_no_listening_is_lost_where_sqlite_and_pendulum_disagree(recap, zone):
+    """
+    The period's bounds are pendulum's, the per-day sums SQLite's `localtime`.
+    Where pendulum could not read the host's zone the two differ, and a play at
+    the edge of the week is dated a day outside it. It still belongs to the week.
+    """
+    before = pendulum.local_timezone()
+    pendulum.set_local_timezone(pendulum.timezone(zone))
+    try:
+        play(th(RHCP, 1), at(2026, 10, 19, 0), duration=100)
+        play(th(RHCP, 1), at(2026, 10, 25, 23), duration=200)
+
+        days = get_recap(recap)["days"]
+    finally:
+        pendulum.set_local_timezone(before)
+
+    assert len(days) == 7
+    assert sum(days) == 300
+    assert days[0] >= 100
 
 
 def test_the_first_tells_last_month_and_a_monday_on_the_first_too(recap, monkeypatch):

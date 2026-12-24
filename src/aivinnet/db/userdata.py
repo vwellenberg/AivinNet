@@ -671,10 +671,14 @@ class ScrobbleTable(Base):
             return conn.execute(select(func.date("now", "localtime"))).scalar_one()
 
     @classmethod
-    def seconds_per_day(cls, userid: int | None = None) -> list[tuple[str | None, int | None]]:
+    def seconds_per_day(
+        cls, userid: int | None = None, start_time: int | None = None, end_time: int | None = None
+    ) -> list[tuple[str | None, int | None]]:
         """
-        `(ISO date, seconds listened)` for every day the user played anything,
-        over the whole history — the listening calendar (`lib/listening_calendar`).
+        `(ISO date, seconds listened)` for every day the user played anything:
+        over the whole history for the listening calendar
+        (`lib/listening_calendar`), or over the plays between two timestamps
+        for the recap card (`lib/home/recap`).
 
         Grouped in SQL, in the zone of `local_today`, so only a day count
         crosses into Python on the request thread.
@@ -683,7 +687,12 @@ class ScrobbleTable(Base):
             userid = get_current_userid()
 
         day = func.date(cls.timestamp, "unixepoch", "localtime")
-        result = cls.rows(select(day, func.sum(cls.duration)).where(cls.userid == userid).group_by(day))
+        query = select(day, func.sum(cls.duration)).where(cls.userid == userid)
+        if start_time is not None:
+            query = query.where(cls.timestamp >= start_time)
+        if end_time is not None:
+            query = query.where(cls.timestamp <= end_time)
+        result = cls.rows(query.group_by(day))
         return [(row[0], row[1]) for row in result.all()]
 
     @classmethod
