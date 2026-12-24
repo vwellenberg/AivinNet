@@ -41,6 +41,11 @@ vi.mock('@/utils/confetti', () => ({
     celebrate: (...a: any[]) => celebrate(...a),
 }))
 
+const showImportPlaylistModal = vi.fn()
+vi.mock('@/stores/modal', () => ({
+    default: () => ({ showImportPlaylistModal }),
+}))
+
 vi.mock('@/stores/queue/tracklist', () => ({
     default: () => ({ tracklist: [{ trackhash: 'q1' }, { trackhash: 'q2' }] }),
 }))
@@ -172,4 +177,28 @@ describe('NewPlaylist create() dispatch', () => {
         // told the user what happened.
         expect(wrapper.emitted('hideModal')).toBeTruthy()
     })
+})
+
+// The import (#1133) makes its own playlist from a file, so it is offered only
+// where the dialog would make an empty one. On a phone it is the only way there.
+describe('NewPlaylist import link', () => {
+    it('opens the import dialog from an empty new playlist', async () => {
+        const wrapper = mount(NewPlaylist, { props: {}, attachTo: document.body })
+        mounted.push(wrapper)
+
+        await wrapper.find('button.import-link').trigger('click')
+
+        expect(showImportPlaylistModal).toHaveBeenCalledOnce()
+        expect(createNewPlaylist).not.toHaveBeenCalled()
+    })
+
+    it.each([{ trackhash: 't' }, { path: '/m' }, { albumhash: 'a' }, { artisthash: 'r' }, { is_queue: true }])(
+        'is not offered when the playlist comes with tracks: %o',
+        props => {
+            const wrapper = mount(NewPlaylist, { props, attachTo: document.body })
+            mounted.push(wrapper)
+
+            expect(wrapper.find('button.import-link').exists()).toBe(false)
+        }
+    )
 })

@@ -27,6 +27,11 @@
                     <PlusSvg aria-hidden="true" />
                     <span class="text">New Playlist</span>
                 </button>
+                <!-- An M3U file (#1133). On a phone the New playlist modal offers it. -->
+                <button v-if="!isMobile" class="playlist-button" @click="showImportPlaylistModal()">
+                    <UploadSvg aria-hidden="true" />
+                    <span class="text">Import</span>
+                </button>
                 <!-- A set of rules instead of a list of tracks (#642). On a phone the
                      top bar carries both actions (see NavBar headerActions). -->
                 <button v-if="!isMobile" class="playlist-button" @click="showSmartPlaylistEditor()">
@@ -94,6 +99,7 @@ import PinnedSvg from '@/assets/icons/pin.fill.svg'
 import PlaylistSvg from '@/assets/icons/playlist-1.svg'
 import PlusSvg from '@/assets/icons/plus.svg'
 import SparklesSvg from '@/assets/icons/sparkles.svg'
+import UploadSvg from '@/assets/icons/upload.svg'
 import PlaylistCardGroup from '@/components/PlaylistsList/PlaylistCardGroup.vue'
 import DropDown from '@/components/shared/DropDown.vue'
 import ListFind from '@/components/shared/ListFind.vue'
@@ -105,7 +111,7 @@ import useModalStore from '@/stores/modal'
 
 const pStore = usePStore()
 const smartStore = useSmartPlaylistsStore()
-const { showNewPlaylistModal, showSmartPlaylistEditor } = useModalStore()
+const { showNewPlaylistModal, showImportPlaylistModal, showSmartPlaylistEditor } = useModalStore()
 
 const smartPlaylists = computed(() => smartStore.playlists)
 
@@ -213,6 +219,36 @@ onMounted(() => {
 
     .playlist-button {
         padding-right: $medium;
+    }
+
+    // Three actions beside the search field and the sort menu do not fit next
+    // to the sidebar below ~1200px: the head's `1fr max-content` grid squeezed
+    // the controls until the actions lay on top of them. Let the actions drop
+    // to their own line instead, and keep their offset shadows apart. Desktop
+    // only, like the three actions themselves (a phone has them elsewhere).
+    @include desktopPage {
+        .generichead {
+            .before {
+                display: flex;
+                flex-wrap: wrap;
+                gap: $medium 1rem;
+            }
+
+            .left {
+                flex: 1 1 0;
+            }
+
+            .left.has-lead {
+                flex-basis: 22rem;
+            }
+
+            .right {
+                flex-wrap: wrap;
+                justify-content: flex-end;
+                gap: $medium;
+                margin-left: auto;
+            }
+        }
     }
 
     // Desktop: the search field and the sort menu side by side in the head.

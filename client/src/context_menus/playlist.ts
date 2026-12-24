@@ -132,6 +132,18 @@ export default async (playlist: Playlist, on_page = false): Promise<Option[]> =>
     },
   };
 
+  // A list of the files rather than the files themselves (#1133). Only a stored
+  // playlist: the server computes the generated ones.
+  const exportM3u: Option = {
+    label: "Export as M3U8",
+    icon: DownloadIcon,
+    action: () => {
+      const a = document.createElement("a");
+      a.href = getBaseUrl() + paths.api.playlist.base + `/${playlist.id}/export`;
+      a.click();
+    },
+  };
+
   const downloadTracks: Option = {
     label: "Download as files",
     icon: DownloadIcon,
@@ -184,6 +196,7 @@ export default async (playlist: Playlist, on_page = false): Promise<Option[]> =>
     moveToFolder,
     downloadZip,
     downloadTracks,
+    ...(isStoredPlaylistId(playlist.id) ? [exportM3u] : []),
     ...(on_page ? [edit] : []),
     ...(on_page && isStoredPlaylistId(playlist.id) ? [editOrder] : []),
     del,

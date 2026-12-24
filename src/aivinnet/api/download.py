@@ -54,7 +54,7 @@ def _artist_name(track) -> str:
     return "" if name.lower() in UNINFORMATIVE_ARTISTS else name
 
 
-def _sanitise(part: str) -> str:
+def sanitise_filename(part: str) -> str:
     """Make one component safe for a filename on every platform we ship to."""
     cleaned = "".join("_" if c in ILLEGAL_IN_FILENAMES or ord(c) < 32 else c for c in part)
 
@@ -75,9 +75,9 @@ def download_filename(track, original: Path) -> str:
     "Unknown - …" is noise. With nothing usable at all, the original name is
     kept: a worse name is still better than an empty one.
     """
-    artist = _sanitise(_artist_name(track))
-    album = _sanitise(getattr(track, "album", "") or "")
-    title = _sanitise(getattr(track, "title", "") or "")
+    artist = sanitise_filename(_artist_name(track))
+    album = sanitise_filename(getattr(track, "album", "") or "")
+    title = sanitise_filename(getattr(track, "title", "") or "")
 
     if not title:
         return original.name
@@ -219,11 +219,11 @@ def _zip_response(entries: list[tuple[object, Path]], download_name: str):
     temp file to clean up when a transfer dies halfway.
     """
     response = Response(_zip_chunks(entries), mimetype="application/zip")
-    response.headers.set("Content-Disposition", "attachment", **_disposition_name(download_name))
+    response.headers.set("Content-Disposition", "attachment", **disposition_name(download_name))
     return response
 
 
-def _disposition_name(name: str) -> dict[str, str]:
+def disposition_name(name: str) -> dict[str, str]:
     """`filename`, plus RFC 5987 `filename*` for a name that is not ASCII (as `send_file` does)."""
     try:
         name.encode("ascii")
