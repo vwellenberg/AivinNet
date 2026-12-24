@@ -20,8 +20,16 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
 // @utils
+import { watchCoverShifts } from "@/utils/coverShifts";
 import { SEASON_SCROLLED_CLASS, watchSeasonScroll, type SeasonScrollWatch } from "@/utils/seasonScrolled";
-import { addOneTile, clearTiles, layoutTiles, nextTileDelayMs, tileEmojiWeightsFor } from "@/utils/seasonTileEmojis";
+import {
+    addOneTile,
+    ATTR_EMOJI,
+    clearTiles,
+    layoutTiles,
+    nextTileDelayMs,
+    tileEmojiWeightsFor,
+} from "@/utils/seasonTileEmojis";
 import type { Season } from "@/utils/seasons";
 
 const props = defineProps<{ season: Season }>();
@@ -33,6 +41,7 @@ const lessMotion = useLessMotion();
 const layer = ref<HTMLElement | null>(null);
 
 let timer: ReturnType<typeof setTimeout> | undefined;
+let unwatchShifts: (() => void) | undefined;
 let scroll: SeasonScrollWatch | undefined;
 let unhookRoute: (() => void) | undefined;
 
@@ -48,13 +57,19 @@ function tick(): void {
         document.visibilityState === "hidden" || document.documentElement.classList.contains(SEASON_SCROLLED_CLASS);
     if (!paused && layer.value) {
         addOneTile(document, Math.random, undefined, undefined, weights.value);
-        layoutTiles(document, layer.value);
+        draw();
     }
     schedule();
 }
 
 function clearAll(): void {
     clearTiles(document, layer.value ?? undefined);
+    stopWatchingShifts();
+}
+
+function stopWatchingShifts(): void {
+    unwatchShifts?.();
+    unwatchShifts = undefined;
 }
 
 function startAgain(): void {
@@ -63,9 +78,16 @@ function startAgain(): void {
     clearAll();
 }
 
-/** The glyphs sit on the covers' edges in viewport px: a resize moves the covers, so they follow. */
-function relayout(): void {
-    if (layer.value) layoutTiles(document, layer.value);
+/**
+ * The glyphs sit on the covers' edges in viewport px, so they are laid out again
+ * whenever a cover may have moved, as long as one carries a glyph. While the page
+ * scrolls they stay put and fade.
+ */
+function draw(): void {
+    if (!layer.value) return;
+    if (!document.documentElement.classList.contains(SEASON_SCROLLED_CLASS)) layoutTiles(document, layer.value);
+    if (!document.querySelector(`[${ATTR_EMOJI}]`)) stopWatchingShifts();
+    else unwatchShifts ??= watchCoverShifts(draw);
 }
 
 // The season can change while mounted (the season preview): the tiles drawn
@@ -80,7 +102,6 @@ onMounted(() => {
     // The scroll settles: the tiles are cleared and the count starts again from zero.
     scroll = watchSeasonScroll({ onSettle: clearAll });
     unhookRoute = router.afterEach(startAgain);
-    window.addEventListener("resize", relayout, { passive: true });
     schedule();
 });
 
@@ -91,7 +112,6 @@ onBeforeUnmount(() => {
     scroll = undefined;
     unhookRoute?.();
     unhookRoute = undefined;
-    window.removeEventListener("resize", relayout);
     clearAll();
 });
 </script>

@@ -31,6 +31,7 @@ import {
     tileCap,
     tileEmojiWeightsFor,
     tileHalfPct,
+    visibleSpanX,
     writeTiles,
     type TileBounds,
 } from '@/utils/seasonTileEmojis'
@@ -758,5 +759,131 @@ describe('layoutTiles: one glyph per tagged cover, on its top edge, in the layer
         top = 260
         layoutTiles(page, layer)
         expect((layer.children[0] as HTMLElement).style.top).toBe('260px')
+    })
+})
+
+// "Saison-Emoji zeitweise nicht sichtbar" (#1045): a cover scrolled out of its row
+// still measures inside the window, so its glyph stood beside the content.
+describe('a glyph is only placed and drawn where it can be seen whole', () => {
+    // The page content begins at 300 px (the sidebar is left of it) and ends at 900.
+    const BOX = { left: 300, right: 900 }
+    let content: HTMLDivElement
+    let row: HTMLDivElement
+    let layer: HTMLDivElement
+
+    function cover(left: number, top = 200): HTMLElement {
+        const card = document.createElement('div')
+        const el = document.createElement('div')
+        el.className = 'card-art'
+        el.getBoundingClientRect = () => ({ top, left, width: 200, height: 200, bottom: top + 200, right: left + 200 }) as DOMRect
+        card.appendChild(el)
+        row.appendChild(card)
+        return el
+    }
+
+    /** A card row that scrolls sideways between `left` and `right`. */
+    function scrollsSideways(el: HTMLElement, left: number, right: number): void {
+        el.style.overflowX = 'auto'
+        Object.defineProperty(el, 'scrollWidth', { configurable: true, value: 2000 })
+        Object.defineProperty(el, 'clientWidth', { configurable: true, value: right - left })
+        el.getBoundingClientRect = () => ({ left, right }) as DOMRect
+    }
+
+    beforeEach(() => {
+        content = document.createElement('div')
+        content.id = 'acontent'
+        content.getBoundingClientRect = () => ({ ...BOX, top: 0 }) as DOMRect
+        row = document.createElement('div')
+        layer = document.createElement('div')
+        content.appendChild(row)
+        document.body.append(content, layer)
+    })
+
+    afterEach(() => {
+        content.remove()
+        layer.remove()
+    })
+
+    it('sees the window, the page content and a sideways row', () => {
+        const el = cover(400)
+        expect(visibleSpanX(el, 1000)).toEqual([300, 900])
+        scrollsSideways(row, 350, 850)
+        expect(visibleSpanX(el, 1000)).toEqual([350, 850])
+        expect(visibleSpanX(el, 800)).toEqual([350, 800])
+    })
+
+    it('ignores a box that hides nothing', () => {
+        const el = cover(400)
+        // Wider than itself, but the overflow shows (the play disc on a cover).
+        scrollsSideways(row, 350, 850)
+        row.style.overflowX = 'visible'
+        expect(visibleSpanX(el, 1000)).toEqual([300, 900])
+    })
+
+    it('gives no glyph to a cover scrolled out of its row, though it is inside the window', () => {
+        scrollsSideways(row, 300, 900)
+        cover(60)
+        expect(addOneTile(content, MIDDLE, VP, BOUNDS)).toBeNull()
+    })
+
+    it('puts the glyph of a half hidden cover on the half that shows', () => {
+        scrollsSideways(row, 300, 900)
+        // 200 px wide, the left 90 px cut off.
+        const el = cover(210)
+        for (let seed = 1; seed <= 40; seed++) {
+            writeTiles(el, [])
+            expect(addOneTile(content, sequence(seed), VP, BOUNDS)).toBe(el)
+            const { x } = tileAnchor(el.getBoundingClientRect(), readTiles(el)[0].x)
+            expect(x - TILE_GLYPH_PX / 2, `seed ${seed}`).toBeGreaterThanOrEqual(300)
+        }
+    })
+
+    // Hidden glyphs counted against the cap, so a scrolled row kept the page empty.
+    it('does not count a hidden glyph against the cap', () => {
+        scrollsSideways(row, 300, 900)
+        const gone = cover(20)
+        const shown = cover(400)
+        writeTiles(gone, [{ emoji: '🎄', x: 50 }])
+        // One cover in sight, so a cap of one, and nothing to see yet.
+        expect(addOneTile(content, MIDDLE, VP, BOUNDS)).toBe(shown)
+        // The hidden one made way: it does not come back on top of the cap.
+        expect(readTiles(gone)).toHaveLength(0)
+        expect(readTiles(shown)).toHaveLength(1)
+        expect(addOneTile(content, MIDDLE, VP, BOUNDS)).toBeNull()
+    })
+
+    it('keeps a hidden glyph while there is room under the cap', () => {
+        scrollsSideways(row, 300, 900)
+        const gone = cover(20)
+        cover(400)
+        cover(650)
+        writeTiles(gone, [{ emoji: '🎄', x: 50 }])
+        expect(addOneTile(content, MIDDLE, VP, BOUNDS)).not.toBeNull()
+        expect(readTiles(gone)).toHaveLength(1)
+    })
+
+    it('takes a glyph out of the layer when its cover leaves the view, and brings it back', () => {
+        scrollsSideways(row, 300, 900)
+        const el = cover(400)
+        writeTiles(el, [{ emoji: '🎄', x: 50 }])
+        const draw = () => layoutTiles(content, layer, VP, BOUNDS)
+
+        draw()
+        expect(layer.children).toHaveLength(1)
+
+        // Scrolled to the left, out of the row: over the sidebar, not on a card.
+        el.getBoundingClientRect = () => ({ top: 200, left: 20, width: 200 }) as DOMRect
+        draw()
+        expect(layer.children).toHaveLength(0)
+
+        // Off the bottom of the window (a resize wrapped the card into a second line).
+        el.getBoundingClientRect = () => ({ top: 900, left: 400, width: 200, height: 200 }) as DOMRect
+        draw()
+        expect(layer.children).toHaveLength(0)
+
+        el.getBoundingClientRect = () => ({ top: 200, left: 400, width: 200, height: 200 }) as DOMRect
+        draw()
+        expect(layer.children).toHaveLength(1)
+        expect((layer.children[0] as HTMLElement).style.left).toBe('500px')
     })
 })

@@ -23,6 +23,12 @@
  *    the glyph hangs above its top edge. So each glyph of a cover gets one `<span>`
  *    in that layer, placed from the cover's measured rect. A scroll fades the layer
  *    (`html.season-scrolled`) and the settle clears it.
+ *
+ * ⚠️ The layer is fixed, so a span knows nothing about its cover: anything that
+ * moves the cover (a row scrolled sideways, cards arriving above, the re-render
+ * after a resize) leaves it behind. The component therefore lays the glyphs out
+ * again whenever a cover may have moved (utils/coverShifts.ts), and only a glyph
+ * that can be seen whole is placed, drawn or counted (`seenTiles`; #1045).
  */
 
 import type { Season } from './seasons'
@@ -138,6 +144,8 @@ export const TILE_X_ROUND_MAX = 58
 export const TILE_MIN_FREE_PCT = 6
 /** The glyph's height in px, the band above the cover's top edge it occupies (font 1.25 rem). */
 export const TILE_GLYPH_PX = 28
+/** A glyph's x keeps this far from a side that would cut it off: half its width and a 3 px gap. */
+export const TILE_SIDE_PX = TILE_GLYPH_PX / 2 + 3
 /** Most glyphs one cover carries at once, side by side along its top edge. */
 export const TILE_PER_COVER_MAX = 3
 
@@ -256,7 +264,7 @@ export function pickTileX(
  * overlapping.
  */
 export function tileHalfPct(coverWidthPx: number): number {
-    return ((TILE_GLYPH_PX / 2 + 3) / coverWidthPx) * 100
+    return (TILE_SIDE_PX / coverWidthPx) * 100
 }
 
 // ---------------------------------------------------------------------------
@@ -344,6 +352,54 @@ export function blockedSpans(cover: HTMLElement): [number, number][] {
     return spans
 }
 
+/** Whether a box hides what sticks out of its sides: a card row that scrolls sideways. */
+function cutsSides(box: Element): boolean {
+    return box.scrollWidth > box.clientWidth && !['', 'visible'].includes(getComputedStyle(box).overflowX)
+}
+
+/**
+ * The left and right end (viewport px) of what can be seen of `el`: the window,
+ * the page content, and every row it scrolls sideways in. A cover scrolled out of
+ * its row still measures inside the window, beside the content (#1045).
+ */
+export function visibleSpanX(el: Element, viewportWidth: number): [number, number] {
+    let left = 0
+    let right = viewportWidth
+    for (let box = el.parentElement; box && box !== box.ownerDocument.documentElement; box = box.parentElement) {
+        if (box.id !== 'acontent' && !cutsSides(box)) continue
+        const rect = box.getBoundingClientRect()
+        left = Math.max(left, rect.left)
+        right = Math.min(right, rect.right)
+    }
+    return [left, right]
+}
+
+/**
+ * Whether at least half of a cover can be seen: inside the window, and not
+ * scrolled out of its row. These are the covers the cap counts.
+ */
+function inSight(cover: Element, vp: ViewportSize): boolean {
+    const rect = cover.getBoundingClientRect()
+    if (!mostlyInView(rect, vp)) return false
+    const [left, right] = visibleSpanX(cover, vp.width)
+    return Math.min(rect.right, right) - Math.max(rect.left, left) >= rect.width / 2
+}
+
+/**
+ * The glyphs of a cover that can be seen whole where it is now: each with its
+ * place in the cover's list and its anchor (viewport px).
+ */
+function seenTiles(cover: Element, viewportWidth: number, bounds: TileBounds) {
+    const tiles = readTiles(cover)
+    if (tiles.length === 0) return []
+    const rect = cover.getBoundingClientRect()
+    if (!glyphRoom(rect, bounds)) return []
+    const [left, right] = visibleSpanX(cover, viewportWidth)
+    return tiles
+        .map((tile, index) => ({ tile, index, at: tileAnchor(rect, tile.x) }))
+        .filter(({ at }) => at.x - TILE_SIDE_PX >= left && at.x + TILE_SIDE_PX <= right)
+}
+
 export function tileCovers(root: Document | Element): HTMLElement[] {
     return Array.from(root.querySelectorAll<HTMLElement>(COVER_SELECTOR))
 }
@@ -364,12 +420,22 @@ function coverRange(cover: Element): [number, number] {
 
 /**
  * The spans of a cover's top edge a NEW glyph may not take: the label and the stamp,
- * and around every glyph already there, two halves (its own half on top of its
- * neighbour's), so the new centre stands a full glyph away.
+ * around every glyph already there, two halves (its own half on top of its
+ * neighbour's), so the new centre stands a full glyph away, and whatever of the
+ * edge is out of sight to the left or the right.
  */
-function blockedFor(cover: HTMLElement, tiles: readonly TileGlyph[]): [number, number][] {
-    const half = tileHalfPct(cover.getBoundingClientRect().width)
-    return [...blockedSpans(cover), ...tiles.map((t): [number, number] => [t.x - 2 * half, t.x + 2 * half])]
+function blockedFor(cover: HTMLElement, tiles: readonly TileGlyph[], viewportWidth: number): [number, number][] {
+    const rect = cover.getBoundingClientRect()
+    const half = tileHalfPct(rect.width)
+    const [left, right] = visibleSpanX(cover, viewportWidth)
+    // 1 px to spare: the x is rounded to a tenth of a percent.
+    const pct = (px: number) => ((px - rect.left) / rect.width) * 100
+    return [
+        ...blockedSpans(cover),
+        ...tiles.map((t): [number, number] => [t.x - 2 * half, t.x + 2 * half]),
+        [-Infinity, pct(left + TILE_SIDE_PX + 1)],
+        [pct(right - TILE_SIDE_PX - 1), Infinity],
+    ]
 }
 
 /**
@@ -377,6 +443,10 @@ function blockedFor(cover: HTMLElement, tiles: readonly TileGlyph[]): [number, n
  * room for a glyph on its top edge. The cover is picked at random from all visible
  * covers with room, and it may already carry glyphs (up to TILE_PER_COVER_MAX).
  * Returns the cover it decorated, or null.
+ *
+ * The cap counts the glyphs that can be seen: one hidden in a scrolled row would
+ * otherwise keep the page empty (#1045). Where the new one would take the page
+ * past the cap once the hidden ones are back, those are forgotten.
  */
 export function addOneTile(
     root: Document | Element,
@@ -386,9 +456,10 @@ export function addOneTile(
     weights: readonly TileEmoji[] = TILE_EMOJI_WEIGHTS
 ): HTMLElement | null {
     const covers = tileCovers(root)
-    const visible = covers.filter((el) => mostlyInView(el.getBoundingClientRect(), vp))
-    const placed = covers.reduce((n, el) => n + readTiles(el).length, 0)
-    if (placed >= tileCap(visible.length)) return null
+    const visible = covers.filter((el) => inSight(el, vp))
+    const cap = tileCap(visible.length)
+    const seen = covers.reduce((n, el) => n + seenTiles(el, vp.width, bounds).length, 0)
+    if (seen >= cap) return null
 
     // Every visible cover with room for a glyph on its top edge is a candidate. Its x
     // is free of the label, the stamp and the glyphs it has already; a cover with no
@@ -397,7 +468,7 @@ export function addOneTile(
     for (const el of visible) {
         if (!glyphRoom(el.getBoundingClientRect(), bounds)) continue
         const tiles = readTiles(el)
-        const x = tiles.length >= TILE_PER_COVER_MAX ? null : pickTileX(random, blockedFor(el, tiles), coverRange(el))
+        const x = tiles.length >= TILE_PER_COVER_MAX ? null : pickTileX(random, blockedFor(el, tiles, vp.width), coverRange(el))
         candidates.push({ el, tiles, x, full: x === null })
     }
     const target = pickTileTarget(candidates, random)
@@ -409,7 +480,11 @@ export function addOneTile(
     const around: (HTMLElement | undefined)[] = [covers[at - 1], covers[at + 1], target.el]
     const avoid = around.flatMap((el) => (el ? readTiles(el).map((t) => t.emoji) : []))
 
-    writeTiles(target.el, [...target.tiles, { emoji: pickTileEmoji(avoid, random, weights), x: target.x }])
+    const emoji = pickTileEmoji(avoid, random, weights)
+    if (covers.reduce((n, el) => n + readTiles(el).length, 0) >= cap) {
+        for (const el of covers) writeTiles(el, seenTiles(el, vp.width, bounds).map(({ tile }) => tile))
+    }
+    writeTiles(target.el, [...readTiles(target.el), { emoji, x: target.x }])
     return target.el
 }
 
@@ -421,34 +496,40 @@ export function tileAnchor(rect: Pick<DOMRect, 'top' | 'left' | 'width'>, xPct: 
 /** The drawing: the spans of each cover's glyphs, one per glyph, reused from one layout to the next. */
 const drawn = new WeakMap<HTMLElement, HTMLElement[]>()
 
-/** Draws one span per glyph of every cover in the layer, on its top edge; spans that no glyph needs any more are removed. */
-export function layoutTiles(root: Document | Element, layer: HTMLElement): void {
+/**
+ * Draws one span per glyph in the layer, on its cover's top edge. A glyph that
+ * cannot be seen whole where its cover is now stays out of the layer (it comes
+ * back with its cover); spans that no glyph needs any more are removed.
+ */
+export function layoutTiles(
+    root: Document | Element,
+    layer: HTMLElement,
+    vp: ViewportSize = { width: window.innerWidth, height: window.innerHeight },
+    bounds: TileBounds = tileBounds(root)
+): void {
     const doc = layer.ownerDocument
     const live = new Set<HTMLElement>()
-    for (const cover of tileCovers(root)) {
+    for (const cover of Array.from(root.querySelectorAll<HTMLElement>(`[${ATTR_EMOJI}]`))) {
         const tiles = readTiles(cover)
         const spans = drawn.get(cover) ?? []
         drawn.set(cover, spans)
         // A cover that lost glyphs gives its spare spans up.
         for (const spare of spans.splice(tiles.length)) spare.remove()
-        if (tiles.length === 0) continue
-        const rect = cover.getBoundingClientRect()
-        tiles.forEach((tile, i) => {
-            let el = spans[i]
+        for (const { tile, index, at } of seenTiles(cover, vp.width, bounds)) {
+            let el = spans[index]
             if (!el) {
                 el = doc.createElement('span')
                 el.className = 'season-tile-emoji'
                 el.setAttribute('aria-hidden', 'true')
-                spans[i] = el
+                spans[index] = el
             }
-            // A glyph that was taken out of the layer (its cover was cleared) comes back into it.
+            // A glyph that was taken out of the layer (cleared, or out of sight) comes back into it.
             if (el.parentNode !== layer) layer.appendChild(el)
             if (el.textContent !== tile.emoji) el.textContent = tile.emoji
-            const at = tileAnchor(rect, tile.x)
             el.style.left = `${at.x}px`
             el.style.top = `${at.y}px`
             live.add(el)
-        })
+        }
     }
     for (const child of Array.from(layer.children)) {
         if (!live.has(child as HTMLElement)) child.remove()
