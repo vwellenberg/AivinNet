@@ -37,7 +37,7 @@ def call(method: str, path: str, body=None, headers=None, ok=(200,)):
     """One request; a failure is recorded, not raised, so one run lists them all."""
     global checked
     checked += 1
-    data = json.dumps(body).encode() if body is not None else None
+    data = body if body is None or isinstance(body, bytes) else json.dumps(body).encode()
     req = urllib.request.Request(
         BASE + path, data=data, method=method, headers={"Content-Type": "application/json", **(headers or {})}
     )
@@ -183,6 +183,12 @@ if albums and tracks:
         )
         call("GET", f"/playlists/{pid}?start=0&limit=50")
         call("GET", f"/playlists/{pid}?start=0&limit=-1")
+        # The playlist as an M3U8 file, and that file back as a new one (#1133).
+        exported = call("GET", f"/playlists/{pid}/export")
+        if isinstance(exported, bytes):
+            head = b'--e2e\r\nContent-Disposition: form-data; name="file"; filename="e2e.m3u8"\r\n\r\n'
+            form = {"Content-Type": "multipart/form-data; boundary=e2e"}
+            call("POST", "/playlists/import", head + exported + b"\r\n--e2e--\r\n", form, ok=(201,))
     call("GET", "/playlists")
     # Home's "On repeat" served as a playlist; empty on a fresh library, still 200.
     call("GET", "/playlists/onrepeat?start=0&limit=50")

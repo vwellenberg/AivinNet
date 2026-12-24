@@ -25,6 +25,7 @@ export enum ModalOptions {
     saveSmartPlaylist,
     deleteSmartPlaylist,
     songDuplicates,
+    importPlaylist,
 }
 
 export default defineStore('newModal', {
@@ -52,6 +53,9 @@ export default defineStore('newModal', {
         },
         showNewPlaylistModal(props: any = {}) {
             this.showModal(ModalOptions.newPlaylist, props)
+        },
+        showImportPlaylistModal() {
+            this.showModal(ModalOptions.importPlaylist)
         },
         showFolderModal(props: any = {}) {
             this.showModal(ModalOptions.folder, props)

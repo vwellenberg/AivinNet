@@ -26,6 +26,10 @@
                 @hideModal="hideModal"
                 @setTitle="setTitle"
             />
+            <ImportPlaylist
+                v-if="modal.component == modal.options.importPlaylist"
+                @setTitle="setTitle"
+            />
             <FolderModal
                 v-if="modal.component == modal.options.folder"
                 v-bind="modal.props"
@@ -119,6 +123,7 @@ import ConfirmModal from './modals/ConfirmModal.vue'
 import Devices from './modals/Devices.vue'
 import FolderModal from './modals/FolderModal.vue'
 import NewPlaylist from './modals/NewPlaylist.vue'
+import ImportPlaylist from './modals/ImportPlaylist.vue'
 import RootDirsPrompt from './modals/RootDirsPrompt.vue'
 import EditTrack from './modals/EditTrack.vue'
 import FindCoverOnline from './modals/FindCoverOnline.vue'

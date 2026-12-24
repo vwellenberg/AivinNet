@@ -360,3 +360,35 @@ export async function pinUnpinPlaylist(pid: number) {
 
     return false
 }
+
+/** What the server says about an imported M3U file (`POST /playlists/import`). */
+export interface PlaylistImport {
+    /** Absent when nothing was created. */
+    playlist?: { id: number; name: string }
+    /** Tracks in the new playlist. */
+    added?: number
+    /** Entries in the file. */
+    total?: number
+    unmatched_count?: number
+    /** The first of the entries that were not found, as the file names them. */
+    unmatched?: string[]
+    error?: string
+}
+
+/** Creates a new playlist from an M3U / M3U8 file. Failures come back in `error`. */
+export async function importPlaylist(file: File, name = ''): Promise<PlaylistImport> {
+    const form = new FormData()
+    form.append('file', file)
+    if (name) form.append('name', name)
+
+    const { data, status } = await useAxios({
+        url: `${basePlaylistUrl}/import`,
+        props: form,
+    })
+
+    if (status == 201) return data as PlaylistImport
+
+    // A refusal by the server itself (too large for any request) is not JSON.
+    const report = typeof data === 'object' && data ? (data as PlaylistImport) : {}
+    return { ...report, error: report.error || 'Could not import the playlist' }
+}

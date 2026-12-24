@@ -478,6 +478,7 @@
       "required": []
     }
   },
+  "GET /playlists/{playlistid}/export": {},
   "GET /plugins/": {},
   "GET /ratings": {},
   "GET /ratings/import-from-files/job/{job_id}": {},
@@ -1196,6 +1197,21 @@
     }
   },
   "POST /playlistfolders/{folder_id}/pin_unpin": {},
+  "POST /playlists/import": {
+    "body": {
+      "allowed": [
+        "file",
+        "name"
+      ],
+      "files": [
+        "file"
+      ],
+      "required": [
+        "file"
+      ],
+      "type": "multipart"
+    }
+  },
   "POST /playlists/new": {
     "body": {
       "allowed": [

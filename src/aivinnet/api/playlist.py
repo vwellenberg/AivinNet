@@ -3,8 +3,11 @@ All playlist-related routes.
 """
 
 import json
+import unicodedata
+from pathlib import Path, PurePosixPath
 from typing import Any
 
+from flask import Response
 from flask_openapi3 import APIBlueprint, Tag
 from flask_openapi3 import FileStorage as _FileStorage
 from PIL import Image, UnidentifiedImageError
@@ -13,11 +16,14 @@ from pydantic_core import core_schema
 
 from aivinnet import models
 from aivinnet.api.apischemas import GenericLimitSchema
+from aivinnet.api.download import disposition_name, sanitise_filename
 from aivinnet.api.formfields import FormModel
+from aivinnet.config import UserConfig
 from aivinnet.db.userdata import PlaylistTable, ScrobbleTable
-from aivinnet.lib import library_lock, playlistlib
+from aivinnet.lib import library_lock, m3u, playlistlib
 from aivinnet.lib.albumslib import sort_by_track_no
 from aivinnet.lib.home.generated_playlists import GENERATED_PLAYLISTS
+from aivinnet.lib.home.recent_folders import root_prefixes
 from aivinnet.lib.playlist_maintenance import (
     TrackhashNotInPlaylist,
     prune_added_at,
@@ -699,3 +705,114 @@ def save_item_as_playlist(body: SavePlaylistAsItemBody):
     playlist.images = [img["image"] for img in images]
 
     return {"playlist": playlist}, 201
+
+
+# ---------------------------------------------------------------------------
+# M3U / M3U8 (#1133). The rules for reading, matching and writing: lib/m3u.py.
+# ---------------------------------------------------------------------------
+
+MAX_IMPORT_NAME = 100
+# The report names this many entries that were not found, and counts the rest.
+MAX_REPORTED = 100
+
+
+def _m3u_track(track: models.Track) -> m3u.LibraryTrack:
+    return m3u.LibraryTrack(
+        track.trackhash,
+        track.filepath,
+        track.title,
+        track.og_title,
+        tuple(artist["name"] for artist in track.artists),
+        track.duration,
+    )
+
+
+@api.get("/<playlistid>/export")
+def export_playlist(path: PlaylistIDPath):
+    """
+    Export a playlist as M3U8
+
+    Paths are relative to the music folder, never the server's own paths. A
+    track that is no longer in the library is left out.
+    """
+    playlist = PlaylistTable.get_by_id(int(path.playlistid)) if path.playlistid.isdecimal() else None
+    if playlist is None:
+        return {"msg": "Playlist not found"}, 404
+
+    groups = (TrackStore.trackhashmap.get(trackhash) for trackhash in playlist.trackhashes)
+    body = m3u.write(
+        playlist.name,
+        (_m3u_track(group.get_best()) for group in groups if group is not None),
+        root_prefixes(UserConfig().rootDirs, Path.home()),
+    )
+
+    filename = sanitise_filename(playlist.name).strip(" .") or "playlist"
+    response = Response(body, content_type="audio/x-mpegurl; charset=utf-8")
+    response.headers.set("Content-Disposition", "attachment", **disposition_name(f"{filename}.m3u8"))
+    return response
+
+
+class ImportPlaylistForm(FormModel):
+    file: FileStorage = Field(..., description="An .m3u or .m3u8 file")
+    name: str = Field("", description="Name of the new playlist. Defaults to the one in the file, then the file's.")
+
+
+def _new_playlist_name(*candidates: str) -> str:
+    """The first usable candidate, numbered if the user already has that name."""
+    # Control characters only: `isprintable` would also drop the joiners that
+    # hold an emoji or a word together.
+    cleaned = (
+        " ".join("".join(c for c in text if c.isspace() or unicodedata.category(c) != "Cc").split())
+        for text in candidates
+    )
+    base = next((name[:MAX_IMPORT_NAME].strip() for name in cleaned if name), "Imported playlist")
+
+    name, number = base, 2
+    while PlaylistTable.check_exists_by_name(name):
+        name, number = f"{base} ({number})", number + 1
+
+    return name
+
+
+@api.post("/import")
+def import_playlist(form: ImportPlaylistForm):
+    """
+    Import an M3U playlist
+
+    Creates a new playlist from the entries found in the library and reports the
+    others. Paths in the file are only compared with the library's, never opened.
+    Nothing is created when no entry is found.
+    """
+    data = form.file.stream.read(m3u.MAX_BYTES + 1)
+    if len(data) > m3u.MAX_BYTES:
+        return {"error": f"The file is larger than {m3u.MAX_BYTES // 1024 // 1024} MB."}, 413
+
+    try:
+        parsed = m3u.parse(data)
+    except m3u.NotAPlaylist as error:
+        return {"error": str(error)}, 400
+
+    if not parsed.entries:
+        return {"error": "The playlist is empty."}, 400
+
+    matches = m3u.match(parsed.entries, map(_m3u_track, TrackStore.get_flat_list()))
+    report = {
+        "total": len(parsed.entries),
+        "unmatched_count": len(matches.unmatched),
+        "unmatched": matches.unmatched[:MAX_REPORTED],
+    }
+
+    if not matches.trackhashes:
+        return {"error": "None of the tracks are in your library.", **report}, 422
+
+    # A playlist holds a track once.
+    trackhashes = list(dict.fromkeys(matches.trackhashes))
+    stem = PurePosixPath((form.file.filename or "").replace("\\", "/")).stem
+    playlist = insert_playlist(_new_playlist_name(form.name, parsed.name, stem))
+
+    if playlist is None:
+        return {"error": "Playlist could not be created"}, 500
+
+    PlaylistTable.append_to_playlist(playlist.id, trackhashes)
+
+    return {"playlist": {"id": playlist.id, "name": playlist.name}, "added": len(trackhashes), **report}, 201

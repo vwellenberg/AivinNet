@@ -12,6 +12,11 @@
     />
     <br /><br />
     <button type="submit" class="btn-pill">Create</button>
+    <!-- Only for an empty playlist: the other ways in come with their tracks.
+         On a phone this is the one door to the import (the top bar has [+]). -->
+    <button v-if="empty" type="button" class="btn-pill import-link" @click="showImportPlaylistModal()">
+      Import M3U file
+    </button>
   </form>
 </template>
 
@@ -27,6 +32,7 @@ import {
 } from "@/requests/playlists";
 
 import { Playlist } from "@/interfaces";
+import useModalStore from "@/stores/modal";
 import { NotifType, Notification } from "@/stores/notification";
 import usePlaylistStore from "@/stores/pages/playlists";
 import useTracklist from "@/stores/queue/tracklist";
@@ -42,6 +48,8 @@ const props = defineProps<{
 }>();
 
 const store = usePlaylistStore();
+const { showImportPlaylistModal } = useModalStore();
+const empty = !(props.trackhash || props.path || props.albumhash || props.artisthash || props.is_queue);
 
 /**
  * A playlist was just made: put it in the list, and celebrate the first one.
@@ -190,6 +198,12 @@ function create(e: Event) {
     margin: 0 auto;
     width: 8rem;
     padding: 1.25rem;
+  }
+
+  // Wider than "Create": four words, not one.
+  .import-link {
+    width: auto;
+    margin-top: 1rem;
   }
 }
 </style>

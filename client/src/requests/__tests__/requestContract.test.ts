@@ -263,6 +263,7 @@ const CALLS: Record<string, unknown[]> = {
     'playlists/removeBannerImage': [7],
     'playlists/movePlaylistTrack': [7, 't1', 't2'],
     'playlists/pinUnpinPlaylist': [7],
+    'playlists/importPlaylist': [new File(['a.mp3'], 'mix.m3u8'), 'Mix'],
     'smartPlaylists/getSmartPlaylists': [],
     'smartPlaylists/getSmartPlaylist': [7, 0, 50],
     'smartPlaylists/createSmartPlaylist': [

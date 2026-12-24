@@ -44,6 +44,10 @@ with upstream.
   tracks they hold, plays or shuffles them, and edits the rules. "Save as
   playlist" freezes the current tracks into a normal playlist. There is no add,
   remove or reorder on a smart playlist.
+- 🆕 **M3U8 export and M3U / M3U8 import** (#1133). "Export as M3U8" in a
+  playlist's menu writes paths relative to the music folder. Import (on the
+  playlists page; on a phone in the New playlist dialog) makes a new playlist
+  from the entries found in the library and lists the ones it did not find.
 
 > Creating, renaming, and adding tracks to playlists are inherited from upstream
 > swingmusic.
