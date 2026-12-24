@@ -567,6 +567,9 @@ watch(
     .rewind-actions {
         @include btn-pop-stagger;
         display: grid;
+        // The video's choice of slides takes a whole line; dense lets the button after it
+        // fill the cell beside "Short clips" instead of leaving a hole.
+        grid-auto-flow: row dense;
         // 16rem: the video's progress pill ("Making video… 100 %") and its
         // Cancel button share one cell's row.
         grid-template-columns: repeat(2, 16rem);

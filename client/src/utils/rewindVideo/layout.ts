@@ -151,6 +151,32 @@ const SHAPES: Record<VideoCardId, StoryShape[]> = {
         ['squig', 95, 0.5, 1, 'lavender', 70],
         ['tri', 8, 0.93, 1.2, 'pink', -14],
     ],
+    // FirstSlide
+    first: [
+        ['ring', 96, 0.16, 1.3, 'yellow'],
+        ['zig', 6, 0.75, 1, 'teal', -14],
+        ['ball', 94, 0.7, 1, 'lavender'],
+        ['squig', 16, 0.955, 1, 'pink', 10],
+        ['tri', 90, 0.9, 1.1, 'yellow', 16],
+    ],
+    // WeekSlide
+    week: [
+        ['tri', 96, 0.17, 1.2, 'yellow', 12],
+        ['squig', 90, 0.42, 1, 'pink', 18],
+        ['ball', 4, 0.5, 0.9, 'coral'],
+        ['zig', 14, 0.955, 1, 'lavender', -8],
+    ],
+    // PlaylistsSlide
+    playlists: [
+        ['squig', 92, 0.17, 1, 'teal', 24],
+        ['tri', 95, 0.36, 1, 'pink', -14],
+    ],
+    // TimeSlide
+    time: [
+        ['circle', 92, 0.08, 1, 'pink'],
+        ['zig', 4, 0.6, 1, 'yellow', 10],
+        ['tri', 94, 0.8, 1, 'lime', -12],
+    ],
     // EndSlide
     outro: [
         ['circle', 94, 0.1, 1.2, 'coral'],
@@ -168,12 +194,13 @@ export function shapeRoles(): string[] {
 
 /**
  * The card's opacity for the cross-fade: 0 → 1 over the first FADE_S, 1 → 0 over the last,
- * except the intro's start and the outro's end. Outside the card it is 0.
+ * except at the start of the card that opens the timeline and the end of the one that closes
+ * it. Outside the card it is 0.
  */
 function cardAlpha(card: VideoCard, t: number): number {
     if (t < 0 || t > card.duration) return 0
-    const fadeIn = card.id === 'intro' ? 1 : Math.min(1, t / FADE_S)
-    const fadeOut = card.id === 'outro' ? 1 : Math.min(1, (card.duration - t) / FADE_S)
+    const fadeIn = card.opens ? 1 : Math.min(1, t / FADE_S)
+    const fadeOut = card.closes ? 1 : Math.min(1, (card.duration - t) / FADE_S)
     return Math.min(fadeIn, fadeOut)
 }
 
@@ -291,6 +318,9 @@ function block(card: VideoCard, t: number, family: string, measure: Measure, sca
     const px = (n: number) => Math.round(n * scale)
     const font = (weight: number, size: number) => `${weight} ${px(size)}px ${family}`
     const x = centred ? CENTER : MARGIN
+    // A clip's first frame is what a chat shows as its preview: the name and the cover of the
+    // card that opens it are there from the start. (The intro opens with its tape.)
+    const arrival = card.opens && card.id !== 'intro' ? REST_T : t
     const align = centred ? 'center' : 'left'
     const items: VideoItem[] = []
     let y = 0
@@ -301,10 +331,10 @@ function block(card: VideoCard, t: number, family: string, measure: Measure, sca
         y += KICKER_H + KICKER_GAP
     }
 
-    const number = /^\d[\d.,]*$/.test(card.headline)
+    const number = /^\d[\d.,]*%?$/.test(card.headline)
     const headFont = `${number ? 900 : 800} ${px(number ? NUMBER_PX : NAME_PX)}px ${family}`
     const headLineH = Math.round(px(number ? NUMBER_PX : NAME_PX) * HEAD_LEADING)
-    const head = arrive(t, HEAD_DELAY)
+    const head = arrive(arrival, HEAD_DELAY)
     const headLines = wrapLines(card.headline, headFont, CONTENT_W, HEAD_LINES, measure)
     headLines.forEach((line, i) =>
         items.push({ kind: 'text', x, y: y + i * headLineH + head.dy, text: line, font: headFont, role: 'ink', align, alpha: head.alpha }),
@@ -321,7 +351,7 @@ function block(card: VideoCard, t: number, family: string, measure: Measure, sca
     }
 
     if (card.cover) {
-        const c = arrive(t, COVER_DELAY)
+        const c = arrive(arrival, COVER_DELAY)
         y += COVER_GAP
         items.push({ kind: 'cover', x: (VIDEO_WIDTH - COVER) / 2, y: y + c.dy, size: COVER, alpha: c.alpha })
         y += COVER

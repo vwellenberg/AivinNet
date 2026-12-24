@@ -3,7 +3,20 @@ import { describe, expect, it } from 'vitest'
 import { minutes } from '@/utils/rewind'
 import { ageWords, artistCard, crateAlbums, crateStep, formatWords, songWords, worldsWords } from '@/utils/rewindSlides'
 
-import { CARD_S, FADE_S, INTRO_S, OUTRO_S, type VideoCard, videoCards, videoDuration } from '../plan'
+import {
+    CARD_S,
+    CLIP_CARD_S,
+    CLIP_MAX_CARDS,
+    type ClipCardId,
+    FADE_S,
+    INTRO_S,
+    OUTRO_S,
+    type VideoCard,
+    clipCards,
+    clipChoices,
+    videoCards,
+    videoDuration,
+} from '../plan'
 import { payload, sample, story } from './fixtures'
 
 const ids = (cards: VideoCard[]) => cards.map(c => c.id)
@@ -154,5 +167,95 @@ describe('videoCards: covers', () => {
     it('the server placeholder "None" is no cover', () => {
         const p = payload({}, { songs: story().songs.map((s, i) => (i === 0 ? { ...s, image: 'None' } : s)) })
         expect(card(videoCards(p, p.story!), 'song').cover).toBeNull()
+    })
+})
+
+describe('clipCards: short clips of single slides', () => {
+    const p = payload()
+    const s = p.story!
+    const full = videoCards(p, s)
+
+    it('offers every slide the video has, without intro and outro', () => {
+        const choices = clipChoices(p, s)
+        expect(choices).toEqual(['first', 'minutes', 'week', 'worlds', 'album', 'artist', 'song', 'playlists', 'age', 'format', 'time'].filter(id => choices.includes(id as ClipCardId)))
+        for (const c of full) if (c.id !== 'intro' && c.id !== 'outro') expect(choices).toContain(c.id)
+        const thin = payload({}, { release: { median: null, covered: 0, years: [] } })
+        expect(clipChoices(thin, thin.story!)).not.toContain('age')
+    })
+
+    // #984: every slide of the story exports, also those the year's video leaves out.
+    it('has a card for every slide with something to say', () => {
+        const all = payload(
+            { first_track: { timestamp: Date.UTC(2026, 0, 2) / 1000 } as never },
+            { previous: { year: 2025, seconds: 3000, days: 1, first_ever: false, first_day: '2025-01-01', artist: { names: ['Then'], image: null }, album: null, sample: 's1' } as never }
+        )
+        expect(clipChoices(all, all.story!)).toEqual(['first', 'minutes', 'week', 'worlds', 'album', 'artist', 'song', 'playlists', 'age', 'format', 'time'])
+        // The year's video stays as it was.
+        expect(ids(videoCards(all, all.story!))).toEqual(['intro', 'minutes', 'artist', 'album', 'song', 'worlds', 'age', 'format', 'outro'])
+        for (const id of ['first', 'week', 'playlists', 'time'] as const) {
+            const [c] = clipCards(all, all.story!, [id])
+            expect(c.headline, id).not.toBe('')
+            expect(c.lines.length, id).toBeGreaterThan(0)
+            expect(c.track, id).not.toBeNull()
+        }
+        expect(clipCards(all, all.story!, ['time'])[0].lines).toContain('Top artist then: Then')
+    })
+
+    // The card has room for three names; the slide's sentence counts the five on its shelf.
+    it('counts as many playlists as it lists', () => {
+        const mixes = [0, 1, 2, 3, 4, 5].map(i => ({ id: i, name: `Mix ${i}`, image: null, covers: [], seconds: 6000 - i * 100, plays: 10, sample: 'pl1' }))
+        const many = payload({}, { playlists: mixes, counts: { tracks: 10, albums: 5, artists: 5, worlds: 3, playlists: 9 } })
+        const [c] = clipCards(many, many.story!, ['playlists'])
+        expect(c.lines).toHaveLength(4)
+        expect(c.lines[0]).toBe('You put on 9 of them. These 3 ran the longest:')
+        expect(c.lines.slice(1).map(l => l.split(' · ')[0])).toEqual(['Mix 0', 'Mix 1', 'Mix 2'])
+    })
+
+    it('runs 5 to 15 seconds for one slide up to the most allowed', () => {
+        const all: ClipCardId[] = ['minutes', 'artist', 'album']
+        for (let n = 1; n <= CLIP_MAX_CARDS; n++) {
+            const clip = clipCards(p, s, all.slice(0, n))
+            expect(videoDuration(clip)).toBeCloseTo(n * CLIP_CARD_S - (n - 1) * FADE_S, 9)
+            expect(videoDuration(clip)).toBeGreaterThanOrEqual(5)
+            expect(videoDuration(clip)).toBeLessThanOrEqual(15)
+        }
+    })
+
+    it('keeps the story’s order and the video’s words and tracks, whatever the order of the picks', () => {
+        const clip = clipCards(p, s, ['song', 'artist'])
+        expect(ids(clip)).toEqual(['artist', 'song'])
+        for (const c of clip) {
+            const { start, duration, opens, closes, ...words } = card(full, c.id)
+            expect(c).toMatchObject(words)
+        }
+        expect(clip[1].start).toBeCloseTo(CLIP_CARD_S - FADE_S, 9)
+    })
+
+    it('takes no more than CLIP_MAX_CARDS and ignores a slide the year does not have', () => {
+        expect(clipCards(p, s, ['minutes', 'artist', 'album', 'song', 'worlds'])).toHaveLength(CLIP_MAX_CARDS)
+        const thin = payload({}, { release: { median: null, covered: 0, years: [] } })
+        expect(ids(clipCards(thin, thin.story!, ['age', 'format']))).toEqual(['format'])
+        expect(clipCards(thin, thin.story!, ['age'])).toEqual([])
+    })
+
+    it('opens on its first card and closes on its last, like the whole video', () => {
+        const flags = (cards: VideoCard[]) => cards.map(c => [c.opens, c.closes])
+        expect(flags(clipCards(p, s, ['artist']))).toEqual([[true, true]])
+        expect(flags(clipCards(p, s, ['artist', 'song']))).toEqual([
+            [true, false],
+            [false, true],
+        ])
+        expect(full.filter(c => c.opens).map(c => c.id)).toEqual(['intro'])
+        expect(full.filter(c => c.closes).map(c => c.id)).toEqual(['outro'])
+    })
+
+    it('a first card without a track of its own plays what the story plays under it', () => {
+        // Age and format let the previous track run on; before them stand the playlists.
+        expect(card(full, 'age').track).toBeNull()
+        expect(clipCards(p, s, ['age'])[0].track).toBe(clipCards(p, s, ['playlists'])[0].track)
+        // Not the first of the clip: it lets that one run on, as in the video.
+        const two = clipCards(p, s, ['minutes', 'age'])
+        expect(two[0].track).toBe('ob1')
+        expect(two[1].track).toBeNull()
     })
 })

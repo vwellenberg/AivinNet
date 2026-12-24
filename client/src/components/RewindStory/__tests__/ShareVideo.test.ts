@@ -9,7 +9,7 @@ import { payload } from '@/utils/rewindVideo/__tests__/fixtures'
 vi.mock('@/utils/rewindVideo/encode', () => ({
     canMakeVideo: vi.fn(),
     makeVideo: vi.fn(),
-    videoFilename: (year: number) => `aivinnet-rewind-${year}.mp4`,
+    videoFilename: (year: number, clip: string[] = []) => `aivinnet-rewind-${[year, ...clip].join('-')}.mp4`,
 }))
 
 vi.mock('@/utils/rewindStoryImage', () => ({ saveBlob: vi.fn() }))
@@ -169,5 +169,131 @@ describe('ShareVideo', () => {
         await flushPromises()
         expect(makeVideo).toHaveBeenCalledTimes(2)
         expect(buttonByText(w, 'Save')).toBeDefined()
+    })
+})
+
+describe('ShareVideo: short clips', () => {
+    async function open(data = payload()) {
+        const w = mount(ShareVideo, { props: { payload: data } })
+        await flushPromises()
+        await buttonByText(w, 'Short clips')!.trigger('click')
+        return w
+    }
+
+    const chips = (w: Awaited<ReturnType<typeof open>>) => w.find('[role="group"]').findAll('button')
+    const chip = (w: Awaited<ReturnType<typeof open>>, name: string) => chips(w).find(c => c.text() === name)!
+
+    it('keeps the choice closed until asked, and offers the year’s slides', async () => {
+        const data = payload({}, { release: { median: null, covered: 0, years: [] } })
+        const w = mount(ShareVideo, { props: { payload: data } })
+        await flushPromises()
+        expect(w.find('[role="group"]').exists()).toBe(false)
+        expect(buttonByText(w, 'Short clips')!.attributes('aria-expanded')).toBe('false')
+
+        await buttonByText(w, 'Short clips')!.trigger('click')
+        const names = chips(w).map(c => c.text())
+        expect(names).toEqual(expect.arrayContaining(['Minutes', 'Week', 'Worlds', 'Top album', 'Top artist', 'Top song', 'Playlists', 'Format']))
+        expect(names).not.toContain('Music age')
+        // Nothing picked, nothing to make; the whole year stays as it was.
+        expect(buttonByText(w, 'Share clip')).toBeUndefined()
+        expect(buttonByText(w, 'Share video')).toBeDefined()
+    })
+
+    it('takes up to three slides and makes them as one clip, in the video’s order', async () => {
+        const blob = new Blob(['c'], { type: 'video/mp4' })
+        vi.mocked(makeVideo).mockResolvedValue(blob)
+        const w = await open()
+        await chip(w, 'Top song').trigger('click')
+        await chip(w, 'Top artist').trigger('click')
+        await chip(w, 'Format').trigger('click')
+        expect(chip(w, 'Top artist').attributes('aria-pressed')).toBe('true')
+        // Three are picked: no fourth.
+        expect(chip(w, 'Minutes').attributes('disabled')).toBeDefined()
+        await chip(w, 'Format').trigger('click')
+        expect(chip(w, 'Minutes').attributes('disabled')).toBeUndefined()
+
+        await buttonByText(w, 'Share clip')!.trigger('click')
+        await flushPromises()
+        expect(makeVideo).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ clip: ['artist', 'song'] }))
+
+        await buttonByText(w, 'Save')!.trigger('click')
+        expect(saveBlob).toHaveBeenCalledWith(blob, 'aivinnet-rewind-2026-artist-song.mp4')
+    })
+
+    it('shares the clip file on its own tap', async () => {
+        setShare(true)
+        vi.mocked(makeVideo).mockResolvedValue(new Blob(['c']))
+        const w = await open()
+        await chip(w, 'Minutes').trigger('click')
+        await buttonByText(w, 'Share clip')!.trigger('click')
+        await flushPromises()
+        const share = navigator.share as unknown as ReturnType<typeof vi.fn>
+        expect(share).not.toHaveBeenCalled()
+        await buttonByText(w, 'Share')!.trigger('click')
+        await flushPromises()
+        expect(share.mock.calls[0][0].files[0].name).toBe('aivinnet-rewind-2026-minutes.mp4')
+    })
+
+    it('holds the choice while the clip is made, and a new choice starts over', async () => {
+        const job = deferred<Blob>()
+        vi.mocked(makeVideo).mockReturnValueOnce(job.promise)
+        const w = await open()
+        await chip(w, 'Minutes').trigger('click')
+        await buttonByText(w, 'Share clip')!.trigger('click')
+        await flushPromises()
+        expect(chip(w, 'Top song').attributes('disabled')).toBeDefined()
+        // One encoder at a time: the whole year waits.
+        expect(buttonByText(w, 'Share video')!.attributes('disabled')).toBeDefined()
+
+        job.resolve(new Blob(['c']))
+        await flushPromises()
+        expect(buttonByText(w, 'Save')).toBeDefined()
+        // Another slide: the finished file is not what the button would say any more.
+        await chip(w, 'Top song').trigger('click')
+        expect(buttonByText(w, 'Save')).toBeUndefined()
+        expect(buttonByText(w, 'Share clip')).toBeDefined()
+    })
+
+    it('starts no clip while the year video is being made', async () => {
+        const job = deferred<Blob>()
+        vi.mocked(makeVideo).mockReturnValueOnce(job.promise)
+        const w = await open()
+        await chip(w, 'Minutes').trigger('click')
+        await buttonByText(w, 'Share video')!.trigger('click')
+        await flushPromises()
+        expect(buttonByText(w, 'Share clip')!.attributes('disabled')).toBeDefined()
+
+        job.resolve(new Blob(['v']))
+        await flushPromises()
+        expect(buttonByText(w, 'Share clip')!.attributes('disabled')).toBeUndefined()
+    })
+
+    it('keeps a finished clip when the choice is folded away and opened again', async () => {
+        vi.mocked(makeVideo).mockResolvedValue(new Blob(['c']))
+        const w = await open()
+        await chip(w, 'Minutes').trigger('click')
+        await buttonByText(w, 'Share clip')!.trigger('click')
+        await flushPromises()
+
+        await buttonByText(w, 'Short clips')!.trigger('click')
+        expect(w.find('.share-video-clips').attributes('style')).toContain('display: none')
+        await buttonByText(w, 'Short clips')!.trigger('click')
+        expect(buttonByText(w, 'Save')).toBeDefined()
+        expect(makeVideo).toHaveBeenCalledTimes(1)
+    })
+
+    // The report's year switch keeps this component: a finished file must not carry over.
+    it('drops the picks and the finished video when the year changes', async () => {
+        vi.mocked(makeVideo).mockResolvedValue(new Blob(['v']))
+        const w = await open()
+        await chip(w, 'Minutes').trigger('click')
+        await buttonByText(w, 'Share video')!.trigger('click')
+        await flushPromises()
+        expect(buttonByText(w, 'Save')).toBeDefined()
+
+        await w.setProps({ payload: { ...payload(), year: 2025 } })
+        expect(buttonByText(w, 'Save')).toBeUndefined()
+        expect(buttonByText(w, 'Share clip')).toBeUndefined()
+        expect(chip(w, 'Minutes').attributes('aria-pressed')).toBe('false')
     })
 })

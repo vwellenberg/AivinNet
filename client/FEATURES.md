@@ -64,7 +64,7 @@ with upstream.
 - 🆕 **Download an album as a ZIP** from the album context menu.
 - 🆕 **Download a playlist as a ZIP** from the playlist header.
 - 🆕 **Rewind share link** — a year's story as a link (`/share/<token>`) that plays without an account, from a frozen copy, with its own sound and covers; made, copied, shared and revoked from the report.
-- 🆕 **Rewind video** — the year as an MP4 (720 × 1280, H.264 with AAC or Opus), made in the browser from the story's cards and soundtrack; saved or shared from the report or the story's end, nothing uploaded.
+- 🆕 **Rewind video** — the year as an MP4 (720 × 1280, H.264 with AAC or Opus), made in the browser from the story's cards and soundtrack; saved or shared from the report or the story's end, nothing uploaded. Single slides also work as short clips: up to three of them, 5 s each, in one file.
 
 ## Appearance & layout
 
