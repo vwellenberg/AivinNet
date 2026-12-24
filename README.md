@@ -247,9 +247,9 @@ which needs no open ports and works behind CGNAT.
 
 ## Privacy
 
-**Out of the box, nothing about your library leaves the machine.** Two things
-can talk to the internet — artist images and similar artists during a scan, and
-lyrics lookup — and each is off until you switch it on.
+**Out of the box, nothing about your library leaves the machine.** Three things
+can talk to the internet — artist images and similar artists during a scan,
+lyrics lookup, and ListenBrainz scrobbling — and each is off until you switch it on.
 What goes where: [docs/privacy.md](docs/privacy.md).
 
 ## Tech Stack

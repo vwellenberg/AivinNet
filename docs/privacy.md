@@ -4,12 +4,20 @@
 top artists, recently played and search are all computed locally from your own
 files and your own listening history.
 
-Two things can talk to the internet, and each is off until you turn it on:
+Three things can talk to the internet, and each is off until you turn it on:
 
 | Setting | What it sends, and to whom |
 |---|---|
 | **Online metadata** (Settings → Library → Artists) | During a library scan: every artist name to **Deezer**, for artist images and similar artists. |
 | **Lyrics finder** (Settings → Plugins) | When you open the lyrics page: the track title and artist to **LRCLIB** (lrclib.net). Found lyrics are saved as an `.lrc` file next to the track. |
+| **ListenBrainz** (Settings → Audio, per user) | For each play that counts (a track over 30 s, played half of it or 4 minutes): track title, artists, album, track length and the time it was played to **ListenBrainz** (api.listenbrainz.org), with the user token you entered. |
+
+Listens on ListenBrainz are public: anyone who knows the user name can see them.
+The ListenBrainz token is stored on your server, in your account's row of the
+database, and is never sent back to a browser. A play that could not be sent
+waits on the server, in `plugins/listenbrainz/` in the config folder, until a
+later one gets through. Removing the token deletes what is still waiting;
+entering another token instead sends it with that one.
 
 Some things happen without a setting, because you asked for them by clicking,
 and they run only on that click:

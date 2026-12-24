@@ -41,7 +41,8 @@ export function searchSettings(categories: SettingCategory[], query: string): Se
             const paneMatches = has(group.title, group.desc, group.keywords, category.title)
             if (!settings.length && !paneMatches) continue
 
-            hits.push({ group, matches: settings.length ? { title: group.title, settings } : null })
+            const matches = { title: group.title, settings, ...(group.onShow && { onShow: group.onShow }) }
+            hits.push({ group, matches: settings.length ? matches : null })
         }
     }
     return hits

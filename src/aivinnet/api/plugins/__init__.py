@@ -1,9 +1,14 @@
+from typing import Any
+
 from flask_openapi3 import APIBlueprint, Tag
 from pydantic import BaseModel, Field
 
+from aivinnet.api.apischemas import JsonBodyModel
 from aivinnet.api.auth import admin_required
 from aivinnet.config import UserConfig
-from aivinnet.db.userdata import PluginTable
+from aivinnet.db.userdata import PluginTable, UserTable
+from aivinnet.lib.listenbrainz import TOKEN_PATTERN
+from aivinnet.plugins import listenbrainz
 from aivinnet.plugins.lastfm import LastFmPlugin
 from aivinnet.utils.auth import get_current_userid
 
@@ -97,3 +102,39 @@ def delete_lastfm_session():
     config.lastfmSessionKeys = config.lastfmSessionKeys
 
     return {"status": "success"}
+
+
+class ListenBrainzBody(JsonBodyModel):
+    enabled: bool | None = Field(None, description="Send this user's listens to ListenBrainz")
+    # Untyped on purpose: a validation error answers with the value it refused,
+    # and the token is never sent back. Checked in the handler.
+    token: Any = Field(None, description='The ListenBrainz user token; "" removes the stored one')
+
+
+@api.get("/listenbrainz")
+def get_listenbrainz():
+    """
+    The user's ListenBrainz settings. Never the token, only whether one is set.
+    """
+    return listenbrainz.status(get_current_userid())
+
+
+@api.put("/listenbrainz")
+def update_listenbrainz(body: ListenBrainzBody):
+    """
+    Turn ListenBrainz scrobbling on or off, save or remove the user token.
+    """
+    userid = get_current_userid()
+
+    if UserTable.is_guest(userid):
+        return {"error": "The guest account cannot use ListenBrainz."}, 403
+
+    token = body.token
+    if token is not None:
+        token = token.strip() if isinstance(token, str) else None
+
+        if token is None or (token and not TOKEN_PATTERN.fullmatch(token)):
+            return {"error": "That is not a ListenBrainz user token."}, 400
+
+    listenbrainz.save_settings(userid, enabled=body.enabled, token=token)
+    return listenbrainz.status(userid)

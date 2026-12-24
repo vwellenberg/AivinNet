@@ -14,8 +14,22 @@ RECAP_DISMISSED_KEY = "recap_dismissed"
 MIX_PREFERENCES_KEY = "mix_preferences"
 # Whether similar music goes on after the end of a queue (#1063), the same way.
 AUTOPLAY_KEY = "keep_playing_similar"
+# ListenBrainz scrobbling (#1134), the same way. The token is a secret: only
+# these private keys hold it, or `todict()` would put it into every login token.
+LISTENBRAINZ_ENABLED_KEY = "listenbrainz_enabled"
+LISTENBRAINZ_TOKEN_KEY = "listenbrainz_token"
+LISTENBRAINZ_REJECTED_KEY = "listenbrainz_rejected"
 PRIVATE_EXTRA_KEYS = frozenset(
-    {AUTOPLAY_KEY, MIX_PREFERENCES_KEY, HOME_LAYOUT_KEY, REWIND_SEEN_KEY, RECAP_DISMISSED_KEY}
+    {
+        AUTOPLAY_KEY,
+        MIX_PREFERENCES_KEY,
+        HOME_LAYOUT_KEY,
+        REWIND_SEEN_KEY,
+        RECAP_DISMISSED_KEY,
+        LISTENBRAINZ_ENABLED_KEY,
+        LISTENBRAINZ_TOKEN_KEY,
+        LISTENBRAINZ_REJECTED_KEY,
+    }
 )
 
 
