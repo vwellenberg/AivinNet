@@ -26,6 +26,7 @@ from aivinnet.api.apischemas import JsonBodyModel
 from aivinnet.config import UserConfig
 from aivinnet.db.userdata import UserTable
 from aivinnet.lib import loginguard
+from aivinnet.plugins import lastfm
 from aivinnet.settings import Paths
 from aivinnet.store.homepage import HomepageStore
 from aivinnet.utils.auth import check_password, hash_password, server_identity
@@ -532,7 +533,9 @@ def delete_user(body: DeleteUseBody):
         return {"msg": "Cannot delete the only admin"}, 400
 
     UserTable.remove_by_username(body.username)
-    HomepageStore.forget_user(next(user.id for user in users if user.username == body.username))
+    userid = next(user.id for user in users if user.username == body.username)
+    HomepageStore.forget_user(userid)
+    lastfm.forget_user(userid)
     return {"msg": f"User {body.username} deleted"}
 
 

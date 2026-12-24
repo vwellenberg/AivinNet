@@ -1,20 +1,55 @@
 import json
+import logging
+import shutil
+import threading
 import time
 from hashlib import md5
-from typing import Any
+from pathlib import Path
+from typing import Any, ClassVar
+from uuid import uuid4
 
 import requests
 
 from aivinnet.config import UserConfig
-from aivinnet.logger import log
 from aivinnet.models.track import Track
 from aivinnet.plugins import Plugin, plugin_method
 from aivinnet.settings import Paths
 from aivinnet.utils.shutdown import WRITERS
 from aivinnet.utils.threading import background
 
+log = logging.getLogger(__name__)
+
 LASTFM_TIMEOUT = (5, 15)
 """Connect, then read. A scrobble is worth a few seconds, never a hung thread."""
+
+
+def unlink_account(config: UserConfig, userid: int):
+    """
+    Drops the user's session key. The empty entry stays: it is the only trace
+    that this user ever had a linked account (see `queued_scrobbles`).
+    """
+    if str(userid) in config.lastfmSessionKeys:
+        config.lastfmSessionKeys[str(userid)] = ""
+        # The config is written when a field is assigned.
+        config.lastfmSessionKeys = config.lastfmSessionKeys
+
+
+def queue_dir(userid: int) -> Path:
+    """
+    Where this user's scrobbles wait. One folder per user: `post()` signs with
+    the session key of whoever scrobbles, so a shared folder sent one user's
+    plays to another user's account.
+    """
+    return Paths().plugins_path / "lastfm" / str(userid)
+
+
+def forget_user(userid: int):
+    """
+    For a deleted user: SQLite hands the highest id out again, and the next
+    account must inherit neither the session nor the waiting scrobbles.
+    """
+    unlink_account(UserConfig(), userid)
+    shutil.rmtree(queue_dir(userid), ignore_errors=True)
 
 
 class LastFmPlugin(Plugin):
@@ -22,7 +57,7 @@ class LastFmPlugin(Plugin):
     Last.fm scrobbler plugin.
     """
 
-    UPLOADING_DUMPS = False
+    UPLOAD_LOCKS: ClassVar[dict[int, threading.Lock]] = {}
 
     def __init__(self, current_userid: int):
         self.config = UserConfig()
@@ -107,7 +142,7 @@ class LastFmPlugin(Plugin):
         try:
             res = self.post(data)
         except Exception as e:
-            log.warn("scrobble response error" + str(e))
+            log.warning("scrobble response error" + str(e))
             return False
 
         try:
@@ -121,12 +156,7 @@ class LastFmPlugin(Plugin):
             if res_json["error"] == 9:
                 log.error("LAST.FM: Invalid session key")
                 # Invalid session key
-                try:
-                    self.config.lastfmSessionKeys.pop(str(self.current_userid))
-                except KeyError:
-                    pass
-
-                self.config.lastfmSessionKeys = self.config.lastfmSessionKeys
+                unlink_account(self.config, self.current_userid)
                 return False
 
         return res_json.get("scrobbles", {}).get("@attr", {}).get("accepted") == 1
@@ -134,35 +164,56 @@ class LastFmPlugin(Plugin):
     # SECTION: Persistence
     def dump_scrobble(self, data: dict[str, Any]):
         """
-        Dumps the scrobble data to a file in the lastfm plugin directory.
+        Dumps the scrobble data to a file in this user's queue.
         """
-        dump_dir = Paths().plugins_path / "lastfm"
-        if not dump_dir.exists():
-            dump_dir.mkdir(parents=True, exist_ok=True)
+        dump_dir = queue_dir(self.current_userid)
+        dump_dir.mkdir(parents=True, exist_ok=True)
 
-        path = dump_dir / f"{int(time.time())}.json"
-        path.write_text(json.dumps(data))
+        # Two plays can fail in the same second, so the time alone is no name.
+        # Renamed into place: an upload running meanwhile never reads half a file.
+        path = dump_dir / f"{int(time.time())}-{uuid4().hex}.json"
+        partial = path.with_suffix(".tmp")
+        partial.write_text(json.dumps(data), encoding="utf-8")
+        partial.replace(path)
+
+    def queued_scrobbles(self) -> list[Path]:
+        """
+        This user's queued scrobbles, oldest first.
+        """
+        directory = queue_dir(self.current_userid)
+        files = sorted(directory.glob("*.json"))
+
+        # Files from before the queue was split name no user. If only one account
+        # was ever linked they are its own; else nobody can tell whose they are,
+        # and they stay where they are.
+        if list(self.config.lastfmSessionKeys) == [str(self.current_userid)]:
+            files = sorted(directory.parent.glob("*.json")) + files
+
+        return files
 
     def upload_dumps(self):
         """
-        Uploads the scrobble dumps to the lastfm api.
+        Uploads this user's queued scrobbles to the lastfm api.
         """
-        if self.UPLOADING_DUMPS:
-            return
-
-        self.UPLOADING_DUMPS = True
-        dump_dir = Paths().plugins_path / "lastfm"
-
-        if not dump_dir.exists():
+        # One upload per user at a time. The lock belongs to the class: every
+        # scrobble makes its own plugin object.
+        lock = self.UPLOAD_LOCKS.setdefault(self.current_userid, threading.Lock())
+        if not lock.acquire(blocking=False):
             return
 
         try:
-            for file in dump_dir.iterdir():
-                with open(file) as f:
-                    data = json.load(f)
-                    success = self.post_scrobble_data(data)
+            for file in self.queued_scrobbles():
+                # Gone once Last.fm refuses the session: nothing to sign with.
+                if not self.config.lastfmSessionKeys.get(str(self.current_userid)):
+                    break
 
-                    if success:
-                        file.unlink()
+                try:
+                    data = json.loads(file.read_text(encoding="utf-8"))
+                except (OSError, ValueError) as e:
+                    log.error(f"LASTFM: unreadable queued scrobble {file.name}: {e}")
+                    continue
+
+                if self.post_scrobble_data(data):
+                    file.unlink(missing_ok=True)
         finally:
-            self.UPLOADING_DUMPS = False
+            lock.release()
