@@ -309,6 +309,30 @@ den axios-Weg, `removeTracksKeepalive.test.ts` hält die beiden aneinander. Wer 
 „beim Verlassen senden"-Request baut, folgt diesem Muster statt `sendBeacon` (kein Status, also
 kein Rollback).
 
+## Online-Suche (`stores/online.ts`, #1138): kein Eintrag ist ein Track
+
+- IDs sind MusicBrainz-IDs, keine Trackhashes, und es gibt keine Datei dahinter. Ein Online-Eintrag
+  bekommt nie einen Play-Knopf und kommt nie in Queue, Playlist oder Scrobble. Links nach außen
+  sind echte `<a target="_blank" rel="noopener noreferrer">`: Ein `window.open` nach einem `await`
+  blockt der Browser.
+- **Gemerkt, Version und Link stehen einmal pro ID im Store** (`marks`), nicht am Objekt: Derselbe Song
+  steht in den Treffern, unter „Saved online“ und auf der Albumseite. Lesen über `isSaved`,
+  `versionOf`, `linkOf`; jede Antwort des Servers geht durch `take()`.
+- Antworten kommen **in Teilen** über `utils/onlineJob.ts` (POST, dann Polling). Jeder Teil kann
+  allein fehlen: zeigen, was da ist, und sagen, was fehlt (`missing`), statt die Seite zu sperren.
+- **Rollback auf das, was der Server zuletzt bestätigt hat** (`confirmed`), nie auf einen Schnappschuss von
+  vor dem Tipp: Der enthält womöglich die Vermutung eines anderen, noch offenen Tipps. Schreibvorgänge
+  auf denselben Eintrag laufen nacheinander.
+- ⚠️ Was über den Modal-Store läuft, kommt als reaktiver Proxy zurück: `===` gegen das eigene Objekt ist
+  nie wahr. Über die ID vergleichen, und mit dem echten Store testen (ein Mock reicht das Original durch).
+- Der Server hält je Konto **einen** Job pro Art. `replaced` heißt „ein zweites Gerät hat gefragt“, nicht
+  „Ausfall“: `useOnlineJob` fragt höchstens zweimal nach und sagt es dann.
+- ⚠️ `watch(() => [a, b], …)` feuert bei jeder Berührung, denn eine neue Liste ist immer „anders“. Ein Modal,
+  das schließt, berührt die Route, und die Albumseite lud sich neu. Mehrere Quellen: `watch([() => a, () => b], …)`.
+- YouTube-Treffer kosten Kontingent (rund 99 am Tag für alle): nur im Sheet und nur auf Bedarf holen.
+- Den Namen des Dienstes hinter dem Link nennen nur `interfaces/online.ts` und `utils/online.ts`
+  (`LINK_SERVICE`, Wächter `tests/test_no_third_party_brand.py`).
+
 ## ⚠️ Der Play-Tracker sendet beim Trackwechsel, was VORHER lief (`stores/tracker.ts`)
 
 `changeKey()` markiert nur „neuer Track“, gesendet wird beim nächsten `timeupdate` mit mehr als

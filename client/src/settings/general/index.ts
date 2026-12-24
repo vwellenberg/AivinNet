@@ -1,3 +1,4 @@
+import useOnline from '@/stores/online'
 import useSettings from '@/stores/settings'
 import useModal, { ModalOptions } from '@/stores/modal'
 import { SettingType } from '../enums'
@@ -11,6 +12,7 @@ import font from './font'
 import { checkLibrary, fetchMissingCoversRow } from './musicbrainz'
 import nowPlaying from './now-playing-group'
 import onlineMetadata from './online-metadata'
+import onlineSearch, { notGuest } from './online-search'
 import pageGradient from './page-gradient'
 import pageWidth from './page-width'
 import ratings from './ratings'
@@ -24,6 +26,7 @@ import theme from './theme'
 import tileSize from './tile-size'
 import tracks from './tracks'
 // icons
+import GlobeSvg from '@/assets/icons/globe.svg?raw'
 import AlbumSvg from '@/assets/icons/album.svg?raw'
 import ArtistSvg from '@/assets/icons/artist.svg?raw'
 import BackupSvg from '@/assets/icons/backup.svg?raw'
@@ -64,6 +67,15 @@ export const general = {
             desc: 'Tile size, page width, the sidebar, and what pages and Now Playing show.',
             icon: LayoutSvg,
             settings: [...tileSize, ...pageWidth, ...pageGradient, ...nowPlaying, ...sidebarSettings],
+        },
+        {
+            show_if: notGuest,
+            title: 'Search',
+            desc: 'Songs, albums and artists from the internet below your own results.',
+            keywords: 'online musicbrainz listenbrainz youtube',
+            icon: GlobeSvg,
+            settings: [...onlineSearch],
+            onShow: () => useOnline().loadSettings(),
         },
         {
             // Admin only: the address is the server's, one for every account.

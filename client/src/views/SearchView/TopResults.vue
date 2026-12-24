@@ -31,8 +31,13 @@
         :title="'No results'"
         :description="'We can\'t find any results for your search.'"
         :icon="SearchSvg"
-        :flag="noResults"
+        :flag="noResults && !online.settings.canEnable && !search.top_results.saved_online.length"
       />
+      <!-- With the online results below, one line says it: the big empty state
+        would push them off the screen. -->
+      <p v-if="noResults && online.settings.canEnable && search.topAnswered" class="nothing-local">
+        Nothing in your library for “{{ search.query.trim() }}”.
+      </p>
       <!-- Genres that match the query, above the top result: each opens its page. -->
       <div v-if="search.top_results.genres?.length" class="search-genres">
         <h3 class="section-title">Genres</h3>
@@ -95,6 +100,9 @@
           }))
         "
       />
+      <!-- Below everything of the library, so nothing of it waits or moves. -->
+      <SavedOnline :items="search.top_results.saved_online" :songs-shown="3" :tiles-shown="4" />
+      <OnlineSection v-if="online.settings.canEnable" :jump="jump" @jumped="$emit('jumped')" @all="$emit('online')" />
     </template>
   </div>
 </template>
@@ -103,12 +111,15 @@
 import { computed } from "vue";
 
 import useBrowseStore from "@/stores/searchBrowse";
+import useOnline from "@/stores/online";
 import useSearchStore from "@/stores/search";
 import { Routes } from "@/router";
 
 import SearchSvg from "@/assets/icons/search.svg";
 import TopItem from "@/components/RightSideBar/Search/Top/TopItem.vue";
 import TopTracks from "@/components/RightSideBar/Search/Top/TopTracks.vue";
+import OnlineSection from "@/components/Online/OnlineSection.vue";
+import SavedOnline from "@/components/Online/SavedOnline.vue";
 import BrowseArtists from "@/components/SearchView/BrowseArtists.vue";
 import LibraryNumbers from "@/components/SearchView/LibraryNumbers.vue";
 import ServerCard from "@/components/SearchView/ServerCard.vue";
@@ -116,7 +127,14 @@ import RecentItems from "@/components/shared/CardScroller.vue";
 import NoItems from "@/components/shared/NoItems.vue";
 import RecentSearches from "./RecentSearches.vue";
 
+defineProps<{
+  // The "Online" chip was tapped (main.vue): bring the section up.
+  jump?: boolean;
+}>();
+defineEmits<{ (e: "online"): void; (e: "jumped"): void }>();
+
 const search = useSearchStore();
+const online = useOnline();
 const browse = useBrowseStore();
 
 const hasQuery = computed(() => (search.query || "").trim().length > 0);
@@ -180,6 +198,12 @@ const noResults = computed(
     }
   }
 
+  .online-saved-section,
+  .online-section,
+  .online-consent {
+    margin-top: 1.5rem;
+  }
+
   // The genre hits are chips in the pill role (like the genre page's), in the
   // same lavender as a genre on an artist or album page.
   .search-genres {
@@ -220,6 +244,13 @@ const noResults = computed(
     margin: 0 0 $small;
     font-size: 1.15rem;
     font-weight: 700;
+  }
+
+  .nothing-local {
+    @include mem-sticker;
+    margin: 0;
+    font-weight: 700;
+    overflow-wrap: anywhere;
   }
 
   // The rows are `SongItem` now, and it brings its own translucent list plate:

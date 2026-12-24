@@ -99,6 +99,7 @@ export const paths = {
                 return this.base + '/new'
             },
         },
+        onlinesearch: '/onlinesearch',
         search: {
             base: '/search',
             get top() {

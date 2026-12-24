@@ -74,6 +74,7 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
   `src/requests/**`): Nie die geladene Tracklist als ganze Liste senden. Optimistisch
   heißt Rollback. Kein Zufall im Getter. Shuffle merkt sich Indizes, jede Queue-Mutation zieht sie
   mit. Woher ein Track kam: `tracklist.sourceOf`, nicht `from` (angehängte Titel, `stores/autoplay.ts`).
+  Online-Einträge (`stores/online.ts`) sind keine Tracks: nie in Queue, Playlist oder Scrobble.
   Zustand pro Hash. Queue ist virtualisiert. `image="None"` ist truthy.
 - **`client/.claude/rules/device-sync.md`** (`stores/devicesync.ts`, `utils/deviceSync/**`): Jede Transport-/Queue-Aktion durch den Seam (`ds.joined` → `ds.intercept`).
   Devices-Panel zeigt Server-Wahrheit. Timing gemessen, nicht geschätzt.

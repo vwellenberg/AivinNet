@@ -17,6 +17,8 @@ import { pageEnters, playPageEnter } from '@/utils/pageEnter'
 import HomeView from '@/views/HomeView'
 const Lyrics = () => import('@/views/LyricsView')
 const ArtistView = () => import('@/views/ArtistView')
+const OnlineAlbumView = () => import('@/views/Online/AlbumView.vue')
+const OnlineArtistView = () => import('@/views/Online/ArtistView.vue')
 const NotFound = () => import('@/views/NotFound.vue')
 const NowPlaying = () => import('@/views/NowPlaying')
 const SearchView = () => import('@/views/SearchView')
@@ -251,6 +253,21 @@ const recentlyAdded = {
     component: RecentlyAddedView,
 }
 
+// An artist and an album of the online search (#1138): ids of MusicBrainz, not
+// hashes of the library. `/online/album/edition?release=<id>` is an album known
+// only by one of its pressings.
+const onlineArtist = {
+    path: '/online/artist/:id',
+    name: 'OnlineArtistView',
+    component: OnlineArtistView,
+}
+
+const onlineAlbum = {
+    path: '/online/album/:id',
+    name: 'OnlineAlbumView',
+    component: OnlineAlbumView,
+}
+
 // QR deep-link pairing target. Reachable without login (there is no router
 // auth guard; auth is cookie-based) — the view redeems the code itself.
 const Pair = {
@@ -286,6 +303,8 @@ const routes = [
     genres,
     genre,
     recentlyAdded,
+    onlineArtist,
+    onlineAlbum,
 ]
 
 const Routes = {
@@ -314,6 +333,8 @@ const Routes = {
     genres: genres.name,
     genre: genre.name,
     recentlyAdded: recentlyAdded.name,
+    onlineArtist: onlineArtist.name,
+    onlineAlbum: onlineAlbum.name,
 }
 
 const router = createRouter({

@@ -34,6 +34,9 @@ ALLOWED = {
     "tests/test_online_engine.py": "tests of the link",
     "tests_api/test_online_search_api.py": "tests of the link",
     "docs/privacy.md": "says who is asked for what",
+    "client/src/interfaces/online.ts": "the shape of the answers, with the field the server names after it",
+    "client/src/utils/online.ts": "the one place that reads that field and names the service on a button",
+    "client/src/utils/__tests__/onlineItems.ts": "the items every client test of the online search uses",
 }
 
 # Vendored third-party code is not ours to reword.

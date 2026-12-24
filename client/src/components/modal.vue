@@ -11,6 +11,7 @@
             :class="{
                 settings: modal.component == modal.options.settings,
                 'track-editor': modal.component == modal.options.editTrackTags,
+                'online-sheet': [modal.options.onlineListen, modal.options.onlineEditions].includes(modal.component),
                 authlogin: modal.component == modal.options.login,
             }"
             :style="{
@@ -19,6 +20,8 @@
         >
             <!-- TODO: MOVE MAX WIDTH TO CLASS -->
             <div class="heading">{{ modal.title }}</div>
+            <OnlineListen v-if="modal.component == modal.options.onlineListen" v-bind="modal.props" />
+            <OnlineEditions v-if="modal.component == modal.options.onlineEditions" v-bind="modal.props" />
             <AuthLogin v-if="modal.component == modal.options.login" />
             <NewPlaylist
                 v-if="modal.component == modal.options.newPlaylist"
@@ -135,6 +138,8 @@ import Settings from './modals/Settings.vue'
 import UpdatePlaylist from './modals/updatePlaylist.vue'
 import SmartPlaylistEditor from './modals/SmartPlaylistEditor.vue'
 import SaveSmartPlaylist from './modals/SaveSmartPlaylist.vue'
+import OnlineEditions from './modals/OnlineEditions.vue'
+import OnlineListen from './modals/OnlineListen.vue'
 
 const modal = useModalStore()
 const router = useRouter()
@@ -156,6 +161,7 @@ const modalWidth = computed(() => {
     if ([ModalOptions.libraryAudit, ModalOptions.songDuplicates].includes(modal.component)) return '44rem'
     // Three pickers and a value per rule need the room a settings row does not.
     if (modal.component == ModalOptions.smartPlaylistEditor) return '36rem'
+    if ([ModalOptions.onlineListen, ModalOptions.onlineEditions].includes(modal.component)) return '28rem'
     return '30rem'
 })
 
@@ -354,6 +360,16 @@ function deleteSmartPlaylist() {
         @include allPhones {
             // Matches the tighter margin phones give every modal (above).
             height: min($settings-modal-h, calc(100% - 2rem));
+        }
+    }
+
+    // Its head is the item itself (OnlineSheetHead.vue), not a centred title.
+    .m-content.online-sheet {
+        padding: 1.25rem;
+        overflow-y: auto;
+
+        > .heading {
+            display: none;
         }
     }
 

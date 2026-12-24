@@ -122,6 +122,14 @@ with upstream.
 - 🔀 **Folder view defaults** — sort by name, and compact list mode, by default.
 - 🆕 **Quick play** — press Ctrl+P (Cmd+P on macOS) anywhere, type part of a song title, and
   Enter plays the best match (Shift+Enter queues it next).
+- 🆕 **Online results in search** (Settings → General → Search, per user, off until you tap
+  "Show online results") — below your own results, songs, albums and artists from MusicBrainz and
+  ListenBrainz. The "Online" chip beside the tabs jumps there, "Show all online results" opens
+  the full list, artists have a page with their releases, albums one with the track list and a
+  choice of edition. Nothing of it plays in AivinNet: a tap opens the direct link when one is
+  known, or finds the song on YouTube. With a YouTube API key on the server (Settings → Plugins,
+  admin) you pick the video inside the app and it stays "Your version". Saved items come back in
+  the normal search and under Favorites as "Saved online".
 - 🆕 **Keep playing similar music** (Settings → Audio, per user, off by default) — when
   the last track of the queue starts, up to 10 matching tracks from your own library are
   added under a "Similar music" caption, and again when the last of those starts.

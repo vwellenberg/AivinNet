@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { song } from '@/utils/__tests__/onlineItems'
+
 // ---------------------------------------------------------------------------
 // The client half of the client/server contract check.
 //
@@ -68,6 +70,9 @@ const form = (entries: Record<string, string | Blob>) => {
     return data
 }
 
+const ONLINE_SONG = song()
+const ONLINE_EDITION = { release_id: 'b6a7f2d0-6d6f-4b52-8a57-4a1f1f0c9a11', title: 'Kerala', label: '', tracks: 12 }
+
 /**
  * One realistic call per exported request function. A new export fails the
  * census below until it is added here — or to NOT_REQUESTS with a reason.
@@ -101,6 +106,23 @@ const CALLS: Record<string, unknown[]> = {
     'colors/fetchAlbumColor': ['alb1'],
     'getall/getAllItems': ['albums', { start: 0, limit: 30, sortby: 'created_date', reverse: '1', artwork: true }],
     'plugins/index/pluginSetActive': ['lyrics_finder', true],
+    'online/getOnlineJob': ['k3J9'],
+    'online/searchOnline': ['m83'],
+    'online/getOnlineArtist': [ONLINE_SONG.artists![0].id],
+    'online/getOnlineAlbum': [null, ONLINE_EDITION.release_id],
+    'online/findOnlineLink': ['album', ONLINE_SONG.id, ONLINE_EDITION.release_id],
+    'online/findOnYoutube': [ONLINE_SONG],
+    'online/getOnlineSettings': [],
+    'online/saveOnlineSettings': [true],
+    'online/getYoutubeKey': [],
+    'online/saveYoutubeKey': ['AIzaSyA-not-a-real-key-0123456789abcdef'],
+    'online/removeYoutubeKey': [],
+    'online/getSavedOnline': [{ start: 0, limit: 500 }],
+    'online/saveOnline': [ONLINE_SONG, ONLINE_EDITION],
+    'online/removeOnline': ['song', ONLINE_SONG.id],
+    'online/chooseEdition': [ONLINE_SONG, ONLINE_EDITION],
+    'online/chooseVersion': [ONLINE_SONG, 'dX3k_QDnzHE'],
+    'online/forgetVersion': ['song', ONLINE_SONG.id],
     'plugins/index/updatePluginSettings': ['lyrics_finder', { auto_download: false }],
     'plugins/index/createLastfmSession': ['token-123'],
     'plugins/index/deleteLastfmSession': [],
