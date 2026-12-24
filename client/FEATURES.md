@@ -93,6 +93,10 @@ with upstream.
   request (default), or always play the app's animations (Always on). Per device.
 - 🆕 **Font selection** — switch the UI typeface between Default and
   Figtree; persisted and applied app-wide.
+- 🆕 **AirPlay** (Safari) — a target picker in the desktop player bar, on phones next to the
+  volume slider in Now Playing; shown only while a target is available. While the music plays on
+  a target there is no crossfade or gapless preload. Hidden while the device is in a group
+  session, because AirPlay's delay is not compensated there.
 - 🆕 **Version label** under Settings → About — client version (from `package.json`)
   alongside the server's.
 - 🎨 **AivinNet rebrand** — tab title, favicon, PWA manifest name/description, and

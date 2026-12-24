@@ -34,6 +34,10 @@
         <LyricsButton />
         <SleepTimerButton />
         <DevicesButton />
+        <!-- Desktop bar only. A phone's Now Playing view has it in the volume row
+             (NowPlaying/Header.vue); as an eighth control here it left the title
+             of an 800px bar 8px. -->
+        <AirPlayButton v-if="!isMobile" />
         <Volume v-if="!hideVolume" />
     </div>
 </template>
@@ -47,6 +51,7 @@ import RepeatOneSvg from '@/assets/icons/repeat-one.svg'
 import RepeatAllSvg from '@/assets/icons/repeat.svg'
 import ShuffleSvg from '@/assets/icons/shuffle.svg'
 import DevicesButton from '../DeviceSync/DevicesButton.vue'
+import AirPlayButton from '../shared/AirPlayButton.vue'
 import RatableHeart from '../shared/RatableHeart.vue'
 import LyricsButton from '../shared/LyricsButton.vue'
 import SleepTimerButton from '../shared/SleepTimerButton.vue'
@@ -89,12 +94,12 @@ defineEmits<{
     // $bar-control / $bar-glyph the centre transport reads, so the two halves
     // of the bar cannot drift apart again.
     //
-    // Three exclusions, all because they bring their own complete anatomy:
+    // Four exclusions, all because they bring their own complete anatomy:
     // HeartSvg (it takes its own role, plus a teal favourited state), the
     // devices button (plate at rest, green toggle box when joined — the whole
-    // thing owned by DevicesButton.vue) and the sleep timer (widens to carry
-    // its label; SleepTimerButton.vue). Spelled out rather than left to
-    // specificity luck.
+    // thing owned by DevicesButton.vue), the sleep timer (widens to carry its
+    // label; SleepTimerButton.vue) and AirPlay (AirPlayButton.vue). Spelled out
+    // rather than left to specificity luck.
     //
     // ⚠️ The devices exclusion used to read `:not(.ds-joined)`, i.e. it carved
     // out the STATE rather than the control — so the plating below reached the
@@ -107,7 +112,7 @@ defineEmits<{
     // match the row. It takes `btn_role="bar"` at the call site now, which
     // reads the SAME `$bar-control` this rule does — the carve-out is about
     // colour and state, not about size.
-    > button:not(.heart-button):not(.devices-btn):not(.sleep-timer-btn) {
+    > button:not(.heart-button):not(.devices-btn):not(.sleep-timer-btn):not(.airplay-btn) {
         @include btn-action($size: $bar-control);
         // The control glyphs are currentColor (filled bodies, stroked details)
         // — colour them through `color`, never `fill`, or the stroked ones

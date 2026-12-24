@@ -295,6 +295,32 @@ function handleFav() {
         }
     }
 
+    // Safari with an AirPlay target in reach puts one more control in the right
+    // group, 56px with its gap. Measured with it: 40px of page scroll at 1121px
+    // with "End of album" running, so the timer's label goes up to 1180px...
+    @media only screen and (min-width: 901px) and (max-width: 1180px) {
+        &:has(.airplay-btn) .sleep-timer-btn.active {
+            width: $bar-control;
+            padding: 0;
+
+            .sleep-timer-label {
+                display: none;
+            }
+        }
+    }
+
+    // ...and 41px at 901px, where the label is gone already: the decorative
+    // meter and half of the side inset make the room (52px).
+    @media only screen and (min-width: 901px) and (max-width: 960px) {
+        &:has(.airplay-btn) {
+            padding: 0 0.5rem;
+
+            .bar-meter {
+                display: none;
+            }
+        }
+    }
+
     // There is deliberately no `.b-bar button { … }` rule here any more.
     //
     // It used to hand every descendant button a 3rem width, a transparent fill

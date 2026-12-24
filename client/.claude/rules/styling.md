@@ -126,7 +126,7 @@ download, pencil, reload, devices, headphones, a, square, check.filled, check.ci
 heart\*, note, sowie seit der Settings-Runde paintbrush, snowflake, phone, info, users, profile, cover, backup und
 seit den Home-Zeilen-Icons cassette, history, sparkle, artist.plus, gem, heart.dashed, progress,
 calendar.day, tray, layers, moon.outline, sun.outline — `utils/homeRowIcons.ts` — und seit dem
-Rewind-Kopf save, share, video)
+Rewind-Kopf save, share, video, und airplay)
 **ein** Satz:
 
 - **24×24-Box, ~18 px optisches Glyph** (Ink von 3 bis 21), **2,4 px** Strich, runde Kappen und

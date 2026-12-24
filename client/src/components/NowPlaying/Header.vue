@@ -40,7 +40,10 @@
                  at 660px meant turning the device to landscape — ~900px — took
                  it away. Someone hunting for the volume control lost it by
                  looking for it. -->
-            <Volume v-if="isMobile" class="np-volume" />
+            <div v-if="isMobile" class="np-output">
+                <Volume class="np-volume" />
+                <AirPlayButton />
+            </div>
         </div>
         <!-- Under shuffle the list below is NOT the play order: the next track
              is rolled at random. So the one honest "next" stays up here, and
@@ -94,6 +97,7 @@ import { syncLauflicht } from '@/utils/lauflicht'
 import Progress from '@/components/LeftSidebar/NP/Progress.vue'
 import Buttons from '../BottomBar/Right.vue'
 import Volume from '../BottomBar/Volume.vue'
+import AirPlayButton from '../shared/AirPlayButton.vue'
 import SongItem from '../shared/SongItem.vue'
 import NowPlayingInfo from './NowPlayingInfo.vue'
 import PlayingFrom from './PlayingFrom.vue'
@@ -264,12 +268,21 @@ function handleFav() {
     // here the standalone control is styled explicitly: speaker icon + an
     // accessible horizontal slider on its own line (instead of being crammed —
     // and the slider mis-rendered — into the repeat/shuffle/lyrics row).
-    .np-volume {
+    // The volume row, with AirPlay behind the slider where Safari offers it.
+    .np-output {
         display: flex;
         align-items: center;
         gap: 0.75rem;
         margin-top: 0.85rem;
         padding: 0 0.25rem;
+    }
+
+    .np-volume {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex: 1;
+        min-width: 0;
 
         // Same quiet role and same footprint as every other player control —
         // this is a phone screen, so 2.25rem was well under the touch target.

@@ -21,6 +21,7 @@ import { defineStore } from 'pinia'
 import { clampOffset, loadAudioOffset, saveAudioOffset } from '@/utils/deviceSync/audioOffset'
 import { playMeasurement, TickPlayer, type MeasureResult, type TickPlan } from '@/utils/deviceSync/clickPlayer'
 import { computeCorrection, MAX_RATE_DELTA, SEEK_MS } from '@/utils/deviceSync/driftSteer'
+import { airPlayKeepsElement } from '@/utils/audio/airplay'
 import { celebrate } from '@/utils/confetti'
 import { ClockOffsetEstimator } from '@/utils/deviceSync/clockSync'
 import { detectDeviceName, detectDeviceType, getOrCreateDeviceId } from '@/utils/deviceSync/deviceId'
@@ -792,7 +793,9 @@ export default defineStore('devicesync', {
          * carries the transition itself (a pause, a resume in place).
          */
         prepareStandbyFor(state: SyncState, target: Track | undefined): string {
-            if (!target?.filepath || !this.joined) return ''
+            // Under AirPlay there is no cut-over (utils/audio/airplay.ts), and
+            // without one no early start either.
+            if (!target?.filepath || !this.joined || airPlayKeepsElement()) return ''
 
             const startMs = Math.max(0, state.anchor.position_ms + this.audioOffsetMs)
             if (target.trackhash === loadedTrackhash) {

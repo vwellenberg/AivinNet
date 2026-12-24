@@ -20,6 +20,7 @@ import type { Track } from '@/interfaces'
 import { getUrl } from '@/utils/streamUrl'
 export { getUrl }
 import updateMediaNotif from '@/helpers/mediaNotification'
+import { airPlayKeepsElement, onAirPlayHold, watchAirPlay } from '@/utils/audio/airplay'
 import { cancelFade, crossFade, isFading } from '@/utils/audio/crossFade'
 import { stopsAtQueueEnd } from '@/utils/playbackAdvance'
 import { createSkipGuard, MAX_FAILED_IN_A_ROW } from '@/utils/skipGuard'
@@ -55,6 +56,7 @@ class AudioSource {
         })
 
         this.requiredAPBlockBypass = true
+        watchAirPlay(this.sources, () => this.playingSource)
     }
 
     get standbySource() {
@@ -288,6 +290,15 @@ export const usePlayer = defineStore('player', () => {
         clearMovingNextTimeout()
     }
 
+    // AirPlay holds the playing element (utils/audio/airplay.ts): whatever was
+    // prepared on the other one is off, including a timer about to switch.
+    onAirPlayHold(() => {
+        audioSource.standbySource.oncanplay = null
+        silenceWorker?.terminate()
+        silenceWorker = null
+        clearNextAudioData()
+    })
+
     // let sourceTime = 0
     // let lastTime = 0
 
@@ -429,6 +440,9 @@ export const usePlayer = defineStore('player', () => {
     function groupStandbyReady(key: string): boolean {
         const el = audioSource.standbySource
         return (
+            // Under AirPlay there is no cut-over: the caller loads the track on
+            // the playing element instead.
+            !airPlayKeepsElement() &&
             key !== '' &&
             groupStandbyKey === key &&
             el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA &&
@@ -540,6 +554,9 @@ export const usePlayer = defineStore('player', () => {
     const runActionsOnPlay = () => {
         if (
             !queue.manual &&
+            // Under AirPlay nothing faded out, and a fade-in alone would swallow
+            // the start of every track.
+            !airPlayKeepsElement() &&
             !audio.src.includes('sm.radio.jingles') &&
             audio.currentTime - currentAudioData.silence.starting_file / 1000 <= 4
         ) {
@@ -610,7 +627,7 @@ export const usePlayer = defineStore('player', () => {
         }
 
         // INFO: if next audio is not loaded, manually move forward
-        if (nextAudioData.loaded === false || stop) {
+        if (nextAudioData.loaded === false || stop || airPlayKeepsElement()) {
             clearNextAudioData()
             queue.playNext()
             if (stop) queue.playPause()
@@ -655,6 +672,8 @@ export const usePlayer = defineStore('player', () => {
     let silenceWorker: Worker | null = null
 
     const handleNextAudioCanPlay = async () => {
+        if (airPlayKeepsElement()) return
+
         // INFO: Keep a key for this query to ignore the result if the track has changed
         const key = queue.currenttrack.trackhash + queue.next.trackhash
 
@@ -682,7 +701,7 @@ export const usePlayer = defineStore('player', () => {
             if (silenceWorker === worker) silenceWorker = null
 
             // INFO: if the track has changed, abort.
-            if (queue.currenttrack.trackhash + queue.next.trackhash !== key) {
+            if (airPlayKeepsElement() || queue.currenttrack.trackhash + queue.next.trackhash !== key) {
                 return
             }
 
@@ -717,6 +736,9 @@ export const usePlayer = defineStore('player', () => {
     }
 
     function moveLoadedForward() {
+        // A target picked since the preload: `ended` moves on, on this element.
+        if (airPlayKeepsElement()) return clearNextAudioData()
+
         clearEventHandlers(audio)
 
         audioSource.switchSources()
@@ -763,6 +785,9 @@ export const usePlayer = defineStore('player', () => {
         if (currentindex === length - 1 && stopsAtQueueEnd(repeat, shuffle, length)) {
             return
         }
+
+        // No preload under AirPlay: the next track goes onto this element.
+        if (airPlayKeepsElement()) return
 
         const currentTime = audio.currentTime
 
@@ -830,8 +855,10 @@ export const usePlayer = defineStore('player', () => {
         clearEventHandlers(audio)
         maxSeekPercent.value = 0
 
-        // Group mode always hard-loads the current source (no crossfade switch).
+        // Group mode always hard-loads the current source (no crossfade switch),
+        // and so does AirPlay, whose target sits on this element.
         if (
+            !airPlayKeepsElement() &&
             !queue.manual &&
             queue.playing &&
             audio.src !== '' &&
@@ -849,6 +876,11 @@ export const usePlayer = defineStore('player', () => {
         if (!isFading(audio)) audio.volume = audioSource.musicVolume(audio)
         audio.src = uri
         audio.load() // on safari, audio won't play without load()
+
+        // The silence bounds belonged to the track before. Without a preload to
+        // overwrite them (AirPlay has none), the lock screen kept that track's
+        // duration, and `setPositionState` throws once the position passes it.
+        currentAudioData = { filepath: track.filepath, silence: { starting_file: 0, ending_file: 0 } }
 
         clearNextAudioData()
         assignEventHandlers(audio)
