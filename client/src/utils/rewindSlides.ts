@@ -567,9 +567,10 @@ export function topSongs(story: RewindStory) {
 /** Spines on the shelf. */
 export const SPINES_MAX = 5
 
-export function playlistWords(story: RewindStory): { title: string; line: string } {
+/** The sentences over the list. `max`: how many names whoever shows them has room for. */
+export function playlistWords(story: RewindStory, max = SPINES_MAX): { title: string; line: string } {
     const n = story.counts.playlists
-    const shown = Math.min(SPINES_MAX, story.playlists.length)
+    const shown = Math.min(max, story.playlists.length)
     const title = `${pct(story.playlist_share)} of your plays came from playlists you made.`
     if (n <= 1) return { title, line: 'All of it from this one:' }
     const rest = shown >= n ? 'Longest first:' : `These ${shown} ran the longest:`

@@ -164,7 +164,9 @@ describe("glyph + word in a label button", () => {
     // Guard over the scan: a regex that matches nothing passes forever.
     const labels = (path: string) => hosts.filter(h => h.path.endsWith(path)).map(h => h.label);
     expect(labels("views/Rewind/main.vue")).toEqual(expect.arrayContaining(["Save as image", "Share image"]));
-    expect(labels("RewindStory/parts/ShareVideo.vue")).toEqual(expect.arrayContaining(["Share video", "Share", "Save"]));
+    expect(labels("RewindStory/parts/ShareVideo.vue")).toEqual(expect.arrayContaining(["Short clips"]));
+    // "Share video" and "Share clip": the second word is an expression.
+    expect(labels("RewindStory/parts/VideoMaker.vue")).toEqual(expect.arrayContaining(["Share {{ what }}", "Share", "Save"]));
     expect(labels("RewindStory/parts/ShareLink.vue")).toEqual(expect.arrayContaining(["Share link"]));
     expect(labels("components/SignalFind.vue")).toEqual(expect.arrayContaining(["Play", "Another"]));
     expect(labels("settings/custom/Accounts.vue")).toEqual(expect.arrayContaining(["New user"]));

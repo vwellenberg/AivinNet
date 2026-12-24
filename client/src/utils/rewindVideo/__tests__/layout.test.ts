@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { FADE_S, type VideoCard, videoCards } from '../plan'
+import { FADE_S, type VideoCard, clipCards, videoCards } from '../plan'
 import { type VideoItem, CONTENT_W, MARGIN, layoutCard, wrapLines } from '../layout'
 import { FAMILY, measure, payload } from './fixtures'
 
@@ -45,6 +45,18 @@ describe('layoutCard: alpha', () => {
     it('the outro fades in and stays visible at its end', () => {
         const c = byId('outro')
         expect(layoutCard(c, 0, FAMILY, measure).alpha).toBe(0)
+        expect(layoutCard(c, c.duration, FAMILY, measure).alpha).toBe(1)
+    })
+
+    // The first frame of a clip is its preview in a chat: the slide, not an empty ground.
+    it('a clip of one slide shows its name and cover from the first frame to the last', () => {
+        const p = payload()
+        const [c] = clipCards(p, p.story!, ['artist'])
+        const at0 = layoutCard(c, 0, FAMILY, measure)
+        expect(at0.alpha).toBe(1)
+        expect(texts(at0.items).find(t => t.text === c.headline)!.alpha).toBe(1)
+        expect(coverOf(at0.items)!.alpha).toBe(1)
+        expect(plateOf(at0.items)!.alpha).toBe(0)
         expect(layoutCard(c, c.duration, FAMILY, measure).alpha).toBe(1)
     })
 

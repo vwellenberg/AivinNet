@@ -180,7 +180,8 @@ keine Story, landet `?story=1` von selbst auf dem Bericht.
 
 ## Video
 
-Das Jahr als MP4 (`aivinnet-rewind-<jahr>.mp4`, 720 × 1280, 30 fps), auf dem Gerät gemacht. **Nichts
+Das Jahr als MP4 (`aivinnet-rewind-<jahr>.mp4`, 720 × 1280, 30 fps) oder einzelne Folien als Kurzclip
+(`aivinnet-rewind-<jahr>-artist-song.mp4`), auf dem Gerät gemacht. **Nichts
 wird hochgeladen**, solange der Nutzer nicht selbst teilt. Die Karten sind die Bilder der Story (dieselben
 Zahlen und Texte, aus `rewindSlides.ts`), nur als Standbilder mit Überblendung.
 
@@ -191,9 +192,22 @@ Zahlen und Texte, aus `rewindSlides.ts`), nur als Standbilder mit Überblendung.
 | `utils/rewindVideo/paint.ts` | zeichnet einen Frame auf eine 2D-Fläche; Farben aus `brandRoles` |
 | `utils/rewindVideo/audio.ts` | Ausschnitte je Stück (Range-Abrufe), Mischung offline |
 | `utils/rewindVideo/encode.ts` | ordnet an: Cover, Schriften, Ton, Frames → Mediabunny → `Blob`; `canMakeVideo()` |
-| `components/RewindStory/parts/ShareVideo.vue` | der Knopf, Fortschritt, Teilen und Sichern; auf dem Endbild und im Bericht |
+| `components/RewindStory/parts/ShareVideo.vue` | auf dem Endbild und im Bericht: das ganze Jahr, „Short clips“ mit der Wahl der Folien |
+| `components/RewindStory/parts/VideoMaker.vue` | ein Video: Knopf, Fortschritt, Teilen und Sichern (Jahr oder Clip) |
 | `components/RewindStory/shapePaths.ts` | die Formen-Pfade, von `StoryShapes.vue` und vom Maler gemeinsam genutzt |
 
+- **Kurzclips** (#984) sind Folien-Karten ohne Intro und Outro (`clipCards` in `plan.ts`, derselbe Maler
+  und Encoder): je Folie 5 s, höchstens drei, also 5 bis 14 s, in **Story**-Reihenfolge. Hat die erste Karte
+  kein eigenes Stück (Woche, Alter, Format), spielt, was in der Reihe davor läuft. Vier Karten gibt es nur
+  im Clip (`CLIP_ONLY`: erstes Stück, Woche, Playlists, Zeitmaschine); das Jahres-Video bleibt, wie es war.
+  Ihre Stücke werden nach denen des Jahres-Videos vergeben, damit es gleich klingt.
+- ⚠️ **Der erste Frame eines Clips ist die Vorschau im Chat.** Die Ankunft von Überschrift und Cover
+  beginnt bei Alpha 0, die erste Karte stünde dort ohne Namen. Deshalb tragen die Randkarten `opens` und
+  `closes` (keine Blende dort), und eine öffnende Folie steht sofort; nur die Platte gleitet herein.
+- **`display: contents`:** Die Wurzel von `ShareVideo` legt Jahres-Knopf und „Short clips“ als je eine Zelle
+  in die Knopfreihe, die Folienwahl auf eine eigene Zeile. `.rewind-actions` ist deshalb `row dense`.
+- **`:key` mit Jahr und Folien:** Der Bericht behält die Komponente beim Jahreswechsel. Ohne den Schlüssel
+  blieb die fertige Datei des alten Jahres stehen und ging unter dem Namen des neuen hinaus.
 - **Video und Bild tragen immer die Memphis-Farben** (`brandRoles` in `rewindStoryImage.ts`), nie die der
   Seite. Eine Datei behält ihre Farben: Bis 2026-12-23 las sie `--mem-*` von `<html>`, und ein Rewind vom
   Dezember blieb für immer in Weihnachtsfarben.
@@ -208,7 +222,7 @@ Zahlen und Texte, aus `rewindSlides.ts`), nur als Standbilder mit Überblendung.
   Endbild den Chunk nicht holt.
 - **Teilen braucht einen eigenen Tipp.** Das Erzeugen dauert lange und verbraucht die Tipp-Berechtigung
   (User Activation) des Klicks, der es startete. `navigator.share` läuft deshalb aus einem zweiten
-  Knopf „Teilen“ nach „fertig“. Ein abgebrochenes Teilen (`AbortError`) ist kein Fehler.
+  Knopf „Teilen“ nach „fertig“ (auch beim Kurzclip). Ein abgebrochenes Teilen (`AbortError`) ist kein Fehler.
 - **Formen** haben die Maße der Story: Breite = 44 % der Bildbreite × Skalierung, dazu die Liste des
   passenden Bildes (`SHAPES` in `layout.ts`, von Hand gleich zu halten wie die der Folien). Sie liegen
   unter dem Inhalt und dürfen über den Rand ragen.

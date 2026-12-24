@@ -15,7 +15,17 @@ import { getUrl } from '@/utils/streamUrl'
 
 import { browserSource, loadSnippet, mixSoundtrack, snippetLengths } from './audio'
 import { paintFrame, videoRoles } from './paint'
-import { VIDEO_FPS, VIDEO_HEIGHT, VIDEO_WIDTH, type VideoCard, type VideoCardId, videoCards, videoDuration } from './plan'
+import {
+    type ClipCardId,
+    VIDEO_FPS,
+    VIDEO_HEIGHT,
+    VIDEO_WIDTH,
+    type VideoCard,
+    type VideoCardId,
+    clipCards,
+    videoCards,
+    videoDuration,
+} from './plan'
 
 export interface MakeVideoOptions {
     /** 0–1: 0–0.25 sound, 0.25–1 frames. */
@@ -23,6 +33,8 @@ export interface MakeVideoOptions {
     /** Abort → reject with an AbortError, and release everything. */
     signal?: AbortSignal
     replayGain: ReplayGainMode
+    /** Only these slides, as a short clip; without it the whole year. */
+    clip?: readonly ClipCardId[]
 }
 
 /** Share of the progress bar that the soundtrack takes; the frames take the rest. */
@@ -83,8 +95,9 @@ async function probe(): Promise<boolean> {
     }
 }
 
-export function videoFilename(year: number): string {
-    return `aivinnet-rewind-${year}.mp4`
+/** `aivinnet-rewind-2026.mp4`; a clip names its slides: `aivinnet-rewind-2026-artist-song.mp4`. */
+export function videoFilename(year: number, clip: readonly ClipCardId[] = []): string {
+    return `aivinnet-rewind-${[year, ...clip].join('-')}.mp4`
 }
 
 /** The image server marks its placeholder art with this response header (imgserver.py). */
@@ -170,15 +183,16 @@ async function soundtrack(
 }
 
 /**
- * The year as an MP4 (H.264 + AAC, else Opus), 720×1280, 30 fps. Rejects with an AbortError
+ * The year, or a clip of some slides, as an MP4 (H.264 + AAC, else Opus), 720×1280, 30 fps. Rejects with an AbortError
  * when `signal` fires, and with the browser's error when a part cannot be made.
  */
 export async function makeVideo(p: RewindPayload, story: RewindStory, options: MakeVideoOptions): Promise<Blob> {
-    const { onProgress, signal, replayGain } = options
+    const { onProgress, signal, replayGain, clip } = options
     const progress = (share: number) => onProgress?.(share)
     checkAbort(signal)
 
-    const planned = videoCards(p, story)
+    const planned = clip ? clipCards(p, story, clip) : videoCards(p, story)
+    if (!planned.length) throw new Error('no slide to make a clip of')
     const total = videoDuration(planned)
     const covers = await loadCovers(planned)
     const cards = withoutMissingCovers(planned, covers)

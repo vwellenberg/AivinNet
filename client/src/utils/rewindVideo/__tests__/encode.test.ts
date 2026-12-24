@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { paths } from '@/config'
+import { mixSoundtrack } from '../audio'
 import { canMakeVideo, makeVideo, videoFilename, withoutMissingCovers } from '../encode'
-import { VIDEO_FPS, videoCards, videoDuration } from '../plan'
+import { CLIP_CARD_S, VIDEO_FPS, videoCards, videoDuration } from '../plan'
 import { FakePath2D, makeCanvasContext } from './fakeCanvas'
 import { payload } from './fixtures'
 
@@ -120,6 +121,26 @@ describe('makeVideo', () => {
         expect(made.audioAdds).toHaveLength(1)
     })
 
+    it('makes a clip of the picked slides alone: its frames and its covers', async () => {
+        await makeVideo(p(), p().story!, { replayGain: 'off', clip: ['artist'] })
+        expect(made.videoAdds).toHaveLength(CLIP_CARD_S * VIDEO_FPS)
+        expect(fetch).toHaveBeenCalledTimes(1)
+        expect(mixSoundtrack).toHaveBeenLastCalledWith(
+            [{ start: 0, duration: CLIP_CARD_S, track: expect.any(String) }],
+            expect.anything(),
+            CLIP_CARD_S,
+            expect.anything(),
+            expect.anything(),
+        )
+        expect(made.finalized).toBe(1)
+    })
+
+    it('makes nothing when the year has none of the picked slides', async () => {
+        const none = payload({}, { release: { median: null, covered: 0, years: [] } })
+        await expect(makeVideo(none, none.story!, { replayGain: 'off', clip: ['age'] })).rejects.toThrow()
+        expect(made.videoAdds).toHaveLength(0)
+    })
+
     it('takes AAC when the browser encodes it, else Opus', async () => {
         await makeVideo(p(), p().story!, { replayGain: 'off' })
         expect(made.audioCodecs).toEqual(['aac'])
@@ -218,5 +239,9 @@ describe('canMakeVideo', () => {
 describe('videoFilename', () => {
     it('names the year', () => {
         expect(videoFilename(2026)).toBe('aivinnet-rewind-2026.mp4')
+    })
+
+    it('names the slides of a clip', () => {
+        expect(videoFilename(2026, ['artist', 'song'])).toBe('aivinnet-rewind-2026-artist-song.mp4')
     })
 })

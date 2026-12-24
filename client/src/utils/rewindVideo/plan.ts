@@ -5,7 +5,7 @@
  * and names match the slides.
  */
 
-import { type RewindPayload, type RewindStory, minutes, playCount } from '@/utils/rewind'
+import { type RewindPayload, type RewindStory, momentLabel, minutes, playCount } from '@/utils/rewind'
 import {
     ACCENT,
     type SlideId,
@@ -13,11 +13,20 @@ import {
     artistCard,
     crateAlbums,
     crateStep,
+    firstLine,
     formatWords,
     hasSlide,
     packArtists,
+    playlistSpines,
+    playlistWords,
     slideCandidates,
+    slideSample,
     songWords,
+    timeHead,
+    timePanes,
+    weekShape,
+    weekWords,
+    weekdayName,
     worldsWords,
 } from '@/utils/rewindSlides'
 
@@ -30,8 +39,46 @@ export const CARD_S = 4
 export const OUTRO_S = 3
 /** Cross-fade between parts (picture and sound), seconds. */
 export const FADE_S = 0.5
+/** A short clip: each picked slide this long, at most this many, so a clip runs 5–15 s. */
+export const CLIP_CARD_S = 5
+export const CLIP_MAX_CARDS = 3
+/** Names on a clip's playlist card: its plate holds four lines, the first one a sentence. */
+const CLIP_PLAYLISTS = 3
 
-export type VideoCardId = 'intro' | 'minutes' | 'artist' | 'album' | 'song' | 'worlds' | 'age' | 'format' | 'outro'
+/** The whole year's cards, then the slides only a clip shows (`first`, `week`, `playlists`, `time`). */
+export type VideoCardId =
+    | 'intro'
+    | 'minutes'
+    | 'artist'
+    | 'album'
+    | 'song'
+    | 'worlds'
+    | 'age'
+    | 'format'
+    | 'outro'
+    | 'first'
+    | 'week'
+    | 'playlists'
+    | 'time'
+/** The cards a short clip can be made of: the slides, not the video's frame. */
+export type ClipCardId = Exclude<VideoCardId, 'intro' | 'outro'>
+
+/** Every slide a clip can show, in the story's order. */
+const CLIP_ORDER: readonly ClipCardId[] = [
+    'first',
+    'minutes',
+    'week',
+    'worlds',
+    'album',
+    'artist',
+    'song',
+    'playlists',
+    'age',
+    'format',
+    'time',
+]
+/** Too much for the whole year's video, which stays as it is. */
+const CLIP_ONLY: ReadonlySet<VideoCardId> = new Set<VideoCardId>(['first', 'week', 'playlists', 'time'])
 
 export interface VideoCard {
     id: VideoCardId
@@ -54,9 +101,23 @@ export interface VideoCard {
     cover: { kind: 'album' | 'track' | 'artist'; image: string } | null
     /** The trackhash that starts playing with this card (in `story.samples`), or null: the previous one goes on. */
     track: string | null
+    /** The first and the last card of a timeline: no fade in at its start, none out at its end. */
+    opens?: boolean
+    closes?: boolean
 }
 
-type Part = Omit<VideoCard, 'start' | 'duration'>
+type Part = Omit<VideoCard, 'start' | 'duration' | 'opens' | 'closes'>
+
+/** The parts on the timeline: each starts FADE_S before the previous one ends, so the two overlap by the fade. */
+function timed(parts: Part[], durationOf: (part: Part) => number): VideoCard[] {
+    const cards: VideoCard[] = []
+    parts.forEach((part, i) => {
+        const prev = cards[i - 1]
+        const start = prev ? prev.start + prev.duration - FADE_S : 0
+        cards.push({ ...part, start, duration: durationOf(part), opens: i === 0, closes: i === parts.length - 1 })
+    })
+    return cards
+}
 
 const hasOwn = (table: object, key: string) => Object.prototype.hasOwnProperty.call(table, key)
 
@@ -67,8 +128,12 @@ function picture(kind: CoverKind, image: string | null | undefined): VideoCard['
     return image && image !== 'None' ? { kind, image } : null
 }
 
-/** The parts in order, timed. Cards whose slide has nothing to say (hasSlide false) are left out. */
-export function videoCards(p: RewindPayload, story: RewindStory): VideoCard[] {
+/**
+ * Every card the year can have: the whole-year video's in its order, the clip-only ones after
+ * them (their tracks are picked last, so the year's video sounds as it did without them).
+ * Cards whose slide has nothing to say (hasSlide false) are left out.
+ */
+function allParts(p: RewindPayload, story: RewindStory): Part[] {
     const has = (id: SlideId) => hasSlide(id, p, story)
     const owned = (hash: string | null | undefined): string | null => (hash && hasOwn(story.samples, hash) ? hash : null)
     const hours = Math.round(p.seconds / 3600).toLocaleString('en')
@@ -207,15 +272,116 @@ export function videoCards(p: RewindPayload, story: RewindStory): VideoCard[] {
         track: null,
     })
 
-    // Each part starts FADE_S before the previous one ends, so the two overlap by the fade.
-    const cards: VideoCard[] = []
-    for (const part of parts) {
-        const duration = part.id === 'intro' ? INTRO_S : part.id === 'outro' ? OUTRO_S : CARD_S
-        const prev = cards[cards.length - 1]
-        const start = prev ? prev.start + prev.duration - FADE_S : 0
-        cards.push({ ...part, start, duration })
+    // ---- The slides only a clip shows -----------------------------------------
+    if (has('first')) {
+        // hasSlide says the track has its sample.
+        const track = story.samples[story.first as string]
+        const timestamp = p.first_track?.timestamp ?? 0
+        parts.push({
+            id: 'first',
+            year: p.year,
+            accent: ACCENT.first,
+            kicker: 'Where it started',
+            headline: track.title,
+            sub: momentLabel(timestamp),
+            lines: [[track.artist, track.album].filter(Boolean).join(' · '), firstLine(timestamp, p.year)].filter(Boolean),
+            cover: picture('track', track.image),
+            track: first,
+        })
     }
-    return cards
+    if (has('week')) {
+        const shape = weekShape(story)
+        const w = weekWords(story)
+        parts.push({
+            id: 'week',
+            year: p.year,
+            accent: ACCENT.week,
+            kicker: 'Your week',
+            headline: weekdayName(shape.day),
+            sub: 'was your loudest day',
+            lines: [w.title, w.line, `Loudest hour: ${shape.hour}:00 to ${(shape.hour + 1) % 24}:00`],
+            cover: null,
+            track: null,
+        })
+    }
+    if (has('playlists')) {
+        parts.push({
+            id: 'playlists',
+            year: p.year,
+            accent: ACCENT.playlists,
+            kicker: 'Your mixtapes',
+            headline: `${Math.round(story.playlist_share * 100)}%`,
+            sub: 'of your plays came from playlists you made',
+            // The longest first, as on the shelf; the line under the headline says whose.
+            lines: [
+                playlistWords(story, CLIP_PLAYLISTS).line,
+                ...playlistSpines(story)
+                    .slice(0, CLIP_PLAYLISTS)
+                    .map(s => `${s.name} · ${s.time}`),
+            ],
+            cover: null,
+            track: pick(slideCandidates('playlists', 0, story)),
+        })
+    }
+    const panes = has('time') ? timePanes(p, story) : null
+    if (panes) {
+        const [before, now] = panes
+        parts.push({
+            id: 'time',
+            year: p.year,
+            accent: ACCENT.time,
+            kicker: 'Time machine',
+            headline: now.minutes,
+            sub: `minutes of music in ${now.year}`,
+            lines: [
+                timeHead(p, story, 1),
+                `${before.year}: ${before.minutes} minutes`,
+                ...(before.artist ? [`Top artist then: ${before.artist.name}`] : []),
+            ],
+            cover: null,
+            track: slideSample('time', 0, story) ?? slideSample('time', 1, story),
+        })
+    }
+    return parts
+}
+
+/** The whole year's video: its cards in order, timed. */
+export function videoCards(p: RewindPayload, story: RewindStory): VideoCard[] {
+    const parts = allParts(p, story).filter(part => !CLIP_ONLY.has(part.id))
+    return timed(parts, part => (part.id === 'intro' ? INTRO_S : part.id === 'outro' ? OUTRO_S : CARD_S))
+}
+
+/** The slides' cards in the story's order, the ones this year has. */
+function slideParts(p: RewindPayload, story: RewindStory): (Part & { id: ClipCardId })[] {
+    const byId = new Map(allParts(p, story).map(part => [part.id, part]))
+    return CLIP_ORDER.flatMap(id => {
+        const part = byId.get(id)
+        return part ? [{ ...part, id }] : []
+    })
+}
+
+/** The slides this year can make a clip of, in the story's order. */
+export function clipChoices(p: RewindPayload, story: RewindStory): ClipCardId[] {
+    return slideParts(p, story).map(part => part.id)
+}
+
+/**
+ * A short clip of the picked slides, in the story's order whatever order they were picked in,
+ * without intro and outro. At most CLIP_MAX_CARDS; a slide the year does not have is left out.
+ */
+export function clipCards(p: RewindPayload, story: RewindStory, picked: readonly ClipCardId[]): VideoCard[] {
+    const all = slideParts(p, story)
+    const chosen = all.filter(part => picked.includes(part.id)).slice(0, CLIP_MAX_CARDS)
+    // A card without a track of its own lets the previous one play on; the clip's first card
+    // has no previous one, so it takes what the story plays under it: the nearest earlier
+    // slide's track, else the first there is.
+    const first = chosen[0]
+    if (first && !first.track) {
+        const before = all.slice(0, all.findIndex(part => part.id === first.id)).reverse()
+        const track = (before.find(part => part.track) ?? all.find(part => part.track))?.track ?? null
+        chosen[0] = { ...first, track }
+    }
+    return timed(chosen, () => CLIP_CARD_S)
 }
 
 /** When the video ends: the last card's end, or 0 for no cards. */
