@@ -1869,3 +1869,80 @@ class ShareLinkTable(Base):
         with DbEngine.manager(commit=True) as session:
             result = session.execute(delete(cls).where(cls.token == token, cls.userid == userid))
             return result.rowcount > 0
+
+
+class OnlineItemTable(Base):
+    """
+    A song, album or artist of the online search (#1138) this user keeps
+    something about: that it is saved, the YouTube video they chose for it, the
+    edition of an album they listen to. A row with none of the three is removed.
+
+    ⚠️ Not a library track, and not to be treated as one: `catalog_id` is a
+    MusicBrainz id, never a trackhash. Nothing here goes into queues, plays or
+    playlists.
+
+    `store/onlinesearch.py` holds a user's rows in RAM and is the only caller.
+    """
+
+    __tablename__ = "online_item"
+    __table_args__ = (UniqueConstraint("userid", "type", "catalog_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    userid: Mapped[int] = mapped_column(Integer(), ForeignKey("user.id", ondelete="cascade"), index=True)
+    type: Mapped[str] = mapped_column(String())
+    catalog_id: Mapped[str] = mapped_column(String())
+    # What there is to show, as `lib/online_catalog.clean_item` leaves it: it must do without the internet.
+    data: Mapped[dict[str, Any]] = mapped_column(JSON())
+    saved_at: Mapped[int | None] = mapped_column(Integer(), nullable=True)
+    edition: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    version: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    # Where to hear it, `{state, url, exact, checked}` once it was looked up.
+    link: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+
+    _KEPT = ("data", "saved_at", "edition", "version", "link")
+
+    @classmethod
+    def of_user(cls, userid: int) -> list[dict[str, Any]]:
+        columns = ("type", "catalog_id", *cls._KEPT)
+        rows = next(cls.execute(select(*(getattr(cls, c) for c in columns)).where(cls.userid == userid)))
+        return [dict(zip(columns, row, strict=True)) for row in rows]
+
+    @classmethod
+    def everyone(cls) -> list[dict[str, Any]]:
+        """Every user's rows, for the backup. Without the links: they are looked up again."""
+        columns = ("userid", "type", "catalog_id", "data", "saved_at", "edition", "version")
+        rows = next(cls.execute(select(*(getattr(cls, c) for c in columns)).order_by(cls.id)))
+        return [dict(zip(columns, row, strict=True)) for row in rows]
+
+    @classmethod
+    def put(cls, userid: int, type: str, catalog_id: str, values: dict[str, Any]) -> None:
+        """
+        Create the row, or change these columns of it (`data` always, a new row
+        needs it). The others stay: the worker may be writing `link` meanwhile.
+        """
+        stmt = (
+            sqlite_insert(cls)
+            .values(userid=userid, type=type, catalog_id=catalog_id, **values)
+            .on_conflict_do_update(index_elements=["userid", "type", "catalog_id"], set_=values)
+        )
+        next(cls.execute(stmt, commit=True))
+
+    @classmethod
+    def set_link(cls, userid: int, type: str, catalog_id: str, link: dict[str, Any], release_id: str | None) -> None:
+        """
+        Only on a row that is there, with that edition: the worker must not bring
+        back what was just removed, nor give a new edition the link of the old one.
+        """
+        edition = cls.edition["release_id"].as_string()
+        stmt = update(cls).where(
+            cls.userid == userid,
+            cls.type == type,
+            cls.catalog_id == catalog_id,
+            edition == release_id if release_id else edition.is_(None),
+        )
+        next(cls.execute(stmt.values(link=link), commit=True))
+
+    @classmethod
+    def remove(cls, userid: int, type: str, catalog_id: str) -> None:
+        stmt = delete(cls).where(cls.userid == userid, cls.type == type, cls.catalog_id == catalog_id)
+        next(cls.execute(stmt, commit=True))

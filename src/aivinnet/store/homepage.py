@@ -19,6 +19,7 @@ from aivinnet.store.homepageentries import (
     RecentlyPlayedHomepageEntry,
     TopRatedEntry,
 )
+from aivinnet.store.onlinesearch import OnlineStore
 from aivinnet.store.stations import StationStore
 from aivinnet.utils.auth import get_current_userid
 
@@ -169,6 +170,7 @@ class HomepageStore:
         mixes.preferences.pop(userid, None)
         StationStore.forget_user(userid)
         AutoplayStore.forget_user(userid)
+        OnlineStore.forget_user(userid)
         first_play_cache.forget(userid)
         records.forget(userid)
         forget_advent_calendar(userid)

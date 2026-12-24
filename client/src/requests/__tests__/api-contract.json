@@ -49,6 +49,9 @@
       "type": "json"
     }
   },
+  "DELETE /onlinesearch/saved/{type}/{id}": {},
+  "DELETE /onlinesearch/version/{type}/{id}": {},
+  "DELETE /onlinesearch/youtube-key": {},
   "DELETE /playlistfolders/{folder_id}": {},
   "DELETE /playlists/{playlistid}/delete": {},
   "DELETE /playlists/{playlistid}/remove-img": {},
@@ -459,6 +462,20 @@
   "GET /notsettings": {},
   "GET /notsettings/get-root-dirs": {},
   "GET /notsettings/trigger-scan": {},
+  "GET /onlinesearch/job/{job}": {},
+  "GET /onlinesearch/saved": {
+    "query": {
+      "allowed": [
+        "limit",
+        "q",
+        "start",
+        "type"
+      ],
+      "required": []
+    }
+  },
+  "GET /onlinesearch/settings": {},
+  "GET /onlinesearch/youtube-key": {},
   "GET /playlistfolders": {},
   "GET /playlists": {
     "query": {
@@ -1162,6 +1179,75 @@
       "type": "json"
     }
   },
+  "POST /onlinesearch/album": {
+    "body": {
+      "allowed": [
+        "id",
+        "release_id"
+      ],
+      "required": [],
+      "type": "json"
+    }
+  },
+  "POST /onlinesearch/artist": {
+    "body": {
+      "allowed": [
+        "id"
+      ],
+      "required": [
+        "id"
+      ],
+      "type": "json"
+    }
+  },
+  "POST /onlinesearch/listen": {
+    "body": {
+      "allowed": [
+        "id",
+        "release_id",
+        "type"
+      ],
+      "required": [
+        "id",
+        "type"
+      ],
+      "type": "json"
+    }
+  },
+  "POST /onlinesearch/saved": {
+    "body": {
+      "allowed": [
+        "edition",
+        "item"
+      ],
+      "required": [
+        "item"
+      ],
+      "type": "json"
+    }
+  },
+  "POST /onlinesearch/search": {
+    "body": {
+      "allowed": [
+        "query"
+      ],
+      "required": [
+        "query"
+      ],
+      "type": "json"
+    }
+  },
+  "POST /onlinesearch/youtube": {
+    "body": {
+      "allowed": [
+        "item"
+      ],
+      "required": [
+        "item"
+      ],
+      "type": "json"
+    }
+  },
   "POST /playlistfolders": {
     "body": {
       "allowed": [
@@ -1457,6 +1543,52 @@
         "key",
         "value"
       ],
+      "type": "json"
+    }
+  },
+  "PUT /onlinesearch/edition": {
+    "body": {
+      "allowed": [
+        "edition",
+        "item"
+      ],
+      "required": [
+        "edition",
+        "item"
+      ],
+      "type": "json"
+    }
+  },
+  "PUT /onlinesearch/settings": {
+    "body": {
+      "allowed": [
+        "enabled"
+      ],
+      "required": [
+        "enabled"
+      ],
+      "type": "json"
+    }
+  },
+  "PUT /onlinesearch/version": {
+    "body": {
+      "allowed": [
+        "item",
+        "video_id"
+      ],
+      "required": [
+        "item",
+        "video_id"
+      ],
+      "type": "json"
+    }
+  },
+  "PUT /onlinesearch/youtube-key": {
+    "body": {
+      "allowed": [
+        "key"
+      ],
+      "required": [],
       "type": "json"
     }
   },

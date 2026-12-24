@@ -19,8 +19,11 @@ AUTOPLAY_KEY = "keep_playing_similar"
 LISTENBRAINZ_ENABLED_KEY = "listenbrainz_enabled"
 LISTENBRAINZ_TOKEN_KEY = "listenbrainz_token"
 LISTENBRAINZ_REJECTED_KEY = "listenbrainz_rejected"
+# Consent to the online search (#1138), the same way. Off until the user agrees.
+ONLINE_SEARCH_KEY = "online_search"
 PRIVATE_EXTRA_KEYS = frozenset(
     {
+        ONLINE_SEARCH_KEY,
         AUTOPLAY_KEY,
         MIX_PREFERENCES_KEY,
         HOME_LAYOUT_KEY,

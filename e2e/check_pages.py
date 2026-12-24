@@ -258,6 +258,23 @@ if dawn:
         failures.append(f"/autoplay/next: {[t.get('title') for t in similar]}, expected more by Northern Lights")
     call("PUT", "/autoplay/settings", {"enabled": False})
 
+# The online search (#1138) is off, so none of this leaves the server.
+online = call("GET", "/onlinesearch/settings") or {}
+if online.get("enabled") is not False or online.get("youtube") is not False:
+    failures.append(f"/onlinesearch/settings: {online}, expected to be off on a fresh server")
+kept = {
+    "type": "song",
+    "id": "e83bc6ba-eff9-412c-8c11-5153672f25e7",
+    "title": "Midnight City",
+    "artist": "M83",
+}
+call("POST", "/onlinesearch/saved", {"item": kept})
+if (call("GET", "/onlinesearch/saved") or {}).get("total") != 1:
+    failures.append("/onlinesearch/saved: the saved song is not in the list")
+if len((call("GET", "/search/top?q=midnight%20city") or {}).get("saved_online", [])) != 1:
+    failures.append("/search/top: the saved online song is not found")
+call("DELETE", f"/onlinesearch/saved/song/{kept['id']}")
+
 # ---------------------------------------------------------------- verdict
 print(f"{checked} requests, {len(failures)} failed")
 for f in failures:

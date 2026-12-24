@@ -16,7 +16,9 @@ from aivinnet.serializers.artist import serialize_for_cards
 from aivinnet.settings import Defaults, Metadata
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistStore
+from aivinnet.store.onlinesearch import OnlineStore
 from aivinnet.store.tracks import TrackStore
+from aivinnet.utils.auth import get_current_userid
 
 tag = Tag(name="Search", description="Search for tracks, albums and artists")
 api = APIBlueprint("search", __name__, url_prefix="/search", abp_tags=[tag])
@@ -104,7 +106,11 @@ def get_top_results(query: TopResultsQuery):
     if not query.q:
         return {"error": "No query provided"}, 400
 
-    return Search(query.q, searchlib.genre_scope(query.genre)).get_top_results(limit=query.limit)
+    results = Search(query.q, searchlib.genre_scope(query.genre)).get_top_results(limit=query.limit)
+    # What this user saved from the online search (#1138), a list of its own: none of it is a
+    # library track. It carries no genre, so a search within one leaves it out.
+    saved = [] if query.genre else OnlineStore.search(get_current_userid(), query.q)
+    return {**results, "saved_online": saved}
 
 
 @api.get("/")

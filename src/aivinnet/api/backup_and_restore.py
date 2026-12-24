@@ -16,6 +16,7 @@ from aivinnet.db.userdata import (
     ContinueDismissTable,
     FavoritesTable,
     NotInterestedTable,
+    OnlineItemTable,
     PlaylistTable,
     ScrobbleTable,
     TrackRatingTable,
@@ -23,7 +24,9 @@ from aivinnet.db.userdata import (
 )
 from aivinnet.lib.backups import get_backup_root
 from aivinnet.lib.index import index_everything
+from aivinnet.lib.online_catalog import ALBUM, clean_edition, clean_item, clean_version
 from aivinnet.settings import Paths
+from aivinnet.store.onlinesearch import OnlineStore, OnlineStoreFull
 from aivinnet.utils.auth import get_current_userid
 from aivinnet.utils.dates import timestamp_to_time_passed
 
@@ -238,6 +241,9 @@ def backup():
     # Personal track ratings (#777), every user's, like the other sections.
     ratings = TrackRatingTable.everyone()
 
+    # Saved from the online search (#1138), with the chosen videos and editions.
+    online_items = OnlineItemTable.everyone()
+
     data = {
         "favorites": favorites,
         "scrobbles": scrobbles,
@@ -246,6 +252,7 @@ def backup():
         "not_interested": not_interested,
         "ratings": ratings,
         "continue_dismissed": continue_dismissed,
+        "online_items": online_items,
     }
 
     with open(backup_file, "w") as f:
@@ -261,6 +268,7 @@ def backup():
         "not_interested": len(not_interested),
         "ratings": len(ratings),
         "continue_dismissed": len(continue_dismissed),
+        "online_items": len(online_items),
     }, 200
 
 
@@ -333,6 +341,8 @@ class RestoreBackup:
             "ratings": self.restore_ratings(self.data.get("ratings", [])),
             # Backups older than #776 have no such section.
             "continue_dismissed": self.restore_continue_dismissed(self.data.get("continue_dismissed", [])),
+            # Backups older than #1138 have no such section.
+            "online_items": self.restore_online_items(self.data.get("online_items", [])),
         }
 
     def restore_ratings(self, ratings: list[dict]) -> SectionReport:
@@ -659,6 +669,40 @@ class RestoreBackup:
 
         return report
 
+    def restore_online_items(self, items: list[dict]) -> SectionReport:
+        """
+        A saved online item (#1138) is identified by **(owner, type, id)**, the
+        table's unique key. What the user has wins over the backup's.
+
+        Every row goes through the checks of the endpoint that saves one: what
+        is stored here is shown as text and opened as a link.
+        """
+        report = SectionReport()
+        resolve_owner = owner_resolver()
+
+        for row in items if isinstance(items, list) else []:
+            shown = row if isinstance(row, dict) else {"row": row}
+            item, saved_at = clean_item(shown.get("data")), shown.get("saved_at")
+            valid_time = saved_at is None or (type(saved_at) is int and 0 <= saved_at < 2**63)
+            kept = {
+                "saved_at": saved_at,
+                "edition": clean_edition(shown.get("edition")) if item and item["type"] == ALBUM else None,
+                "version": clean_version(shown.get("version")),
+            }
+            if item is None or not valid_time or not any(value is not None for value in kept.values()):
+                report.discard("online item", shown, ValueError("malformed item"))
+                continue
+
+            try:
+                if OnlineStore.restore(resolve_owner(shown), item, kept):
+                    report.restored += 1
+                else:
+                    report.skipped += 1
+            except (sqlalchemy.exc.IntegrityError, OnlineStoreFull) as error:
+                report.discard("online item", shown, error)
+
+        return report
+
 
 class RestoreBackupBody(JsonBodyModel):
     backup_dir: str | None = Field(
@@ -690,6 +734,7 @@ def restore(body: RestoreBackupBody):
             "not_interested",
             "ratings",
             "continue_dismissed",
+            "online_items",
         )
     }
 
@@ -774,6 +819,7 @@ def list_backups():
                 backup_info["collections"] = len(data.get("collections", []))
                 backup_info["not_interested"] = len(data.get("not_interested", []))
                 backup_info["continue_dismissed"] = len(data.get("continue_dismissed", []))
+                backup_info["online_items"] = len(data.get("online_items", []))
         else:
             backup_info["scrobbles"] = 0
             backup_info["favorites"] = 0
@@ -781,6 +827,7 @@ def list_backups():
             backup_info["collections"] = 0
             backup_info["not_interested"] = 0
             backup_info["continue_dismissed"] = 0
+            backup_info["online_items"] = 0
 
         backups.append(backup_info)
 

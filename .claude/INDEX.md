@@ -36,7 +36,7 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
   eine Parallel-Map mit Trackhash-Keys.
 - **`.claude/rules/recommendations.md`** (`plugins/`, `lib/home/`, `crons/`): Home-Zeilen
   und ihre Schwellen, Cron-Takte, Sender, Advent-Kalender, ähnliche Musik am Queue-Ende (`sm:` lehrt
-  die Nähe nichts), die vollständige Liste ausgehender Verbindungen. Externe Quellen nur zum Anreichern.
+  die Nähe nichts), Online-Suche (nur mit Einwilligung, Worker statt Handler), die vollständige Liste ausgehender Verbindungen. Externe Quellen nur zum Anreichern.
 - **`.claude/rules/tests.md`** (`tests/**`, `tests_api/**`): `sys.modules`-Mocks nur
   geguardet, sie vergiften die Session und verstecken DB-Bugs. CI läuft in UTC. Was in welchen PR
   gehört. Windows-Pfade (POSIX speichern). `e2e/`.

@@ -510,7 +510,26 @@ wird jede neue Quelle eingetragen:
 | `musicbrainz.org` | Songtitel und optional Interpret aus den Suchfeldern | Songmenü → Find metadata online → Search MusicBrainz |
 | `api.deezer.com` | Artist-Namen | nur mit `enableOnlineMetadata` (ab Werk **aus**) |
 | `api.listenbrainz.org` | Titel, Interpreten, Album, Länge und Zeitpunkt eines Plays, mit dem Token des Users | pro User, ab Werk **aus** (Settings → Audio); im Hintergrund, nach der Last.fm-Regel (#1134) |
+| `labs.api.listenbrainz.org`, `musicbrainz.org` | Suchtext der Online-Suche; MusicBrainz-IDs geöffneter und gemerkter Einträge (Links zum Anhören) | pro User nach Einwilligung, ab Werk **aus**; `lib/online_engine.py` (#1138) |
+| `www.googleapis.com` (YouTube) | Titel + Interpret eines Eintrags der Online-Suche, der API-Schlüssel im Header | nur mit Schlüssel des Admins, beim Öffnen der YouTube-Liste; beim Speichern des Schlüssels eine Probe (#1138) |
 | `ws.audioscrobbler.com` (Last.fm) | dasselbe als Scrobble, ohne Länge | nur mit API-Schlüssel und Sitzung in der Config; im Client ohne Schalter |
+
+**Die Online-Suche (#1138)** (`lib/online_catalog.py` = Regeln, `lib/online_engine.py` = Worker,
+`store/onlinesearch.py`, `api/onlinesearch.py`):
+
+- **MusicBrainz antwortet meist 503** (gemessen: 1 bis 18 Versuche), egal wie langsam man fragt.
+  Darum wiederholt der Worker bis zur Frist und fragt derweil ListenBrainz; ein Teil, der nicht kommt, ist
+  „failed“ und hält die anderen nicht auf. Nie im Handler warten. ListenBrainz nur dreimal fragen:
+  Sonst fehlt MusicBrainz, das dann einspringt, die Zeit.
+- ⚠️ **Gefundene Links schreibt nur der Worker in die DB** (`engine.defer`), nie unter `OnlineStore._lock`: Während
+  eines Scans wartet SQLite bis zu 5 s, und jede Abfrage der App wartete mit.
+- Was für alle gemerkt wird, trägt den Suchtext im Schlüssel (YouTube): Er kommt vom Client.
+- ⚠️ **Gefragt wird nur mit Einwilligung**, geprüft im Handler und vor jeder Anfrage im Worker.
+  Der Schlüssel für YouTube steht nur im Header (keine Redirects, `requests` nähme ihn mit) und nie im Log.
+- `online_item` ist **keine** Bibliothek: MusicBrainz-IDs, keine Trackhashes, nie in Queue, Plays oder Playlists.
+- YouTube kostet 101 von 10 000 Einheiten pro Eintrag: nie im Voraus fragen, Treffer 7 Tage merken.
+- Echte Antworten zum Testen: `tests/fixtures/online/`. Für YouTube nur der Fehler „falscher Schlüssel“, der
+  Rest folgt der Doku.
 
 **Neue Artists ohne Bild?** Zuerst `enableOnlineMetadata` prüfen (Log: „Online metadata is off“).
 Deezer liefert die graue Silhouette auch unter echten Bild-Hashes. Der Scan überspringt

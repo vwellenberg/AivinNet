@@ -183,6 +183,7 @@ nicht durchgehend dem Modulnamen:
 | `/devicesync` | `devicesync.py` | Multiroom (Mechanik in CLAUDE.md) |
 | `/auth` | `auth.py` | Login, Profile, QR-Pairing |
 | `/autoplay` | `autoplay.py` | Ähnliche Musik für das Ende der Queue (`/next`) und ihr Schalter pro User (`/settings`); Regeln in `lib/home/similar.py`, Index im RAM (`store/autoplay.py`) |
+| `/onlinesearch` | `onlinesearch.py` | Online-Suche (#1138): Einwilligung, Suche als Job mit Polling, Gemerktes, YouTube-Schlüssel; Worker in `lib/online_engine.py`, RAM und Tabelle `online_item` in `store/onlinesearch.py` |
 | `/plugins/*` | `api/plugins/` | Lyrics |
 
 `/docs` liefert die generierte OpenAPI-Oberfläche — der schnellste Weg, eine Signatur

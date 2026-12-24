@@ -7,6 +7,8 @@ import setproctitle
 # Docker's 10 s grace period. A cron job that takes longer is abandoned, with a
 # warning in the log — its results are only in-RAM and rebuilt on the next start.
 CRON_STOP_TIMEOUT = 3.0
+# It writes one row at a time, and nobody waits for a request it has open.
+ONLINE_STOP_TIMEOUT = 1.0
 
 
 def config_mimetypes():
@@ -137,11 +139,14 @@ def close_database():
     ⚠️ The cron thread first. `dispose()` only closes connections nobody holds,
     and a cron job that is mid-query at exit keeps its connection — the WAL
     stays, and the daemon thread can crash the exiting interpreter (SIGSEGV).
+    The worker of the online search stores the links it finds, so the same.
     """
     from aivinnet.crons import stop_cron_jobs
     from aivinnet.db.engine import DbEngine
+    from aivinnet.store.onlinesearch import engine as online_engine
 
     stop_cron_jobs(timeout=CRON_STOP_TIMEOUT)
+    online_engine.stop(timeout=ONLINE_STOP_TIMEOUT)
     DbEngine.engine.dispose()
 
 
