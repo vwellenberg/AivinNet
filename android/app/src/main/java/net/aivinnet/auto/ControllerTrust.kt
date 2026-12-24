@@ -1,8 +1,13 @@
 package net.aivinnet.auto
 
+import androidx.annotation.OptIn
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaSession
+
 /**
- * Who may browse the library through the exported media service. Plain Kotlin so the rule is
- * testable without Android.
+ * Who may browse the library through the exported media service, and what the others may do. Kept
+ * apart from the service so the rules are testable on their own.
  */
 object ControllerTrust {
 
@@ -23,5 +28,19 @@ object ControllerTrust {
         if (systemTrusted) return true
         if (!packageVerified) return false
         return packageName == ownPackage || packageName == ANDROID_AUTO
+    }
+
+    /**
+     * The player commands of a controller. One that may not browse gets none that put something into the queue:
+     * with them any app could load `pl:favorites` or a search and read the library out of the queue.
+     */
+    @OptIn(UnstableApi::class)
+    fun playerCommands(mayBrowse: Boolean): Player.Commands {
+        val all = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
+        if (mayBrowse) return all
+        return all.buildUpon()
+            .remove(Player.COMMAND_SET_MEDIA_ITEM)
+            .remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+            .build()
     }
 }

@@ -121,6 +121,12 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
 - Downloads of an album or playlist, as a ZIP or as separate files.
 - **Backup and restore** of the whole instance in one file.
 
+**Android Auto (prototype)**
+- A small Android app (`aivinnet-auto.apk` in the release, text in German) puts
+  your mixes, playlists and favourites into the car, downloads them for dead
+  spots and sends the plays back later. [How to install](android/README.md)
+  (in German).
+
 **Looks**
 - Memphis in light and dark, with four colour schemes (Memphis, Lagune,
   Terrakotta, Eierschale), or a calm *Boring* look. A long-press on the theme

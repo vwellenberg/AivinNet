@@ -61,15 +61,25 @@ class StreamUrlsTest {
     @Test
     fun `a domain without a scheme is asked encrypted first`() {
         assertEquals(
-            listOf("https://musik.example.org", "http://musik.example.org", "http://musik.example.org:1970"),
+            "a public name is never asked unencrypted unless http:// was typed",
+            listOf("https://musik.example.org", "https://musik.example.org:1970"),
             ServerUrl.candidates("musik.example.org"),
         )
-        assertEquals(listOf("https://example.org:8443", "http://example.org:8443"), ServerUrl.candidates("example.org:8443/"))
+        assertEquals(listOf("https://example.org:8443"), ServerUrl.candidates("example.org:8443/"))
+        assertEquals(listOf("https://84.1.2.3:1970"), ServerUrl.candidates("84.1.2.3:1970"))
         assertEquals(
             "what was typed is meant",
             listOf("http://musik.example.org", "http://musik.example.org:1970"),
             ServerUrl.candidates("http://musik.example.org"),
         )
+    }
+
+    @Test
+    fun `a name that only exists at home may still fall back to http`() {
+        assertEquals(listOf("https://nas", "http://nas", "http://nas:1970"), ServerUrl.candidates("nas"))
+        for (host in listOf("pi.fritz.box", "pi.home.arpa", "box.tail1234.ts.net", "[fd00::1]")) {
+            assertEquals(host, listOf("https://$host:1970", "http://$host:1970"), ServerUrl.candidates("$host:1970"))
+        }
     }
 
     private fun secured(asked: String, answered: String) =

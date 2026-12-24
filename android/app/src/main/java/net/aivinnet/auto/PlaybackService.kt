@@ -259,8 +259,9 @@ class PlaybackService : MediaLibraryService() {
          * The service is exported (Android Auto must bind to it), so any app on the phone can
          * connect. Only trusted callers may browse the library: the system (SystemUI, media
          * controls), Android Auto and this app. Everyone else — including legacy controllers
-         * such as Bluetooth/AVRCP on older Android — gets the full player commands but no
-         * session/library commands, so play/pause/next keep working without exposing the library.
+         * such as Bluetooth/AVRCP on older Android — gets the player commands but no session/library
+         * commands and no way to set the queue ([ControllerTrust.playerCommands]), so
+         * play/pause/next keep working without exposing the library.
          *
          * ⚠️ Commands are set explicitly on purpose. `AcceptedResultBuilder(session, controller)`
          * hands every controller that is not [MediaSession.ControllerInfo.isTrusted] (system or
@@ -283,7 +284,7 @@ class PlaybackService : MediaLibraryService() {
             }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(sessionCommands)
-                .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
+                .setAvailablePlayerCommands(ControllerTrust.playerCommands(mayBrowse(controller)))
                 .build()
         }
 

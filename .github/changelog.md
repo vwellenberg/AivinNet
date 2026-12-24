@@ -74,6 +74,42 @@ Silicon).
 
 ## What's new in this release
 
+The Android app arrives, and the queue can go on by itself, on top of
+2026.12.2.
+
+**Android app (first time in a release)**
+
+- **`aivinnet-auto.apk` brings your library to Android Auto**: Home, Mixes,
+  Playlists and Offline, with cover art, voice search and a 5-star button.
+- **Offline for the road.** Mark mixes, playlists or your favorites and they are
+  downloaded to the phone. Plays made without a network are sent later.
+- **Made for dead spots**: it waits out a lost connection, resumes the last queue
+  after the app has stopped, and can ask Tailscale to connect.
+- It is a prototype, the app's text is German, and it needs Android 8 or newer.
+  Install it by opening the file on the phone and allowing unknown sources; for
+  Android Auto also allow unknown sources in its developer settings.
+- Type your domain as it is and the app signs in encrypted only; without a
+  certificate, type `http://` in front.
+
+**Playback**
+
+- **Keep playing similar music** (Settings → Audio, off by default): when the
+  queue ends, it goes on with matching tracks from your own library, worked out
+  on your server.
+- With repeat off, playback no longer pauses in the middle of a queue when the
+  next track was not loaded in time.
+
+**Speed and fixes**
+
+- **The app starts faster on a phone**: the browser now keeps the app's own
+  files between starts.
+- Pages are built in shorter steps, so a phone keeps drawing.
+- Tap a day in the listening calendar to see its time.
+- A play that a client sends twice is counted once.
+
+<details>
+<summary>What v2026.12.2 brought</summary>
+
 More mixes that you can steer, artist pages that use a wide screen, and a
 faster restart, on top of 2026.12.1.
 
@@ -114,6 +150,8 @@ faster restart, on top of 2026.12.1.
 - Every entry in a menu has an icon, and card titles stay readable while you
   point at them.
 - "Lifetime" charts no longer call every entry new.
+
+</details>
 
 <details>
 <summary>What v2026.12.1 brought</summary>
