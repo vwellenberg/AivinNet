@@ -318,10 +318,11 @@ function glyphVars(p: Particle, j: number): Record<string, string> {
     animation: season-snow var(--season-dur) linear var(--season-delay) infinite backwards;
 }
 
-// Light mode: plain white snow, no ring and no shade (user, 2026-12-13). The ring stays the dark mode's.
+// Light mode: no ring, it read as grey there (user, 2026-12-13). The ice blue shade stays: it alone
+// keeps a flake visible. Plain white is 1.08:1 on the light paper, and the snow was reported missing
+// while all of it fell (user, 2026-12-24, from a preview).
 body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {
     border: none;
-    background: #ffffff;
 }
 
 // The star variant (setting "Snowflakes"): today's white asterisk with a soft dark rim, drawn in the image.
