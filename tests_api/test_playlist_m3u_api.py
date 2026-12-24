@@ -5,9 +5,14 @@ leaves no playlist behind.
 """
 
 import io
+from pathlib import Path
 
 import pytest
 from test_home_discover_api import PRIMUS, _track
+
+# Absolute on Windows too: the music folders are resolved, and "/music" gets a
+# drive letter there.
+MUSIC = Path("/music").resolve().as_posix()
 
 
 @pytest.fixture()
@@ -18,8 +23,11 @@ def scene(api_client, monkeypatch):
     from aivinnet.store.tracks import TrackGroup, TrackStore
 
     tracks = [_track(PRIMUS, n) for n in (1, 2, 3)]
+    for track in tracks:
+        track.filepath = track.filepath.replace("/music", MUSIC, 1)
+        track.folder = track.folder.replace("/music", MUSIC, 1)
     monkeypatch.setattr(TrackStore, "trackhashmap", {t.trackhash: TrackGroup([t]) for t in tracks})
-    monkeypatch.setattr(UserConfig(), "rootDirs", ["/music"])
+    monkeypatch.setattr(UserConfig(), "rootDirs", [MUSIC])
 
     handle = api_client("aivinnet.api.playlist")
     monkeypatch.setattr(playlist_api, "get_current_userid", lambda: handle.userid)
@@ -68,9 +76,9 @@ def test_export_lists_the_tracks_relative_to_the_music_folder(scene):
     lines = res.get_data().decode("utf-8").splitlines()
     paths = [line for line in lines if not line.startswith("#")]
     assert lines[:2] == ["#EXTM3U", "#PLAYLIST:Jahr 2026 - Ärger"]
-    # Playlist order, the orphan hash left out, and no "/music" anywhere.
-    assert paths == [tracks[1].filepath.removeprefix("/music/"), tracks[0].filepath.removeprefix("/music/")]
-    assert "/music" not in res.get_data(as_text=True)
+    # Playlist order, the orphan hash left out, and no music folder anywhere.
+    assert paths == [tracks[1].filepath.removeprefix(f"{MUSIC}/"), tracks[0].filepath.removeprefix(f"{MUSIC}/")]
+    assert MUSIC not in res.get_data(as_text=True)
 
 
 def test_nobody_exports_someone_elses_playlist(scene):
@@ -93,7 +101,7 @@ def test_export_of_no_stored_playlist_is_not_found(scene, pid):
 
 def test_import_creates_a_playlist_and_reports_the_rest(scene):
     handle, tracks = scene
-    album = tracks[0].folder.removeprefix("/music/")
+    album = tracks[0].folder.removeprefix(f"{MUSIC}/")
 
     res = _upload(
         handle,
