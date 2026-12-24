@@ -23,7 +23,7 @@
         <div
             ref="wrap"
             class="progress-wrap volume-wrap"
-            :style="{ '--texture-frac': textureFrac }"
+            :style="{ '--texture-frac': textureFrac, '--knob-frac': level01 }"
             @pointermove="onPointerMove"
             @pointerleave="onPointerLeave"
         >

@@ -116,6 +116,17 @@ describe('volume bar preview', () => {
         expect(textureFrac(w)).toBeCloseTo(0.4)
     })
 
+    // The sprinkle lies over the input and so over its knob: it is cut out where
+    // the knob stands, which a hover preview must not move.
+    it('keeps the hole in the sprinkle on the knob while hovered', async () => {
+        const w = mountBar()
+        const knob = () => /--knob-frac: ([\d.]+)/.exec(w.find('.volume-wrap').attributes('style') ?? '')?.[1]
+        expect(knob()).toBe('0.4')
+        await hoverAt(w, 160)
+        expect(textureFrac(w)).toBeCloseTo(0.8)
+        expect(knob()).toBe('0.4')
+    })
+
     it('shows nothing for a touch, which has no hover', async () => {
         const w = mountBar()
         await hoverAt(w, 140, 'touch')
