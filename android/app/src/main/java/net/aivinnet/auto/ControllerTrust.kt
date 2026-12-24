@@ -1,6 +1,8 @@
 package net.aivinnet.auto
 
+import androidx.annotation.OptIn
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 
 /**
@@ -32,6 +34,7 @@ object ControllerTrust {
      * The player commands of a controller. One that may not browse gets none that put something into the queue:
      * with them any app could load `pl:favorites` or a search and read the library out of the queue.
      */
+    @OptIn(UnstableApi::class)
     fun playerCommands(mayBrowse: Boolean): Player.Commands {
         val all = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
         if (mayBrowse) return all
