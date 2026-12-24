@@ -457,6 +457,20 @@ nach (nach `load_into_mem`, Stopp über `WRITERS`) und markiert jede gelesene Ze
 `replaygain_read`, mit oder ohne Fund; neue Zeilen markiert der Indexer selbst. Eine nicht lesbare
 Datei bleibt unmarkiert und wird beim nächsten Start erneut versucht.
 
+**Ausnahme sind die Audio-Eigenschaften** (`samplerate`, `bitdepth`, `is_lossless`, `mime_type`):
+die stehen als nackte Werte drin, und daraus macht der Client das Qualitäts-Etikett in Now Playing
+(#1135, `client/src/utils/audioQuality.ts`). Wer `extra` aus der API-Antwort nimmt oder kürzt,
+nimmt es mit. Drei Dinge, die man dafür wissen muss:
+
+- **Einen Codec speichert die Bibliothek nicht.** `mime_type` nennt ihn erst ab tinytag 2.3, und
+  weil eine unveränderte Datei nicht neu gelesen wird, fehlt er älteren Zeilen (dann Endung plus
+  Bittiefe: ALAC und Ogg-FLAC haben eine, AAC, Vorbis und Opus keine). `filetype` schickt der
+  Server gar nicht, obwohl das Client-Interface es nennt.
+- **`is_lossless` steht nur als `true` drin**, leere Werte streicht `get_tags`. Fehlt es, heißt
+  das „verlustbehaftet“ nur zusammen mit einem `mime_type`, der den Codec nennt.
+- **`bitrate` ist abgeschnitten, nicht gerundet:** eine 256-kbps-MP3 steht als **255** da
+  (Mittel 255,9998), 320 als 319. Eine Schwelle muss das einrechnen.
+
 ## Was der Indexer stillschweigend überspringt
 
 Beides erzeugt Musik, die auf der Platte liegt und in der Bibliothek fehlt — ohne Fehlermeldung

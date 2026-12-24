@@ -63,6 +63,7 @@
             <div v-for="row in infoRows" :key="row.k" class="np-plate">
                 <span class="np-k">{{ row.k }}</span>
                 <span class="np-v">{{ row.v }}</span>
+                <QualityBadge v-if="row.k === 'Format'" :track="track" />
             </div>
         </section>
 
@@ -107,10 +108,12 @@ import { Routes } from '@/router'
 import favoriteHandler from '@/helpers/favoriteHandler'
 import { getArtistSummary } from '@/requests/artists'
 import useQueue from '@/stores/queue'
+import { audioQuality } from '@/utils/audioQuality'
 import formatSeconds from '@/utils/useFormatSeconds'
 
 import ArtistName from '@/components/shared/ArtistName.vue'
 import HeartSvg from '@/components/shared/HeartSvg.vue'
+import QualityBadge from '@/components/shared/QualityBadge.vue'
 import PlayingFrom from '@/components/NowPlaying/PlayingFrom.vue'
 import SongItem from '@/components/shared/SongItem.vue'
 
@@ -175,7 +178,12 @@ const infoRows = computed(() => {
     const rows: { k: string; v: string }[] = []
     if (t.album) rows.push({ k: 'Album', v: t.album })
     if (t.genre) rows.push({ k: 'Genre', v: t.genre })
-    if (t.bitrate) rows.push({ k: 'Format', v: `${t.filetype?.toUpperCase() || ''} ${t.bitrate} kbps`.trim() })
+    // A lossless file may be stored without a bitrate and still has its quality
+    // badge, which hangs on this row.
+    if (t.bitrate || audioQuality(t)) {
+        const rate = t.bitrate ? `${t.bitrate} kbps` : ''
+        rows.push({ k: 'Format', v: `${t.filetype?.toUpperCase() || ''} ${rate}`.trim() })
+    }
     if (t.duration) rows.push({ k: 'Length', v: formatSeconds(t.duration) as string })
     return rows
 })
@@ -319,8 +327,15 @@ function handleFav() {
             flex: none;
         }
 
+        // The quality tag beside "Format": it follows the value and leaves
+        // the row as tall as the others.
+        .quality-badge {
+            margin-block: -0.2rem;
+        }
+
         .np-v {
             color: $mem-content-muted;
+            margin-left: auto;
             text-align: right;
             min-width: 0;
             white-space: nowrap;

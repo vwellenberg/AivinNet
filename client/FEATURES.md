@@ -129,6 +129,9 @@ with upstream.
   tile does), and the Home crate fans them out under TOP GENRES. The search page
   has a genre menu ("Genre: All") that narrows songs, albums and artists to one
   genre.
+- 🆕 **Quality badge** in Now Playing — LQ (lossy below 256 kbps), HQ (lossy from
+  256 kbps), Lossless or Hi-Res (above 48 kHz or 16 bit), with the numbers in its tooltip.
+  Nothing is shown when the file's data does not say.
 
 ## Removed
 

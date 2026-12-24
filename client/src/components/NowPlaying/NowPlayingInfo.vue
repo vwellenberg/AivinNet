@@ -5,12 +5,17 @@
            The artist line gets the same treatment: an artist list is the second
            thing that overflows on a narrow plate. -->
       <MarqueeText class="title" :text="title">{{ title }}</MarqueeText>
-      <MarqueeText v-if="queue.currenttrack" class="artist-line" :text="artistKey">
-        <ArtistName
-          :artists="queue.currenttrack?.artists || null"
-          :albumartists="queue.currenttrack?.albumartists || ''"
-        />
-      </MarqueeText>
+      <!-- The quality tag shares the artist line: the artists give way to it,
+           and it takes no line of its own. -->
+      <div v-if="queue.currenttrack" class="artist-row">
+        <MarqueeText class="artist-line" :text="artistKey">
+          <ArtistName
+            :artists="queue.currenttrack?.artists || null"
+            :albumartists="queue.currenttrack?.albumartists || ''"
+          />
+        </MarqueeText>
+        <QualityBadge :track="queue.currenttrack" />
+      </div>
       <span v-else class="artist author">
         <a href="https://github.com/mungai-njoroge" target="_blank">built by @mungai-njoroge ↗</a>
       </span>
@@ -48,6 +53,7 @@ import { computed, ref } from "vue";
 
 import ArtistName from "../shared/ArtistName.vue";
 import MarqueeText from "../shared/MarqueeText.vue";
+import QualityBadge from "../shared/QualityBadge.vue";
 import HeartSvg from "../shared/HeartSvg.vue";
 import TrackRating from "../shared/SongItem/TrackRating.vue";
 
@@ -125,6 +131,22 @@ function showMenu(e: MouseEvent) {
   .artist {
     font-size: 0.8rem;
     color: $candy-text-muted;
+  }
+
+  .artist-row {
+    display: flex;
+    align-items: center;
+    gap: $small;
+    min-width: 0;
+
+    .artist-line {
+      flex: 0 1 auto;
+    }
+
+    // The tag must not make the plate taller than a line of text does.
+    .quality-badge {
+      margin-block: -0.2rem;
+    }
   }
 
   .actions {
