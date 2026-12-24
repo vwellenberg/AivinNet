@@ -73,6 +73,16 @@ Referenz-Migration in dieselbe Transaktion zieht), Store erst **nach** dem Commi
 Rollback nur noch die Datei zurücklegen. Regressionstest: `tests_api/test_track_edit_db_lock.py`
 (hält die Sperre über den Rollback hinweg — eine Sperre, die ihn durchlässt, versteckt den Bug).
 
+## ⚠️ Lesen und Zurückschreiben in EINER Session ist noch nicht atomar
+
+pysqlite beginnt die Transaktion erst beim ersten Schreiben: Ein SELECT davor läuft frei, ein
+zweiter Schreiber kommt dazwischen, und das UPDATE danach schreibt den alten Stand zurück. So
+ging ein Schlüssel in `user.extra` verloren, obwohl der Docstring „eine Transaktion" versprach
+(#1134: ein Hintergrund-Thread schreibt dort, während ein Request das Home-Layout speichert).
+Wer eine JSON-Spalte liest und ergänzt, nimmt einen Lock (`db/userdata.py::_USER_EXTRA_LOCK`) und
+schreibt `user.extra` nur über `UserTable.set_extra`. Ein Test hält den Zweiten zwischen SELECT
+und UPDATE (`after_cursor_execute`, `tests_api/test_listenbrainz_api.py`).
+
 ## Migrationen
 
 Der versionierte Mechanismus in `migrations/` ist **derzeit inert** (leere Modulliste, Apply-

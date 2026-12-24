@@ -1,11 +1,11 @@
 <template>
-    <form class="textinput" @submit.prevent="$emit('submit', input)">
+    <form class="textinput" @submit.prevent="submit">
         <input
             v-model="input"
             class="textinput-field"
-            type="text"
-            inputmode="url"
-            autocomplete="off"
+            :type="secret ? 'password' : 'text'"
+            :inputmode="secret ? undefined : 'url'"
+            :autocomplete="secret ? 'new-password' : 'off'"
             autocapitalize="off"
             spellcheck="false"
             :placeholder="placeholder"
@@ -21,9 +21,10 @@ import { ref, watch } from 'vue'
 const props = defineProps<{
     text: string
     placeholder?: string
+    secret?: boolean
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
     (e: 'submit', value: string): void
 }>()
 
@@ -34,6 +35,12 @@ watch(
     () => props.text,
     text => (input.value = text ?? '')
 )
+
+function submit() {
+    emit('submit', input.value)
+    // A secret does not stay in the page once it is on its way.
+    if (props.secret) input.value = ''
+}
 </script>
 
 <style lang="scss">

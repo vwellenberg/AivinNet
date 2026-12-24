@@ -20,6 +20,8 @@ export interface Setting {
   new?: boolean;
   // SettingType.textinput: what the empty field shows.
   placeholder?: string;
+  // SettingType.textinput: masked, and emptied once saved (a token).
+  secret?: boolean;
   // SettingType.range: the slider's bounds and how its value is printed. A
   // `default` is marked on the track and gets a Reset button.
   range?: { min: number; max: number; step: number; default?: number; format?: (value: number) => string };
@@ -40,6 +42,9 @@ export interface SettingGroup {
   show_if?: () => boolean;
   experimental?: boolean;
   icon?: string;
+  // Called when the pane's rows come on screen: for settings the server holds
+  // and nothing else has fetched.
+  onShow?: () => void;
 }
 
 export interface SettingCategory {

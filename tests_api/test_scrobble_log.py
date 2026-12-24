@@ -264,6 +264,52 @@ class TestLastFm:
         assert logger.scrobbled == []
 
 
+class TestListenBrainz:
+    """ListenBrainz (#1134) gets the same plays as Last.fm, once each."""
+
+    @pytest.fixture()
+    def sent(self, logger, monkeypatch):
+        import aivinnet.api.scrobble as scrobble_api
+        import aivinnet.plugins.listenbrainz as listenbrainz
+
+        sent: list[tuple[int, str, int]] = []
+
+        class Fake:
+            def __init__(self, userid: int):
+                self.userid = userid
+                self.enabled = True
+
+            def scrobble(self, track, timestamp):
+                sent.append((self.userid, track.trackhash, timestamp))
+
+        assert scrobble_api.ListenBrainzPlugin is listenbrainz.ListenBrainzPlugin
+        monkeypatch.setattr(scrobble_api, "ListenBrainzPlugin", Fake)
+        return sent
+
+    def test_a_play_that_counts_is_sent_for_its_user(self, logger, sent):
+        log(logger.api, duration=150)
+        assert sent == [(1, HASH, TIMESTAMP)]
+
+    def test_a_short_listen_is_not(self, logger, sent):
+        log(logger.api, duration=100)
+        assert sent == []
+
+    def test_a_play_sent_twice_goes_out_once(self, logger, sent):
+        log(logger.api, duration=150)
+        log(logger.api, duration=150)
+        assert sent == [(1, HASH, TIMESTAMP)]
+
+    def test_a_play_extended_past_the_rule_goes_out_once(self, logger, sent):
+        play = log(logger.api, duration=5).get_json()["id"]
+        assert sent == []
+
+        for duration in (150, 200):
+            res = logger.api.post("/logger/track/log/extend", json={"id": play, "duration": duration})
+            assert res.status_code == 200, res.text
+
+        assert sent == [(1, HASH, TIMESTAMP)]
+
+
 def test_a_source_longer_than_any_path_is_refused(logger):
     """Stored with every play, and any account can post one (#297)."""
     res = log(logger.api, source="fo:/" + "a" * 5000)

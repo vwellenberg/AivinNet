@@ -40,6 +40,7 @@ from aivinnet.models.stats import StatItem
 from aivinnet.models.track import Track
 from aivinnet.models.user import REWIND_SEEN_KEY
 from aivinnet.plugins.lastfm import LastFmPlugin
+from aivinnet.plugins.listenbrainz import ListenBrainzPlugin
 from aivinnet.serializers.album import serialize_for_card as serialize_for_album_card
 from aivinnet.serializers.artist import serialize_for_card
 from aivinnet.serializers.playlist import serialize_for_card as serialize_for_playlist_card
@@ -190,9 +191,7 @@ def log_track(body: LogTrackBody):
     track = trackentry.tracks[0]
 
     if counts_for_lastfm(track.duration, body.duration):
-        lastfm = LastFmPlugin(current_userid=get_current_userid())
-        if lastfm.enabled:
-            lastfm.scrobble(trackentry.tracks[0], timestamp)
+        send_to_scrobblers(scrobble_data["userid"], trackentry.tracks[0], timestamp)
 
     # #545: the play's number in the user's own history, counted on every play.
     # A milestone names its track, so the page can say which play it was.
@@ -207,9 +206,22 @@ def log_track(body: LogTrackBody):
 def counts_for_lastfm(track_seconds: float, played_seconds: int) -> bool:
     """Last.fm's rule: a track over 30 s, played half of it or 4 minutes.
 
+    ListenBrainz follows it too, so both services get the same plays.
+
     SEE: https://www.last.fm/api/scrobbling#when-is-a-scrobble-a-scrobble
     """
     return track_seconds > 30 and played_seconds >= min(track_seconds / 2, 240)
+
+
+def send_to_scrobblers(userid: int, track: Track, timestamp: int) -> None:
+    """Hand a play to the services the user has turned on; both send in the background."""
+    lastfm = LastFmPlugin(current_userid=userid)
+    if lastfm.enabled:
+        lastfm.scrobble(track, timestamp)
+
+    listenbrainz = ListenBrainzPlugin(userid)
+    if listenbrainz.enabled:
+        listenbrainz.scrobble(track, timestamp)
 
 
 # A play is no longer than its track; a little more for the client's tick
@@ -231,7 +243,8 @@ def extend_play(body: ExtendPlayBody):
     the rest of its length here when the track changes or the page goes away.
     Only ever grows a play (a repeated or late request changes nothing), never
     past its track's length, and only the user's own. The RAM stores take the
-    added seconds; Last.fm gets the play once it crosses its rule here.
+    added seconds; Last.fm and ListenBrainz get the play once it crosses the
+    rule here.
     """
     userid = get_current_userid()
     play = ScrobbleTable.own_play(body.id, userid)
@@ -260,9 +273,7 @@ def extend_play(body: ExtendPlayBody):
                 artist.increment_playcount(added, play.timestamp, playcount=0)
 
         if counts_for_lastfm(track.duration, duration) and not counts_for_lastfm(track.duration, play.duration):
-            lastfm = LastFmPlugin(current_userid=userid)
-            if lastfm.enabled:
-                lastfm.scrobble(track, play.timestamp)
+            send_to_scrobblers(userid, track, play.timestamp)
 
     return {"msg": "extended", "duration": duration}, 200
 

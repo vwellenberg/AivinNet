@@ -72,6 +72,7 @@ jobs:
           src/aivinnet/lib/records.py
           src/aivinnet/lib/artwork.py
           src/aivinnet/lib/home/recap.py
+          src/aivinnet/lib/listenbrainz.py
           --config-file pyproject.toml
 
       # These two shell scripts are shipped, not internal tooling: install.sh is

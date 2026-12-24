@@ -1,6 +1,7 @@
 import datetime
 import json
 import sqlite3
+import threading
 import time
 from collections.abc import Iterable
 from contextlib import closing
@@ -69,6 +70,12 @@ class TokenSequence(Base):
             .on_conflict_do_update(index_elements=[cls.id], set_={"version": cls.version - 1})
         )
         return session.execute(select(cls.version).where(cls.id == 1)).scalar_one()
+
+
+# `user.extra` is one JSON column holding unrelated keys, and a background thread
+# (a refused ListenBrainz token) writes it while a request may be saving another
+# key. Every read-modify-write of it takes this lock.
+_USER_EXTRA_LOCK = threading.Lock()
 
 
 class UserTable(Base):
@@ -163,11 +170,12 @@ class UserTable(Base):
     @classmethod
     def set_extra(cls, userid: int, key: str, value: Any):
         """
-        Set one key of the user's `extra` JSON and keep the others — read and
-        written in one transaction, so a write to another key in between is
-        not overwritten with the old value.
+        Set one key of the user's `extra` JSON and keep the others. The lock, not
+        the transaction, is what keeps two writers apart: SQLite starts that one
+        only at the UPDATE. So this is the only way to write `extra` of a user
+        that exists.
         """
-        with DbEngine.manager(commit=True) as session:
+        with _USER_EXTRA_LOCK, DbEngine.manager(commit=True) as session:
             extra = session.execute(select(cls.extra).where(cls.id == userid)).scalar()
             extra = {**(extra if isinstance(extra, dict) else {}), key: value}
             session.execute(update(cls).where(cls.id == userid).values(extra=extra))

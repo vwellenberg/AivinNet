@@ -358,7 +358,9 @@ Der Schritt läuft unter dem Bibliotheks-Lock: nach 5 Artists in Folge ohne erre
 bricht er ab und fragt beim nächsten Scan wieder.
 
 Das **Last.fm-Plugin** (`plugins/lastfm.py`) ist **nur** Scrobble-Export (optional), keine
-Empfehlungsquelle.
+Empfehlungsquelle. **ListenBrainz** (`plugins/listenbrainz.py`, #1134) ebenso. Dort wartet jeder Play
+als Datei je User (`plugins/listenbrainz/<userid>/`), bis er angenommen ist; der Token liegt in den
+privaten `extra`-Schlüsseln und darf weder in eine Antwort noch ins Log.
 
 ⚠️ **Privacy:** Wer eine neue externe Quelle für Empfehlungen ergänzt, ändert damit das
 Datenschutz-Versprechen. Die Quelle gehört dann unten in die Tabelle und in die CLAUDE.md
@@ -498,6 +500,8 @@ wird jede neue Quelle eingetragen:
 | `musicbrainz.org` / `coverartarchive.org` | Albumtitel + Album-Artist im Klartext | **nur auf Anforderung**: Cover holen, und seit #221 Titel/Nummern holen |
 | `musicbrainz.org` | Songtitel und optional Interpret aus den Suchfeldern | Songmenü → Find metadata online → Search MusicBrainz |
 | `api.deezer.com` | Artist-Namen | nur mit `enableOnlineMetadata` (ab Werk **aus**) |
+| `api.listenbrainz.org` | Titel, Interpreten, Album, Länge und Zeitpunkt eines Plays, mit dem Token des Users | pro User, ab Werk **aus** (Settings → Audio); im Hintergrund, nach der Last.fm-Regel (#1134) |
+| `ws.audioscrobbler.com` (Last.fm) | dasselbe als Scrobble, ohne Länge | nur mit API-Schlüssel und Sitzung in der Config; im Client ohne Schalter |
 
 **Neue Artists ohne Bild?** Zuerst `enableOnlineMetadata` prüfen (Log: „Online metadata is off“).
 Deezer liefert die graue Silhouette auch unter echten Bild-Hashes. Der Scan überspringt

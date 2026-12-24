@@ -84,3 +84,36 @@ describe('a wide control moves under its text when both do not fit', () => {
         expect(row).toMatch(/flex-wrap:\s*wrap;/)
     })
 })
+
+// Every settings button ("Check", "Import", "Remove") was a bare 17px word: the
+// plate's selector was `> button`, but the button sits inside `.options`.
+describe('a settings action button wears its plate', () => {
+    beforeEach(() => setActivePinia(createPinia()))
+
+    it('is the element the stylesheet gives the pill role and a 44px target', () => {
+        const row = { type: SettingType.button, title: 'Row', button_text: () => 'Go', state: null, action: () => {} }
+        const w = mount(Group, { props: { group: { settings: [row] } as unknown as SettingGroup }, shallow: true })
+        expect(w.find('.setting-item > .options > button.setting-action').text()).toBe('Go')
+
+        const plate = rule(GROUP, '.settingsgroup', '.setting-item:not(.panel)', '.options > .setting-action')
+        expect(plate).toMatch(/@include btn-pill/)
+        expect(plate).toMatch(/min-height:\s*2\.75rem;/)
+    })
+})
+
+// The ListenBrainz token stood between plated rows 16px further left, in a
+// lighter title, its Save button short of the switches' edge.
+describe('a text field row lines up with the plated rows around it', () => {
+    beforeEach(() => setActivePinia(createPinia()))
+
+    it('takes their inner edges and their title weight', () => {
+        const row = { type: SettingType.textinput, title: 'Row', state: () => '', action: () => {} }
+        const w = mount(Group, { props: { group: { settings: [row] } as unknown as SettingGroup }, shallow: true })
+        expect(w.find('.setting-item').classes()).toEqual(expect.arrayContaining(['panel', 'is-field']))
+
+        const path = ['.settingsgroup', '.setting > .setting-item.is-field']
+        expect(rule(GROUP, ...path)).toMatch(/padding:\s*0\.25rem calc\(1rem \+ \$candy-border-w\);/)
+        expect(rule(GROUP, ...path, '.title')).toMatch(/font-weight:\s*700;/)
+        expect(rule(GROUP, ...path, '.textinput')).toMatch(/grid-column:\s*1 \/ -1;/)
+    })
+})

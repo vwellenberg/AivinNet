@@ -480,6 +480,7 @@
   },
   "GET /playlists/{playlistid}/export": {},
   "GET /plugins/": {},
+  "GET /plugins/listenbrainz": {},
   "GET /ratings": {},
   "GET /ratings/import-from-files/job/{job_id}": {},
   "GET /ratings/{trackhash}": {},
@@ -1519,6 +1520,16 @@
         "settings"
       ],
       "type": "multipart"
+    }
+  },
+  "PUT /plugins/listenbrainz": {
+    "body": {
+      "allowed": [
+        "enabled",
+        "token"
+      ],
+      "required": [],
+      "type": "json"
     }
   },
   "PUT /smartplaylists/{smartid}/update": {

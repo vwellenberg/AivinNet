@@ -10,6 +10,7 @@
                     'is-list': setting.type === SettingType.root_dirs || setting.type === SettingType.loose_track_dirs,
                     'wide-control': WIDE_TYPES.includes(setting.type),
                     panel: PANEL_TYPES.includes(setting.type),
+                    'is-field': setting.type === SettingType.textinput,
                 }"
             >
                 <div
@@ -71,7 +72,11 @@
                         :peek="setting.peek"
                         :on-change="setting.action"
                     />
-                    <button v-if="setting.type === SettingType.button" @click="setting.action">
+                    <button
+                        v-if="setting.type === SettingType.button"
+                        class="setting-action"
+                        @click="setting.action"
+                    >
                         {{ setting.button_text && setting.button_text() }}
                     </button>
                     <LockedNumberInput
@@ -115,6 +120,7 @@
                     v-if="setting.type === SettingType.textinput"
                     :text="setting.state ? setting.state() : ''"
                     :placeholder="setting.placeholder"
+                    :secret="setting.secret"
                     @submit="setting.action"
                 />
                 <SecretInput
@@ -130,6 +136,7 @@
 <script setup lang="ts">
 import { SettingGroup } from '@/interfaces/settings'
 import { SettingType } from '@/settings/enums'
+import { watch } from 'vue'
 
 import ReloadSvg from '@/assets/icons/reload.svg'
 import List from './Components/List.vue'
@@ -154,9 +161,17 @@ import SecretInput from './Components/SecretInput.vue'
 import TextInput from './Components/TextInput.vue'
 import TileSizePreview from './Components/TileSizePreview.vue'
 
-defineProps<{
+const props = defineProps<{
     group: SettingGroup
 }>()
+
+// The same instance shows one pane after the other. The loader is watched, not
+// the group: the settings search builds a new group on every keystroke.
+watch(
+    () => props.group?.onShow,
+    onShow => onShow?.(),
+    { immediate: true }
+)
 
 /**
  * Types whose "row" is really a whole sub-panel (a form, a list, an about
@@ -313,7 +328,9 @@ const WIDE_TYPES = [SettingType.select, SettingType.dropdown, SettingType.range]
         // A settings control button that may wrap: some labels are long
         // ("All covers present"). The wrapping pill role owns the anatomy;
         // only the width cap stays local, because it is about this column.
-        > button {
+        // Named by class: it sits inside `.options`, where `> button` matched
+        // nothing, and `.options button` would dress the switches too.
+        .options > .setting-action {
             @include btn-pill($h: auto);
             min-height: 2.75rem;
             white-space: normal;
@@ -362,6 +379,20 @@ const WIDE_TYPES = [SettingType.select, SettingType.dropdown, SettingType.range]
             .desc {
                 margin-top: $smaller;
             }
+        }
+    }
+
+    // A text field row has no plate but stands between rows that do: its words
+    // and its field keep the plates' inner edges, its title their weight.
+    .setting > .setting-item.is-field {
+        padding: 0.25rem calc(1rem + $candy-border-w);
+
+        .title {
+            font-weight: 700;
+        }
+
+        .textinput {
+            grid-column: 1 / -1;
         }
     }
 
