@@ -210,6 +210,9 @@ export interface WeeklyRecap {
     top_artist: { artisthash: string; name: string } | null
     new_albums: number
     top_track: { trackhash: string; title: string; artist: string | null; image: string | null } | null
+    // Seconds listened per day, first day first (7, or as many as the month has).
+    // A server from before the field does not send it.
+    days?: number[]
 }
 
 /** Last week on a Monday, last month on the 1st; `recap` is null when there is no card. */

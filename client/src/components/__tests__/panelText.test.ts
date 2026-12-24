@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest'
 // `$mem-panel` changes with the mode (white in light, near-black in dark);
 // `$mem-ink` does not (styling.md: ink is for text on the light ACCENT fills,
 // which look the same in both themes). A rule that sets both paints dark text
-// on a dark plate in dark mode. That is what the Home recap card did on
-// 1 November 2026: a month recap that read as an empty bar ("irgendwie ist
+// on a dark plate in dark mode. That is what the Home recap card, then still a
+// panel, did on 1 November 2026: a month recap that read as an empty bar ("irgendwie ist
 // oben eine leere bar?"), measured rgb(29,19,38) on rgb(29,23,41). The
 // Continue card carried the same pair.
 // ---------------------------------------------------------------------------
@@ -69,11 +69,11 @@ describe('a panel-coloured plate takes the panel text', () => {
     }
 
     it('finds the panel-coloured plates (parser guard)', () => {
-        // The recap and Continue cards alone are two; a parser that stops
-        // matching would otherwise pass with nothing to check.
+        // One plate known to be there; a parser that stops matching would
+        // otherwise pass with nothing to check.
         expect(panelRules).toBeGreaterThanOrEqual(2)
-        const recap = rules(SOURCES['/src/components/HomeView/WeeklyRecap.vue'])
-        expect(recap.some((r) => r.selector === '.recap-card' && PANEL_FILL.test(r.body))).toBe(true)
+        const find = rules(SOURCES['/src/components/shared/ListFind.vue'])
+        expect(find.some((r) => r.selector === '.list-find' && PANEL_FILL.test(r.body))).toBe(true)
     })
 
     it('never pairs the panel fill with $mem-ink text (dark on dark in dark mode)', () => {

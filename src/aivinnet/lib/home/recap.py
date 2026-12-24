@@ -14,6 +14,7 @@ mypy.
 """
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Literal
@@ -59,3 +60,23 @@ def is_news(period: RecapPeriod | None, dismissed: str | None) -> bool:
 def has_plays(plays: int) -> bool:
     """An empty period gets no card: there is nothing to tell."""
     return plays > 0
+
+
+def seconds_by_day(period: RecapPeriod, totals: Iterable[tuple[str | None, int | None]]) -> list[int]:
+    """
+    Seconds listened on each day of the period, first day first, silent days as 0.
+
+    `totals` is `(ISO date, seconds)` of the period's OWN plays, as
+    `ScrobbleTable.seconds_per_day` sums them for the period's bounds. The
+    bounds are pendulum's, the dates SQLite's `localtime` (the C library's
+    zone), and on a host where the two differ a play from the edge of the
+    period carries the date of the neighbouring day. It is a play of this
+    period all the same, so it counts for the first or the last day.
+    """
+    days = [0] * (period.until - period.first).days
+    for day, seconds in totals:
+        if not day or not seconds:
+            continue
+        index = (date.fromisoformat(day) - period.first).days
+        days[min(max(index, 0), len(days) - 1)] += int(seconds)
+    return days

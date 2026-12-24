@@ -3,7 +3,7 @@ import { join } from 'path'
 import { describe, expect, it } from 'vitest'
 
 // ---------------------------------------------------------------------------
-// BORING IS SOBER: NO PALETTE FILLS ON HOME'S CONTINUE CARD OR ON STATS.
+// BORING IS SOBER: NO PALETTE FILLS ON HOME'S CONTINUE AND RECAP CARDS OR ON STATS.
 //
 // Memphis tells its cards apart by accent (a lavender album, a yellow tile, a
 // coral label). Boring set none of the tokens those fills could have read, so
@@ -40,6 +40,11 @@ describe('Boring: the Continue card and Stats without palette fills', () => {
         '--look-stat-badge-fill',
         '--look-stat-badge-text',
         '--look-stat-bar',
+        '--look-recap-star',
+        '--look-recap-ray',
+        '--look-recap-tone',
+        '--look-recap-tag-fill',
+        '--look-recap-tag-text',
         '--shape-tilt',
     ])('Boring sets %s', (token) => {
         expect(STREAM).toMatch(new RegExp(`^\\s*${token}:`, 'm'))
@@ -62,6 +67,16 @@ describe('Boring: the Continue card and Stats without palette fills', () => {
     it('a stat tile takes the look fill over its accent mix', () => {
         // Inline style: the accent comes from script, so the token sits in the string.
         expect(read(`${STATS_DIR}/StatItem.vue`)).toMatch(/backgroundColor: `var\(--look-tile-fill, color-mix\(/)
+    })
+
+    it('every accent on the recap card goes through a look token, except the record', () => {
+        // The record's coral label is a picture of a thing, like a cover: it keeps its colour.
+        const card = read('src/components/HomeView/WeeklyRecap.vue')
+        const accents = card.split('\n').filter((line) => ACCENT.test(line) && !/^\s*\/\//.test(line))
+        expect(accents.length).toBeGreaterThanOrEqual(6)
+        expect(accents.filter((line) => !line.includes('var(--look-')).map((line) => line.trim())).toEqual([
+            '$mem-coral 8% 33%,',
+        ])
     })
 
     it('the Continue card reads the look fill for every entity and tints from the frame edge', () => {

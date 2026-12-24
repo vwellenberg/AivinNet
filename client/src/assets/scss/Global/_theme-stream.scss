@@ -164,6 +164,13 @@ body.theme-dark.theme-stream {
     --look-stat-badge-fill: transparent;
     --look-stat-badge-text: #ffffff;
     --look-stat-bar: #b3b3b3;
+    // The recap card on Home: the tile panel above, its star on a plain field
+    // without the sunburst, its stickers grey plates, the days one step up.
+    --look-recap-star: #282828;
+    --look-recap-ray: transparent;
+    --look-recap-tone: #242424;
+    --look-recap-tag-fill: #333333;
+    --look-recap-tag-text: #ffffff;
     // Rewind's minutes without the yellow marker stroke.
     --look-hero-marker: transparent;
     // The crooked rank stickers stand straight (a factor on their tilt).

@@ -8,11 +8,11 @@ from pydantic import BaseModel, Field
 
 from aivinnet.api.apischemas import GenericLimitSchema, JsonBodyModel
 from aivinnet.api.scrobble import discovered_in, rewind_years_of
-from aivinnet.db.userdata import ContinueDismissTable, NotInterestedTable, UserTable
+from aivinnet.db.userdata import ContinueDismissTable, NotInterestedTable, ScrobbleTable, UserTable
 from aivinnet.lib.home.advent_calendar import advent_calendar
 from aivinnet.lib.home.get_recently_played import get_recently_played
 from aivinnet.lib.home.layout import PINNED, Layout
-from aivinnet.lib.home.recap import RECAP_KEY_PATTERN, RecapPeriod, has_plays, is_news, recap_period
+from aivinnet.lib.home.recap import RECAP_KEY_PATTERN, RecapPeriod, has_plays, is_news, recap_period, seconds_by_day
 from aivinnet.lib.home.recover_items import recover_items
 from aivinnet.lib.home.signal import pick_find
 from aivinnet.lib.home.stations import station_listing
@@ -433,6 +433,8 @@ def _build_recap(userid: int, period: RecapPeriod) -> dict | None:
         "top_artist": _top_artist(userid, start, end),
         "new_albums": len(new_albums),
         "top_track": top_track,
+        # Seconds per day, first day first: the columns behind the card.
+        "days": seconds_by_day(period, ScrobbleTable.seconds_per_day(userid, start, end)),
     }
 
 
