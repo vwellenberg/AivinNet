@@ -118,6 +118,43 @@ describe('SeasonVampire: the peek', () => {
         wrapper.unmount()
     })
 
+    // #1045: a card scrolled out of its row is still inside the window.
+    it('does not peek over a cover that is scrolled out of its row', async () => {
+        const row = document.createElement('div')
+        row.style.overflowX = 'auto'
+        Object.defineProperty(row, 'scrollWidth', { value: 2000 })
+        Object.defineProperty(row, 'clientWidth', { value: 600 })
+        row.getBoundingClientRect = () => ({ left: 300, right: 900 }) as DOMRect
+        document.body.appendChild(row)
+        // At 100 px: left of the row's 300.
+        row.appendChild(coverInView())
+        const wrapper = mountVampire()
+        await advance(PEEK_DELAY_MIN_MS)
+        expect(wrapper.find('.season-peek').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
+    // #1045: the overlay is fixed, so a cover that moves without a scroll left
+    // the figure in the air.
+    it('ends the peek when its cover moves away', async () => {
+        const cover = coverInView()
+        const wrapper = mountVampire()
+        await advance(PEEK_DELAY_MIN_MS)
+        const moveTo = async (top: number) => {
+            cover.getBoundingClientRect = () => ({ top, left: 100, width: 150, height: 150 }) as DOMRect
+            window.dispatchEvent(new Event('resize'))
+            await advance(40)
+        }
+
+        // A hover lift is not a move.
+        await moveTo(197)
+        expect(wrapper.find('.season-peek').exists()).toBe(true)
+
+        await moveTo(320)
+        expect(wrapper.find('.season-peek').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
     it('draws nothing under "reduce motion"', async () => {
         stubMatchMedia(true)
         coverInView()

@@ -1953,6 +1953,27 @@ undurchsichtiges Token. Kein Build-Fehler, kein Lint-Befund, keine roten Tests: 
 Wert einfach ungültig und der `var()`-Fallback greift. Immer interpolieren: `--x: #{$token * 3}`.
 Real passiert bei #240 — der ganze Staffel-Effekt aus #279 wäre still gestorben.
 
+## ⚠️ Eine fixe Ebene an einer Kachel muss ihr folgen (#1045)
+
+Die Saison-Emojis liegen `position: fixed` in Viewport-Pixeln über der Seite. Vom Layout wissen
+sie nichts, und **kein einzelnes Event** meldet, dass eine Kachel gewandert ist: Eine Reihe wird
+seitwärts gescrollt, Karten kommen darüber nach, Vue baut nach einem `resize` erst **nach** dem
+Handler um. Neu gelegt wurde nur beim nächsten Emoji (20–40 s) und im `resize` — gemessen
+standen die Glyphen danach frei auf dem Grund, links neben dem Inhalt (x = −65/−334) oder unter
+dem Fensterrand (y = 941 bei 900).
+
+Dafür gibt es `utils/coverShifts.ts::watchCoverShifts`: Scroll, `resize`, DOM- und
+Größenänderungen in `#acontent`, `load`, `animationend`/`transitionend` und `visibilitychange`,
+gebündelt auf **einen** Frame, nur solange etwas an einer Kachel hängt. ⚠️ **Keine
+`requestAnimationFrame`-Schleife:** Sie weckt ein Handy 60- bis 120-mal pro Sekunde auf einer
+stillen Seite, und jeder zusätzliche Frame rechnet die laufenden Animationen (Schnee) neu. Was
+im Schnee hinter den Kacheln passiert (`.season-particles`, liegt in `#acontent`), zählt nicht.
+
+„Im Fenster“ heißt dabei nicht „sichtbar“: Eine aus ihrer Reihe gescrollte Kachel misst weiter
+innerhalb des Fensters, neben dem Inhalt. Wer etwas an eine Kachel hängt, fragt
+`visibleSpanX` (Fenster, `#acontent`, jede seitwärts scrollende Reihe). Auch der Deckel der
+Saison-Emojis zählt nur, was man sieht.
+
 ## Bewegung
 
 - **⚠️ „Weniger Bewegung“ gilt nur, solange „Animations: Always on“ aus ist.** Die Einstellung

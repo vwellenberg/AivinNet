@@ -22,8 +22,8 @@
 // Christmas it is a snowman: it rises, waits and sinks back down (no puff, no bat).
 // On New Year's Eve a party-goer rises, pops a burst of confetti and sinks back.
 // Mounted in App.vue while a season is active, with that season as the prop. It
-// draws nothing under "reduce motion", nothing while the tab is hidden. A scroll
-// or a route change ends a peek that is still behind its card (the overlay is
+// draws nothing under "reduce motion", nothing while the tab is hidden. A scroll,
+// a cover that moves away under it or a route change ends a peek that is still behind its card (the overlay is
 // fixed, so it would otherwise float away from it); a launched bat is left to fly
 // off the screen on its own, and the peek ends there.
 //
@@ -37,8 +37,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router";
 
 // @utils
+import { watchCoverShifts } from "@/utils/coverShifts";
 import { inkGapBelow } from "@/utils/glyphInk";
-import { COVER_SELECTOR } from "@/utils/seasonTileEmojis";
+import { COVER_SELECTOR, visibleSpanX } from "@/utils/seasonTileEmojis";
 import type { Season } from "@/utils/seasons";
 import {
     PEEK_LAUNCH_FRACTION,
@@ -91,6 +92,19 @@ const peekStyle = computed(() =>
         : {}
 );
 
+/** How far the cover may move (a hover lift) before the figure no longer stands on it, in px. */
+const PEEK_SHIFT_PX = 4;
+let unwatchShifts: (() => void) | undefined;
+
+/** The overlay is fixed: a cover that moves without a scroll leaves the figure in the air (#1045). */
+function watchPeekedCover(cover: Element, from: DOMRect): void {
+    unwatchShifts = watchCoverShifts(() => {
+        const to = cover.getBoundingClientRect();
+        const moved = Math.max(Math.abs(to.top - from.top), Math.abs(to.left - from.left), Math.abs(to.width - from.width));
+        if (moved > PEEK_SHIFT_PX) endPeek();
+    });
+}
+
 /**
  * A scroll takes the peek away while the figure is still behind its card. Once
  * a bat has taken off it is left to fly off screen (it no longer rides the
@@ -101,6 +115,8 @@ function unhookScroll(): void {
     if (launchTimer !== undefined) clearTimeout(launchTimer);
     launchTimer = undefined;
     window.removeEventListener("scroll", endPeek, { capture: true });
+    unwatchShifts?.();
+    unwatchShifts = undefined;
 }
 
 function clearNext(): void {
@@ -121,7 +137,12 @@ function tryPeek(): void {
         schedule();
         return;
     }
-    const covers = Array.from(document.querySelectorAll<HTMLElement>(COVER_SELECTOR));
+    // Not a cover scrolled out of its row: it still measures inside the window (#1045).
+    const covers = Array.from(document.querySelectorAll<HTMLElement>(COVER_SELECTOR)).filter((el) => {
+        const { left, right } = el.getBoundingClientRect();
+        const [from, to] = visibleSpanX(el, window.innerWidth);
+        return left >= from && right <= to;
+    });
     const rects = covers.map((el) => el.getBoundingClientRect());
     const index = pickPeekTarget(rects, { width: window.innerWidth, height: window.innerHeight }, Math.random);
     if (index === null) {
@@ -133,6 +154,7 @@ function tryPeek(): void {
     peek.value = { key: ++seq, x: anchor.x, y: anchor.y, exitX: exit.x, exitY: exit.y, sink: 0 };
     sinkFigure(seq);
     window.addEventListener("scroll", endPeek, { capture: true, passive: true });
+    watchPeekedCover(covers[index], rects[index]);
     if (spec.value.launches) {
         launchTimer = setTimeout(unhookScroll, spec.value.durationMs * PEEK_LAUNCH_FRACTION);
     }
