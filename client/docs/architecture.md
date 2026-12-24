@@ -81,6 +81,13 @@ vor; `switchSources()` blendet über und tauscht die Rollen. Daher stammen zwei 
 deshalb bewusst auf `audioSource.playingSource` zu, nicht auf die gefangene Variable), und beim
 ersten Abspielen läuft ein Autoplay-Bypass, weil iOS Safari den zweiten Kanal sonst blockiert.
 
+**AirPlay (Safari, `utils/audio/airplay.ts`)** hängt an EINEM Element. Solange die Musik auf
+einem Ziel läuft (und 60 s ab dem Öffnen der Zielliste, denn Safari meldet kein Schließen), bleibt
+der Player auf diesem Element: kein Preload, kein Crossfade, kein Gruppen-Cut-over
+(`airPlayKeepsElement`). Wer einen neuen Weg zum Elementtausch baut, fragt das ab. In einer
+Group Session ist der Knopf weg, weil nichts die AirPlay-Verzögerung ausgleicht. Und die Musik
+nie durch Web Audio leiten (`createMediaElementSource` nimmt dem Element AirPlay).
+
 Gapless/Silence-Skip: Ein Worker (`/workers/silence.js`, Backend-Endpoint `POST /file/silence`)
 liefert die Stille an Track-Ende und -Anfang; ein Timer stößt den Wechsel vor dem eigentlichen
 `ended` an. **Im Gruppenmodus ist beides aus** — es würde die Geräte auseinanderlaufen lassen.

@@ -8,7 +8,7 @@ import { block, styleBlock } from "./scssBlocks";
 // the ON and OFF states looked identical: both were the plain white plate.
 //
 // Cause (specificity): Right.vue's plate rule
-//   `.right-group > button:not(.heart-button):not(.devices-btn):not(.sleep-timer-btn)`
+//   `.right-group > button:not(.heart-button):not(.devices-btn):not(.sleep-timer-btn):not(.airplay-btn)`
 // is 0,4,1. The state rules were top-level `button.aux:not(.aux-off)` and
 // `button.aux.aux-off`, both 0,3,1, so the plate won every time. The desktop
 // transport never showed it: its own rules sit on a different selector.
@@ -25,7 +25,7 @@ import { block, styleBlock } from "./scssBlocks";
 //    template with a small tag scanner: a control is an element that sits
 //    directly under the `.right-group` root, where `<template>` is transparent
 //    (the mobile-only repeat and shuffle sit inside one), and an element whose
-//    `v-if` names hideHeart or hideVolume is dropped. That leaves repeat,
+//    `v-if` names hideHeart, hideVolume or `!isMobile` is dropped. That leaves repeat,
 //    shuffle, lyrics, sleep timer and devices: five.
 //
 // Read through Vite's raw glob, like the other source censuses.
@@ -36,9 +36,9 @@ const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "defa
 const RIGHT = "/src/components/BottomBar/Right.vue";
 const HEADER = "/src/components/NowPlaying/Header.vue";
 
-const PLATE = "> button:not(.heart-button):not(.devices-btn):not(.sleep-timer-btn)";
+const PLATE = "> button:not(.heart-button):not(.devices-btn):not(.sleep-timer-btn):not(.airplay-btn)";
 
-/** Element names of the template's direct controls, with `hideHeart`/`hideVolume` gated ones dropped. */
+/** Element names of the template's direct controls, without those a phone's aux row never renders. */
 function renderedControls(source: string): string[] {
   const template = source.slice(source.indexOf("<template>"), source.indexOf("<script")).replace(/<!--[\s\S]*?-->/g, "");
   // Attribute values may contain `>` (`@click="() => …"`), so quoted runs are matched whole.
@@ -51,7 +51,7 @@ function renderedControls(source: string): string[] {
       stack.pop();
       continue;
     }
-    const gated = /\bhide(?:Heart|Volume)\b/.test(attrs);
+    const gated = /\bhide(?:Heart|Volume)\b|!isMobile\b/.test(attrs);
     // `<template>` only groups; everything else is an element a reader sees.
     const counts = name !== "template" || gated;
     const depth = stack.filter(entry => entry.counts).length;

@@ -118,6 +118,7 @@ import useDeviceSyncStore, {
     onCalibrationReport,
     type CalibrationReport,
 } from '@/stores/devicesync'
+import { watchAirPlay } from '@/utils/audio/airplay'
 import useQueueStore from '@/stores/queue'
 import useTracklistStore from '@/stores/queue/tracklist'
 import useSettingsStore from '@/stores/settings'
@@ -1559,6 +1560,40 @@ describe('devicesync store', () => {
         expect(playerMock.switchToGroupStandby).toHaveBeenCalledTimes(1)
         expect(playerMock.playCurrent).not.toHaveBeenCalled()
         expect(playerMock.hardSeekMs).not.toHaveBeenCalled()
+    })
+
+    it('under AirPlay nothing is prepared and the switch is not started early', async () => {
+        const win = window as unknown as { WebKitPlaybackTargetAvailabilityEvent?: unknown }
+        win.WebKitPlaybackTargetAvailabilityEvent = class {}
+        const element = Object.assign(new Audio(), {
+            webkitShowPlaybackTargetPicker: vi.fn(),
+            webkitCurrentPlaybackTargetIsWireless: true,
+        })
+        watchAirPlay([element], () => element)
+
+        const { ds } = await playingGroup()
+        const now = Date.now()
+        requestsMock.pollSession.mockResolvedValueOnce(
+            at(
+                mkState({
+                    trackhashes: THREE,
+                    currentindex: 1,
+                    playing: true,
+                    anchor: { position_ms: 0, at_server_ms: now + 1500 },
+                })
+            )
+        )
+        await ds.poll()
+
+        expect(playerMock.prepareGroupStandby).not.toHaveBeenCalled()
+        vi.advanceTimersByTime(1499)
+        expect(playerMock.playCurrent).not.toHaveBeenCalled()
+        vi.advanceTimersByTime(1)
+        expect(playerMock.playCurrent).toHaveBeenCalledTimes(1)
+
+        // Back to a browser without AirPlay for the tests after this one.
+        delete win.WebKitPlaybackTargetAvailabilityEvent
+        element.webkitCurrentPlaybackTargetIsWireless = false
     })
 
     it('a seek happens once, at its time — not on arrival and again on the command', async () => {
