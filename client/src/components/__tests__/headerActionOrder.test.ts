@@ -29,6 +29,8 @@ const HEADERS = [
   "/src/components/SmartPlaylistView/Header.vue",
   // A genre page (the genre's own header): play, shuffle.
   "/src/views/GenreView.vue",
+  // An online artist or album (#1138): the way out to where it plays, save, overflow.
+  "/src/components/Online/OnlinePageHead.vue",
 ];
 
 /**
@@ -42,6 +44,9 @@ function slotOf(tag: Tag): Slot {
     HeartSvg: "favourite",
     PinButton: "pin",
     HeadGenres: "links",
+    // Bookmark instead of heart: an online item is saved, not a favourite.
+    SaveButton: "favourite",
+    ListenButton: "play",
   };
   if (byComponent[tag.name]) return byComponent[tag.name];
 

@@ -11,6 +11,7 @@ const { searchState, EMPTY } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/stores/search', () => ({ default: () => searchState.value }))
+vi.mock('@/stores/online', () => ({ default: () => ({ settings: { canEnable: false } }) }))
 vi.mock('@/stores/searchBrowse', () => ({ default: () => ({ artists: [], loading: false, failed: false }) }))
 vi.mock('@/router', () => ({ Routes: { genre: 'GenreView' } }))
 
@@ -36,6 +37,7 @@ function setResults(patch: Record<string, unknown>) {
             artists: [],
             playlists: [],
             genres: [],
+            saved_online: [],
             ...patch,
         },
     })

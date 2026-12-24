@@ -7,7 +7,9 @@
       With no query there is nothing to filter (the page shows recent
       searches / an idle prompt), so the row only appears once a query exists. -->
     <div v-if="has_query" class="buttons-area">
+      <Tabs v-if="online_tab" :tabs="online_tabs" :current-tab="online_tab" @switchTab="openOnline" />
       <Tabs
+        v-else
         :tabs="pages"
         :current-tab="($route.params.page as string)"
         @switchTab="(tab: string) => {
@@ -17,10 +19,22 @@
         search.switchTab(tab);
       }"
       />
+      <!-- Pinned beside the tabs, not one of them: it leads down to the online
+        results, which many results of the library's own push far off the screen.
+        Only once there are some, so it never points at nothing. -->
+      <button
+        v-if="online.found && !online_tab"
+        type="button"
+        class="btn-pill btn-glyph-label online-chip"
+        :aria-label="`Online ${online.found}: go to the results`"
+        @click="jumpOnline"
+      >
+        <GlobeSvg /><span class="text">Online {{ online.found }}</span>
+      </button>
       <!-- The genre filter: the server narrows songs, albums and artists, so
         it stands only beside those tabs (playlists and folders are not
         searched by genre). -->
-      <GenreFilter v-if="genreTabs.includes($route.params.page as string)" />
+      <GenreFilter v-if="!online_tab && genreTabs.includes($route.params.page as string)" />
     </div>
     <div v-auto-animate class="page no-scroll">
       <component :is="component.component" v-bind="component.props" />
@@ -30,18 +44,21 @@
 
 <script setup lang="ts">
 import { Routes } from "@/router";
-import { computed, onMounted } from "vue";
-import { useRoute } from "vue-router";
+import { computed, onMounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 
 import { content_width } from "@/stores/content-width";
+import useOnline from "@/stores/online";
 import useSearchStore from "@/stores/search";
 import useSettings from "@/stores/settings";
 import updatePageTitle from "@/utils/updatePageTitle";
 
+import GlobeSvg from "@/assets/icons/globe.svg";
 import Tabs from "@/components/RightSideBar/Search/TabsWrapper.vue";
 import CardGridPage from "./CardGridPage.vue";
 import FolderResults from "@/components/RightSideBar/Search/FolderResults.vue";
 import GenreFilter from "./GenreFilter.vue";
+import OnlineResults from "./OnlineResults.vue";
 import TopResults from "./TopResults.vue";
 import TracksPage from "./tracks.vue";
 
@@ -56,11 +73,74 @@ const pages = ["top", "tracks", "albums", "artists", "playlists", "folders"];
 const genreTabs = ["top", "tracks", "albums", "artists"];
 
 const route = useRoute();
+const router = useRouter();
+
+// "Show all online results" (#1138): the same route with `?online=<tab>`, so
+// Back leads to the results it was opened from.
+const online_tabs = ["all", "songs", "albums", "artists"];
+const online_tab = computed(() => {
+  const tab = route.query.online as string;
+  return online_tabs.includes(tab) ? tab : tab ? "all" : "";
+});
+
+const online = useOnline();
+online.ready();
+watch(
+  [() => search.query, () => online.settings.enabled],
+  () => online.search(search.query || ""),
+  { immediate: true }
+);
+
+function openOnline(tab: string) {
+  const to = { params: route.params, query: { q: search.query, online: tab } };
+  return online_tab.value ? router.replace(to) : router.push(to);
+}
+
+function leaveOnline() {
+  // Opened from the results: go back to them. Opened by its address: there is
+  // nothing to go back to.
+  const back = window.history.state?.back as string | undefined;
+  const from = back?.startsWith("/search/") ? router.resolve(back).query : {};
+  // Not once the text has changed: that entry holds the old one.
+  if (from.q === search.query && !from.online) return router.back();
+  router.replace({ params: route.params, query: { q: search.query } });
+}
+
+// Held until the library's own results stand, or are known not to come: they
+// decide how far down it is.
+const jump = ref(false);
+// Meant for this text and this tab: later it would tear the page away unasked.
+watch(
+  [() => search.query, () => route.params.page, () => route.query.online],
+  ([query, page, all], [before]) => {
+    if (query !== before || page !== "top" || all) jump.value = false;
+  }
+);
+function jumpOnline() {
+  jump.value = true;
+  if (route.params.page === "top") return;
+  router.replace({ params: { page: "top" }, query: { q: search.query } });
+  search.switchTab("top");
+}
 
 const component = computed(() => {
+  if (online_tab.value) {
+    return {
+      component: OnlineResults,
+      props: { tab: online_tab.value, onBack: leaveOnline, onTab: openOnline },
+    };
+  }
+
   switch (route.params.page) {
     case pages[0]:
-      return { component: TopResults };
+      return {
+        component: TopResults,
+        props: {
+          jump: jump.value && search.topSettled,
+          onJumped: () => (jump.value = false),
+          onOnline: () => openOnline("all"),
+        },
+      };
     case pages[1]:
       return { component: TracksPage };
     case pages[2]:
@@ -148,6 +228,25 @@ onMounted(() => {
 
       > :first-child {
         flex-basis: 100%;
+      }
+    }
+
+    // The chip keeps its place at the end of the row, and the tabs scroll
+    // beside it. On a phone the genre filter still takes the line below.
+    .online-chip {
+      flex-shrink: 0;
+    }
+
+    &:has(> .online-chip) {
+      @include allPhones {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding-right: 1rem;
+
+        .search-genre-filter {
+          grid-column: 1 / -1;
+          width: 13rem;
+        }
       }
     }
 

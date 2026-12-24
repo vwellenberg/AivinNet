@@ -40,7 +40,14 @@
                 :total="count.tracks"
             />
         </div>
-        <NoItems :flag="noFavs" :icon="BookmarkSvg" :title="'No favorites found'" :description="description" />
+        <SavedOnline :items="online.saved.items" />
+        <!-- Only once both lists are known: neither of them alone makes the page empty. -->
+        <NoItems
+            :flag="noFavs && (online.saved.loaded || online.saved.failed) && !online.saved.items.length"
+            :icon="BookmarkSvg"
+            :title="'No favorites found'"
+            :description="description"
+        />
     </div>
 </template>
 
@@ -61,6 +68,8 @@ import TopTracks from '@/components/ArtistView/TopTracks.vue'
 import CardScroller from '@/components/shared/CardScroller.vue'
 import GenericHeader from '@/components/shared/GenericHeader.vue'
 import NoItems from '@/components/shared/NoItems.vue'
+import SavedOnline from '@/components/Online/SavedOnline.vue'
+import useOnline from '@/stores/online'
 
 const description = `You can add tracks, albums and artists to your favorites by clicking the + icon`
 
@@ -74,8 +83,10 @@ const count = ref({
     artists: 0,
 })
 const noFavs = ref(false)
+const online = useOnline()
 
 onMounted(() => {
+    online.loadSaved()
     updatePageTitle('Favorites')
     const max = fetchCardCount.value
 
@@ -121,6 +132,10 @@ function handlePlay(index: number) {
 
     .nothing h3 {
         margin-top: 3rem;
+    }
+
+    .online-saved-section {
+        margin-top: 2rem;
     }
 
     .fav-tracks {

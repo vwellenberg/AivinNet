@@ -42,6 +42,7 @@ describe("the settings pane list", () => {
       "Appearance",
       "Seasons",
       "Layout",
+      "Search",
       "Sharing",
       "Shortcuts",
       "Home",
@@ -57,6 +58,7 @@ describe("the settings pane list", () => {
       "Ratings",
       "Backup",
       "Lyrics",
+      "YouTube",
       "About",
     ]);
   });

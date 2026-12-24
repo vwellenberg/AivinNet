@@ -30,6 +30,8 @@ const ROWS = [
   // as a frameless pink bar (user, 2026-11-26).
   { file: "/src/components/shared/DropDown.vue", selector: ".option" },
   { file: "/src/views/Rewind/main.vue", selector: ".rewind-entity-row" },
+  // A song of the online search (#1138): the song list's look, without its play.
+  { file: "/src/components/Online/OnlineRow.vue", selector: ".songlist-item.online-row" },
 ];
 
 /**
@@ -84,6 +86,10 @@ const PLATES = [
   // The login screen's user choices: the same case as the root-dirs prompt, and
   // they had only a grey hover tint with no frame (#424).
   { file: "/src/components/shared/LoginUserCard.vue", selector: ".loginuser", hatch: false },
+  // The online search's sheets (#1138): the videos to pick from and the editions
+  // of an album. Lists in which every row is a choice, two lines of type each.
+  { file: "/src/components/modals/OnlineListen.vue", selector: ".online-hit", hatch: false },
+  { file: "/src/components/modals/OnlineEditions.vue", selector: ".online-edition", hatch: false },
 ];
 
 /** The static light fills a hovered/marked row is allowed to wear. */

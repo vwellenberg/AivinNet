@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import type { RouteLocationRaw } from 'vue-router'
 
 import { Track } from '@/interfaces'
+import type { OnlineEdition, OnlineItem } from '@/interfaces/online'
 import { closeQuickPlay } from '@/stores/quickPlay'
 import { closeShortcutsHelp } from '@/stores/shortcutsHelp'
 
@@ -26,6 +27,8 @@ export enum ModalOptions {
     deleteSmartPlaylist,
     songDuplicates,
     importPlaylist,
+    onlineListen,
+    onlineEditions,
 }
 
 export default defineStore('newModal', {
@@ -115,6 +118,17 @@ export default defineStore('newModal', {
                 pid: pid,
             }
             this.showModal(ModalOptions.deletePlaylist, props)
+        },
+        /** Where an online item can be heard (#1138). `release`: the edition of an album on screen. */
+        showOnlineListen(item: OnlineItem, release: string | null = null) {
+            this.showModal(ModalOptions.onlineListen, { item, release })
+        },
+        showOnlineEditions(props: {
+            item: OnlineItem
+            editions: OnlineEdition[]
+            choose: (_edition: OnlineEdition) => void
+        }) {
+            this.showModal(ModalOptions.onlineEditions, props)
         },
         showSetIPModal() {
             this.showModal(ModalOptions.SetIP)

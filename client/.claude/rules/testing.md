@@ -117,6 +117,13 @@ Zweite Kleinigkeit, die dort Zeit gespart hat: Ein Helfer, der ein Element **üb
 sucht, muss im Fehlerfall ausgeben, was tatsächlich dastand — sonst sagt der Fehlschlag nur
 „expected 0 to be 1" und man rät.
 
+## ⚠️ Klicks verpuffen nach `vi.useFakeTimers()` mit vorgestellter Uhr
+
+Vue ignoriert ein Ereignis, das älter ist als der Handler, auf den es trifft (`e._vts` gegen
+`invoker.attached`, beide aus `Date.now()`). Wer beim Mounten die falsche Uhr vorstellt und danach
+`vi.useRealTimers()` ruft, klickt also ins Leere, ohne jede Meldung. Nur die Timer fälschen:
+`vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })`.
+
 ## ⚠️ `isVisible()` braucht eine eingehängte Komponente
 
 Seit jsdom 31 hat ein Element **außerhalb des Dokuments** wie im Browser keinen Computed Style

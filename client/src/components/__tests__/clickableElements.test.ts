@@ -45,6 +45,7 @@ const REGIONS: Record<string, string> = {
   "components/shared/AlbumCard.vue": "an event stopper inside the card, so the artist line does not open the album",
   "components/shared/ArtistName.vue": "an event stopper around router links",
   "components/shared/SongItem/TrackTitle.vue": "the track row itself is the control; these repeat its action",
+  "components/Online/OnlineRow.vue": "the row repeats what the real button in it (its title) does",
   "components/QuickPlay.vue": "the backdrop closes the box (as components/modal.vue); the rows inside are real buttons",
   "components/ShortcutsHelp.vue": "the backdrop closes the overlay (as components/QuickPlay.vue); the close button inside is the real control",
   "components/RewindStory/slides/MinutesSlide.vue": "a picture of the year's 365 days: a tap or hover names the day under the finger; the numbers button beside it is the way for keyboards and readers",

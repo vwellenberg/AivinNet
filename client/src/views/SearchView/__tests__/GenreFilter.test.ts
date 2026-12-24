@@ -96,7 +96,7 @@ describe('search page: where the genre filter stands', () => {
     const page = readFileSync('src/views/SearchView/main.vue', 'utf8')
 
     it('stands beside the tabs the server narrows, not playlists or folders', () => {
-        expect(page).toMatch(/<GenreFilter v-if="genreTabs\.includes\(\$route\.params\.page as string\)" \/>/)
+        expect(page).toMatch(/<GenreFilter v-if="!online_tab && genreTabs\.includes\(\$route\.params\.page as string\)" \/>/)
         expect(page).toContain('const genreTabs = ["top", "tracks", "albums", "artists"];')
     })
 })

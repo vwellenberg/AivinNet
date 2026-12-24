@@ -40,6 +40,7 @@ const NOT_ON_THE_GROUND: Record<string, string> = {
   // The two sidebar entries that used to sit here (QueueActions, the sidebar's
   // own TopResults) went with the panel rewrite — see #416.
   "components/SettingsView/About.vue": "inside the settings modal",
+  "components/Online/OnlineSheetHead.vue": "the head of the online search's sheets, inside a modal",
   "components/modals/RootDirsPrompt.vue": "inside a modal",
   "components/modals/SongDuplicates.vue": "on the file group's candy panel inside the modal",
   "views/PairView.vue": "on the pairing plate",

@@ -12,9 +12,11 @@ import useLoader from './loader'
 import useSettings from './settings'
 import usePlaylists from './pages/playlists'
 import { fetchCardCount } from './content-width'
+import useOnline from './online'
 import { recordRecentSearch } from '@/utils/recentSearches'
 
 import { Album, Artist, Folder, GenreRelated, GenreSummary, Playlist, Track } from '../interfaces'
+import type { OnlineItem } from '@/interfaces/online'
 
 /** Lowercase + strip accents so "Tropico" matches "trópico" and vice-versa. */
 function normalize(text: string) {
@@ -50,6 +52,12 @@ export default defineStore('search', () => {
         return `${searchQuery}\u0000${genre.value?.genrehash ?? ''}`
     }
 
+    /** The top results on screen answer what is asked now: only then is "nothing found" true. */
+    const topAnswered = computed(() => top_results.query === keyOf(query.value))
+    /** The question whose top results did not come. Nothing more will arrive for it. */
+    const topMissed = ref('')
+    const topSettled = computed(() => topAnswered.value || topMissed.value === keyOf(query.value))
+
     /** A response for another genre or query than the one now asked: drop it. */
     function stale(key: string, searchQuery: string) {
         return key !== keyOf(searchQuery) || searchQuery !== query.value
@@ -63,6 +71,8 @@ export default defineStore('search', () => {
         playlists: <Playlist[]>[],
         // Genres matching the query (≤ 4). An older server sends none: [].
         genres: <GenreRelated[]>[],
+        // What this user saved from the online search and that matches (#1138).
+        saved_online: <OnlineItem[]>[],
     })
 
     const tracks = reactive({
@@ -147,10 +157,13 @@ export default defineStore('search', () => {
         filterPlaylists(query)
 
         const key = keyOf(query)
+        topMissed.value = ''
         searchTopResults(query, limit, genre.value?.genrehash).then(res => {
             // `useAxios` answers a failed request with no data rather than a
             // rejection: nothing to show, and nothing cached.
-            if (!res || stale(key, query)) return
+            if (stale(key, query)) return
+            topMissed.value = res ? '' : key
+            if (!res) return
             // Only once answered: a failed request must be retried when the
             // tab is opened again, not taken as cached.
             top_results.query = key
@@ -159,6 +172,8 @@ export default defineStore('search', () => {
             top_results.albums = res.albums
             top_results.artists = res.artists
             top_results.genres = res.genres ?? []
+            top_results.saved_online = res.saved_online ?? []
+            useOnline().take(top_results.saved_online)
         })
     }
 
@@ -277,6 +292,7 @@ export default defineStore('search', () => {
                 top_results.artists = []
                 top_results.playlists = []
                 top_results.genres = []
+                top_results.saved_online = []
                 tracks.value = []
                 albums.value = []
                 artists.value = []
@@ -307,7 +323,11 @@ export default defineStore('search', () => {
                     params: {
                         page: route.value.params.page,
                     },
-                    query: { q: newQuery },
+                    // The page with all online results is this route too: typing on
+                    // stays on it.
+                    query: route.value.query.online
+                        ? { q: newQuery, online: route.value.query.online }
+                        : { q: newQuery },
                 })
             }
 
@@ -412,6 +432,8 @@ export default defineStore('search', () => {
 
     return {
         top_results,
+        topAnswered,
+        topSettled,
         tracks,
         albums,
         artists,
