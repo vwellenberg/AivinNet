@@ -621,10 +621,11 @@ describe('the falling snow: round, behind the plates, star by setting', () => {
         expect(flake).not.toContain('data:image/svg+xml')
     })
 
-    it('in light mode the round flake is plain white without the ring; the star keeps its own look', () => {
+    // Plain white was 1.08:1 on the light paper: 36 flakes fell and were reported missing (user, 2026-12-24).
+    it('in light mode the round flake drops the ring but keeps the ice blue shade; the star keeps its own look', () => {
         const light = blockAfter(source, 'body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {')
         expect(light).toMatch(/border:\s*none/)
-        expect(light).toMatch(/background:\s*#ffffff/)
+        expect(light).not.toMatch(/background/)
         expect(light).not.toMatch(/(^|[\s;-])filter:/)
     })
 

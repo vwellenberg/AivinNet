@@ -2297,8 +2297,10 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
 - **Der fallende Schnee ist rund, mit Tintenring, und fällt HINTER den Platten** (Nutzer, 2026-12-13, nach
   einer Vorschau). Eine Flocke ist ein Schneeball wie die Klümpchen (`$mem-ring-w` in `$mem-line`, die
   schattierte weiße Kugel, `border-radius: 50%`), nur kleiner (0,65 × `--season-size`). **Im hellen Modus
-  schlicht weiß, ohne Ring und Schattierung** (Nutzer, am selben Tag: der Ring las sich dort grau), den
-  Ring trägt nur der Dunkelmodus (`body:not(.theme-dark)`-Regel in `SeasonParticles.vue`). Er hat eine eigene
+  ohne Ring, aber mit der eisblauen Schattierung**: Der Ring las sich dort grau (Nutzer, am selben Tag), den
+  trägt nur der Dunkelmodus (`body:not(.theme-dark)`-Regel in `SeasonParticles.vue`). ⚠️ Schlicht weiß
+  (13. bis 24.12.) hat auf dem hellen Papier 1,08 : 1: Alle 36 Flocken fielen, gemeldet wurde „die Schneeflocken
+  funsen nicht“. Fehlt Schnee, zuerst den Kontrast und „weniger Bewegung“ prüfen, dann die Animation. Er hat eine eigene
   Ebene **in** `#acontent` (`SeasonParticles layer="ground"`, `.is-snowfield`, `position: absolute`,
   `z-index: -1`): `#acontent` hat `z-index: 0` und damit einen eigenen Stapel, die −1 malt über dessen
   Gitterpapier und unter allem Seiteninhalt. Dort fallen 30 von 36 Flocken. Sechs fallen mit den
