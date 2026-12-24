@@ -124,6 +124,8 @@ def get_all_settings():
     # can mint a token for any user, so it must never leave the server — not even
     # for an admin, who has no use for it in the client.
     del config["serverId"]
+    # A secret as well, and nobody needs it back: `/onlinesearch/youtube-key` says whether there is one.
+    del config["youtubeApiKey"]
 
     config["plugins"] = [p for p in PluginTable.get_all()]
     config["version"] = Metadata.version
@@ -179,7 +181,9 @@ class UpdateConfigBody(BaseModel):
 # every password hash, so overwriting it logs everyone out AND makes every stored
 # password wrong at the same moment — with no way back, because the old value is
 # gone. It is not a setting; it is the server's identity.
-PROTECTED_CONFIG_KEYS = frozenset({"serverId"})
+#
+# `youtubeApiKey` has its own endpoint, which checks it and never shows it.
+PROTECTED_CONFIG_KEYS = frozenset({"serverId", "youtubeApiKey"})
 
 
 def _writable_config_keys() -> set[str]:

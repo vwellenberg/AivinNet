@@ -129,6 +129,9 @@ class UserConfig(metaclass=Singleton):
     lastfmApiKey: str = "0553005e93f9a4b4819d835182181806"
     lastfmApiSecret: str = "5e5306fbf3e8e3bc92f039b6c6c4bd4e"
     lastfmSessionKeys: dict[str, str] = field(default_factory=dict)
+    # For the YouTube hits of the online search (#1138). ⚠️ A secret: only
+    # `/onlinesearch/youtube-key` takes it, and nothing hands it out again.
+    youtubeApiKey: str = field(default="", repr=False)
 
     def __post_init__(self, _config_path, _artist_split_ignore_file_name):
         """

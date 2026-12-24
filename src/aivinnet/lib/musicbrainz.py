@@ -522,6 +522,15 @@ def mb_throttle() -> None:
         _mb_last_request_ts = time.monotonic()
 
 
+def mb_wait_seconds() -> float:
+    """
+    How long until MusicBrainz may be asked again, for a caller that has other
+    work to do in the meantime (`lib/online_engine.py`) instead of sleeping in
+    `mb_throttle`. Only a hint: the slot itself is still taken there.
+    """
+    return max(0.0, _mb_last_request_ts + _MB_RATE_LIMIT_SECONDS - time.monotonic())
+
+
 def _search_release_group_mbid(album_title: str, artist_name: str) -> str | None:
     """
     Search MusicBrainz for a release group matching the album+artist.

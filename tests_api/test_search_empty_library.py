@@ -23,7 +23,14 @@ def test_top_results_on_an_empty_library_are_empty(search_api):
     res = search_api.get("/search/top?q=the%20guild%202&limit=1")
 
     assert res.status_code == 200, res.get_data(as_text=True)
-    assert res.get_json() == {"top_result": None, "tracks": [], "artists": [], "albums": [], "genres": []}
+    assert res.get_json() == {
+        "top_result": None,
+        "tracks": [],
+        "artists": [],
+        "albums": [],
+        "genres": [],
+        "saved_online": [],
+    }
 
 
 @pytest.mark.parametrize("itemtype", ["tracks", "albums", "artists", "folders"])
