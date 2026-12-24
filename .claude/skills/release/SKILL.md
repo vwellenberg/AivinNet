@@ -15,8 +15,12 @@ Ablauf für einen Release, der auf GitHub erscheinen soll. Die Fallen stehen in
    `curl -s https://api.github.com/repos/vwellenberg/AivinNet/releases/latest` (Feld `tag_name`).
    Reverts gegeneinander aufrechnen. Berührt das Delta Sicherheitsflächen (Login, Pfade, Uploads,
    Outbound), zuerst das Review aus packaging-release.md, Abschnitt „Vor `rc`: Review des Deltas“.
-2. **Version festlegen.** Format `YYYY.M.N`, ohne führendes `v`. N zählt im Monat fort: nach
-   2026.11.11 kommt 2026.11.12, im Dezember 2026.12.1.
+2. **Version festlegen.** Die Version ist das Datum in deutscher Zeit, `YYYY.M.D`, ohne führendes
+   `v` und ohne führende Nullen (setuptools-scm streicht sie, und dann passt der Tag nicht mehr zur
+   Version): `TZ=Europe/Berlin date +%Y.%-m.%-d`. Ein weiterer Release am selben Tag bekommt eine
+   Endung: `2026.12.24`, dann `2026.12.24.1`, `.2`. Vorher `git ls-remote --tags origin` ansehen,
+   ein vorhandener Tag wird nie wiederverwendet. Ältere Releases (bis v2026.12.2) zählten an dritter
+   Stelle im Monat fort, sie bleiben so.
 3. **Changelog** `.github/changelog.md` (das ist der Release-Body):
    - Neuer Block unter „## What's new in this release“, erste Zeile:
      `<Kurzfassung>, on top of <vorige Version>.`
