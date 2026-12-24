@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { DOMWrapper, mount } from '@vue/test-utils'
 import { reactive } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -69,6 +71,16 @@ describe('seek bar scrubbing', () => {
 
         // 100 of 200 seconds -> the fill (and its sprinkle overlay) sit at 50%.
         expect(w.find('.progress-wrap').attributes('style')).toContain('--texture-frac: 0.5')
+        expect(w.find('.progress-wrap').attributes('style')).toContain('--knob-frac: 0.5')
+    })
+
+    // jsdom paints nothing, so the rule itself: without the hole the sprinkle runs
+    // over the white knob, on this bar and on the volume bar (it shares the overlay).
+    it('cuts the knob out of the sprinkle', () => {
+        const source = readFileSync('src/components/LeftSidebar/NP/Progress.vue', 'utf8')
+        const overlay = /\.progress-fill-sprinkle \{[\s\S]*?\n {4}\}/.exec(source)?.[0] ?? ''
+        expect(overlay).toContain('var(--knob-frac, 0)')
+        expect(overlay).toMatch(/\n\s+mask-image: \$hole;/)
     })
 
     it('follows the playhead again once the drag is released', async () => {

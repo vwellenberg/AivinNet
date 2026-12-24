@@ -2622,6 +2622,12 @@ Regler-`input` bläht den Wrapper auf (Inline-Block: die Margin-Box zählt zur Z
 Mitte des Inputs mitzubewegen → Knopf und Overlay 7 px auseinander, während jede Knopf-Messung
 ±0,00 px meldet. **Abstände gehören auf den Wrapper.**
 
+⚠️ **Der Textur-Overlay liegt ÜBER dem Knopf**, denn der ist ein Pseudo-Element des Inputs, und
+darunter lässt sich nichts schieben. Die Sprenkel liefen deshalb über den weißen Knopf (gemeldet
+2026-12-24). Der Overlay hat jetzt ein Loch in Knopfgröße (`mask-image` an `--knob-frac`). Wer
+`.progress-wrap` samt Overlay an einem neuen Regler benutzt, setzt beide: `--texture-frac` (bis wohin
+bemalt ist, wandert beim Hovern) und `--knob-frac` (wo der Knopf steht).
+
 Und eine Stufe höher dasselbe Prinzip: Steht der Wrapper selbst in einer Zeile (seit #154 flankieren
 die Zeit-Pillen die Leiste im Now-Playing-Kopf), gehört der Abstand an die **Zeile**. Auf dem
 Wrapper würde er die Leiste aus der Mittellinie ihrer Nachbarn schieben.

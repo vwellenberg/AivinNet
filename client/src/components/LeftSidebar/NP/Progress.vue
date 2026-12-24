@@ -2,7 +2,7 @@
     <div
         ref="wrap"
         class="progress-wrap"
-        :style="{ '--texture-frac': textureFrac }"
+        :style="{ '--texture-frac': textureFrac, '--knob-frac': playedRatio }"
         @pointermove="onPointerMove"
         @pointerleave="onPointerLeave"
     >
@@ -24,9 +24,10 @@
 
         <!-- Memphis sprinkle texture over the coloured part of the bar — the
              played teal fill plus, while hovering, the yellow seek span. An
-             overlay div (the range input can't host pseudo-elements) whose
-             width follows --texture-frac; fixed tile size, so the pattern never
-             stretches. pointer-events off — seeks untouched. -->
+             overlay div (the range input can't host pseudo-elements) cut to
+             --texture-frac, with a hole for the knob at --knob-frac; fixed tile
+             size, so the pattern never stretches. pointer-events off — seeks
+             untouched. -->
         <div class="progress-fill-sprinkle" />
 
         <!--
@@ -238,7 +239,7 @@ const tooltipLeft = computed(() => hover.barLeft + hover.ratio * hover.barWidth)
     line-height: 0;
 
     // Sprinkle overlay tracking the painted part of the bar — the played fill,
-    // and while hovering the yellow seek span too (width via --texture-frac set
+    // and while hovering the yellow seek span too (cut to --texture-frac, set
     // on the wrapper). The insets keep it inside the input's ink border, so
     // they are the border width — not a number that happens to match it today.
     .progress-fill-sprinkle {
@@ -252,9 +253,22 @@ const tooltipLeft = computed(() => hover.barLeft + hover.ratio * hover.barWidth)
         // it could not see the value a host set there anyway, so on phones it
         // stayed a 3.6px strip in a 20px bar.
         height: var(--range-track, #{$range-track-default});
-        width: calc((100% - #{$candy-border-w * 2}) * var(--texture-frac, 0));
-        border-radius: $candy-radius-pill;
+        // As long as the bar and cut to the painted part, instead of as long as
+        // the painted part: a percentage below then means the bar, like the knob's.
+        width: calc(100% - #{$candy-border-w * 2});
+        clip-path: inset(0 calc((1 - var(--texture-frac, 0)) * 100%) 0 0 round #{$candy-radius-pill});
         @include mem-sprinkle(20px);
+        // The overlay lies on top of the input and so on its knob, a pseudo-element
+        // nothing can be layered under. A hole the size of the knob keeps it clean;
+        // it moves like a native range's knob, inset by half of it at both ends.
+        $knob: var(--range-thumb, #{$range-thumb-default});
+        $hole: radial-gradient(
+            circle at calc(#{$knob} / 2 + (100% - #{$knob}) * var(--knob-frac, 0)) 50%,
+            transparent calc(#{$knob} / 2),
+            #000 calc(#{$knob} / 2 + 0.5px)
+        );
+        -webkit-mask-image: $hole;
+        mask-image: $hole;
         opacity: 0.4;
         pointer-events: none;
         z-index: 1;
