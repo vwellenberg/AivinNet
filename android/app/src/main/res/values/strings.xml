@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">AivinNet</string>
     <string name="server_url_hint">https://musik.example.org</string>
-    <string name="server_url_help">Muss auch unterwegs erreichbar sein. Ohne Port probiert die App auch 1970.</string>
+    <string name="server_url_help">Muss auch unterwegs erreichbar sein. Ohne Port probiert die App auch 1970. Ohne Verschlüsselung: http:// davor.</string>
     <string name="username_hint">Benutzername</string>
     <string name="password_hint">Passwort</string>
     <string name="login_button">Anmelden</string>

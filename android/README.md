@@ -44,7 +44,7 @@ und öffnen. Dafür muss die Installation aus unbekannten Quellen erlaubt sein.
 Dann die App öffnen, Server-URL, Benutzername und Passwort eingeben und **Anmelden** drücken. Ohne
 Port in der Adresse probiert die App auch den Standard-Port `1970` (bei einer LAN-/VPN-Adresse
 zuerst, bei einer Domain nach der Adresse ohne Port, die meist ein Reverse-Proxy ist). Eine Domain ohne `https://`
-fragt sie zuerst verschlüsselt, und leitet ein Proxy von `http` auf `https` um, merkt sie sich die `https`-Adresse.
+fragt sie **nur verschlüsselt** (sonst ginge das Passwort im Klartext, sobald jemand im WLAN den `https`-Versuch\nstört); wer keinen verschlüsselten Zugang hat, tippt `http://` davor. Nur Namen aus dem eigenen Netz (`nas`,\n`.fritz.box`, `.home.arpa`, `.local`, `.ts.net`) fallen auf `http` zurück. Leitet ein Proxy von `http` auf `https` um,\nmerkt sie sich die `https`-Adresse.
 Die Anmeldung gilt für das Auto, bis man sich auf dem Telefon über den Konto-Knopf oben rechts **abmeldet**; ein Funkloch beim
 Token-Refresh meldet **nicht** ab, nur eine Ablehnung durch den Server (401/422). Der Server gibt einer Anmeldung
 30 Tage; die App erneuert sie nach 7 Tagen von selbst (beim Abgleich und beim Start der Wiedergabe). Endet sie
@@ -438,7 +438,7 @@ Assistenten (Assistant oder Gemini).
 - **Wer die Bibliothek durchblättern darf** (`ControllerTrust.kt`): Der Dienst ist exportiert,
   damit Android Auto ihn binden kann — also kann sich jede App verbinden. Blättern dürfen nur das
   System, Android Auto (Paketname gegen die UID geprüft) und die App selbst; alle anderen
-  (auch Bluetooth/AVRCP) bekommen nur Play/Pause/Weiter. ⚠️ Die Befehle stehen dort **explizit**:
+  (auch Bluetooth/AVRCP) bekommen nur Play/Pause/Weiter und können nichts in die Warteschlange legen. ⚠️ Die Befehle stehen dort **explizit**:
   `AcceptedResultBuilder(session, controller)` gibt jedem Controller ohne System-Vertrauen
   Media3s *untrusted*-Vorgaben, und die sind nur lesend — Android Auto sähe den Baum, könnte
   aber nichts starten, und nicht einmal Pause ginge (geprüft im Quelltext von Media3 1.11.1).
@@ -447,7 +447,7 @@ Assistenten (Assistant oder Gemini).
   Titel nach einem Neuaufbau nicht mehr. Browse-Antworten sind auf 500 Einträge gekappt (Binder-
   Limit), die Warteschlange enthält trotzdem die ganze Playlist.
 - **Unverschlüsselt:** `http://` zu einer Adresse außerhalb von LAN/VPN zeigt nach der Anmeldung
-  eine Warnung (`Transport` in `Urls.kt`) — im Mobilnetz gingen Passwort und Tokens im Klartext.
+  eine Warnung (`Transport` in `Urls.kt`) — im Mobilnetz gingen Passwort und Tokens im Klartext.\n  Auch eine LAN-Adresse per `http` bekommt in einem fremden WLAN die Tokens zu sehen, wenn dort jemand\n  dieselbe Adresse hat. Für unterwegs `https` oder Tailscale nehmen.
 - **Hintergrund-Sync:** `DownloadService.sendAddDownload(…, foreground = false)` ist ein
   `startService`, den Android 8+ aus dem Hintergrund mit `IllegalStateException` ablehnt — genau
   dort läuft der 12-h-Worker. Dann bekommt der `DownloadManager` die Aufträge direkt (auf dem

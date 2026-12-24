@@ -36,8 +36,9 @@ object ServerUrl {
      * `:1970`: a private host (LAN, VPN) most likely is the server itself, so its port goes first; a
      * domain most likely is a reverse proxy on 80/443, so the address as typed goes first.
      *
-     * A domain typed without `https://` is asked with it first: the password should not cross the internet in the
-     * clear only because eight characters were left out.
+     * A domain typed without `https://` is asked with it, and only with it: falling back to `http` would send the
+     * password in the clear to whoever can break the encrypted try, e.g. a hotspot that drops port 443. Who has no
+     * certificate types `http://`. Names that only exist at home ([isHomeName]) may still fall back.
      */
     fun candidates(input: String): List<String> {
         val base = normalize(input)
@@ -45,10 +46,24 @@ object ServerUrl {
         val uri = runCatching { URI(base) }.getOrNull() ?: return listOf(base)
         val host = uri.host ?: return listOf(base)
         val isPrivate = Transport.isPrivateHost(host)
-        val asTyped = if (isPrivate || "://" in input) listOf(base) else listOf("https" + base.removePrefix("http"), base)
+        val encrypted = "https" + base.removePrefix("http")
+        val asTyped = when {
+            isPrivate || "://" in input -> listOf(base)
+            isHomeName(host) -> listOf(encrypted, base)
+            else -> listOf(encrypted)
+        }
         if (uri.port != -1 || !uri.path.isNullOrEmpty()) return asTyped
-        val withPort = "${uri.scheme}://$host:$DEFAULT_PORT"
+        val withPort = "${asTyped.last().substringBefore("://")}://$host:$DEFAULT_PORT"
         return if (isPrivate) listOf(withPort) + asTyped else asTyped + withPort
+    }
+
+    private val HOME_SUFFIXES = listOf(".fritz.box", ".home.arpa", ".home", ".internal", ".localdomain")
+
+    /** A name that only means something in the own network: one word, a router's suffix, the tailnet, a local IPv6. */
+    private fun isHomeName(host: String): Boolean {
+        val name = host.lowercase().trimEnd('.')
+        if (name.startsWith("[")) return listOf("[fc", "[fd", "[fe80:", "[::1]").any(name::startsWith)
+        return '.' !in name || HOME_SUFFIXES.any(name::endsWith) || TailscaleRules.isTailnet("http://$name")
     }
 
     /**
