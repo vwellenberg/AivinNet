@@ -112,6 +112,11 @@ body.theme-dark.theme-stream {
     --look-thumb-line: transparent;
     // The subtitle already names the type; the chip over each card goes.
     --look-type-label: none;
+    // Mixes stand on no coloured mat (PlaylistCard.vue): Boring keeps colour
+    // out of the tiles.
+    --look-mix-fill: #{$mem-panel};
+    --shape-mix-mat: 0px;
+    --shape-mix-line: 0px;
 
     // --- Detail pages: the cover colour IS the head (#200) ------------------
     // Memphis reads the head's text against a white plate. Here the page is
