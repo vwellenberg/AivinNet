@@ -114,6 +114,7 @@ import RightSideBar from "@/components/RightSideBar/Main.vue";
 import { getAllSettings } from "@/requests/settings";
 import useAutoplay from "@/stores/autoplay";
 import useRatings from "@/stores/ratings";
+import useTracklist from "@/stores/queue/tracklist";
 import { getRootDirs } from "@/requests/settings/rootdirs";
 import { getLoggedInUser } from "./requests/auth";
 // import BubbleManager from "./components/bubbles/BinManager.vue";
@@ -329,7 +330,7 @@ onMounted(async () => {
     settings.initializeVolume();
 
     // The user's ratings (#777), so restored queue copies show the current ones.
-    useRatings().seed().catch(() => null);
+    useRatings().seed(useTracklist().tracklist).catch(() => null);
 
     // "Keep playing similar music" (#1063) is stored per user on the server.
     useAutoplay().load().catch(() => null);

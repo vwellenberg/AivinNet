@@ -92,9 +92,21 @@ Sitzung geändert hat; das mitgelieferte Flag bleibt der Rückfall.
   fehlgeschlagene, denn `isFavorite()` liefert bei jedem Fehler `false` — überschreibt sonst den
   frischen Flip. Deshalb gilt die Registry zuerst, im Getter `currenttrackIsFav` **und** im
   `.then` des Refetch.
+- **⚠️ Eine Serverliste nennt nur, was GESETZT ist, nie, was entfernt wurde.** `/ratings` liefert
+  nur bewertete Tracks; die persistierte Queue-Kopie trug ihr altes `rating` weiter, und nach dem
+  Reload stand die gelöschte Bewertung wieder in Leiste und Now Playing. Deshalb gleicht
+  `ratings.seed(tracklist)` beim Start auch die Kopien ab, aber nur bei einer echten Antwort
+  (`getAllTrackRatings` liefert bei Fehlern `null`, nicht `{}`).
 - **Gemessen** (1440px, Suchergebnis, Favorit aus der Leiste gesetzt): vorher Zeilen-Herz
   `visibility: hidden`, Leisten-Herz `fill: rgb(23,23,26)`; nachher beide `rgb(47,191,163)` und
   sichtbar. Gegenprobe auf `master` reproduziert beide Symptome.
+
+## ⚠️ Ein neuer Default erreicht keinen bestehenden Browser
+
+Der Settings-Store wird **als Ganzes** persistiert, also liegt jeder Default beim Nutzer als
+gespeicherter Wert und schlägt den geänderten. Wer einen Default umstellt, gibt dem Feld einen
+**neuen Namen** (`_highlightFavoriteTracks: false` → `keep_favorite_hearts: true`). Preis: Eine
+bewusste alte Wahl fällt einmal auf den neuen Default zurück.
 
 ## ⚠️ Optimistische Mutationen brauchen ein Rollback
 

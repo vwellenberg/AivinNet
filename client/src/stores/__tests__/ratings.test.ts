@@ -11,6 +11,7 @@ const { setTrackRating, clearTrackRating, getAllTrackRatings } = vi.hoisted(() =
 
 vi.mock('@/requests/rating', () => ({ setTrackRating, clearTrackRating, getAllTrackRatings }))
 
+import type { Track } from '@/interfaces'
 import useRatings, { __resetRatingsTestState } from '../ratings'
 
 const HASH = '1234567890abcdef'
@@ -135,5 +136,36 @@ describe('ratings store', () => {
 
         expect(store.rating(HASH, null)).toBe(4)
         expect(store.rating(OTHER, null)).toBe(5) // a restored queue copy without a rating
+    })
+
+    // The queue is persisted with the rating each copy was loaded with. A
+    // removed rating is simply missing from the server's list, so the copy's old
+    // value was the fallback again after every reload: the player bar said
+    // "Rated 4 of 5" for a track nobody had rated any more.
+    it('a rating removed before the reload does not come back from the restored queue', async () => {
+        const OTHER = 'fedcba0987654321'
+        getAllTrackRatings.mockResolvedValue({ [OTHER]: 5 })
+        const queue = [
+            { trackhash: HASH, rating: 4 },
+            { trackhash: OTHER, rating: null },
+        ] as unknown as Track[]
+        const store = useRatings()
+
+        await store.seed(queue)
+
+        expect(store.rating(HASH, queue[0].rating)).toBeNull()
+        expect(store.rating(OTHER, queue[1].rating)).toBe(5)
+        // The copies themselves, too: they are what the next reload restores.
+        expect(queue.map(t => t.rating)).toEqual([null, 5])
+    })
+
+    it('a failed seed leaves the restored copies alone', async () => {
+        getAllTrackRatings.mockResolvedValue(null)
+        const queue = [{ trackhash: HASH, rating: 4 }] as unknown as Track[]
+        const store = useRatings()
+
+        await store.seed(queue)
+
+        expect(store.rating(HASH, queue[0].rating)).toBe(4)
     })
 })

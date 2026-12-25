@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 
+import type { Track } from '@/interfaces'
 import { clearTrackRating, getAllTrackRatings, setTrackRating } from '@/requests/rating'
 
 // The latest `rate` call per trackhash. Not state: nothing renders from it.
@@ -64,12 +65,26 @@ export default defineStore('ratings', {
             return ok
         },
 
-        /** Load the user's ratings once. A change made in this session wins over it. */
-        async seed() {
+        /**
+         * Load the user's ratings once. A change made in this session wins over it.
+         *
+         * `copies` are the tracks restored from the browser (the queue). The list
+         * from the server names only RATED tracks, so a rating removed since then
+         * has no entry to win over the copy's old value: it came back in the
+         * player bar on every reload. The copies are therefore set to the answer.
+         * Not when the request failed, which says nothing about any track.
+         */
+        async seed(copies: Track[] = []) {
             const all = await getAllTrackRatings()
+            if (!all) return
 
             for (const [trackhash, rating] of Object.entries(all)) {
                 if (!this.values.has(trackhash)) this.record(trackhash, rating)
+            }
+
+            for (const copy of copies) {
+                const rating = this.rating(copy.trackhash)
+                if ((copy.rating ?? null) !== rating) copy.rating = rating
             }
         },
     },
