@@ -8,7 +8,7 @@ from aivinnet.api.auth import admin_required
 from aivinnet.config import UserConfig
 from aivinnet.db.userdata import PluginTable, UserTable
 from aivinnet.lib.listenbrainz import TOKEN_PATTERN
-from aivinnet.plugins import listenbrainz
+from aivinnet.plugins import listenbrainz, listenbrainz_weekly
 from aivinnet.plugins.lastfm import LastFmPlugin
 from aivinnet.utils.auth import get_current_userid
 
@@ -137,4 +137,7 @@ def update_listenbrainz(body: ListenBrainzBody):
             return {"error": "That is not a ListenBrainz user token."}, 400
 
     listenbrainz.save_settings(userid, enabled=body.enabled, token=token)
-    return listenbrainz.status(userid)
+    status = listenbrainz.status(userid)
+    if status["enabled"] and status["has_token"]:
+        listenbrainz_weekly.refresh_soon(userid)
+    return status

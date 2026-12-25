@@ -1,0 +1,142 @@
+{
+ "playlist": {
+  "creator": "listenbrainz",
+  "date": "2026-08-23T22:13:00.700111+00:00",
+  "extension": {
+   "https://musicbrainz.org/doc/jspf#playlist": {
+    "additional_metadata": {
+     "algorithm_metadata": {
+      "source_patch": "weekly-exploration"
+     },
+     "expires_at": "2026-09-06T22:12:57.892750+00:00"
+    },
+    "created_for": "listener",
+    "public": true
+   }
+  },
+  "identifier": "https://listenbrainz.org/playlist/00000002-1111-4222-8333-444455556666",
+  "title": "Weekly Exploration for listener, week of 2026-08-24 Mon",
+  "track": [
+   {
+    "album": "Seal",
+    "creator": "Seal",
+    "duration": 287333,
+    "identifier": [
+     "https://musicbrainz.org/recording/8436bc8f-25ff-4e41-97b2-fcf861839db4"
+    ],
+    "title": "Crazy",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#track": {
+      "additional_metadata": {
+       "artists": [
+        {
+         "artist_credit_name": "Seal",
+         "artist_mbid": "f053ae01-dae6-4aae-9883-e8c279fdbef4",
+         "join_phrase": ""
+        }
+       ],
+       "caa_release_mbid": "14b4f1a2-593f-32a6-bb29-b2c31002fb48"
+      }
+     }
+    }
+   },
+   {
+    "album": "And Their Refinement of the Decline",
+    "creator": "Stars of the Lid",
+    "duration": 610213,
+    "identifier": [
+     "https://musicbrainz.org/recording/63c9e4c9-492a-4c8f-8214-89cb467bb178"
+    ],
+    "title": "Don’t Bother They’re Here",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#track": {
+      "additional_metadata": {
+       "artists": [
+        {
+         "artist_credit_name": "Stars of the Lid",
+         "artist_mbid": "a1154343-1ea1-4007-97d3-2382482a90cd",
+         "join_phrase": ""
+        }
+       ],
+       "caa_release_mbid": "a6454bd2-ac97-47a7-a040-4a51aa72220f"
+      }
+     }
+    }
+   },
+   {
+    "album": "Japan (Satin Jackets remix)",
+    "creator": "Tycho feat. Saint Sinner",
+    "duration": 237419,
+    "identifier": [
+     "https://musicbrainz.org/recording/db66924f-49ee-4d86-b565-2d86b82fed2d"
+    ],
+    "title": "Japan (Satin Jackets remix)",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#track": {
+      "additional_metadata": {
+       "artists": [
+        {
+         "artist_credit_name": "Tycho",
+         "artist_mbid": "cbef45a9-7acb-4325-94c9-70081ac8d1b8",
+         "join_phrase": " feat. "
+        },
+        {
+         "artist_credit_name": "Saint Sinner",
+         "artist_mbid": "8dd6ee40-3c0e-4b19-8c41-7139d7d0b4c8",
+         "join_phrase": ""
+        }
+       ],
+       "caa_release_mbid": "8b22be01-356a-4b09-b928-de475c5826d0"
+      }
+     }
+    }
+   },
+   {
+    "album": "Loom — piano reworks",
+    "creator": "Eydís Evensen",
+    "duration": 236999,
+    "identifier": [
+     "https://musicbrainz.org/recording/6e62e476-ffe9-45b0-898e-cbf5daac6d2b"
+    ],
+    "title": "Loom — piano reworks",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#track": {
+      "additional_metadata": {
+       "artists": [
+        {
+         "artist_credit_name": "Eydís Evensen",
+         "artist_mbid": "48d7a69a-4fbe-4533-8475-08263e9a754a",
+         "join_phrase": ""
+        }
+       ],
+       "caa_release_mbid": "58e4fa1c-777b-48ca-8a45-083ebd683953"
+      }
+     }
+    }
+   },
+   {
+    "album": "mosi mosi?",
+    "creator": "楽音",
+    "duration": 163750,
+    "identifier": [
+     "https://musicbrainz.org/recording/3a641da0-d52d-4806-99e3-b70e358b20f3"
+    ],
+    "title": "mosi mosi?",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#track": {
+      "additional_metadata": {
+       "artists": [
+        {
+         "artist_credit_name": "楽音",
+         "artist_mbid": "6b912357-879f-42cb-8385-ff86ffee468a",
+         "join_phrase": ""
+        }
+       ],
+       "caa_release_mbid": "7cb90fc2-785c-4938-b96a-d7820b05e712"
+      }
+     }
+    }
+   }
+  ]
+ }
+}

@@ -10,7 +10,7 @@ Four things can talk to the internet, and each is off until you turn it on:
 |---|---|
 | **Online metadata** (Settings → Library → Artists) | During a library scan: every artist name to **Deezer**, for artist images and similar artists. |
 | **Lyrics finder** (Settings → Plugins) | When you open the lyrics page: the track title and artist to **LRCLIB** (lrclib.net). Found lyrics are saved as an `.lrc` file next to the track. |
-| **ListenBrainz** (Settings → Audio, per user) | For each play that counts (a track over 30 s, played half of it or 4 minutes): track title, artists, album, track length and the time it was played to **ListenBrainz** (api.listenbrainz.org), with the user token you entered. |
+| **ListenBrainz** (Settings → Audio, per user) | For each play that counts (a track over 30 s, played half of it or 4 minutes): track title, artists, album, track length and the time it was played to **ListenBrainz** (api.listenbrainz.org), with the user token you entered. To show the weekly playlists ListenBrainz makes for you, AivinNet also asks it for the account name of the token and then for that account's playlists. |
 | **Online search** (on the search page or Settings → General, per user) | What you type into the search goes to **ListenBrainz** (labs.api.listenbrainz.org) and **MusicBrainz**, and so do the catalog numbers of the songs, albums and artists you open or save, to find their Spotify links. |
 
 Listens on ListenBrainz are public: anyone who knows the user name can see them.
@@ -19,6 +19,14 @@ database, and is never sent back to a browser. A play that could not be sent
 waits on the server, in `plugins/listenbrainz/` in the config folder, until a
 later one gets through. Removing the token deletes what is still waiting;
 entering another token instead sends it with that one.
+
+The two weekly playlists are fetched every few hours until this week's are there,
+and kept in `plugins/listenbrainz-weekly/` in the config folder, with the account
+name. Which of their songs are in your library is worked out on your server;
+ListenBrainz is not told. Songs you do not have get their Spotify links from the
+online search below, and only if you switched it on: opening the page then sends
+their catalog numbers. Switching ListenBrainz off, changing the token or deleting
+the user removes the playlists from the server.
 
 The online search sends no account name and nothing about your library or what
 you play; the services see your server's address and that it runs AivinNet. What

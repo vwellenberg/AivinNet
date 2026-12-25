@@ -173,6 +173,12 @@ def _run_cron_jobs():
 
     schedule.every().day.do(_guarded(reconcile))
 
+    # ListenBrainz's weekly playlists (#1149). Every few minutes, to try again after
+    # trouble; with nothing due it reads a few rows. The asking is on its own thread.
+    from aivinnet.plugins.listenbrainz_weekly import refresh_all
+
+    schedule.every(5).minutes.do(_guarded(refresh_all))
+
     # Trigger all CRON jobs when the app is started. This is what makes `hours`
     # on a CronJob an INTERVAL rather than a delay before the first run — the
     # job classes themselves cannot show that, so it is spelled out there too.

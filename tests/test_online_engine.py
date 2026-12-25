@@ -221,6 +221,22 @@ class TestWhoseTurn:
         wait_for(lambda: "release" in network.paths())
         assert network.paths().index("release") > network.paths().index("release-group")
 
+    def test_the_links_of_a_list_are_one_request(self, engine, network):
+        ids = [MIDNIGHT_CITY, "00000000-0000-4000-8000-000000000001"]
+        done = finish(engine, engine.song_links(1, ids))
+        assert done["parts"] == {"links": {"state": "ready"}}
+        assert engine.links.get(("song", MIDNIGHT_CITY))["url"]
+        # Nobody else is asked about the one ListenBrainz does not know.
+        assert len(network.calls) == 1
+
+    def test_the_links_of_a_list_do_not_replace_a_search(self, engine, network):
+        network.gate.clear()
+        search = engine.search(1, "m83")
+        links = engine.song_links(1, [MIDNIGHT_CITY])
+        network.gate.set()
+        assert finish(engine, search)["state"] == "done"
+        assert finish(engine, links)["state"] == "done"
+
     def test_jobs_do_not_pile_up(self, engine, monkeypatch):
         monkeypatch.setattr(online_engine, "MAX_JOBS", 3)
         jobs = [engine.search(1, f"query {n}") for n in range(6)]

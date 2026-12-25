@@ -33,6 +33,7 @@ from aivinnet.models.user import (
 )
 from aivinnet.plugins import Plugin, plugin_method
 from aivinnet.settings import Metadata, Paths
+from aivinnet.store.weekly import WeeklyStore
 from aivinnet.utils.shutdown import WRITERS
 from aivinnet.utils.threading import background
 
@@ -68,8 +69,13 @@ def save_settings(userid: int, enabled: bool | None = None, token: str | None = 
     Save what is given and keep the rest. An empty token removes the stored one,
     along with the listens still waiting: they must not reach the account whose
     token is entered next.
+
+    Off, or another token: the weekly playlists of the account go as well. They
+    come back with the next fetch if it is the same account.
     """
     with _STATE_LOCK:
+        other_token = token is not None and token != UserTable.get_extra(userid).get(LISTENBRAINZ_TOKEN_KEY)
+
         if enabled is not None:
             UserTable.set_extra(userid, LISTENBRAINZ_ENABLED_KEY, enabled)
 
@@ -79,6 +85,9 @@ def save_settings(userid: int, enabled: bool | None = None, token: str | None = 
 
             if not token:
                 clear_queue(userid)
+
+    if enabled is False or other_token:
+        WeeklyStore.forget(userid)
 
 
 def active_token(userid: int) -> str:

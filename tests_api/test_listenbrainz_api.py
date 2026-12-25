@@ -72,7 +72,9 @@ class Sync:
 def lb(api_client, monkeypatch):
     import aivinnet.api.plugins as plugins_api
     import aivinnet.plugins.listenbrainz as listenbrainz
+    import aivinnet.plugins.listenbrainz_weekly as listenbrainz_weekly
     import aivinnet.utils.threading as threading_utils
+    from aivinnet.lib.online_engine import Response
     from aivinnet.utils.shutdown import LibraryWriters
 
     server = Server()
@@ -87,6 +89,8 @@ def lb(api_client, monkeypatch):
     monkeypatch.setattr(listenbrainz, "log", SimpleNamespace(warning=record, error=record, info=record))
     monkeypatch.setattr(listenbrainz, "WRITERS", LibraryWriters())
     monkeypatch.setattr(threading_utils, "threading", SimpleNamespace(Thread=Sync))
+    # A saved token also asks for the weekly playlists (test_weekly_playlists_api.py).
+    monkeypatch.setattr(listenbrainz_weekly, "fetch", lambda *_: Response(None))
 
     _reset_users()
     for userid in (1, 2):

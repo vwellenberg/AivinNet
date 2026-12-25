@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 
 import { getListenBrainz, ListenBrainzStatus, saveListenBrainz } from '@/requests/plugins/listenbrainz'
+import useHome from '@/stores/home'
 import { useToast } from '@/stores/notification'
 
 /**
@@ -36,6 +37,8 @@ export default defineStore('listenbrainz', {
             }
 
             this.$patch({ ...status, loaded: true })
+            // The settings open on top of Home, and its weekly playlists come and go with this (#1149).
+            void useHome().refreshIfLoaded()
             return true
         },
         setEnabled(enabled: boolean) {

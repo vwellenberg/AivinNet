@@ -117,6 +117,11 @@ with upstream.
 - 🆕 **Star of the week** heads Home on Mondays, **Star of the month** on the 1st: your top
   artist of the period, with the hours, the new albums and the top track. The days you listened
   stand behind it as a quiet skyline, one column each. It opens the statistics of that period.
+- 🆕 **From ListenBrainz** on Home (once ListenBrainz is switched on under Settings → Audio, per
+  user) — the two playlists ListenBrainz makes for you every week, Weekly Jams and Weekly
+  Exploration, each with a bar for how much of it you have. The page lists the songs in your library first;
+  Play and Shuffle take those. The rest stand under "Not in your library" and can be saved or opened
+  outside AivinNet when online results are on. When ListenBrainz does not answer, last week's stay.
 - 🆕 **Folder view starts inside the library root** and clamps the breadcrumb to it,
   so you can no longer click above the root into a path the backend rejects.
 - 🔀 **Folder view defaults** — sort by name, and compact list mode, by default.

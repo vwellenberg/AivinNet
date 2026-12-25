@@ -1,5 +1,6 @@
 import { paths } from '@/config'
 import type { Album, HomePageItem, MixSettings, Track } from '@/interfaces'
+import type { WeeklyId, WeeklyPlaylist, WeeklyRow } from '@/interfaces/weekly'
 import type { StationEntry } from '@/utils/radioDial'
 import type { RewindYears } from './stats'
 import useAxios from './useAxios'
@@ -64,6 +65,36 @@ export async function getStations(season?: string | null): Promise<StationEntry[
     })
 
     return Array.isArray(data) ? data : []
+}
+
+/**
+ * A weekly playlist of the user's ListenBrainz account (#1149). `none`: there is
+ * no such list right now, which is an answer. Null: there was no answer.
+ */
+export async function getWeeklyPlaylist(id: WeeklyId): Promise<WeeklyPlaylist | 'none' | null> {
+    const { data, status } = await useAxios({
+        url: paths.api.home.weekly + '/' + id,
+        method: 'GET',
+    })
+
+    if (status === 404) return 'none'
+    return Array.isArray(data?.tracks) ? data : null
+}
+
+/** What the row "From ListenBrainz" holds, without the rest of Home. */
+export async function getWeeklyRow(): Promise<WeeklyRow | null> {
+    const { data } = await useAxios({ url: paths.api.home.weekly, method: 'GET', silent: true })
+    return Array.isArray(data?.lists) ? data : null
+}
+
+/** Close the note on Home that says there are no weekly playlists yet. */
+export async function closeWeeklyNote(): Promise<boolean> {
+    const { status } = await useAxios({
+        url: paths.api.home.weekly + '/note/close',
+        method: 'POST',
+    })
+
+    return status === 200
 }
 
 /** A random album from the whole library, for Home's "Surprise me". */

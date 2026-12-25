@@ -12,6 +12,7 @@ from aivinnet.lib.home.mixes import MIX_PLAYLIST_IDS
 from aivinnet.lib.home.recentlyadded import get_recently_added_playlist
 from aivinnet.lib.home.recentlyplayed import get_recently_played_playlist
 from aivinnet.lib.home.stations import STATION_PLAYLIST_IDS
+from aivinnet.lib.weekly_playlists import KINDS as WEEKLY_PLAYLIST_IDS
 
 
 def _row(getter: str):
@@ -51,6 +52,17 @@ def _station(playlistid: str):
     return handler
 
 
+def _weekly(playlistid: str):
+    """What the library has of a weekly playlist of ListenBrainz (`store/weekly.py`)."""
+
+    def handler():
+        from aivinnet.lib.home import onrepeat
+
+        return onrepeat.get_weekly_playlist(playlistid)
+
+    return handler
+
+
 GENERATED_PLAYLISTS = {
     "recentlyadded": get_recently_added_playlist,
     "recentlyplayed": get_recently_played_playlist,
@@ -63,4 +75,5 @@ GENERATED_PLAYLISTS = {
     "deepcuts": _row("get_deep_cuts_playlist"),
     **{playlistid: _mix(position) for position, playlistid in enumerate(MIX_PLAYLIST_IDS)},
     **{playlistid: _station(playlistid) for playlistid in STATION_PLAYLIST_IDS},
+    **{playlistid: _weekly(playlistid) for playlistid in WEEKLY_PLAYLIST_IDS},
 }

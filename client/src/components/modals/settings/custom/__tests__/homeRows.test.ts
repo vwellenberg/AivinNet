@@ -1,16 +1,19 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Settings → Home (#532): what the panel sends, and what it does when the
 // server says no.
-const { getHomeLayout, setHomeLayout, refreshIfLoaded, showError } = vi.hoisted(() => ({
+const { getHomeLayout, setHomeLayout, refreshIfLoaded, showError, getListenBrainz } = vi.hoisted(() => ({
     getHomeLayout: vi.fn(),
     setHomeLayout: vi.fn(),
     refreshIfLoaded: vi.fn(),
     showError: vi.fn(),
+    getListenBrainz: vi.fn(),
 }))
 
 vi.mock('@/requests/home', () => ({ getHomeLayout, setHomeLayout }))
+vi.mock('@/requests/plugins/listenbrainz', () => ({ getListenBrainz, saveListenBrainz: vi.fn() }))
 vi.mock('@/stores/home', () => ({ default: () => ({ refreshIfLoaded }) }))
 vi.mock('@/stores/notification', () => ({ useToast: () => ({ showError }) }))
 
@@ -50,6 +53,8 @@ function holdNextSave() {
 }
 
 beforeEach(() => {
+    setActivePinia(createPinia())
+    getListenBrainz.mockReset().mockResolvedValue({ enabled: true, hasToken: true, rejected: false })
     getHomeLayout.mockReset().mockResolvedValue(ok(ROWS))
     setHomeLayout.mockReset().mockImplementation(async (order: string[], hidden: string[]) => kept(order, hidden))
     refreshIfLoaded.mockReset()
@@ -208,5 +213,46 @@ describe('Settings → Home', () => {
 
         expect(w.text()).toContain('could not be loaded')
         expect(w.findAll('.layout-row')).toHaveLength(0)
+    })
+})
+
+describe('"From ListenBrainz" while ListenBrainz is off (#1149)', () => {
+    const row = {
+        key: 'from_listenbrainz',
+        title: 'From ListenBrainz',
+        description: 'The two playlists ListenBrainz makes for you every week',
+        visible: true,
+        pinned: false,
+    }
+    beforeEach(() => getHomeLayout.mockResolvedValue(ok([...ROWS, row])))
+    const hints = (w: ReturnType<typeof mount>) => w.findAll('.layout-row-hint').map(hint => hint.text())
+
+    it('says where to switch it on, once the server has said that it is off', async () => {
+        let answer = (_: unknown) => {}
+        getListenBrainz.mockReturnValue(new Promise(done => (answer = done)))
+        const w = await panel()
+        // Loading: no guess.
+        expect(titles(w)).toContain('From ListenBrainz')
+        expect(hints(w)).toEqual([])
+
+        answer({ enabled: false, hasToken: true, rejected: false })
+        await flushPromises()
+        expect(hints(w)).toEqual(['Needs ListenBrainz, see Settings → Audio'])
+        expect(w.findAll('.layout-row').at(-1)!.find('.layout-row-hint').exists()).toBe(true)
+
+        // It stays a row like the others: its place and its switch are kept.
+        await w.find('[aria-label="Show From ListenBrainz on Home"]').trigger('click')
+        await flushPromises()
+        expect(setHomeLayout).toHaveBeenLastCalledWith(expect.arrayContaining([row.key]), [row.key])
+    })
+
+    it.each([
+        ['on without a token', { enabled: true, hasToken: false, rejected: false }, ['Needs ListenBrainz, see Settings → Audio']],
+        ['the token refused', { enabled: true, hasToken: false, rejected: true }, ['ListenBrainz refused your token, see Settings → Audio']],
+        ['connected', { enabled: true, hasToken: true, rejected: false }, []],
+        ['no answer', null, []],
+    ])('%s', async (_, status, expected) => {
+        getListenBrainz.mockResolvedValue(status)
+        expect(hints(await panel())).toEqual(expected)
     })
 })

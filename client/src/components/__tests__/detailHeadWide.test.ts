@@ -23,8 +23,8 @@ describe("wide detail heads", () => {
     /\bclass="(a-header|artist-page-header|p-header)\b/.test(template(src))
   );
 
-  it("finds the four plates", () => {
-    expect(plates).toHaveLength(4);
+  it("finds the five plates", () => {
+    expect(plates).toHaveLength(5);
   });
 
   it.each(plates.map(([path]) => path))("%s goes wide with the others", (path) => {

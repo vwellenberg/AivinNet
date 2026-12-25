@@ -459,6 +459,8 @@
     }
   },
   "GET /nothome/surprise": {},
+  "GET /nothome/weekly": {},
+  "GET /nothome/weekly/{id}": {},
   "GET /notsettings": {},
   "GET /notsettings/get-root-dirs": {},
   "GET /notsettings/trigger-scan": {},
@@ -1166,6 +1168,7 @@
       "type": "json"
     }
   },
+  "POST /nothome/weekly/note/close": {},
   "POST /notsettings/add-root-dirs": {
     "body": {
       "allowed": [

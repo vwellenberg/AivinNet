@@ -1,0 +1,91 @@
+{
+ "count": 4,
+ "offset": 0,
+ "playlist_count": 4,
+ "playlists": [
+  {
+   "playlist": {
+    "creator": "listenbrainz",
+    "date": "2026-12-15T23:03:25.723316+00:00",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#playlist": {
+      "additional_metadata": {
+       "algorithm_metadata": {
+        "source_patch": "daily-jams"
+       },
+       "expires_at": "2026-12-29T23:03:22.983466"
+      },
+      "created_for": "listener",
+      "public": true
+     }
+    },
+    "identifier": "https://listenbrainz.org/playlist/00000001-1111-4222-8333-444455556666",
+    "title": "Daily Jams for listener, 2026-12-16 Wed",
+    "track": []
+   }
+  },
+  {
+   "playlist": {
+    "creator": "listenbrainz",
+    "date": "2026-08-23T22:13:00.700111+00:00",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#playlist": {
+      "additional_metadata": {
+       "algorithm_metadata": {
+        "source_patch": "weekly-exploration"
+       },
+       "expires_at": "2026-09-06T22:12:57.892750+00:00"
+      },
+      "created_for": "listener",
+      "public": true
+     }
+    },
+    "identifier": "https://listenbrainz.org/playlist/00000002-1111-4222-8333-444455556666",
+    "title": "Weekly Exploration for listener, week of 2026-08-24 Mon",
+    "track": []
+   }
+  },
+  {
+   "playlist": {
+    "creator": "listenbrainz",
+    "date": "2026-08-23T22:07:21.126678+00:00",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#playlist": {
+      "additional_metadata": {
+       "algorithm_metadata": {
+        "source_patch": "weekly-jams"
+       },
+       "expires_at": "2026-09-06T22:07:08.989997+00:00"
+      },
+      "created_for": "listener",
+      "public": true
+     }
+    },
+    "identifier": "https://listenbrainz.org/playlist/00000003-1111-4222-8333-444455556666",
+    "title": "Weekly Jams for listener, week of 2026-08-24 Mon",
+    "track": []
+   }
+  },
+  {
+   "playlist": {
+    "creator": "listenbrainz",
+    "date": "2026-08-16T22:07:13.829812+00:00",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#playlist": {
+      "additional_metadata": {
+       "algorithm_metadata": {
+        "source_patch": "weekly-jams"
+       },
+       "expires_at": "2026-08-30T22:07:10.725719+00:00"
+      },
+      "created_for": "listener",
+      "public": true
+     }
+    },
+    "identifier": "https://listenbrainz.org/playlist/00000004-1111-4222-8333-444455556666",
+    "title": "Weekly Jams for listener, week of 2026-08-17 Mon",
+    "track": []
+   }
+  }
+ ]
+}

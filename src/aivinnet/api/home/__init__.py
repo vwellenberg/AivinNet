@@ -17,12 +17,17 @@ from aivinnet.lib.home.recover_items import recover_items
 from aivinnet.lib.home.signal import pick_find
 from aivinnet.lib.home.stations import station_listing
 from aivinnet.lib.placeholder_artists import is_placeholder_artist
+from aivinnet.lib.weekly_playlists import KINDS, is_last_weeks, why_late
 from aivinnet.models.user import MIX_PREFERENCES_KEY, RECAP_DISMISSED_KEY
+from aivinnet.serializers.track import serialize_tracks
 from aivinnet.settings import Defaults
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistStore
 from aivinnet.store.homepage import HomepageStore
+from aivinnet.store.onlinesearch import OnlineStore
 from aivinnet.store.stations import StationStore
+from aivinnet.store.tracks import TrackStore
+from aivinnet.store.weekly import WeeklyStore, connection_of, home_row, server_today, shown_to
 from aivinnet.utils.auth import get_current_userid
 from aivinnet.utils.dates import seconds_to_time_string
 from aivinnet.utils.stats import get_artists_in_period, summarize_tracks_in_period
@@ -309,6 +314,72 @@ def undismiss_continue(body: ContinueDismissBody):
 
     ContinueDismissTable.undo(userid, body.type, body.hash)
     return {"msg": "Removed"}, 200
+
+
+# ------------------------------------------- weekly playlists of ListenBrainz
+
+
+class WeeklyPath(BaseModel):
+    id: Literal["weeklyjams", "weeklyexploration"] = Field(description="Which of the two lists")
+
+
+@api.get("/weekly")
+def get_weekly_row():
+    """
+    What the row "From ListenBrainz" on Home holds. Home asks for it alone while
+    it is `pending`: right after the user connected ListenBrainz.
+    """
+    return home_row(get_current_userid())
+
+
+@api.get("/weekly/<id>")
+def get_weekly_playlist(path: WeeklyPath):
+    """
+    A weekly playlist of the user's ListenBrainz account (#1149): `tracks` are
+    the songs the library has, `missing` the others as the online search has
+    them. ⚠️ Those are no tracks: never in a queue, a playlist or a play.
+
+    From RAM: what ListenBrainz says is fetched in the background only. With the
+    user's consent to online results that includes the links of `missing`; `job`
+    is then the online search's job that looks for them.
+    """
+    userid = get_current_userid()
+    connection = connection_of(userid)
+    shown = shown_to(userid).get(path.id)
+    if shown is None:
+        return {"error": "no_list", "connected": connection.on}, 404
+
+    last_week = is_last_weeks(shown.weekly, server_today())
+    late = None
+    if last_week:
+        # Why there is no newer one, as far as it is known.
+        late = (
+            "rejected" if connection.rejected else why_late(WeeklyStore.state_of(userid), shown.weekly, server_today())
+        )
+    tracks = TrackStore.get_tracks_by_trackhashes(list(shown.trackhashes))
+    # Before the songs are marked: the ones it looks for say so.
+    job = OnlineStore.look_up_songs(userid, [song["id"] for song in shown.missing])
+    return {
+        "id": path.id,
+        "name": KINDS[path.id],
+        "week": shown.weekly.week.isoformat(),
+        "last_week": last_week,
+        "late": late,
+        "url": shown.weekly.url,
+        "tracks": serialize_tracks(tracks),
+        "missing": OnlineStore.shown(userid, list(shown.missing)),
+        "job": job,
+    }
+
+
+@api.post("/weekly/note/close")
+def close_weekly_note():
+    """Close the note on Home that says there are no weekly playlists yet."""
+    userid = get_current_userid()
+    if not connection_of(userid).on:
+        return {"error": "ListenBrainz is switched off"}, 409
+    WeeklyStore.close_note(userid)
+    return {"msg": "Closed"}
 
 
 @api.get("/surprise")

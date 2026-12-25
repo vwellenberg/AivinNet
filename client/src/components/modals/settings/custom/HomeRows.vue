@@ -35,6 +35,7 @@
                     <div class="layout-row-text">
                         <div class="layout-row-title">{{ row.title }}</div>
                         <div v-if="row.description" class="layout-row-desc">{{ row.description }}</div>
+                        <div v-if="hintOf(row.key)" class="layout-row-hint">{{ hintOf(row.key) }}</div>
                     </div>
                     <Switch :state="row.visible" :aria-label="`Show ${row.title} on Home`" @click="toggle(row.key)" />
                 </li>
@@ -55,6 +56,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import Switch from '@/components/SettingsView/Components/Switch.vue'
 import { getHomeLayout, HomeLayoutRow, setHomeLayout } from '@/requests/home'
 import useHome from '@/stores/home'
+import useListenBrainz from '@/stores/listenbrainz'
 import { useToast } from '@/stores/notification'
 import { createDragAutoScroller } from '@/utils/dragAutoScroll'
 import { clampSlotTravel, landingSlot, Slot, slotShift } from '@/utils/dragReorder'
@@ -69,6 +71,18 @@ const movable = computed(() => movableRows(rows.value))
 const toasts = useToast()
 const home = useHome()
 
+/**
+ * A row that stays away whatever its switch says, and where that is changed.
+ * Only once the server has said so: until then nothing is known.
+ */
+function hintOf(key: string): string {
+    if (key !== 'from_listenbrainz') return ''
+    const { loaded, enabled, hasToken, rejected } = useListenBrainz()
+    if (!loaded) return ''
+    if (enabled && rejected) return 'ListenBrainz refused your token, see Settings → Audio'
+    return enabled && hasToken ? '' : 'Needs ListenBrainz, see Settings → Audio'
+}
+
 // Only the first load asks: a save outlives the panel (closing Settings right
 // after a change must not drop it, nor Home's refresh after it).
 let alive = true
@@ -78,6 +92,7 @@ onBeforeUnmount(() => {
 })
 
 onMounted(async () => {
+    void useListenBrainz().load()
     const res = await getHomeLayout()
     if (!alive) return
     if (res.status === 200) {
@@ -384,6 +399,12 @@ function endDrag(commit: boolean) {
         margin-top: 2px;
         font-size: 0.8rem;
         color: $mem-content-faint;
+    }
+
+    .layout-row-hint {
+        margin-top: 2px;
+        font-size: 0.8rem;
+        font-weight: 600;
     }
 
     // Three ink lines: the grip every phone draws on a row that can be moved.

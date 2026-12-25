@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 
 import { ContextSrc } from '@/enums'
 import { Album, Option, Playlist, SmartPlaylist, Track } from '@/interfaces'
+import type { WeeklyPlaylist } from '@/interfaces/weekly'
 import useContextStore from '@/stores/context'
 
 import albumContextItems from '@/context_menus/album'
@@ -13,6 +14,7 @@ import trackContextItems from '@/context_menus/track'
 import queueContextItems from '@/context_menus/queue'
 import playlistContextItems from '@/context_menus/playlist'
 import smartPlaylistContextItems from '@/context_menus/smartPlaylist'
+import weeklyContextItems from '@/context_menus/weekly'
 import { separator } from '@/context_menus/utils'
 
 let stop_prev_watcher = () => {}
@@ -42,6 +44,14 @@ export const showSmartPlaylistContextMenu = (e: MouseEvent, smart: SmartPlaylist
 
     const options = () => smartPlaylistContextItems(smart)
     menu.showContextMenu(e, options, ContextSrc.PHeader)
+
+    flagWatcher(menu, flag)
+}
+
+export const showWeeklyContextMenu = (e: MouseEvent, list: WeeklyPlaylist, flag: Ref<boolean>) => {
+    const menu = useContextStore()
+
+    menu.showContextMenu(e, () => weeklyContextItems(list), ContextSrc.PHeader)
 
     flagWatcher(menu, flag)
 }

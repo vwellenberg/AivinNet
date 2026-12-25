@@ -318,6 +318,8 @@ kein Rollback).
 - **Gemerkt, Version und Link stehen einmal pro ID im Store** (`marks`), nicht am Objekt: Derselbe Song
   steht in den Treffern, unter „Saved online“ und auf der Albumseite. Lesen über `isSaved`,
   `versionOf`, `linkOf`; jede Antwort des Servers geht durch `take()`.
+- Auch die fehlenden Songs einer Wochen-Playlist (`stores/pages/weekly.ts`, #1149) sind solche Einträge: Die Seite
+  hat zwei Listen, `tracks` und `missing`, und nur die erste erreicht Queue, Menü und Player.
 - Antworten kommen **in Teilen** über `utils/onlineJob.ts` (POST, dann Polling). Jeder Teil kann
   allein fehlen: zeigen, was da ist, und sagen, was fehlt (`missing`), statt die Seite zu sperren.
 - **Rollback auf das, was der Server zuletzt bestätigt hat** (`confirmed`), nie auf einen Schnappschuss von

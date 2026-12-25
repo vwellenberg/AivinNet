@@ -13,6 +13,7 @@ import useSettingsStore from '@/stores/settings'
 import { installChunkReload } from '@/utils/chunkReload'
 import { beginCoverMorph, finishCoverMorph } from '@/utils/coverMorph'
 import { pageEnters, playPageEnter } from '@/utils/pageEnter'
+import { isWeeklyId } from '@/utils/weeklyPlaylists'
 
 import HomeView from '@/views/HomeView'
 const Lyrics = () => import('@/views/LyricsView')
@@ -84,6 +85,14 @@ const playlistView = {
                 state.loading.value = false
             })
     },
+}
+
+// A weekly playlist of ListenBrainz (#1149): the songs the library has, then the
+// others. The first part is also a generated playlist, `/playlist/<same id>`.
+const weekly = {
+    path: '/listenbrainz/:list(weeklyjams|weeklyexploration)',
+    name: 'WeeklyPlaylist',
+    component: () => import('@/views/WeeklyPlaylistView.vue'),
 }
 
 // A smart playlist (#642): its rules and the tracks they hold right now.
@@ -281,6 +290,7 @@ const routes = [
     playlists,
     { path: '/mixes', name: 'Mixes', component: () => import('@/views/Mixes.vue') },
     playlistView,
+    weekly,
     smartPlaylistView,
     albumView,
     artistView,
@@ -311,6 +321,7 @@ const Routes = {
     folder: folder.name,
     playlists: playlists.name,
     playlist: playlistView.name,
+    weekly: weekly.name,
     smartPlaylist: smartPlaylistView.name,
     album: albumView.name,
     artist: artistView.name,
@@ -361,6 +372,15 @@ router.afterEach((to, from) => {
         const content = document.getElementById('acontent')
         if (content) playPageEnter(content)
     })
+})
+
+// "Playing from", a card in "Recently played" and the player all link to a playlist
+// by its id. For a weekly list that is its own page. ⚠️ Not `beforeEnter` of the
+// playlist route: that one does not run from one playlist to another.
+router.beforeEach(to => {
+    if (to.name === Routes.playlist && isWeeklyId(to.params.pid)) {
+        return { name: Routes.weekly, params: { list: to.params.pid } }
+    }
 })
 
 // Cover-Übergang Karte → Detailkopf (utils/coverMorph.ts). `beforeEach` friert
