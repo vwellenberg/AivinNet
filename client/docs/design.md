@@ -10,8 +10,9 @@
 - **Look** (Formsprache): **Memphis** (Standard) und **Stream**, in der Oberfläche „Boring“.
 - **Modus:** hell, dunkel, Auto. Look und Modus sind zwei Einstellungen, keine Liste.
   Stream ist nur dunkel und überschreibt den gespeicherten Modus nicht.
-- **Farbschema:** Memphis · Lagune · Terrakotta · Eierschale, pro Gerät gespeichert. Ein Schema
-  ist nur ein Satz Property-Werte (`palettes` in `brand-colors.json`).
+- **Farbschema:** Memphis · Lagune · Terrakotta · Eierschale · Kirmes, pro Gerät gespeichert. Ein
+  Schema ist nur ein Satz Property-Werte (`palettes` in `brand-colors.json`). Kirmes trägt die
+  Tönungen in voller Stärke (`pastelShare`), alle anderen zu 55 %.
 - **Settings → Seasons** folgt auf Appearance. **Seasonal look** (an) schaltet in Memphis
   die gesamte Saison mit Farben, Logo und Lichterkette. **Snow** (an) lässt zu Weihnachten
   Schnee fallen und auf Platten und über dem Player liegen. Nur dann erscheint **Snowflakes**

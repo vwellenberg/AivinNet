@@ -33,13 +33,14 @@ const look: Setting = {
  */
 const palette: Setting = {
     title: 'Colour scheme',
-    desc: 'Memphis: the original colours. Lagune: cool blues and greens. Terrakotta: warm reds and ochres. Eierschale: off-white, grey and soft tones.',
+    desc: 'Memphis: the original colours. Lagune: cool blues and greens. Terrakotta: warm reds and ochres. Eierschale: off-white, grey and soft tones. Kirmes: loud colours at full strength.',
     type: SettingType.select,
     options: [
         { title: 'Memphis', value: 'memphis' },
         { title: 'Lagune', value: 'lagune' },
         { title: 'Terrakotta', value: 'terrakotta' },
         { title: 'Eierschale', value: 'eierschale' },
+        { title: 'Kirmes', value: 'kirmes' },
     ],
     state: () => settings().palette,
     action: (value: Palette) => settings().setPalette(value),

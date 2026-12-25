@@ -15,7 +15,8 @@ import { recolorDoodle } from '../../../scripts/palette-doodles.mjs'
 // (navOrder.test.ts), entity tints ΔE ≥ 15 side by side (_candy.scss, ENTITY
 // COLOURS), ink legible on the play and "on" fills. A scheme that draws its
 // hues closer together (that is the point of Lagune and Terrakotta) or takes
-// the saturation out (Eierschale) loses separation first, and nothing on the
+// the saturation out (Eierschale) loses separation first, and one that wears
+// them at full strength (Kirmes) runs out of contrast for the ink; nothing on the
 // screen says so: two neighbours simply read as one colour. Every rule here
 // runs for every scheme, Memphis included, so the numbers are compared on the
 // same footing.
@@ -55,8 +56,18 @@ function lightRoles(scheme: string): Roles {
 // --- colour measurement (sRGB → CIELAB D65, CIE76; WCAG luminance) --------
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
 const lin = (u: number) => (u <= 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4)
-/** mem-pastel: `color-mix(in srgb, colour 55%, paper)`. */
-const pastel = (c: string, paper: string) => rgb(c).map((v, i) => v * 0.55 + rgb(paper)[i] * 0.45)
+/**
+ * mem-pastel's default dose: `color-mix(in srgb, colour 55%, paper)`, unless the
+ * scheme sets its own (`pastelShare`, emitted as --mem-pastel-share).
+ */
+const DEFAULT_SHARE = parseFloat(CANDY.match(/@function mem-pastel\(\$color, \$amount: var\(--mem-pastel-share, ([\d.]+)%\)\)/)?.[1] ?? 'NaN') / 100
+function pastelShare(scheme: string, mode: 'light' | 'dark'): number {
+    const p = (brandColors.palettes as Record<string, { light: Roles; dark: Roles }>)[scheme]
+    // The dark block sits on <body>, so it wins over the light one on <html>.
+    const own = (mode === 'dark' ? p?.dark.pastelShare : undefined) ?? p?.light.pastelShare
+    return own ? parseFloat(own) / 100 : DEFAULT_SHARE
+}
+const pastel = (c: string, paper: string, share: number) => rgb(c).map((v, i) => v * share + rgb(paper)[i] * (1 - share))
 function lab(c: number[]) {
     const [r, g, b] = c.map(lin)
     const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116)
@@ -92,6 +103,10 @@ describe('colour schemes: the data (#395)', () => {
         expect(MAP_ROLES).toContain('home')
         expect(NAV.length).toBe(5)
         expect(ENTITIES.length).toBe(6)
+        expect(DEFAULT_SHARE).toBe(0.55)
+        expect(pastelShare('lagune', 'dark')).toBe(DEFAULT_SHARE)
+        expect(pastelShare('kirmes', 'light')).toBe(1)
+        expect(pastelShare('kirmes', 'dark')).toBeLessThan(1)
     })
 
     it.each(SCHEMES)('%s sets every palette role and its muted grey', (scheme) => {
@@ -105,7 +120,9 @@ describe('colour schemes: the data (#395)', () => {
 
     it.each(SCHEMES.filter((s) => s !== 'memphis'))('%s has a dark ground of its own', (scheme) => {
         const { dark } = (brandColors.palettes as Record<string, { dark: Roles }>)[scheme]
-        expect(Object.keys(dark).sort()).toEqual(['contentMuted', 'ground', 'panel', 'pastelPaper', 'soft', 'textMuted'])
+        // `pastelShare` is the one optional key: only a scheme with a dose of its own.
+        const keys = Object.keys(dark).filter((k) => k !== 'pastelShare')
+        expect(keys.sort()).toEqual(['contentMuted', 'ground', 'panel', 'pastelPaper', 'soft', 'textMuted'])
         expect(dark.ground).not.toBe(brandColors.memphisDark.ground)
     })
 })
@@ -113,7 +130,8 @@ describe('colour schemes: the data (#395)', () => {
 describe('colour schemes: the rules Memphis was measured against', () => {
     it.each(SCHEMES)('%s keeps neighbouring nav tints ΔE ≥ 20', (scheme) => {
         const p = lightRoles(scheme)
-        const tint = (cls: string) => pastel(p[NAV_TINTS[cls.replace(/^tint-/, '')]], p.paper)
+        const share = pastelShare(scheme, 'light')
+        const tint = (cls: string) => pastel(p[NAV_TINTS[cls.replace(/^tint-/, '')]], p.paper, share)
         for (let i = 0; i < NAV.length - 1; i++) {
             const d = deltaE(tint(NAV[i].tint as string), tint(NAV[i + 1].tint as string))
             expect(d, `${scheme}: ${NAV[i].name}/${NAV[i + 1].name} ΔE ${d.toFixed(1)}`).toBeGreaterThanOrEqual(20)
@@ -122,14 +140,25 @@ describe('colour schemes: the rules Memphis was measured against', () => {
 
     it.each(SCHEMES)('%s keeps every pair of entity tints ΔE ≥ 15', (scheme) => {
         const p = lightRoles(scheme)
+        const share = pastelShare(scheme, 'light')
         for (let i = 0; i < ENTITIES.length; i++) {
             for (let j = i + 1; j < ENTITIES.length; j++) {
                 const [a, ra] = ENTITIES[i]
                 const [b, rb] = ENTITIES[j]
-                const d = deltaE(pastel(p[ra], p.paper), pastel(p[rb], p.paper))
+                const d = deltaE(pastel(p[ra], p.paper, share), pastel(p[rb], p.paper, share))
                 expect(d, `${scheme}: ${a}/${b} ΔE ${d.toFixed(1)}`).toBeGreaterThanOrEqual(15)
             }
         }
+    })
+
+    it.each(SCHEMES.filter((s) => pastelShare(s, 'light') > DEFAULT_SHARE))('%s, louder than Memphis, keeps ink ≥ 4.5:1 on every light tint', (scheme) => {
+        const p = lightRoles(scheme)
+        for (const role of TINT_ROLES) {
+            const c = contrast(p.ink, toHex(pastel(p[role], p.paper, pastelShare(scheme, 'light'))))
+            expect(c, `${scheme}: ink on ${role} ${c.toFixed(2)}`).toBeGreaterThanOrEqual(4.5)
+        }
+        // The grey artist line on the playing row, which is filled yellow.
+        expect(contrast(p.muted, p.yellow), `${scheme}: muted on yellow`).toBeGreaterThanOrEqual(4.5)
     })
 
     it.each(SCHEMES)('%s keeps ink and the muted grey legible (≥ 4.5:1)', (scheme) => {
@@ -215,8 +244,8 @@ describe('dark mode: darker tones, ink still legible', () => {
         const { ground, paperShare } = darkScheme(scheme)
         const dusk = mixed(rgb(p.paper), rgb(ground), paperShare)
         for (const role of TINT_ROLES) {
-            const dark = mixed(rgb(p[role]), dusk, 0.55)
-            const light = mixed(rgb(p[role]), rgb(p.paper), 0.55)
+            const dark = mixed(rgb(p[role]), dusk, pastelShare(scheme, 'dark'))
+            const light = mixed(rgb(p[role]), rgb(p.paper), pastelShare(scheme, 'light'))
             const c = contrast(p.ink, toHex(dark))
             expect(c, `${scheme}: ink on dark ${role} ${c.toFixed(2)}`).toBeGreaterThanOrEqual(4.5)
             expect(luminance(dark), `${scheme}: dark ${role} is not darker`).toBeLessThan(luminance(light))
@@ -246,6 +275,15 @@ describe('colour schemes: the stylesheet and the doodles', () => {
         expect(injected).toContain('"blush-soft": #')
         expect(injected).toContain('"text-muted": #')
         expect(injected).toContain('"content-muted": #')
+    })
+
+    it('a scheme with its own dose hands it to mem-pastel in both modes', () => {
+        const injected = sassPalettes(brandColors.palettes)
+        const kirmes = injected.slice(injected.indexOf('"kirmes"'), injected.indexOf('"halloween"'))
+        expect([...kirmes.matchAll(/"pastel-share": (\d+%)/g)].map((m) => m[1])).toEqual(['100%', '86%'])
+        // Light: the role loop turns the key into --mem-pastel-share. Dark names it.
+        expect(SCSS).toMatch(/--mem-#\{\$role\}: #\{\$value\};/)
+        expect(SCSS).toMatch(/@if map-has-key\(\$dark, "pastel-share"\) \{\s*--mem-pastel-share: #\{map-get\(\$dark, "pastel-share"\)\};/)
     })
 
     it('emits a light block per scheme on <html>, and a dark one that leaves Boring alone', () => {

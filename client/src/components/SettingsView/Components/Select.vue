@@ -91,6 +91,12 @@ const optionsWithActive = computed(() => {
         @container settings-group (max-width: 28rem) {
             display: grid;
             grid-template-columns: 1fr 1fr;
+
+            // Five options: the last one takes the whole row, not half of it
+            // beside an empty cell of the frame.
+            .option:last-child:nth-child(odd) {
+                grid-column: 1 / -1;
+            }
         }
     }
 
