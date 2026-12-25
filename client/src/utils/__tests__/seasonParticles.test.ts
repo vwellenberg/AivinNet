@@ -113,6 +113,13 @@ describe('particlesFor: Christmas is snow, and now and then a sleigh', () => {
         expect(sizes.size).toBeGreaterThan(2)
     })
 
+    it('lets a flake cross the screen in 8 to 14 seconds', () => {
+        for (const p of particlesFor('christmas', sequence(3)).filter((p) => p.kind === 'flake')) {
+            expect(p.duration).toBeGreaterThanOrEqual(8)
+            expect(p.duration).toBeLessThanOrEqual(14)
+        }
+    })
+
     it('starts the flakes part-way through their fall, so the screen is not empty at first', () => {
         for (const p of particlesFor('christmas', sequence(3)).filter((p) => p.kind === 'flake')) {
             expect(p.delay).toBeLessThanOrEqual(0)
