@@ -3,11 +3,13 @@ import { Artist, Playlist, Track } from '@/interfaces'
 import { router as Router, Routes } from '@/router'
 
 import { Option } from '@/interfaces'
+import { favType, NotifType } from '@/enums'
+import favoriteHandler from '@/helpers/favoriteHandler'
 import { openInFiles } from '@/requests/folders'
 import { addTracksToPlaylist } from '@/requests/playlists'
 import { removePlaylistTrack } from '@/helpers/playlistTrackEdits'
 
-import { AddToQueueIcon, AlbumIcon, ArtistIcon, DeleteIcon, DownloadIcon, FolderIcon, PencilIcon, PlaylistIcon, PlayNextIcon, PlusIcon, SearchIcon, StarIcon } from '@/icons'
+import { AddToQueueIcon, AlbumIcon, ArtistIcon, DeleteIcon, DownloadIcon, FolderIcon, HeartFillIcon, HeartIcon, PencilIcon, PlaylistIcon, PlayNextIcon, PlusIcon, SearchIcon, StarIcon } from '@/icons'
 import { getBaseUrl, paths } from '@/config'
 import useModalStore from '@/stores/modal'
 import usePlaylistStore from '@/stores/pages/playlist'
@@ -16,6 +18,8 @@ import useTracklist from '@/stores/queue/tracklist'
 import { loggedInUserIsAdmin } from '@/settings/utils'
 import { getAddToPlaylistOptions, get_find_on_social } from './utils'
 import { isStoredPlaylistId } from '@/utils/storedPlaylist'
+import useFavorites from '@/stores/favorites'
+import { useToast } from '@/stores/notification'
 import useRatings from '@/stores/ratings'
 import CloseIcon from '@/assets/icons/close.svg?raw'
 
@@ -74,6 +78,26 @@ export default async (track: Track): Promise<Option[]> => {
             }),
         icon: PlusIcon,
     }
+
+    // On a phone this is the only way to favourite a track from a list: its rows
+    // have no heart (SongItem/TrackDuration.vue). The label and the action read
+    // the same answer, so an entry always does what it says. The toast is the
+    // only confirmation there, for the same reason.
+    const is_favorite = useFavorites().flag(favType.track, track.trackhash) ?? track.is_favorite ?? false
+    const toggleFavorite = () => {
+        favoriteHandler(
+            is_favorite,
+            favType.track,
+            track.trackhash,
+            () => useToast().showNotification('Added to favorites', NotifType.Success),
+            () => useToast().showNotification('Removed from favorites', NotifType.Success)
+        )
+    }
+    // Two literals rather than a computed label: the menu census reads labels
+    // from the source.
+    const toggle_favorite: Option = is_favorite
+        ? { label: 'Remove from favorites', icon: HeartFillIcon, action: toggleFavorite }
+        : { label: 'Add to favorites', icon: HeartIcon, action: toggleFavorite }
 
     // The BARE labels belong to the single track: every container menu
     // (album/artist/folder/playlist) names its subject instead.
@@ -245,6 +269,7 @@ export default async (track: Track): Promise<Option[]> => {
         play_next,
         add_to_q,
         add_to_playlist,
+        toggle_favorite,
         rate_track,
         ...(track.albumhash ? [go_to_album] : []),
         go_to_folder,
