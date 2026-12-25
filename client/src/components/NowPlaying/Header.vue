@@ -1,31 +1,34 @@
 <template>
     <div class="now-playing-header">
         <div class="centered">
-            <PlayingFrom />
-            <RouterLink
-                :to="queue.currenttrack?.albumhash
-                    ? { name: Routes.album, params: { albumhash: queue.currenttrack?.albumhash } }
-                    : { name: Routes.folder, params: { path: queue.currenttrack?.folder || '$home' } }"
-                :title="queue.currenttrack?.albumhash ? 'Go to Album' : 'Go to Folder'"
-                class="np-image lauflicht-rim"
-            >
-                <img class="rounded" :src="paths.images.thumb.large + queue.currenttrack?.image" />
-                <span class="lauflicht-comet" aria-hidden="true" />
-            </RouterLink>
-            <NowPlayingInfo @handle-fav="handleFav" />
-            <!-- Played time, bar, total time on ONE line: the two times label
-                 the bar, so they belong beside it. They used to stand at the
-                 far ends of the button row below, where they read as two more
-                 controls in that row and left the bar itself unlabelled. -->
-            <div v-if="isMobile" class="np-progress-row">
-                <div class="time">
-                    {{ formatSeconds(queue.duration.current) }}
+            <RadioNow v-if="radio.station" :station="radio.station" />
+            <template v-else>
+                <PlayingFrom />
+                <RouterLink
+                    :to="queue.currenttrack?.albumhash
+                        ? { name: Routes.album, params: { albumhash: queue.currenttrack?.albumhash } }
+                        : { name: Routes.folder, params: { path: queue.currenttrack?.folder || '$home' } }"
+                    :title="queue.currenttrack?.albumhash ? 'Go to Album' : 'Go to Folder'"
+                    class="np-image lauflicht-rim"
+                >
+                    <img class="rounded" :src="paths.images.thumb.large + queue.currenttrack?.image" />
+                    <span class="lauflicht-comet" aria-hidden="true" />
+                </RouterLink>
+                <NowPlayingInfo @handle-fav="handleFav" />
+                <!-- Played time, bar, total time on ONE line: the two times label
+                     the bar, so they belong beside it. They used to stand at the
+                     far ends of the button row below, where they read as two more
+                     controls in that row and left the bar itself unlabelled. -->
+                <div v-if="isMobile" class="np-progress-row">
+                    <div class="time">
+                        {{ formatSeconds(queue.duration.current) }}
+                    </div>
+                    <Progress />
+                    <div class="time">
+                        {{ formatSeconds(queue.duration.full) }}
+                    </div>
                 </div>
-                <Progress />
-                <div class="time">
-                    {{ formatSeconds(queue.duration.full) }}
-                </div>
-            </div>
+            </template>
             <!-- The aux buttons are all that is left in here, and they are
                  `isSmallPhone` — so the row takes that gate too. Left on
                  `isMobile` it would render empty between 660 and 900px and
@@ -42,7 +45,7 @@
                  looking for it. -->
             <div v-if="isMobile" class="np-output">
                 <Volume class="np-volume" />
-                <AirPlayButton />
+                <AirPlayButton v-if="!radio.live" />
             </div>
         </div>
         <!-- Under shuffle the list below is NOT the play order: the next track
@@ -89,6 +92,7 @@ import favoriteHandler from '@/helpers/favoriteHandler'
 import { Routes } from '@/router'
 import { isMobile, isSmallPhone } from '@/stores/content-width'
 import useQueueStore from '@/stores/queue'
+import useRadio from '@/stores/radio'
 import useTracklist from '@/stores/queue/tracklist'
 import useSettings from '@/stores/settings'
 import { formatSeconds } from '@/utils'
@@ -101,8 +105,10 @@ import AirPlayButton from '../shared/AirPlayButton.vue'
 import SongItem from '../shared/SongItem.vue'
 import NowPlayingInfo from './NowPlayingInfo.vue'
 import PlayingFrom from './PlayingFrom.vue'
+import RadioNow from './RadioNow.vue'
 
 const queue = useQueueStore()
+const radio = useRadio()
 const tracklist = useTracklist()
 const settings = useSettings()
 
@@ -365,7 +371,8 @@ function handleFav() {
         padding: $rim-bleed;
         border-radius: calc(#{$candy-radius} + #{$rim-bleed});
 
-        img {
+        img,
+        .station-tile {
             width: 100%;
             // Square the cover deterministically so the .np-image box — and the
             // Lauflicht rim drawn on it (inset:0) — hugs the image on every
@@ -377,6 +384,7 @@ function handleFav() {
             object-fit: cover;
             display: block;
             border: $mem-picture-frame;
+            border-radius: $candy-radius;
         }
     }
 

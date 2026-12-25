@@ -501,6 +501,7 @@
   "GET /plugins/": {},
   "GET /plugins/listenbrainz": {},
   "GET /plugins/listenbrainz/import": {},
+  "GET /radio/stations": {},
   "GET /ratings": {},
   "GET /ratings/import-from-files/job/{job_id}": {},
   "GET /ratings/{trackhash}": {},
@@ -1420,6 +1421,34 @@
       "required": [
         "plugin",
         "settings"
+      ],
+      "type": "json"
+    }
+  },
+  "POST /radio/stations": {
+    "body": {
+      "allowed": [
+        "bitrate",
+        "codec",
+        "country",
+        "genre",
+        "name",
+        "url"
+      ],
+      "required": [
+        "name",
+        "url"
+      ],
+      "type": "json"
+    }
+  },
+  "POST /radio/stations/remove": {
+    "body": {
+      "allowed": [
+        "url"
+      ],
+      "required": [
+        "url"
       ],
       "type": "json"
     }

@@ -100,6 +100,7 @@ export const paths = {
             },
         },
         onlinesearch: '/onlinesearch',
+        radioStations: '/radio/stations',
         search: {
             base: '/search',
             get top() {

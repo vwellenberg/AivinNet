@@ -275,6 +275,13 @@ if len((call("GET", "/search/top?q=midnight%20city") or {}).get("saved_online", 
     failures.append("/search/top: the saved online song is not found")
 call("DELETE", f"/onlinesearch/saved/song/{kept['id']}")
 
+# Internet radio (#1161): the server only keeps the list, nothing is fetched.
+station = {"url": "https://radio.example.org/live.mp3", "name": "Example FM"}
+call("POST", "/radio/stations", station)
+if [s["name"] for s in (call("GET", "/radio/stations") or {}).get("stations", [])] != ["Example FM"]:
+    failures.append("/radio/stations: the saved station is not in the list")
+call("POST", "/radio/stations/remove", {"url": station["url"]})
+
 # ---------------------------------------------------------------- verdict
 print(f"{checked} requests, {len(failures)} failed")
 for f in failures:

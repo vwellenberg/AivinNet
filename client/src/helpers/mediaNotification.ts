@@ -1,3 +1,5 @@
+import type { RadioStation } from '@/interfaces/radio'
+
 import { paths } from '../config'
 import useQueueStore from '../stores/queue'
 
@@ -70,4 +72,26 @@ export default () => {
             queue.seek(details.seekTime)
         })
     }
+}
+
+/**
+ * The lock screen and the media keys while a radio station is on (#1161): they
+ * act on the station, and there is no next, previous or position. The queue
+ * takes them back with the function above.
+ */
+export function radioMediaNotif(
+    station: RadioStation,
+    playing: boolean,
+    { toggle, pause }: { toggle: () => void; pause: () => void }
+) {
+    if (!('mediaSession' in navigator)) return
+    const session = navigator.mediaSession
+
+    session.metadata = new window.MediaMetadata({ title: station.name, artist: station.genre, album: 'Radio' })
+    session.playbackState = playing ? 'playing' : 'paused'
+    // The paused song's length and position would stay under the station.
+    session.setPositionState?.()
+    session.setActionHandler('play', toggle)
+    session.setActionHandler('pause', pause)
+    for (const action of ['previoustrack', 'nexttrack', 'seekto'] as const) session.setActionHandler(action, null)
 }

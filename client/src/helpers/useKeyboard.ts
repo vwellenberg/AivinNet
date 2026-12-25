@@ -1,4 +1,5 @@
 import useQueue from "@/stores/queue";
+import useRadio from "@/stores/radio";
 import useModal from "@/stores/modal";
 import useContextMenu from "@/stores/context";
 import useSettings from "@/stores/settings";
@@ -16,6 +17,7 @@ function resetKeyFired() {
 
 export default function (queue: typeof useQueue, modal: typeof useModal) {
   const q = queue();
+  const radio = useRadio();
   trackFocusOrigin();
 
   window.addEventListener("keydown", (e: KeyboardEvent) => {
@@ -91,6 +93,10 @@ export default function (queue: typeof useQueue, modal: typeof useModal) {
       key_down_fired = e.key.toLowerCase();
     }
 
+    // A radio station has no next, previous or position: the arrows would leave it
+    // for the queue without a word.
+    if (radio.live && (e.key === "ArrowRight" || e.key === "ArrowLeft")) return;
+
     switch (e.key.toLowerCase()) {
       case "arrowright":
         {
@@ -137,7 +143,8 @@ export default function (queue: typeof useQueue, modal: typeof useModal) {
       case " ": // space
         {
           e.preventDefault();
-          q.playPause();
+          if (radio.live) radio.toggle();
+          else q.playPause();
         }
 
         break;

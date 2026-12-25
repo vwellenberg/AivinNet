@@ -18,6 +18,8 @@ const ds = reactive({ joined: false })
 
 vi.mock('@/stores/queue', () => ({ default: () => queue }))
 vi.mock('@/stores/settings', () => ({ default: () => settings }))
+const radio = vi.hoisted(() => ({ pause: vi.fn() }))
+vi.mock('@/stores/radio', () => ({ default: () => radio }))
 vi.mock('@/stores/devicesync', () => ({ default: () => ds }))
 vi.mock('@/utils/streamUrl', () => ({ getUrl: (_filepath: string, trackhash: string) => `/stream/${trackhash}` }))
 vi.mock('@/utils/audio/storyAudio', () => ({
@@ -80,6 +82,15 @@ afterEach(() => {
 })
 
 describe('useStorySound', () => {
+    it('start pauses a radio station too, and close does not take it up again', () => {
+        vi.useFakeTimers()
+        const s = create()
+        s.start(sample('a'))
+        expect(radio.pause).toHaveBeenCalledTimes(1)
+        s.close()
+        expect(radio.pause).toHaveBeenCalledTimes(1)
+    })
+
     it('start pauses a playing player and close resumes it after the fade', () => {
         vi.useFakeTimers()
         queue.playing = true

@@ -18,6 +18,7 @@ from aivinnet.db.userdata import (
     NotInterestedTable,
     OnlineItemTable,
     PlaylistTable,
+    RadioStationTable,
     ScrobbleTable,
     TrackRatingTable,
     UserTable,
@@ -25,6 +26,7 @@ from aivinnet.db.userdata import (
 from aivinnet.lib.backups import get_backup_root
 from aivinnet.lib.index import index_everything
 from aivinnet.lib.online_catalog import ALBUM, clean_edition, clean_item, clean_version
+from aivinnet.lib.radio_station import MAX_STATIONS, clean_station
 from aivinnet.settings import Paths
 from aivinnet.store.onlinesearch import OnlineStore, OnlineStoreFull
 from aivinnet.utils.auth import get_current_userid
@@ -244,6 +246,9 @@ def backup():
     # Saved from the online search (#1138), with the chosen videos and editions.
     online_items = OnlineItemTable.everyone()
 
+    # Saved internet radio stations (#1161).
+    radio_stations = RadioStationTable.everyone()
+
     data = {
         "favorites": favorites,
         "scrobbles": scrobbles,
@@ -253,6 +258,7 @@ def backup():
         "ratings": ratings,
         "continue_dismissed": continue_dismissed,
         "online_items": online_items,
+        "radio_stations": radio_stations,
     }
 
     with open(backup_file, "w") as f:
@@ -269,6 +275,7 @@ def backup():
         "ratings": len(ratings),
         "continue_dismissed": len(continue_dismissed),
         "online_items": len(online_items),
+        "radio_stations": len(radio_stations),
     }, 200
 
 
@@ -343,6 +350,8 @@ class RestoreBackup:
             "continue_dismissed": self.restore_continue_dismissed(self.data.get("continue_dismissed", [])),
             # Backups older than #1138 have no such section.
             "online_items": self.restore_online_items(self.data.get("online_items", [])),
+            # Backups older than #1161 have no such section.
+            "radio_stations": self.restore_radio_stations(self.data.get("radio_stations", [])),
         }
 
     def restore_ratings(self, ratings: list[dict]) -> SectionReport:
@@ -703,6 +712,32 @@ class RestoreBackup:
 
         return report
 
+    def restore_radio_stations(self, stations: list[dict]) -> SectionReport:
+        """
+        A saved station (#1161) is identified by **(owner, address)**, the
+        table's unique key. What the user has wins over the backup's. Every row
+        passes the check of the endpoint: its address is played by a browser.
+        """
+        report = SectionReport()
+        resolve_owner = owner_resolver()
+
+        for row in stations if isinstance(stations, list) else []:
+            shown = row if isinstance(row, dict) else {"row": row}
+            station = clean_station(shown)
+            if station is None:
+                report.discard("radio station", shown, ValueError("malformed station"))
+                continue
+
+            owner = resolve_owner(shown)
+            if RadioStationTable.has(owner, station["url"]):
+                report.skipped += 1
+            elif RadioStationTable.add(owner, station, MAX_STATIONS):
+                report.restored += 1
+            else:
+                report.discard("radio station", shown, ValueError("list is full"))
+
+        return report
+
 
 class RestoreBackupBody(JsonBodyModel):
     backup_dir: str | None = Field(
@@ -735,6 +770,7 @@ def restore(body: RestoreBackupBody):
             "ratings",
             "continue_dismissed",
             "online_items",
+            "radio_stations",
         )
     }
 
@@ -820,6 +856,7 @@ def list_backups():
                 backup_info["not_interested"] = len(data.get("not_interested", []))
                 backup_info["continue_dismissed"] = len(data.get("continue_dismissed", []))
                 backup_info["online_items"] = len(data.get("online_items", []))
+                backup_info["radio_stations"] = len(data.get("radio_stations", []))
         else:
             backup_info["scrobbles"] = 0
             backup_info["favorites"] = 0
@@ -828,6 +865,7 @@ def list_backups():
             backup_info["not_interested"] = 0
             backup_info["continue_dismissed"] = 0
             backup_info["online_items"] = 0
+            backup_info["radio_stations"] = 0
 
         backups.append(backup_info)
 

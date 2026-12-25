@@ -2,6 +2,7 @@ import { computed, ref, watch, type ComputedRef, type Ref, type WatchHandle } fr
 
 import useDeviceSync from '@/stores/devicesync'
 import useQueue from '@/stores/queue'
+import useRadio from '@/stores/radio'
 import useSettings from '@/stores/settings'
 import { beatSupported, createStoryAudio, STORY_FADE_MS, type StoryAudio } from '@/utils/audio/storyAudio'
 import type { StorySample } from '@/utils/rewind'
@@ -107,6 +108,8 @@ export default function useStorySound(): {
             if (closing.resume) resumeAfter = true
             closing = null
         }
+        // A station goes quiet too. It is not taken up again: live radio has moved on.
+        useRadio().pause()
         if (queue.playing) {
             resumeAfter = true
             // Only while playing: on a paused queue this would start playback.

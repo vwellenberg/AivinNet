@@ -3,7 +3,7 @@
         <!-- On desktop shuffle/repeat live in the centre transport and the
              heart sits next to the track title; here they only appear on
              mobile, where all controls are crammed into one group. -->
-        <template v-if="isMobile">
+        <template v-if="isMobile && !radio.live">
             <button
                 v-tip="settings.repeat == 'all' ? 'Repeat all' : settings.repeat == 'one' ? 'Repeat one' : 'No repeat'"
                 class="aux repeat"
@@ -31,19 +31,23 @@
                 @handleFav="() => $emit('handleFav')"
             />
         </template>
-        <LyricsButton />
+        <!-- A radio station (#1161) has no order, no lyrics, and an audio element
+             AirPlay's button does not reach: all of these would act on the
+             paused queue. -->
+        <LyricsButton v-if="!radio.live" />
         <SleepTimerButton />
         <DevicesButton />
         <!-- Desktop bar only. A phone's Now Playing view has it in the volume row
              (NowPlaying/Header.vue); as an eighth control here it left the title
              of an 800px bar 8px. -->
-        <AirPlayButton v-if="!isMobile" />
+        <AirPlayButton v-if="!isMobile && !radio.live" />
         <Volume v-if="!hideVolume" />
     </div>
 </template>
 
 <script setup lang="ts">
 import useQueue from '@/stores/queue'
+import useRadio from '@/stores/radio'
 import useSettings from '@/stores/settings'
 import { isMobile } from '@/stores/content-width'
 
@@ -58,6 +62,7 @@ import SleepTimerButton from '../shared/SleepTimerButton.vue'
 import Volume from './Volume.vue'
 
 const queue = useQueue()
+const radio = useRadio()
 const settings = useSettings()
 
 defineProps<{

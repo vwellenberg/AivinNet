@@ -1,6 +1,6 @@
 <template>
   <div class="homebrowse">
-    <div class="btitle"><b>Browse Library</b></div>
+    <div class="btitle"><b>Browse</b></div>
     <div ref="list" class="browselist">
       <RouterLink
         v-for="crate in crates"
@@ -27,10 +27,11 @@
             :style="{ height: crate.fan.size + 'px' }"
             aria-hidden="true"
           >
-            <CoverImage
+            <component
+              :is="crate.entity === 'radio' ? StationTile : CoverImage"
               v-for="(slot, i) in crate.fan.slots"
               :key="i"
-              :src="crate.images[i]"
+              v-bind="crate.entity === 'radio' ? { name: crate.images[i] } : { src: crate.images[i], alt: '', draggable: false, loading: 'lazy' }"
               :style="{
                 left: slot.left + 'px',
                 bottom: slot.lift + 'px',
@@ -38,9 +39,6 @@
                 height: crate.fan.size + 'px',
                 transform: `rotate(${slot.rotate}deg)`,
               }"
-              alt=""
-              draggable="false"
-              loading="lazy"
             />
           </div>
         </Transition>
@@ -59,6 +57,8 @@
 import { reactive } from "vue";
 
 type CrateEntity = "album" | "artist" | "genre";
+// The radio crate loads nothing here: its stations are in the radio store.
+type CardEntity = CrateEntity | "radio";
 // How the shown pictures were chosen. Albums are the newest, or the
 // most-played while fewer than NEW_IN_MIN of the newest have a cover; artists
 // are the most-played, or the newest while no played artist has a picture yet.
@@ -108,10 +108,12 @@ import { useElementSize } from "@vueuse/core";
 import { computed, onMounted, ref, watch } from "vue";
 
 import { paths } from "@/config";
+import StationTile from "@/components/Radio/StationTile.vue";
 import CoverImage from "@/components/shared/CoverImage.vue";
 import { getAllItems } from "@/requests/getall";
 import { getGenres } from "@/requests/genres";
 import { Routes } from "@/router";
+import useRadio from "@/stores/radio";
 import { crateFan } from "@/utils/crateFan";
 import { imageName } from "@/utils/playlistImages";
 
@@ -125,6 +127,12 @@ import { imageName } from "@/utils/playlistImages";
 // dropped (see `load`), and the rest make up the row.
 const FETCH_LIMIT = 16;
 const SHOWN_MAX = 12;
+
+const radio = useRadio();
+const NO_STATIONS = ["Morning", "Noon", "Evening", "Night", "Weekend"];
+const posters = computed(() =>
+  radio.stations.length ? radio.stations.slice(0, SHOWN_MAX).map((station) => station.name) : NO_STATIONS
+);
 
 const crates = computed(() => [
   {
@@ -154,6 +162,18 @@ const crates = computed(() => [
     tag: tagFor(data.genre.order),
     fan: crateFan(data.genre.images.length, widths.value.genre, cardHeight.value),
   },
+  {
+    entity: "radio" as const,
+    title: "Radio",
+    route: Routes.radio,
+    // Before the first station is saved the crate has no count, but it is not
+    // empty: a few posters stand in it, without a name.
+    total: radio.stations.length || null,
+    images: posters.value,
+    countLabel: countLabel(radio.stations.length, "station"),
+    tag: "ON AIR",
+    fan: crateFan(posters.value.length, widths.value.radio, cardHeight.value),
+  },
 ]);
 
 // The card size the fan is laid out against, measured whenever the list
@@ -164,7 +184,7 @@ const list = ref<HTMLElement | null>(null);
 const { width, height } = useElementSize(list);
 const cardWidth = ref(0);
 const cardHeight = ref(0);
-const widths = ref<Record<CrateEntity, number>>({ album: 0, artist: 0, genre: 0 });
+const widths = ref<Record<CardEntity, number>>({ album: 0, artist: 0, genre: 0, radio: 0 });
 
 function measure() {
   const el = list.value;
@@ -175,7 +195,7 @@ function measure() {
   cardWidth.value = first.clientWidth;
   cardHeight.value = first.clientHeight;
   const next = { ...widths.value };
-  for (const entity of Object.keys(next) as CrateEntity[]) {
+  for (const entity of Object.keys(next) as CardEntity[]) {
     next[entity] = el.querySelector<HTMLElement>(`.browseitem.ent-${entity}`)?.clientWidth ?? first.clientWidth;
   }
   widths.value = next;
@@ -301,6 +321,7 @@ onMounted(() => {
   if (data.album.total === null) load("album");
   if (data.artist.total === null) load("artist");
   if (data.genre.total === null) load("genre");
+  if (!radio.loaded) radio.load();
 });
 </script>
 
@@ -333,7 +354,7 @@ onMounted(() => {
   // flex row sized each tile by itself. Phones keep two columns (below).
   .browselist {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1.5rem;
     margin-top: $small;
   }
@@ -449,7 +470,8 @@ onMounted(() => {
         visibility: hidden;
       }
 
-      img {
+      img,
+      .station-tile {
         position: absolute;
         object-fit: cover;
         border: $mem-picture-frame;
@@ -524,6 +546,13 @@ onMounted(() => {
     color: $mem-ink;
   }
 
+  // Radio has no entity colour either: coral, which no other crate wears.
+  .browseitem.ent-radio {
+    --row-fill: #{mem-pastel($mem-coral)};
+    @include mem-bacterio($on: accent);
+    color: $mem-ink;
+  }
+
   .browseitem:hover {
     --row-fill: var(--mem-hover);
     background-color: var(--mem-hover);
@@ -548,12 +577,6 @@ onMounted(() => {
     .browselist {
       gap: 0.75rem;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    // The genres crate takes the row below, whole width, at the crates'
-    // height: its fan of sleeves spreads across the width it has.
-    .browseitem.ent-genre {
-      grid-column: 1 / -1;
     }
 
     .browseitem {

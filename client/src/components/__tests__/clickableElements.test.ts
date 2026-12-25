@@ -46,6 +46,8 @@ const REGIONS: Record<string, string> = {
   "components/shared/ArtistName.vue": "an event stopper around router links",
   "components/shared/SongItem/TrackTitle.vue": "the track row itself is the control; these repeat its action",
   "components/Online/OnlineRow.vue": "the row repeats what the real button in it (its title) does",
+  "components/Radio/StationCard.vue": "the card repeats what the real button in it (its play disc) does",
+  "components/Radio/StationRow.vue": "the row repeats what the real button in it (play) does",
   "components/WeeklyPlaylist/MissingRow.vue": "as in OnlineRow.vue: the title is the real button; without consent there is none and the click does nothing",
   "components/QuickPlay.vue": "the backdrop closes the box (as components/modal.vue); the rows inside are real buttons",
   "components/ShortcutsHelp.vue": "the backdrop closes the overlay (as components/QuickPlay.vue); the close button inside is the real control",

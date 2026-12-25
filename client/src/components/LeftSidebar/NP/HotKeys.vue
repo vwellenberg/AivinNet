@@ -1,5 +1,27 @@
 <template>
-    <div class="hotkeys">
+    <!-- A station has no next, no previous and no order (#1161): play, and the
+         way back to the queue, which stands paused where it was. -->
+    <div v-if="radio.live" class="hotkeys">
+        <button
+            class="play mem-glyph-swap"
+            :aria-label="radio.playing ? 'Pause' : 'Play'"
+            @click.prevent="radio.toggle"
+        >
+            <PauseSvg v-if="radio.playing" />
+            <PlaySvg v-else class="playsvg" />
+        </button>
+        <button
+            class="back-to-queue"
+            :class="{ icon: isMobile }"
+            title="Back to your queue"
+            aria-label="Back to your queue"
+            @click.prevent="radio.close"
+        >
+            <QueueSvg />
+            <span v-if="!isMobile" class="text">Back to queue</span>
+        </button>
+    </div>
+    <div v-else class="hotkeys">
         <button
             v-if="!isMobile"
             v-tip="settings.shuffle ? 'Shuffle: random next track' : 'Shuffle off'"
@@ -37,6 +59,7 @@
 import { buffering } from '@/stores/player'
 import { isMobile } from '@/stores/content-width'
 import useQStore from '@/stores/queue'
+import useRadio from '@/stores/radio'
 import useSettings from '@/stores/settings'
 
 import { default as NextSvg, default as PrevSvg } from '@/assets/icons/next.svg'
@@ -45,10 +68,12 @@ import PlaySvg from '@/assets/icons/play.svg'
 import ShuffleSvg from '@/assets/icons/shuffle.svg'
 import RepeatAllSvg from '@/assets/icons/repeat.svg'
 import RepeatOneSvg from '@/assets/icons/repeat-one.svg'
+import QueueSvg from '@/assets/icons/queue.svg'
 import Spinner from '@/components/shared/Spinner.vue'
 import { withKey } from '@/utils/shortcuts'
 
 const queue = useQStore()
+const radio = useRadio()
 const settings = useSettings()
 </script>
 
@@ -90,6 +115,19 @@ const settings = useSettings()
 
         svg {
             transition: opacity $motion-tint ease, transform $motion-press ease;
+        }
+    }
+
+    .back-to-queue {
+        @include btn-pill($h: $bar-control, $fill: $mem-panel);
+        @include btn-glyph-label;
+        color: $candy-text;
+        white-space: nowrap;
+        padding: 0 0.9rem;
+
+        &.icon {
+            @include btn-action($size: $bar-control);
+            color: $candy-text;
         }
     }
 

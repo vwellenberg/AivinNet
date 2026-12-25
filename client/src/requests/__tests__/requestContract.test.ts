@@ -106,6 +106,18 @@ const CALLS: Record<string, unknown[]> = {
     'colors/fetchAlbumColor': ['alb1'],
     'getall/getAllItems': ['albums', { start: 0, limit: 30, sortby: 'created_date', reverse: '1', artwork: true }],
     'plugins/index/pluginSetActive': ['lyrics_finder', true],
+    'radio/getStations': [],
+    'radio/saveStation': [
+        {
+            url: 'https://radio.example.org/live.mp3',
+            name: 'Example FM',
+            genre: 'Jazz',
+            country: 'France',
+            codec: 'MP3',
+            bitrate: 128,
+        },
+    ],
+    'radio/removeStation': ['https://radio.example.org/live.mp3'],
     'online/getOnlineJob': ['k3J9'],
     'online/searchOnline': ['m83'],
     'online/getOnlineArtist': [ONLINE_SONG.artists![0].id],

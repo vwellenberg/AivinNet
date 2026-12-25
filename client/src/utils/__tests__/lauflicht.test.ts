@@ -113,7 +113,7 @@ describe('syncLauflicht', () => {
 // frame on a tighter radius than the ring, its corner stuck out past the light.
 describe('Now Playing cover rim', () => {
     const header = readFileSync('src/components/NowPlaying/Header.vue', 'utf8')
-    const block = header.match(/\.np-image \{([\s\S]*?)\n {8}img \{([\s\S]*?)\n {8}\}/)
+    const block = header.match(/\.np-image \{([\s\S]*?)\n {8}img,\n {8}\.station-tile \{([\s\S]*?)\n {8}\}/)
 
     it('draws the ring outside the frame on a concentric radius', () => {
         expect(block, '.np-image block in Header.vue').not.toBeNull()

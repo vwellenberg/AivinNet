@@ -553,6 +553,8 @@ wird jede neue Quelle eingetragen:
 | `api.listenbrainz.org` | der Token (einmal je Verbindung, für den Kontonamen), danach Kontoname und Playlist-IDs; nichts über die Bibliothek | mit demselben Schalter; im Hintergrund, bis die zwei Listen der Woche da sind (#1149) |
 | `labs.api.listenbrainz.org`, `musicbrainz.org` | Suchtext der Online-Suche; MusicBrainz-IDs geöffneter und gemerkter Einträge und der fehlenden Songs einer geöffneten Wochen-Playlist (Links zum Anhören) | pro User nach Einwilligung, ab Werk **aus**; `lib/online_engine.py` (#1138) |
 | `www.googleapis.com` (YouTube) | Titel + Interpret eines Eintrags der Online-Suche, der API-Schlüssel im Header | nur mit Schlüssel des Admins, beim Öffnen der YouTube-Liste; beim Speichern des Schlüssels eine Probe (#1138) |
+| `{de1,de2,fi1,at1}.api.radio-browser.info` | Genre oder Suchtext der Sendersuche; **aus dem Browser**, nicht vom Server (#1161) | Radio-Seite, erst wenn jemand ein Genre wählt oder tippt, nie beim Öffnen (`client/src/utils/radioDirectory.ts`) |
+| der Radiosender selbst | die Verbindung zum Stream, aus dem Browser | beim Abspielen eines Senders |
 | `ws.audioscrobbler.com` (Last.fm) | dasselbe als Scrobble, ohne Länge | nur mit API-Schlüssel und Sitzung in der Config; im Client ohne Schalter |
 
 **Die Online-Suche (#1138)** (`lib/online_catalog.py` = Regeln, `lib/online_engine.py` = Worker,

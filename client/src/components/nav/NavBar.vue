@@ -166,6 +166,7 @@ const mobileTitle = computed(() => {
         [Routes.genres]: 'Genres',
         [Routes.genre]: 'Genre',
         [Routes.recentlyAdded]: 'Recently added',
+        [Routes.radio]: 'Radio',
     }
     return map[route.name as string] || ''
 })

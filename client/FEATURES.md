@@ -128,6 +128,9 @@ with upstream.
 - 🔀 **Folder view defaults** — sort by name, and compact list mode, by default.
 - 🆕 **Quick play** — press Ctrl+P (Cmd+P on macOS) anywhere, type part of a song title, and
   Enter plays the best match (Shift+Enter queues it next).
+- 🆕 **Internet radio** (Home → Browse → Radio): stations from the public Radio Browser directory by
+  genre or name, or any stream address you paste. Saved stations are per user and part of the backup.
+  A station plays beside the queue, which waits where it was; nothing is scrobbled.
 - 🆕 **Online results in search** (Settings → General → Search, per user, off until you tap
   "Show online results") — below your own results, songs, albums and artists from MusicBrainz and
   ListenBrainz. The "Online" chip beside the tabs jumps there, "Show all online results" opens

@@ -150,6 +150,12 @@ Punkt). Beim Hover wird die Matte zur Kontrastfläche, wie Etikett und Platte, u
 wandern 6,5 px im Uhrzeigersinn um den Rand (das Gegenstück zum Rutschen der Schraffur). Jede Home-Zeile scrollt seitwärts: am Handy per Wisch, am
 Desktop mit Pfeilen.
 
+## Radio-Kacheln
+
+Ein Sender hat kein Cover. Seine Kachel ist ein Poster aus seinem Namen (`StationTile.vue`, `utils/stationTile.ts`): eins von
+sechs Motiven in den Farben des Schemas, oben ein schräges Papierschild mit dem Namen (höchstens zwei Zeilen). Gleicher
+Name, gleiches Bild. Klein (Zeile, Leiste) steht das Motiv ohne Schild. Der laufende Sender trägt unten links „LIVE“.
+
 ## Seitenbreite
 
 Standard: zentrierte Spalte von 1600 px (Fenster ab 1980 px: 1680 px). Der Nutzer kann den freien Rand in
