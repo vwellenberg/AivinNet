@@ -1059,10 +1059,18 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   dem Mix: Nur so sind Nachbarn sicher verschieden. Vier Farben je Slot zeigten sofort zweimal
   Gelb. Schema-Akzente taugen dafür nicht (Weihnachten: zwei Rot, drei Blau). Liste und
   `MIX_TONES` (`utils/mixRow.ts`) sind gleich lang (`PlaylistCard.test.ts`).
+  ⚠️ **Fest ist der Farbton, nicht die Stärke:** Die Matte geht durch `mem-pastel()` wie jede andere
+  Tönung. In voller Stärke stand sie zuerst auf einer pastelligen Seite („zu knallig, soll zum Rest
+  passen“); voll trägt sie nur Kirmes, dort ist es die ganze App. Blasser heißt näher beieinander:
+  `paletteSchemes.test.ts` misst alle zwölf je Schema und Modus (Nachbarn ΔE ≥ 25, jedes Paar ≥ 18).
   Die Matte (10 px) ist mit **Strich & Punkt** bedruckt (Nutzer, 2026-12-25, erster Platz für das
-  geparkte Muster aus #866). Nicht als Kachel: Die schneidet auf einem 10-px-Streifen ihre Zeichen
-  an. `mem-dashdot-frame` legt vier Streifen als **Maske** auf `::before`, je Kante eine ganze Zahl
-  Zeichen (`round`), und zwei Reihenfolgen, damit sich die Streifen in jeder Ecke einig sind.
+  geparkte Muster aus #866). Doppelt so dicht und in voller Tinte war es „zu unruhig“: jetzt ein
+  Zeichen je 20 px, 42 % Deckkraft. Nicht als Kachel: Die schneidet auf einem 10-px-Streifen ihre
+  Zeichen an. `mem-dashdot-frame` legt vier Streifen als **Maske** auf `::before`, die von Eckmitte
+  zu Eckmitte laufen (halbes Polster + `mask-origin: content-box`) und mit einem Punkt anfangen und
+  enden: In jeder Ecke liegt genau einer. ⚠️ `round` streckt die Kachel (124-px-Cover: 108 statt 80 px
+  je Kachel); mit `viewBox` + `preserveAspectRatio="none"` kippten dabei die Striche. Die Zeichen stehen
+  deshalb als verschachtelte `<svg>` an Prozent-Positionen und behalten ihre Größe.
   ⚠️ `-webkit-mask-*` gehört dazu: Ohne Maske läge eine Tintenfläche über dem Cover. Unter dem Zeiger
   wird die Matte zur Kontrastfläche wie Etikett und Platte, die Zeichen gehen auf
   `--mem-hover-text`. Hier rutscht nichts (`$mem-hatch-stir`): Ein Versatz risse die Ecken auf.
