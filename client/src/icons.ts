@@ -12,6 +12,7 @@ export { default as StarIcon } from "@/assets/icons/star.svg?raw";
 // export { default as PrevIcon } from "@/assets/icons/prev.svg?raw";
 export { default as PlayNextIcon } from "@/assets/icons/add_to_queue.svg?raw";
 export { default as BookmarkIcon } from "@/assets/icons/bookmark.svg?raw";
+export { default as HeartIcon } from "@/assets/icons/heart.svg?raw";
 export { default as HeartFillIcon } from "@/assets/icons/heart.fill.svg?raw";
 export { default as PauseIcon } from "@/assets/icons/pause.svg?raw";
 export { default as CloseIcon } from "@/assets/icons/plus.svg?raw";
