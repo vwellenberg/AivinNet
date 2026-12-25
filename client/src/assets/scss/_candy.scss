@@ -1812,8 +1812,16 @@ $mem-bacterio-size: calc(38px * 52 / 46) calc(38px * 44 / 46);
 // `round` stretches a tile to fit. The signs sit at percentages of it and keep
 // their own px size, so only the gaps give way, never the slant of a dash.
 //
+// THE HOVER walks the print round the mat, clockwise, as far as
+// `--mem-dashdot-at` says: the counterpart of `$mem-hatch-stir`. A diagonal
+// slide would tear the corners apart; going round, every edge hands its signs
+// on to the next one, so all four corners look the same at any distance. At
+// `$mem-dashdot-stir` a corner is empty, its dot just past it: far enough to
+// clear the corner, not so far that the next dash reaches into it.
+//
 // A MASK, for a pseudo-element: the host gives the signs their colour through
 // `background-color`, and a hover flips it without a second sprite.
+$mem-dashdot-stir: 6.5px;
 $mem-dashdot-dot: '<path stroke-width="2.6" d="M0 0h0"/>';
 $mem-dashdot-rise: '<path stroke-width="1.8" d="M-2.2 2.2l4.4 -4.4"/>';
 $mem-dashdot-fall: '<path stroke-width="1.8" d="M-2.2 -2.2l4.4 4.4"/>';
@@ -1829,6 +1837,8 @@ $mem-dashdot-fall: '<path stroke-width="1.8" d="M-2.2 -2.2l4.4 4.4"/>';
 
 @mixin mem-dashdot-frame($width) {
   $half: calc(#{$width} / 2);
+  $on: var(--mem-dashdot-at, 0px);
+  $back: calc(var(--mem-dashdot-at, 0px) * -1);
   $long: calc(#{$width} * 8);
   $across: mem-dashdot-strip("x");
   $down: mem-dashdot-strip("y");
@@ -1839,7 +1849,7 @@ $mem-dashdot-fall: '<path stroke-width="1.8" d="M-2.2 -2.2l4.4 4.4"/>';
   @each $prefix in ("-webkit-", "") {
     #{$prefix}mask-image: $across, $down, $across, $down;
     #{$prefix}mask-origin: content-box;
-    #{$prefix}mask-position: 0 calc(0% - #{$half}), calc(0% - #{$half}) 0, 0 calc(100% + #{$half}), calc(100% + #{$half}) 0;
+    #{$prefix}mask-position: $on calc(0% - #{$half}), calc(0% - #{$half}) $back, $back calc(100% + #{$half}), calc(100% + #{$half}) $on;
     #{$prefix}mask-size: $long $width, $width $long, $long $width, $width $long;
     #{$prefix}mask-repeat: round no-repeat, no-repeat round, round no-repeat, no-repeat round;
   }
