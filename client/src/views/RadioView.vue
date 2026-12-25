@@ -10,12 +10,7 @@
         </div>
 
         <template v-if="!page.query">
-            <template v-if="radio.stations.length">
-                <h2 class="radio-caption">Your stations</h2>
-                <div class="radio-grid">
-                    <StationCard v-for="station in radio.stations" :key="station.url" :station="station" />
-                </div>
-            </template>
+            <SavedStations v-if="radio.stations.length" />
             <h2 class="radio-caption">Find stations</h2>
             <DropDown
                 v-if="isSmallPhone"
@@ -70,7 +65,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 
-import StationCard from '@/components/Radio/StationCard.vue'
+import SavedStations from '@/components/Radio/SavedStations.vue'
 import StationRow from '@/components/Radio/StationRow.vue'
 import DropDown from '@/components/shared/DropDown.vue'
 import ListFind from '@/components/shared/ListFind.vue'
@@ -125,18 +120,6 @@ onMounted(() => {
         // A long search text must not push the page wide.
         max-width: 100%;
         overflow-wrap: anywhere;
-    }
-
-    .radio-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax($cardwidth, 1fr));
-        gap: $card-row-gap $card-col-gap;
-        margin-bottom: 2.25rem;
-
-        @include mediumPhones {
-            grid-template-columns: repeat(auto-fill, minmax($cardwidth-phone, 1fr));
-            gap: $card-row-gap $card-col-gap-phone;
-        }
     }
 
     .radio-chips {
