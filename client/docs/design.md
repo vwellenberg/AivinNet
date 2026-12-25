@@ -140,6 +140,12 @@ Runde Porträts (Artist): Scheibe auf dem Rand bei 45°. Quelle: `card-play-btn`
 `_mixins.scss`. Die Kachelgröße stellt der Nutzer ein (Settings → Layout → Tile size, 128–288 px,
 Standard 192).
 
+## Mix-Kacheln und Scrollreihen
+
+Ein Mix steht auf einer farbigen Matte mit Tintenlinie außen und innen (zwölf feste Farben, nach
+Platz in der Reihe; Boring ohne Matte). „Your mixes“ und „Recently added“ scrollen auch am Desktop
+seitwärts, mit Pfeilen.
+
 ## Seitenbreite
 
 Standard: zentrierte Spalte von 1600 px (Fenster ab 1980 px: 1680 px). Der Nutzer kann den freien Rand in

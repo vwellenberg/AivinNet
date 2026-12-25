@@ -1036,8 +1036,8 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   eine Karte hinausragt, braucht dort Polster. Die Stempel („3 · to go“) hängen
   `$card-stamp-overhang` über dem Cover und waren am Handy oben abgeschnitten (gemessen: 6 px,
   2026-11-28). Wer einer Karte etwas Überstehendes gibt, misst es im Wisch-Scroller nach.
-- **Ausnahme am Desktop: „Recently added“ ist eine Scrollreihe** (`scroll` am `CardScroller`, nur
-  diese Zeile; Nutzer, 2026-12-19). Über 660 px rendert sie **alle** Karten als ganze Kacheln, so
+- **Ausnahme am Desktop: „Recently added“ und „Your mixes“ sind Scrollreihen** (`scroll` am
+  `CardScroller`, nur diese zwei Zeilen; Nutzer, 2026-12-19 und 2026-12-25). Über 660 px rendert sie **alle** Karten als ganze Kacheln, so
   breit wie in den Nachbarzeilen: `grid-auto-columns: (100% − (n−1)·Gap) / n`, `n` = `measuredColumns`
   als `--cols`. Das Prozent löst gegen die **Content-Box** auf, und `useElementSize` misst dieselbe:
   Polster plus gleich große negative Margins (Schatten, Stempel, Fokusring) ändern also weder die
@@ -1051,6 +1051,11 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   `scroll-padding` = Polster: ein Klick landet auf einer Kachelkante. Neu messen bei Items, Spaltenzahl,
   **Breite der Zeile** (Seitenleiste ziehen schickt kein Window-Resize) und nach dem Webfont. Die
   Handy-Wischreihe bleibt, wie sie ist; der Wrapper ist dort ein einfacher Block.
+- **Mix-Kacheln stehen auf farbigen Matten** (`$mem-mix-colours`, zwölf feste Farben, Nutzer
+  2026-12-25). Die Farbe folgt dem **Platz** in Reihe bzw. Raster (`PlaylistCard`-Prop `tone`), nicht
+  dem Mix: Nur so sind Nachbarn sicher verschieden. Vier Farben je Slot zeigten sofort zweimal
+  Gelb. Schema-Akzente taugen dafür nicht (Weihnachten: zwei Rot, drei Blau). Liste und
+  `MIX_TONES` (`utils/mixRow.ts`) sind gleich lang (`PlaylistCard.test.ts`).
 - **Am Handy (≤ 460 px) stehen ZWEI Kacheln in einer Reihe** (Nutzer, 2026-11-28): Mindestbreite
   7rem (7/12 der Kachelgröße) und Spaltenabstand `$card-col-gap-phone` (12 px).
   Vorher 9rem plus 32 px Abstand: Von 320 bis ~390 px passte nur **eine** Kachel, ein Cover so

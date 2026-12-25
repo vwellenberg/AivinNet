@@ -66,7 +66,7 @@
                     v-for="(i, n) in rendered"
                     :key="keys[n]"
                     class="hlistitem"
-                    v-bind="getProps(i)"
+                    v-bind="getProps(i, n)"
                     @playThis="() => $emit('playThis', itemlist.indexOf(i))"
                 ></component>
             </div>
@@ -252,7 +252,7 @@ const itemlist = computed(() => {
  */
 const renderable = computed(() => {
     const cards = itemlist.value.filter(i => getComponent(i.type) !== undefined)
-    return props.mixSettings ? mixRow(cards, columns.value, props.mixSettings) : cards
+    return props.mixSettings ? mixRow(cards, swipes.value ? Infinity : measuredColumns.value, props.mixSettings) : cards
 })
 const visible = computed(() => renderable.value.slice(0, columns.value))
 
@@ -331,7 +331,7 @@ function getComponent(type: string) {
     }
 }
 
-function getProps(item: { type: string; item?: any; with_helptext?: boolean }) {
+function getProps(item: { type: string; item?: any; with_helptext?: boolean }, place: number) {
     if (item.type == 'placeholder') {
         return {
             with_helptext: item.with_helptext,
@@ -360,6 +360,7 @@ function getProps(item: { type: string; item?: any; with_helptext?: boolean }) {
         case 'playlist':
             return {
                 playlist: item.item,
+                tone: place,
             }
         case 'favorite':
             return {

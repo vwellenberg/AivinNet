@@ -39,6 +39,7 @@
 <script setup lang="ts">
 import CoverImage from "@/components/shared/CoverImage.vue";
 import { computed, ref } from "vue";
+import { MIX_TONES } from "@/utils/mixRow";
 import MoreSvg from "@/assets/icons/more.svg";
 import { paths } from "../../config";
 import { showPlaylistContextMenu } from "@/helpers/contextMenuHandler";
@@ -52,17 +53,14 @@ import { isTypeEcho } from '@/utils/cardTypes'
 const imguri = paths.images.playlist;
 const props = defineProps<{
   playlist: Playlist;
+  // A mix's place among the cards shown with it: its mat colour.
+  tone?: number;
 }>();
 
-// The mat colour follows the mix's slot, so neighbours differ and a mix keeps
-// its colour for as long as it keeps its place.
-const SPECIAL_MIXES = ["now", "hidden", "past", "favorites", "rotation", "wild"];
-const mixTone = computed(() => {
-  if (!props.playlist.home?.key) return undefined;
-  const slot = String(props.playlist.id).slice(3);
-  const index = /^\d+$/.test(slot) ? Number(slot) - 1 : SPECIAL_MIXES.indexOf(slot);
-  return `mix-frame tone-${Math.max(index, 0) % 4}`;
-});
+// By place, not by mix: only so are the cards side by side certain to differ.
+const mixTone = computed(() =>
+  props.playlist.home?.key ? `mix-frame tone-${(props.tone ?? 0) % MIX_TONES}` : undefined
+);
 const mixLabel = computed(() => {
   const meta = props.playlist.home;
   if (!meta?.key) return undefined;
@@ -106,9 +104,9 @@ function showMenu(e: MouseEvent) {
     }
   }
 
-  @each $tone, $colour in (0: $mem-coral, 1: $mem-yellow, 2: $mem-teal, 3: $mem-lime) {
-    .card-art.tone-#{$tone} {
-      --mix-tone: #{$colour};
+  @for $i from 1 through length($mem-mix-colours) {
+    .card-art.tone-#{$i - 1} {
+      --mix-tone: #{nth($mem-mix-colours, $i)};
     }
   }
 

@@ -6,7 +6,7 @@ import { ref } from 'vue'
 import CardScroller from '../CardScroller.vue'
 
 // ---------------------------------------------------------------------------
-// Home's "Recently added" row scrolls sideways on a desktop too (`scroll`):
+// Home's "Recently added" and "Your mixes" rows scroll sideways on a desktop too (`scroll`):
 // every card is in it, whole tiles on the columns of the rows around it, with
 // arrows for the mouse where the row goes on. A phone keeps its swipe row.
 //
@@ -309,10 +309,12 @@ describe('the scroll row style', () => {
     })
 })
 
-describe('Home asks for it on one row', () => {
+describe('Home asks for it on two rows', () => {
     const home = readFileSync('src/views/HomeView/main.vue', 'utf8')
 
-    it('passes scroll for recently_added and nothing else', () => {
-        expect([...home.matchAll(/:scroll="([^"]*)"/g)].map(m => m[1])).toEqual(["item.key === 'recently_added'"])
+    it('passes scroll for recently_added and your mixes, and nothing else', () => {
+        expect([...home.matchAll(/:scroll="([^"]*)"/g)].map(m => m[1])).toEqual([
+            "item.key === 'recently_added' || item.key === 'your_mixes'",
+        ])
     })
 })

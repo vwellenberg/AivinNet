@@ -53,7 +53,7 @@
             :card-menu="cardMenuOf(item)"
             :icon="rowIcon(item)"
             swipe
-            :scroll="item.key === 'recently_added'"
+            :scroll="item.key === 'recently_added' || item.key === 'your_mixes'"
         >
             <template v-if="item.key === 'rediscover'" #actions>
                 <button

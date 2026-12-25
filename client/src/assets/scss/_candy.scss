@@ -1944,6 +1944,13 @@ $mem-bacterio-size: calc(38px * 52 / 46) calc(38px * 44 / 46);
 // ---------------------------------------------------------------------------
 $mem-band-colours: $mem-teal;
 
+// The mats of the mix cards (PlaylistCard.vue). Fixed colours, not scheme
+// roles: what counts is that no two look alike, and a scheme's accents repeat
+// hues (Christmas has two reds and three blues). Ordered so that neighbours are
+// far apart. `MIX_TONES` (utils/mixRow.ts) is this list's length.
+$mem-mix-colours: #e5383b, #ffd23f, #2f6fe4, #7bc043, #9b4dca, #ff8c1a, #14b8a6, #f77fbe, #7fd4f5, #1d6f42,
+  #9a6238, #b8b4ff;
+
 /// How much of the row's band hue tints its background, at the floor and at
 /// full strength. The tint follows the band's step (`--band-fade`), so the
 /// plate deepens in the same four steps as the spine instead of adding a
