@@ -49,6 +49,45 @@ const token: Setting = {
     show_if: notGuest,
 }
 
+const plays = (count: number) => `${count.toLocaleString()} ${count === 1 ? 'play' : 'plays'}`
+
+// Only what is played from now on is sent by itself, and ListenBrainz makes no
+// weekly playlists for an account it knows little about.
+const earlier: Setting = {
+    title: 'Send your earlier plays',
+    get desc() {
+        const { history } = useListenBrainz()
+        switch (history?.state) {
+            case 'running':
+                return `${plays(history.sent)} sent so far. The server goes on by itself, you can leave this page.`
+            case 'stopped':
+                return `It stopped after ${plays(history.sent)}: ListenBrainz did not answer or refused. Continue sends the rest.`
+            case 'done':
+                return `Done, ListenBrainz took ${plays(history.sent)}. What you play now goes there by itself.`
+        }
+        return 'Everything you played in AivinNet before goes to your account too. ListenBrainz needs enough plays for your weekly playlists.'
+    },
+    type: SettingType.button,
+    state: null,
+    inactive: () => {
+        const { history, historyFailed, startingImport } = useListenBrainz()
+        return startingImport || (history ? history.state === 'running' : !historyFailed)
+    },
+    button_text: () => {
+        const { history, historyFailed, startingImport } = useListenBrainz()
+        if (startingImport) return 'Starting…'
+        if (!history) return historyFailed ? 'Retry' : 'Loading…'
+        if (history.state === 'running') return `Sending… ${history.percent}%`
+        return { none: 'Send', stopped: 'Continue', done: 'Send newer plays' }[history.state]
+    },
+    action: () => {
+        const store = useListenBrainz()
+        return store.history ? store.startImport() : store.followImport()
+    },
+    defaultAction: textClick,
+    show_if: () => notGuest() && useListenBrainz().enabled && useListenBrainz().hasToken,
+}
+
 const remove: Setting = {
     title: 'Remove ListenBrainz token',
     desc: 'Also drops listens still waiting to be sent.',
@@ -63,8 +102,11 @@ const remove: Setting = {
 }
 
 /** Fetched when the pane opens, not at app start: nothing else reads it. */
-export const loadListenBrainz = () => {
-    if (notGuest()) useListenBrainz().load()
+export const loadListenBrainz = async () => {
+    if (!notGuest()) return
+    const store = useListenBrainz()
+    await store.load()
+    if (store.enabled && store.hasToken) void store.followImport()
 }
 
-export default [send, token, remove]
+export default [send, token, earlier, remove]

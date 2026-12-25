@@ -807,6 +807,20 @@ class ScrobbleTable(Base):
         return int(result.scalar_one() or 0)
 
     @classmethod
+    def last_play_id(cls, userid: int) -> int:
+        """The id of ONE user's newest row, 0 without any."""
+        return int(cls.rows(select(func.max(cls.id)).where(cls.userid == userid)).scalar_one() or 0)
+
+    @classmethod
+    def plays_after(cls, userid: int, after: int, until: int, limit: int) -> "list[ScrobbleTable]":
+        """ONE user's rows with `after < id <= until`, in that order: how a long history is walked in the background."""
+        # `+ 0` as in `same_play`: by the primary key, not the whole history sorted for every page.
+        result = cls.rows(
+            select(cls).where(cls.id > after, cls.id <= until, cls.userid + 0 == userid).order_by(cls.id).limit(limit)
+        )
+        return list(result.scalars().all())
+
+    @classmethod
     def records_rows(cls, userid: int) -> list[tuple[int, int, str, str]]:
         """
         `(timestamp, duration, trackhash, local day)` of every play, oldest

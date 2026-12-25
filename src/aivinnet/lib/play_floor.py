@@ -34,3 +34,13 @@ def min_logged_seconds(track_seconds: float) -> int:
 def can_be_logged(track_seconds: float) -> bool:
     """Whether a play of the whole track reliably reaches the client's floor."""
     return track_seconds >= MIN_LOGGABLE_TRACK_SECONDS
+
+
+def counts_for_lastfm(track_seconds: float, played_seconds: int) -> bool:
+    """Last.fm's rule: a track over 30 s, played half of it or 4 minutes.
+
+    ListenBrainz follows it too, so both services get the same plays.
+
+    SEE: https://www.last.fm/api/scrobbling#when-is-a-scrobble-a-scrobble
+    """
+    return track_seconds > 30 and played_seconds >= min(track_seconds / 2, 240)

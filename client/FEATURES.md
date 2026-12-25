@@ -122,6 +122,7 @@ with upstream.
   Exploration, each with a bar for how much of it you have. The page lists the songs in your library first;
   Play and Shuffle take those. The rest stand under "Not in your library" and can be saved or opened
   outside AivinNet when online results are on. When ListenBrainz does not answer, last week's stay.
+  **Send your earlier plays** in the same settings gives ListenBrainz the history AivinNet already has.
 - 🆕 **Folder view starts inside the library root** and clamps the breadcrumb to it,
   so you can no longer click above the root into a path the backend rejects.
 - 🔀 **Folder view defaults** — sort by name, and compact list mode, by default.

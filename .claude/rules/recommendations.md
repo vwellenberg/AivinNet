@@ -371,7 +371,20 @@ bricht er ab und fragt beim nächsten Scan wieder.
 Das **Last.fm-Plugin** (`plugins/lastfm.py`) ist **nur** Scrobble-Export (optional), keine
 Empfehlungsquelle. **ListenBrainz** (`plugins/listenbrainz.py`, #1134) bekommt jeden Play. Er wartet
 als Datei je User (`plugins/listenbrainz/<userid>/`), bis er angenommen ist; der Token liegt in den
-privaten `extra`-Schlüsseln und darf weder in eine Antwort noch ins Log. Zurück kommen zwei Listen:
+privaten `extra`-Schlüsseln und darf weder in eine Antwort noch ins Log.
+
+**Frühere Plays** (`plugins/listenbrainz_import.py`) gehen nur auf Knopfdruck raus (Settings → Audio), 500 je
+Anfrage im Hintergrund; der Stand liegt je User in `extra`, ein Abbruch heißt „Continue“.
+
+- ⚠️ ListenBrainz erkennt einen doppelten Play an Sekunde + Titel, Interpret, Album und Länge. Darum bauen
+  Scrobble und Import ihn über dieselbe Funktion (`listen_of_track`); ein abweichendes Feld zählt doppelt.
+  Deshalb geht der Import nie wieder von vorn los, nur hinter `last_id` weiter: Tags ändern sich.
+  Bekannte Grenze: Live gesendete Plays, deren Tags vor dem **ersten** Import geändert wurden, zählen doppelt.
+- ⚠️ **Ein** ungültiger Play (vor 2002-10-01, aus der Zukunft, Name zu lang) lässt ListenBrainz die ganze
+  Anfrage mit 400 ablehnen: vorher aussortieren, den Rest halbiert der Import bis zum schuldigen.
+- ⚠️ Ein 200 zählt erst mit `{"status": "ok"}` im Body, es kann auch eine HTML-Seite sein (siehe unten).
+
+Zurück kommen zwei Listen:
 
 ### „From ListenBrainz“: Weekly Jams und Weekly Exploration (#1149)
 
@@ -536,7 +549,7 @@ wird jede neue Quelle eingetragen:
 | `musicbrainz.org` / `coverartarchive.org` | Albumtitel + Album-Artist im Klartext | **nur auf Anforderung**: Cover holen, und seit #221 Titel/Nummern holen |
 | `musicbrainz.org` | Songtitel und optional Interpret aus den Suchfeldern | Songmenü → Find metadata online → Search MusicBrainz |
 | `api.deezer.com` | Artist-Namen | nur mit `enableOnlineMetadata` (ab Werk **aus**) |
-| `api.listenbrainz.org` | Titel, Interpreten, Album, Länge und Zeitpunkt eines Plays, mit dem Token des Users | pro User, ab Werk **aus** (Settings → Audio); im Hintergrund, nach der Last.fm-Regel (#1134) |
+| `api.listenbrainz.org` | Titel, Interpreten, Album, Länge und Zeitpunkt eines Plays, mit dem Token des Users | pro User, ab Werk **aus** (Settings → Audio); im Hintergrund, nach der Last.fm-Regel (#1134). Frühere Plays nur per Knopf |
 | `api.listenbrainz.org` | der Token (einmal je Verbindung, für den Kontonamen), danach Kontoname und Playlist-IDs; nichts über die Bibliothek | mit demselben Schalter; im Hintergrund, bis die zwei Listen der Woche da sind (#1149) |
 | `labs.api.listenbrainz.org`, `musicbrainz.org` | Suchtext der Online-Suche; MusicBrainz-IDs geöffneter und gemerkter Einträge und der fehlenden Songs einer geöffneten Wochen-Playlist (Links zum Anhören) | pro User nach Einwilligung, ab Werk **aus**; `lib/online_engine.py` (#1138) |
 | `www.googleapis.com` (YouTube) | Titel + Interpret eines Eintrags der Online-Suche, der API-Schlüssel im Header | nur mit Schlüssel des Admins, beim Öffnen der YouTube-Liste; beim Speichern des Schlüssels eine Probe (#1138) |

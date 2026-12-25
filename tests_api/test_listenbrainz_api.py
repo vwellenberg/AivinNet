@@ -44,6 +44,8 @@ class Server:
         # One listen's own answer, by the second it was played at.
         self.answers: dict[int, int] = {}
         self.sent: list[dict] = []
+        # "Verifying your browser", with a 200.
+        self.a_page_instead = False
 
     def post(self, url, **kwargs):
         self.sent.append({"url": url, **kwargs})
@@ -51,7 +53,12 @@ class Server:
             # What requests raises for a broken call can quote the header.
             raise ConnectionError(f"failed: {kwargs['headers']}")
         second = kwargs["json"]["payload"][0]["listened_at"]
-        return SimpleNamespace(status_code=self.answers.get(second, self.status))
+        return SimpleNamespace(status_code=self.answers.get(second, self.status), json=self.body)
+
+    def body(self):
+        if self.a_page_instead:
+            raise ValueError("no JSON")
+        return {"status": "ok"}
 
     @property
     def seconds(self) -> list[int]:
@@ -357,6 +364,16 @@ class TestSending:
         assert lb.server.seconds == [TIMESTAMP + 800, TIMESTAMP, TIMESTAMP + 400]
         assert lb.waiting() == [f"{TIMESTAMP}-0853280a12c4f9e1.json"]
 
+    def test_a_page_with_a_200_is_no_yes(self, lb):
+        """The service in front of ListenBrainz answers like this at times, and the listen was gone."""
+        lb.put(enabled=True, token=TOKEN)
+        lb.server.a_page_instead = True
+        lb.play()
+        assert len(lb.waiting()) == 1
+        lb.server.a_page_instead = False
+        lb.play(TIMESTAMP + 1)
+        assert lb.waiting() == []
+
     def test_a_listen_too_large_is_dropped(self, lb):
         """The same bytes go out every time, so it would never pass."""
         lb.server.status = 413
@@ -434,7 +451,7 @@ class TestSending:
 
         def post(url, **kwargs):
             idle_while_sending.append(lb.module.WRITERS.wait_idle(0.01))
-            return SimpleNamespace(status_code=200)
+            return SimpleNamespace(status_code=200, json=lambda: {"status": "ok"})
 
         monkeypatch.setattr(lb.module.requests, "post", post)
 
