@@ -14,10 +14,9 @@
     :class="{ 'context-menu-open': contextMenuFlag }"
   >
     <CardTypeLabel type="playlist" :caption="mixLabel" />
-    <div class="image card-art" :class="{ 'no-scroll': !playlist.has_image && playlist.images.length }">
+    <div class="image card-art" :class="[{ 'no-scroll': !playlist.has_image && playlist.images.length }, mixTone]">
       <PlaylistImages v-if="!playlist.has_image && playlist.images.length" :images="playlist.images" size="large" />
       <CoverImage v-else :src="imguri + playlist.thumb" />
-      <div v-if="playlist.home?.key" aria-hidden="true" class="mix-band" :class="'band-' + pattern" />
       <button v-if="playlist.home?.key" type="button" class="mix-options btn-action"
               :aria-label="'Options for ' + playlist.name" @click.prevent.stop="showMenu">
         <MoreSvg />
@@ -55,7 +54,15 @@ const props = defineProps<{
   playlist: Playlist;
 }>();
 
-const pattern = computed(() => Array.from(props.playlist.home?.key ?? "").reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 4, 0));
+// The mat colour follows the mix's slot, so neighbours differ and a mix keeps
+// its colour for as long as it keeps its place.
+const SPECIAL_MIXES = ["now", "hidden", "past", "favorites", "rotation", "wild"];
+const mixTone = computed(() => {
+  if (!props.playlist.home?.key) return undefined;
+  const slot = String(props.playlist.id).slice(3);
+  const index = /^\d+$/.test(slot) ? Number(slot) - 1 : SPECIAL_MIXES.indexOf(slot);
+  return `mix-frame tone-${Math.max(index, 0) % 4}`;
+});
 const mixLabel = computed(() => {
   const meta = props.playlist.home;
   if (!meta?.key) return undefined;
@@ -83,18 +90,26 @@ function showMenu(e: MouseEvent) {
     z-index: 3;
   }
 
-  .mix-band {
-    position: absolute;
-    pointer-events: none;
-    left: 0;
-    bottom: 0;
-    width: 100%;
-    height: 9%;
-    border-top: $candy-border;
-    background: repeating-linear-gradient(120deg, $mem-ink 0 3px, $candy-pink-soft 3px 11px);
-    &.band-1 { background: repeating-linear-gradient(60deg, $mem-ink 0 4px, $mem-lavender 4px 14px); }
-    &.band-2 { background: radial-gradient(circle, $mem-ink 2px, transparent 2.5px) 0 0 / 10px 10px $mem-lavender; }
-    &.band-3 { background: repeating-linear-gradient(90deg, $mem-ink 0 3px, $candy-pink-soft 3px 17px); }
+  // A mix is told apart by its colour: the artwork stands on a coloured mat,
+  // with the ink line of a picture on both sides of it (user, 2026-12-25; it
+  // replaced a patterned strip over the foot of the cover). The covers inside
+  // stay flush, without bars between them. Dark mode takes the colour down like
+  // the stat tiles do; Boring has no mat.
+  .card-art.mix-frame {
+    padding: var(--shape-mix-mat, 0.5rem);
+    background-color: var(--look-mix-fill, #{mem-pastel(var(--mix-tone), var(--mem-tile-depth, 100%))});
+
+    > .playlist-collage,
+    > img {
+      border: $mem-picture-frame;
+      border-width: var(--shape-mix-line, #{$candy-border-w});
+    }
+  }
+
+  @each $tone, $colour in (0: $mem-coral, 1: $mem-yellow, 2: $mem-teal, 3: $mem-lime) {
+    .card-art.tone-#{$tone} {
+      --mix-tone: #{$colour};
+    }
   }
 
   // `.overlay` IS the `.card-plate` (one element, two classes), so the column,
