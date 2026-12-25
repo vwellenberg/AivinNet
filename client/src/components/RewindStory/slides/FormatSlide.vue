@@ -41,7 +41,7 @@
                                 <path class="lime" d="M22 42V14h22v28M44 42V8h22v34M66 42V18h22v24" />
                                 <path d="M22 60h76M24 74h72" />
                             </svg>
-                            <StoryTape v-else-if="name === 'Mixtape'" class="rs-tape-mix" side="A" sub="C-90" :year="payload.year" />
+                            <StoryTape v-else-if="name === 'Mixtape'" class="rs-tape-mix" small side="A" sub="C-90" :year="payload.year" />
                         </li>
                     </ul>
                 </div>

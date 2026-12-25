@@ -1326,6 +1326,11 @@ Drei Regeln, alle getestet (`shapeTokens.test.ts`):
   grob sein, und die kleine Kachel zeigt nur den Ausschnitt mit dem Motiv (`SMALL_VIEW`, ohne den
   Platz für den Namen, ohne Aufdruck). Ein neues Motiv in `utils/stationTile.ts` bei beiden Größen
   ansehen, und um (200, 275) herum zeichnen.
+  **Zensus: `drawnStrokes.test.ts`** (2026-12-25). Jede `stroke-width` in einer Komponente ist entweder
+  Token **plus** `non-scaling-stroke` in derselben Regel, oder die Zeichnung steht dort mit viewBox und
+  der **kleinsten gezeigten Breite** (gemessen per `getScreenCTM`), und der Test rechnet nach: mindestens
+  2 px. Feiner nur mit Grund. Der erste Lauf fand die Kassette der Rewind-Karte auf Home: am Handy
+  147 px breit, Linien von 1,3 px. Wer `StoryTape` schmaler als 16 rem zeigt, gibt ihr `small`.
 - **Schatten-Versätze: 3 px (Ruhe) und 4 px (gehoben).** Modal und Now-Playing-Panel schweben
   bewusst höher. 2 px war Drift an drei Elementen gegen über tausend; `.shadow-sm` gibt es nicht
   mehr, die Nutzer tragen `.shadow-md`.

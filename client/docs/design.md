@@ -59,7 +59,7 @@
   (Pillen, runde Scheiben).
 - **Eine Zeichnung (SVG, Illustration) trägt dieselben Strichstärken wie die Chrome:** 3 px
   (`$candy-border-w`), klein 2 px (`$mem-ring-w`), nichts feiner. Gemessen am **Bildschirm**: Was in
-  mehreren Größen erscheint, zieht mit `vector-effect: non-scaling-stroke`.
+  mehreren Größen erscheint, zieht mit `vector-effect: non-scaling-stroke` (Zensus: `drawnStrokes.test.ts`).
 - **Wort-Etiketten** („NEW“, „REMASTERED“, das „M“) sind Sticker: `mem-tag` — Akzentfüllung,
   Ink-Schrift, 2-px-Ring in `$mem-frame`, Etikett-Ecken, harter Schatten. Keine Haarlinie, keine Pille.
 - **Ein Schatten:** hart, ohne Blur, nach rechts unten, in beiden Themes Tinte (`--mem-shadow`) — über
