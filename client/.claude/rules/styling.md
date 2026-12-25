@@ -512,7 +512,7 @@ unruhig; am Ende hieß es „zurück zu den Streuseln, die wir so lange hatten (
 Wer das Muster ändern will, zeigt **vorher** eine Vorschau an der echten Anatomie (Sidebar-Zeile,
 Karten-Platte, Browse-Kiste, Button, hell und dunkel), nicht an einer freien Fläche: Auf der
 leeren Testfläche sah jeder Entwurf besser aus als nachher neben Text. Geparkt bleibt
-`mem-dashdot` in `_candy.scss` (#866), bis es einen eigenen Platz hat. **Eine Ausnahme mit eigenem Mixin:** Die
+`mem-dashdot` in `_candy.scss` (#866); seine Zeichen laufen seit 2026-12-25 um die Mix-Matten. **Eine Ausnahme mit eigenem Mixin:** Die
 Browse-Kisten auf Home tragen **Bacterio** (`mem-bacterio`, Tokens `--mem-bacterio*`, Nutzer
 2026-11-20) — dort füllen Cover die Fläche, nicht Text, und die Streusel lasen sich auf der
 breiten Kiste als Tapetenraster. Ein eigenes Mixin statt eines Parameters an `mem-hatch`, damit
@@ -1059,6 +1059,13 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   dem Mix: Nur so sind Nachbarn sicher verschieden. Vier Farben je Slot zeigten sofort zweimal
   Gelb. Schema-Akzente taugen dafür nicht (Weihnachten: zwei Rot, drei Blau). Liste und
   `MIX_TONES` (`utils/mixRow.ts`) sind gleich lang (`PlaylistCard.test.ts`).
+  Die Matte (10 px) ist mit **Strich & Punkt** bedruckt (Nutzer, 2026-12-25, erster Platz für das
+  geparkte Muster aus #866). Nicht als Kachel: Die schneidet auf einem 10-px-Streifen ihre Zeichen
+  an. `mem-dashdot-frame` legt vier Streifen als **Maske** auf `::before`, je Kante eine ganze Zahl
+  Zeichen (`round`), und zwei Reihenfolgen, damit sich die Streifen in jeder Ecke einig sind.
+  ⚠️ `-webkit-mask-*` gehört dazu: Ohne Maske läge eine Tintenfläche über dem Cover. Unter dem Zeiger
+  wird die Matte zur Kontrastfläche wie Etikett und Platte, die Zeichen gehen auf
+  `--mem-hover-text`. Hier rutscht nichts (`$mem-hatch-stir`): Ein Versatz risse die Ecken auf.
 - **Am Handy (≤ 460 px) stehen ZWEI Kacheln in einer Reihe** (Nutzer, 2026-11-28): Mindestbreite
   7rem (7/12 der Kachelgröße) und Spaltenabstand `$card-col-gap-phone` (12 px).
   Vorher 9rem plus 32 px Abstand: Von 320 bis ~390 px passte nur **eine** Kachel, ein Cover so

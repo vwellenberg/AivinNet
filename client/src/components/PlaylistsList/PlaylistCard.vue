@@ -93,14 +93,40 @@ function showMenu(e: MouseEvent) {
   // replaced a patterned strip over the foot of the cover). The covers inside
   // stay flush, without bars between them. Dark mode takes the colour down like
   // the stat tiles do; Boring has no mat.
+  //
+  // The mat is printed with dash & dot (same day), once round, in static ink:
+  // the mat is a static accent in both themes. Under the pointer it turns into
+  // the contrast surface together with the label and the plate (cards.scss),
+  // and the signs flip with the text colour of that surface.
   .card-art.mix-frame {
-    padding: var(--shape-mix-mat, 0.5rem);
+    --mix-mat: var(--shape-mix-mat, 0.625rem);
+    padding: var(--mix-mat);
     background-color: var(--look-mix-fill, #{mem-pastel(var(--mix-tone), var(--mem-tile-depth, 100%))});
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-color: $mem-ink;
+      @include mem-dashdot-frame(var(--mix-mat));
+    }
 
     > .playlist-collage,
     > img {
       border: $mem-picture-frame;
       border-width: var(--shape-mix-line, #{$candy-border-w});
+    }
+  }
+
+  &:hover,
+  &.context-menu-open {
+    .card-art.mix-frame {
+      background-color: var(--look-mix-fill, #{$mem-hover});
+
+      &::before {
+        background-color: var(--mem-hover-text);
+      }
     }
   }
 
