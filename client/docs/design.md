@@ -143,7 +143,8 @@ Standard 192).
 ## Mix-Kacheln und Scrollreihen
 
 Ein Mix steht auf einer farbigen Matte mit Tintenlinie außen und innen (zwölf feste Farben, nach
-Platz in der Reihe; Boring ohne Matte). Jede Home-Zeile scrollt seitwärts: am Handy per Wisch, am
+Platz in der Reihe; Boring ohne Matte). Einmal rundum läuft Strich & Punkt in Tinte. Beim Hover wird
+die Matte zur Kontrastfläche, wie Etikett und Platte. Jede Home-Zeile scrollt seitwärts: am Handy per Wisch, am
 Desktop mit Pfeilen.
 
 ## Seitenbreite

@@ -1788,12 +1788,44 @@ $mem-bacterio-size: calc(38px * 52 / 46) calc(38px * 44 / 46);
 // aber mal merken, das wollen wir irgendwo noch verwenden"). Rows of "/",
 // dots, "\\", dots on a square 48-unit tile, full ink like the sprinkle. It
 // was the app-wide hatch for a day (#863–#865) and went back for the sprinkles
-// above; nothing includes it yet, so it emits no CSS. Where it could go:
-// issue #866 (vwellenberg/AivinNet).
+// above; nothing includes the tile, so it emits no CSS. Its signs have a first
+// place: the mat of the mix cards (`mem-dashdot-frame` below). Where else it
+// could go: issue #866 (vwellenberg/AivinNet).
 // Size it like the sprinkle (the tile is square, a season can swap it).
 @mixin mem-dashdot($size: 42px) {
   background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><g fill="none" stroke="%2317171A" stroke-linecap="round"><path stroke-width="2.6" d="M3.2 8.8l5.7 -5.7M3.2 56.8l5.7 -5.7M51.2 8.8l5.7 -5.7M51.2 56.8l5.7 -5.7M27.2 8.8l5.7 -5.7M27.2 56.8l5.7 -5.7M3.2 27.2l5.7 5.7M51.2 27.2l5.7 5.7M27.2 27.2l5.7 5.7"/><path stroke-width="4" d="M18 18h0M-6 18h0M42 18h0M18 -6h0M18 42h0M-6 -6h0M-6 42h0M42 -6h0M42 42h0"/></g></svg>');
   background-size: $size $size;
+}
+
+// DASH & DOT AS A FRAME — the same signs, "/" dot "\\" dot, in one row round a
+// mat of `$width` (the mix cards, user 2026-12-25). The square tile above cuts
+// its signs wherever a narrow strip happens to end; here each edge is a strip
+// of its own, scaled to whole signs (`round`).
+//
+// Two sequences, so the strips agree in the corners they share: top and left
+// start with "/", right and bottom with the dot the other two end on. The "/"
+// in the first and the last corner follows the rounding.
+//
+// A MASK, for a pseudo-element: the host gives the signs their colour through
+// `background-color`, and a hover flips it without a second sprite.
+@function mem-dashdot-strip($box, $dashes, $dots) {
+  @return url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 #{$box}" preserveAspectRatio="none"><g fill="none" stroke="%23000" stroke-linecap="round"><path stroke-width="2.6" d="#{$dashes}"/><path stroke-width="4" d="#{$dots}"/></g></svg>');
+}
+
+@mixin mem-dashdot-frame($width) {
+  $top: mem-dashdot-strip("48 12", "M3.2 8.8l5.6 -5.6M27.2 3.2l5.6 5.6", "M18 6h0M42 6h0");
+  $left: mem-dashdot-strip("12 48", "M3.2 8.8l5.6 -5.6M3.2 27.2l5.6 5.6", "M6 18h0M6 42h0");
+  $bottom: mem-dashdot-strip("48 12", "M15.2 3.2l5.6 5.6M39.2 8.8l5.6 -5.6", "M6 6h0M30 6h0");
+  $right: mem-dashdot-strip("12 48", "M3.2 15.2l5.6 5.6M3.2 44.8l5.6 -5.6", "M6 6h0M6 30h0");
+  $long: calc(#{$width} * 4);
+  // Prefixed too: a browser that ignored the mask would paint the pseudo-element
+  // as a solid square over the cover.
+  @each $prefix in ("-webkit-", "") {
+    #{$prefix}mask-image: $top, $left, $bottom, $right;
+    #{$prefix}mask-position: 0 0, 0 0, 0 100%, 100% 0;
+    #{$prefix}mask-size: $long $width, $width $long, $long $width, $width $long;
+    #{$prefix}mask-repeat: round no-repeat, no-repeat round, round no-repeat, no-repeat round;
+  }
 }
 
 @mixin mem-sprinkle($size: 46px) {
