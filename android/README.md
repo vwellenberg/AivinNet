@@ -419,7 +419,7 @@ Assistenten (Assistant oder Gemini).
   eckigerer Icons liegt ein dunkleres Lila des Planeten: Ganz ohne Grund geht es nicht, Android malt ihn sonst
   schwarz. Die Monochrom-Ebene zeigt die Streifen des Planeten in einer Farbe. `login_planet.png` ist der runde Planet der Web-App für den Bildschirm der
   App (Rand hell in Tinte, dunkel im Grau der Rahmen). Alle PNGs, auch das Raster des Grunds, erzeugt
-  `scripts/icons/render.py` aus den Vorlagen `planet-pixel.png` (App-Icon) und `planet.png` daneben. Icons dort
+  `scripts/icons/render.py` aus den Vorlagen `planet-pixel.png` (App-Icon, seit 2026-12-25 auch alle Browser-Icons) und `planet.png` daneben. Icons dort
   ändern, nie einzeln.
 
 ## Technisches

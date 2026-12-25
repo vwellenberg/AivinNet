@@ -2,9 +2,9 @@
 
 The master `planet.png` (1024 px, transparent) is the 28x28 pixel planet with
 its pixel interior kept as is, cut by a round anti-aliased circle instead of
-the old stair-stepped silhouette. Standalone icons add a round ink rim. Every
-icon below is a resample of it, except the Android app's: that is the pixel
-original with its stair steps, `planet-pixel.png` (one pixel per cell). Whoever
+the old stair-stepped silhouette. The desktop icons add a round ink rim. The
+icons of the browser and of the Android app are the pixel original instead, with
+its stair steps and no rim: `planet-pixel.png` (one pixel per cell). Whoever
 changes the planet changes both.
 
 Run from the repo root (only Pillow is needed):
@@ -23,8 +23,8 @@ MASTER = Image.open(Path(__file__).with_name("planet.png")).convert("RGBA")
 PIXELS = Image.open(Path(__file__).with_name("planet-pixel.png")).convert("RGBA")
 
 # Fixed colours: the icons do not follow the theme.
-PAPER = (0xF4, 0xF2, 0xED, 255)  # $mem-paper, also the PWA theme/background colour
 INK = (0x17, 0x17, 0x1A, 255)  # $mem-line on paper
+PURPLE = (0x5B, 0x33, 0x70, 255)  # ground of the Android icon (ic_launcher_background.xml)
 NIGHT_LINE = (0x70, 0x6F, 0x6E, 255)  # --mem-line in the dark theme
 
 # Rim width as a share of the rimmed planet's diameter: 3 / (44 + 2 * 3), a 3px
@@ -90,6 +90,17 @@ def monochrome() -> Image.Image:
             r, g, b, a = PIXELS.getpixel((x, y))
             if a:
                 out.putpixel((x, y), (255, 255, 255, MONO_LEVELS[(r, g, b)]))
+    return out
+
+
+def pixel_icon(size: int, planet_px: int, ground: tuple[int, ...] | None = None) -> Image.Image:
+    """The pixel planet, `planet_px` wide, centred on a `size` canvas, every edge hard.
+
+    Nothing is smoothed: a multiple of the 28 cells gives every cell the same width.
+    """
+    out = Image.new("RGBA", (size, size), ground or (0, 0, 0, 0))
+    off = (size - planet_px) // 2
+    out.alpha_composite(PIXELS.resize((planet_px, planet_px), Image.NEAREST), (off, off))
     return out
 
 
@@ -191,21 +202,25 @@ def save(img: Image.Image, rel: str, **kw) -> None:
 
 
 def main() -> None:
-    # Web logo and transparent app icons: planet = 7/8 of the canvas. The
+    # Web logo and desktop icons: planet = 7/8 of the canvas. The
     # desktop logo read too big at full bleed; the phone's logo box is sized
     # for this margin (NavBar.vue). No baked rim on the logo: Logo.vue and
     # NavBar.vue draw it in the theme's line colour.
     share = DISC
     save(on_canvas(256, share, rim=False), "client/src/assets/icons/logos/logo-subspaceradio.png")
-    save(on_canvas(192, share), "client/public/favicon.png")
+    # The browser's icons (tab, start-page tile, home screen) look like the Android
+    # app's: the pixel planet alone, 28 cells on a canvas of 32, so whole pixels per cell.
+    save(pixel_icon(192, 168), "client/public/favicon.png")
     for size in (64, 192, 512):
-        save(on_canvas(size, share), f"client/public/pwa-{size}x{size}.png")
-    # Maskable: full-bleed paper, planet inside the 80 % safe circle.
-    save(on_canvas(512, 0.66, PAPER), "client/public/maskable-icon-512x512.png")
-    # iOS fills transparency with black, so the home-screen icon brings its ground.
-    save(on_canvas(180, 0.74, PAPER), "client/public/apple-touch-icon-180x180.png")
-    ico_web = on_canvas(256, share)
-    save(ico_web, "client/public/favicon.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
+        save(pixel_icon(size, size * 28 // 32), f"client/public/pwa-{size}x{size}.png")
+    # A home screen paints its own ground (iOS black, Android white) behind transparency
+    # and cuts its own shape, so these two bring the Android app's purple. Android shows
+    # the middle 87 % of a maskable icon as a circle, which the planet just fills.
+    save(pixel_icon(512, 15 * 28, PURPLE), "client/public/maskable-icon-512x512.png")
+    save(pixel_icon(180, 6 * 28, PURPLE), "client/public/apple-touch-icon-180x180.png")
+    # Each size drawn on its own: Pillow would shrink the biggest one and blur the steps.
+    ico = [pixel_icon(size, size * 28 // 32) for size in (64, 48, 32, 16)]
+    save(ico[0], "client/public/favicon.ico", sizes=[i.size for i in ico], append_images=ico[1:])
 
     # Desktop: AppImage icon and the Windows EXE icon share one 256 px artwork;
     # tests/test_packaging_manifests.py pins the EXE's 256 entry to it.
