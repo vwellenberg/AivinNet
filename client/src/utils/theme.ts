@@ -66,15 +66,15 @@ export function appBodyClasses(look: Look, mode: Mode, story: Mode | null): Reco
 /**
  * The COLOUR SCHEME (#395): a third axis next to look and mode. Memphis is the
  * shipped palette; the others recolour the same Memphis form — analogous hues
- * (Lagune cool, Terrakotta warm) or nearly none (Eierschale). The values live
- * in `palettes` of src/brand-colors.json; Global/_palettes.scss turns each
+ * (Lagune cool, Terrakotta warm), nearly none (Eierschale) or all of them at full
+ * strength (Kirmes). The values live in `palettes` of src/brand-colors.json; Global/_palettes.scss turns each
  * into `html.palette-<scheme>`.
  *
  * Kept per device, like the look. Only the Memphis look wears a scheme: Boring
  * has a ground of its own, so under it the stored choice waits, exactly as the
  * mode does (see `paletteHtmlClasses`).
  */
-export type Palette = 'memphis' | 'lagune' | 'terrakotta' | 'eierschale' | 'halloween' | 'christmas' | 'newyear'
+export type Palette = 'memphis' | 'lagune' | 'terrakotta' | 'eierschale' | 'kirmes' | 'halloween' | 'christmas' | 'newyear'
 
 /**
  * Every scheme this build knows. `halloween`, `christmas` and `newyear` are the
@@ -86,6 +86,7 @@ export const PALETTES: readonly Palette[] = [
     'lagune',
     'terrakotta',
     'eierschale',
+    'kirmes',
     'halloween',
     'christmas',
     'newyear',

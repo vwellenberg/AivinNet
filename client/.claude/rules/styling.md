@@ -1364,7 +1364,7 @@ Builds unterscheiden sich in Player-Leiste und Sidebar genauso stark wie master 
 als `color(srgb …)`, ein Literal als `rgb(…)`: Ein String-Vergleich meldet jede Tönung als
 Abweichung. Jeden Farbwert deshalb auf ein 1×1-Canvas malen und die 8-Bit-Werte vergleichen.
 
-## ⚠️ Farbschemata: Memphis · Lagune · Terrakotta · Eierschale (#395)
+## ⚠️ Farbschemata: Memphis · Lagune · Terrakotta · Eierschale · Kirmes (#395)
 
 Die dritte Achse neben Look und Modus, gespeichert **pro Gerät** wie der Look
 (`settings.palette`, `utils/theme.ts`). Ein Schema ist **nur ein Satz Property-Werte**:
@@ -1382,6 +1382,13 @@ Die dritte Achse neben Look und Modus, gespeichert **pro Gerät** wie der Look
   gespeicherte Wahl wartet, wie der Modus.
 - **Im Dunkelmodus** tönt ein Schema Grund, Panels und Grautöne; Paper-Linie und weißer Text
   bleiben (Kontrastrollen, keine Farbe).
+- **Die Dosis der Tönungen gehört dem Schema** (Kirmes, Nutzer 2026-12-25: „ein Theme mit
+  stärkeren Farben“, nach dem Vorbild der Mix-Matten). Kräftigere Rollen allein bringen fast
+  nichts: `mem-pastel()` mischt jede Fläche zu 45 % mit Papier, und genau das macht sie blass.
+  `light.pastelShare` (100 %) und `dark.pastelShare` (86 %) setzen `--mem-pastel-share`, den Default der
+  Funktion (55 %, ohne Property wie bisher); Aufrufe mit eigenem Anteil behalten ihn. Dunkel braucht
+  den eigenen Wert: Bei 100 % käme vom Dämmerton nichts mehr an, und die Tönung wäre so hell wie im
+  hellen Modus. Ohne Papier trägt nur noch der Farbton die Schrift: Tinte ≥ 4,5:1 auf **jeder** Rolle.
 - **Home-Knopf oben** ist die Rolle `home` (Memphis: Brand-Grün). Das Brand-Grün selbst bleibt
   fest — es heißt „beigetreten" in der Geräte-Synchronisation.
 - **Doodle:** `scripts/palette-doodles.mjs` schreibt `memphis-doodles-<schema>.svg` aus der
@@ -1410,7 +1417,7 @@ die Platte zu sprengen), und breite Bedienelemente (`WIDE_TYPES` in `Group.vue`:
 range) rutschen unter ihren Text, sobald beides nicht nebeneinander passt. Ein neues Bedienelement
 bekommt also **keine feste Breite, die nicht schrumpfen darf**. Die Segment-Auswahl clippt an ihrem
 Rahmen und umbricht deshalb (`flex-wrap`); ab vier Optionen (`is-many`) stapelt sie sich 2×2, gefragt
-wird die Gruppe (`@container settings-group`), nicht das Fenster: Neben der Bereichsliste eines
+wird die Gruppe (`@container settings-group`; bei fünf nimmt die letzte die ganze Zeile), nicht das Fenster: Neben der Bereichsliste eines
 hochkanten Tablets ist die Spalte schmaler als am Handy. Zensus: `settingsRowFit.test.ts`.
 
 **Platzhalter-Cover** (#395 Schritt 3): Die Server-Bilder `default/track/artist.webp` sind ein
@@ -2862,7 +2869,7 @@ Artwork. Gemeldet als „Dark Mode: dunklere Farben verwenden". Drei Tokens, all
 
 - `--mem-pastel-base` — wogegen `mem-pastel()` mischt: ein Dämmerton aus Papier und **dem
   Grund des Schemas** (Lagune bleibt blau, Terrakotta braun). Der Papier-Anteil steht pro Schema
-  in `brand-colors.json` (`pastelPaper`, Memphis 52 %, Lagune 68, Terrakotta 76, Eierschale 95):
+  in `brand-colors.json` (`pastelPaper`, Memphis 52 %, Lagune 68, Terrakotta 76, Eierschale 95, Kirmes 35):
   so dunkel, wie Ink es auf **jeder** Tönung bei ≥ 4,5:1 zulässt. Eierschale kann kaum dunkler,
   weil ihr Kraft (#5B4329) schon im hellen Modus fast an der Grenze liegt — ein einziger globaler
   Wert hätte sie unter 3:1 gedrückt.

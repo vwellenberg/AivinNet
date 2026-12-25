@@ -128,9 +128,9 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
   (in German).
 
 **Looks**
-- Memphis in light and dark, with four colour schemes (Memphis, Lagune,
-  Terrakotta, Eierschale), or a calm *Boring* look. A long-press on the theme
-  switch gives Light · Dark · Auto.
+- Memphis in light and dark, with five colour schemes (Memphis, Lagune,
+  Terrakotta, Eierschale and the loud *Kirmes*), or a calm *Boring* look. A
+  long-press on the theme switch gives Light · Dark · Auto.
 
 <details>
 <summary>For tinkerers</summary>

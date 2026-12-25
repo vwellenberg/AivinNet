@@ -687,7 +687,10 @@ $range-track-default: calc(#{$range-h-default} - #{$candy-border-w * 2});
 // the tints stood in the dark theme at their full light-mode brightness, the
 // loudest things on a near-black screen. The base is chosen so ink keeps 4.5:1
 // on every tint — the text on them stays ink in both themes.
-@function mem-pastel($color, $amount: 55%) {
+//
+// A SCHEME may set the dose: `--mem-pastel-share` (Kirmes: the full colour, no
+// paper in it). Only the default dose; a call with its own `$amount` keeps it.
+@function mem-pastel($color, $amount: var(--mem-pastel-share, 55%)) {
   @return color-mix(in srgb, #{$color} $amount, var(--mem-pastel-base, #{$mem-paper}));
 }
 

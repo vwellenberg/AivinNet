@@ -1,5 +1,5 @@
 // ============================================================================
-// COLOUR SCHEMES (#395) — Memphis · Lagune · Terrakotta · Eierschale.
+// COLOUR SCHEMES (#395) — Memphis · Lagune · Terrakotta · Eierschale · Kirmes.
 //
 // A scheme is nothing but property values. Since #397 every palette role is a
 // `--mem-<role>` property on :root, and everything :root derives (ground, grid
@@ -61,5 +61,10 @@ $mem-palettes: () !default;
     // The dusk tone the dark tints mix toward (Global/index.scss), at this
     // scheme's own share of paper.
     --mem-pastel-base: #{color-mix(in srgb, var(--mem-paper) map-get($dark, "pastel-paper"), var(--mem-ground))};
+    // A scheme with a dose of its own (mem-pastel) steps it down here: at the
+    // full colour nothing of the dusk tone would reach the tints.
+    @if map-has-key($dark, "pastel-share") {
+      --mem-pastel-share: #{map-get($dark, "pastel-share")};
+    }
   }
 }

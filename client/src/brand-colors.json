@@ -153,6 +153,48 @@
         "#F5D547": "#E7D6B3"
       }
     },
+    "kirmes": {
+      "light": {
+        "ink": "#14101E",
+        "paper": "#FFFAEE",
+        "teal": "#00C9A7",
+        "yellow": "#FFD60A",
+        "coral": "#FF5140",
+        "lavender": "#9A78FF",
+        "pink": "#FF5FAE",
+        "blue": "#3D92FF",
+        "kraft": "#FF8B2B",
+        "lime": "#86D42B",
+        "gold": "#FFC400",
+        "sea": "#1FCBEA",
+        "orchid": "#D86AF2",
+        "blush": "#FFB8D6",
+        "blushSoft": "#FFDDEB",
+        "textMuted": "#5F586E",
+        "home": "#23C464",
+        "pastelShare": "100%"
+      },
+      "dark": {
+        "ground": "#0D0918",
+        "panel": "#150F24",
+        "soft": "#251B3D",
+        "textMuted": "#BDB6CC",
+        "contentMuted": "#CDC7DA",
+        "pastelPaper": "35%",
+        "pastelShare": "86%"
+      },
+      "doodles": {
+        "#2B2733": "#1C1530",
+        "#35B5A5": "#00C9A7",
+        "#3EBFAF": "#1FCBEA",
+        "#8E7BE0": "#9A78FF",
+        "#C36BBE": "#D86AF2",
+        "#E2574C": "#FF5140",
+        "#F0A23C": "#FF8B2B",
+        "#F2A9C4": "#FF5FAE",
+        "#F5D547": "#FFD60A"
+      }
+    },
     "halloween": {
       "light": {
         "ink": "#0D0814",
