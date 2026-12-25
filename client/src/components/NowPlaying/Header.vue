@@ -53,7 +53,10 @@
              the list is the whole queue with a marker in it. Without shuffle
              the list itself is split into Played / Now playing / Up next
              (views/NowPlaying/queueRow.ts) and needs neither caption. -->
-        <template v-if="settings.shuffle">
+        <!-- Nor does a station: the queue is paused beneath it, and a song under
+             "Now playing" was wrong. In its place the other stations to go to. -->
+        <SavedStations v-if="radio.live && otherStations" class="np-stations" />
+        <template v-else-if="settings.shuffle && !radio.live">
             <h3 v-if="queue.next" class="nowplaying_title">Up Next</h3>
             <SongItem
                 v-if="queue.next"
@@ -84,7 +87,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 
 import { paths } from '@/config'
 import { dropSources, favType } from '@/enums'
@@ -106,11 +109,15 @@ import SongItem from '../shared/SongItem.vue'
 import NowPlayingInfo from './NowPlayingInfo.vue'
 import PlayingFrom from './PlayingFrom.vue'
 import RadioNow from './RadioNow.vue'
+import SavedStations from '../Radio/SavedStations.vue'
 
 const queue = useQueueStore()
 const radio = useRadio()
 const tracklist = useTracklist()
 const settings = useSettings()
+
+/** Something to switch to, not only the station that is on. */
+const otherStations = computed(() => radio.stations.some(s => s.url !== radio.station?.url))
 
 // The player-bar cover has been running its comet since the app loaded; this
 // one starts now. Same angle on both (utils/lauflicht.ts).
@@ -131,6 +138,10 @@ function handleFav() {
 .now-playing-header {
     padding-bottom: $smaller;
     position: relative;
+
+    .np-stations {
+        margin-top: 2.5rem;
+    }
 
     .nowplaying_title {
         // "Up Next" and "Queue" were the last captions in the app still standing

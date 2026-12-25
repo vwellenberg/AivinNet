@@ -4,7 +4,7 @@
     class="now-playing-view v-scroll-page"
     :class="{ isSmall, isMedium }"
     style="position: relative"
-    :style="{ '--page-tint': pageTint(colors.bg) }"
+    :style="[{ '--page-tint': pageTint(colors.bg) }, radio.live && { '--page-tint': 'transparent' }]"
     @dragover="onScrollerDragOver"
     @dragleave="onScrollerDragLeave"
     @drop="stopAutoScroll"
@@ -46,6 +46,7 @@ import { ScrollerItem, Track } from "@/interfaces";
 
 import useColors from "@/stores/colors";
 import useQueueStore from "@/stores/queue";
+import useRadio from "@/stores/radio";
 import useTracklist from "@/stores/queue/tracklist";
 import { isMedium, isMobile, isSmall } from "@/stores/content-width";
 import { dropSources } from "@/enums";
@@ -61,6 +62,7 @@ import { buildQueueRows } from "./queueRow";
 
 
 const queue = useQueueStore();
+const radio = useRadio();
 // The playing track's cover colour — extracted on every track change (player.ts),
 // the same `bg` the album / playlist pages take from their own cover.
 const colors = useColors();
@@ -107,6 +109,10 @@ const historyOpen = ref(false);
 // binding them on every `<component>`: a caption row has no `playThis`, and a
 // listener it does not declare would land on its root element as a native one.
 const scrollerItems = computed<ScrollerItem[]>(() => {
+  // A radio station is on: the queue is paused, and none of its songs is playing.
+  // The header shows the saved stations instead.
+  if (radio.live) return [];
+
   // Used by the context menu ("remove from queue") and as the index a drag carries.
   store.tracklist.forEach((track, index) => (track.index = index));
 
