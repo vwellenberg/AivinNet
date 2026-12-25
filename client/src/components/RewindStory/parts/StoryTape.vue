@@ -1,7 +1,7 @@
 <template>
     <!-- The story's cassette: side A on the start, both sides at the flip.
          Its reels turn slowly while the story plays, fast while it rewinds. -->
-    <svg class="rs-tape" :class="{ 'is-rewinding': rewinding, 'is-b': side === 'B' }" viewBox="-3 -3 334 216" role="img" :aria-label="`Cassette, side ${side}`">
+    <svg class="rs-tape" :class="{ 'is-rewinding': rewinding, 'is-b': side === 'B', 'is-small': small }" viewBox="-3 -3 334 216" role="img" :aria-label="`Cassette, side ${side}`">
         <rect x="8" y="8" width="320" height="204" rx="16" class="rs-tape-shadow" />
         <rect width="320" height="204" rx="16" class="rs-tape-shell" />
         <rect x="20" y="16" width="280" height="132" rx="10" class="rs-tape-label" />
@@ -38,12 +38,24 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(defineProps<{ year: number; side?: 'A' | 'B'; sub?: string; spinning?: boolean; rewinding?: boolean }>(), {
-    side: 'A',
-    sub: '',
-    spinning: true,
-    rewinding: false,
-})
+withDefaults(
+    defineProps<{
+        year: number
+        side?: 'A' | 'B'
+        sub?: string
+        spinning?: boolean
+        rewinding?: boolean
+        /** Drawn narrower than 16rem: the inner lines keep the ring's 2px. */
+        small?: boolean
+    }>(),
+    {
+        side: 'A',
+        sub: '',
+        spinning: true,
+        rewinding: false,
+        small: false,
+    },
+)
 </script>
 
 <style lang="scss">
@@ -154,6 +166,12 @@ withDefaults(defineProps<{ year: number; side?: 'A' | 'B'; sub?: string; spinnin
     .rs-tape-bridge {
         fill: var(--rs-tape-bridge);
         stroke-width: 4;
+    }
+
+    // At 147px (the Home card on a phone) these scaled down to 1.3 and 1.8px.
+    &.is-small :is(.rs-tape-label, .rs-tape-rule, .rs-tape-head, .rs-tape-bridge) {
+        stroke-width: $mem-ring-w;
+        vector-effect: non-scaling-stroke;
     }
 
     .rs-tape-reel {

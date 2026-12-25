@@ -10,7 +10,7 @@
             </div>
             <div class="rewind-card-art">
                 <RewindStripes />
-                <StoryTape :year="year" :spinning="false" aria-hidden="true" />
+                <StoryTape :year="year" :spinning="false" small aria-hidden="true" />
                 <RouterLink
                     class="rewind-play"
                     :aria-label="`Play the story for your ${year} Rewind`"

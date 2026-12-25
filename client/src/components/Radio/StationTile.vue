@@ -69,6 +69,7 @@ const type = computed(() => posterType(props.name))
 
     &.is-poster path {
         stroke-width: $candy-border-w;
+        vector-effect: non-scaling-stroke;
     }
 
     // A label stuck on the poster. Its sizes hang on the tile, not on the page:
