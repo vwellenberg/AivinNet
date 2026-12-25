@@ -6,7 +6,7 @@ import { ref } from 'vue'
 import CardScroller from '../CardScroller.vue'
 
 // ---------------------------------------------------------------------------
-// Home's "Recently added" and "Your mixes" rows scroll sideways on a desktop too (`scroll`):
+// Home's rows scroll sideways on a desktop too (`scroll`):
 // every card is in it, whole tiles on the columns of the rows around it, with
 // arrows for the mouse where the row goes on. A phone keeps its swipe row.
 //
@@ -240,6 +240,18 @@ describe('a phone keeps its swipe row', () => {
         }
     })
 
+    it('goes back to its start when another selection is shown, and stays put otherwise', async () => {
+        const w = mountRow({ selection: null })
+        const row = w.get('.recentitems')
+        scrolled(row.element, { scrollLeft: 500 })
+
+        await w.setProps({ items: albums(9) })
+        expect(row.element.scrollLeft).toBe(500)
+
+        await w.setProps({ items: albums(5), selection: 'funk' })
+        expect(row.element.scrollLeft).toBe(0)
+    })
+
     it('hands over from the swipe row to the scroll row across the breakpoint', async () => {
         setWidth(390)
         const w = mountRow()
@@ -309,12 +321,17 @@ describe('the scroll row style', () => {
     })
 })
 
-describe('Home asks for it on two rows', () => {
+describe('Home asks for it on every row', () => {
     const home = readFileSync('src/views/HomeView/main.vue', 'utf8')
+    const row = home.slice(home.indexOf('<PageItem'), home.indexOf('<template v-if="item.key === \'rediscover\'"'))
 
-    it('passes scroll for recently_added and your mixes, and nothing else', () => {
-        expect([...home.matchAll(/:scroll="([^"]*)"/g)].map(m => m[1])).toEqual([
-            "item.key === 'recently_added' || item.key === 'your_mixes'",
-        ])
+    it('passes swipe and scroll without a condition', () => {
+        expect(row).toMatch(/\n\s+swipe\n/)
+        expect(row).toMatch(/\n\s+scroll\n/)
+        expect(home).not.toContain(':scroll=')
+    })
+
+    it('says which genre chip a row shows', () => {
+        expect(row).toContain(':selection="chipOf[item.key!]"')
     })
 })

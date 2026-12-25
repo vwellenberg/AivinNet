@@ -143,8 +143,8 @@ Standard 192).
 ## Mix-Kacheln und Scrollreihen
 
 Ein Mix steht auf einer farbigen Matte mit Tintenlinie außen und innen (zwölf feste Farben, nach
-Platz in der Reihe; Boring ohne Matte). „Your mixes“ und „Recently added“ scrollen auch am Desktop
-seitwärts, mit Pfeilen.
+Platz in der Reihe; Boring ohne Matte). Jede Home-Zeile scrollt seitwärts: am Handy per Wisch, am
+Desktop mit Pfeilen.
 
 ## Seitenbreite
 

@@ -112,8 +112,8 @@ legt sie dort an — der ist dann ohnehin neuer als die Entfernung.
   Gerechnet wird pro Ordner, gezeigt **jedes Album, jeder Interpret einmal**, am Platz des neuesten
   Ordners: Ein Album aus fünf Ordnern stand sonst fünfmal da (fiel erst bei 200 Karten auf).
   **200 Einträge werden gespeichert** (`RecentlyAdded.ITEM_LIMIT`), die Home-Zeile liefert
-  **mindestens 30** (`RECENTLY_ADDED_ROW_MIN`, auch bei kleinerem `limit` des Clients), weil sie am
-  Desktop seitlich scrollt; das globale `limit` der anderen Zeilen bleibt unberührt. „See all“ führt
+  **mindestens 30** (`RECENTLY_ADDED_ROW_MIN`, auch bei kleinerem `limit` des Clients), weil sie
+  seitlich scrollt (wie alle Home-Zeilen, die übrigen halten 15); das globale `limit` der anderen Zeilen bleibt unberührt. „See all“ führt
   zur **Kachelseite** `/recentlyadded` (dieselben Karten, neueste zuerst), die Titelliste
   (`/playlist/recentlyadded`) bleibt über „As tracks“ im Kopf erreichbar. Die Seite liest
   `GET /nothome/recents/added`: fertige Karten **aus dem gespeicherten Eintrag** (`get_row`, genau

@@ -155,6 +155,21 @@ describe('CardScroller swipe rows fill once they are on screen', () => {
         wrapper.unmount()
     })
 
+    // Every Home row scrolls on a desktop too: a dozen rows of fifteen cards.
+    it('starts a desktop scroll row with its columns, and fills it the same way', async () => {
+        setWidth(1024)
+        const wrapper = mountRow({ swipe: true, scroll: true }, 12)
+        await flushPromises()
+        expect(cards(wrapper)).toBe(3)
+
+        await report(false)
+        expect(cards(wrapper)).toBe(3)
+
+        await report(true)
+        expect(cards(wrapper)).toBe(12)
+        wrapper.unmount()
+    })
+
     it('leaves a grid row alone: its columns are the cards in view', async () => {
         setWidth(1024)
         const wrapper = mountRow({ swipe: true }, 12)

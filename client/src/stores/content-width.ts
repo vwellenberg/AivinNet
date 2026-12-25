@@ -133,17 +133,15 @@ export const isRichBarWidth = computed(() => win_width.value >= RICH_BAR_MIN_WID
 export const isSmallestPhone = computed(() => win_width.value <= SMALL_MOBILE_WIDTH)
 
 /**
- * Cards Home asks for per row on a phone. A phone row is a swipe row
- * (CardScroller `swipe`) and shows EVERY fetched card, so it needs more than
- * the ~3 that fit the screen — the column rule that trims a row to its grid
- * does not apply there.
+ * Cards Home asks for per row: all the server keeps for one (`ROW_LIMIT` in
+ * lib/home/homerows.py). Every Home row scrolls sideways, swiped on a phone and
+ * with arrows on a desktop, and shows EVERY fetched card, so the columns that
+ * fit the screen are not the measure.
  */
-export const PHONE_SWIPE_CARDS = 12
+export const HOME_ROW_CARDS = 15
 
-/** How many cards Home fetches per row: the desktop count, or a swipe row's on a phone. */
-export const homeFetchCount = computed(() =>
-    isSmallPhone.value ? Math.max(fetchCardCount.value, PHONE_SWIPE_CARDS) : fetchCardCount.value
-)
+/** How many cards Home fetches per row: a whole row, or more on a very wide screen. */
+export const homeFetchCount = computed(() => Math.max(fetchCardCount.value, HOME_ROW_CARDS))
 
 /** Keep in step with the `shortViewport` mixin in `assets/scss/_mixins.scss`. */
 export const isShort = computed(() => win_height.value <= SHORT_HEIGHT && win_width.value > win_height.value)

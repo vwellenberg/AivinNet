@@ -41,9 +41,8 @@ describe('home store refetch on widen', () => {
         expect(fetchHome.mock.calls.map(c => c[0])).toEqual([6, 11])
     })
 
-    // A phone opened sideways fetched a desktop row; turned upright, its rows
-    // are swipe rows that want PHONE_SWIPE_CARDS, though the window narrowed.
-    it('asks for more cards once a phone needs a full swipe row', async () => {
+    // The screen can ask for more cards while the window's own count stands still.
+    it('asks for more cards once a whole row needs them', async () => {
         const home = useHome()
         await home.fetchAll()
         fetchFor.value = 12 // homeFetchCount, the same ref in this mock
