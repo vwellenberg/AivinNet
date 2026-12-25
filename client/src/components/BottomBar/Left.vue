@@ -14,7 +14,7 @@
              Decorative here — the title and the transport already say it, and
              the track row's meter is the one that carries the label. -->
         <PlayingMeter
-            v-if="!isMobile && queue.currenttrackhash"
+            v-if="!isMobile && queue.currenttrackhash && !radio.live"
             class="bar-meter"
             :playing="queue.playing"
             decorative
@@ -41,7 +41,8 @@
             >
                 <!-- Keyed by the track: a new track is a new image, so the sticker
                      slaps down again instead of the cover swapping in place. -->
-                <img :key="queue.currenttrackhash" :src="paths.images.thumb.small + queue.currenttrack?.image" alt="" />
+                <StationTile v-if="radio.station" :key="radio.station.url" :name="radio.station.name" />
+                <img v-else :key="queue.currenttrackhash" :src="paths.images.thumb.small + queue.currenttrack?.image" alt="" />
                 <span class="lauflicht-comet" aria-hidden="true" />
                 <div class="expandicon">
                     <ExpandSvg />
@@ -68,21 +69,23 @@
                 <MarqueeText class="track-title" :text="titleText">
                     {{ titleText }}
                 </MarqueeText>
-                <ExplicitIcon class="explicit-icon" v-if="queue.currenttrack?.explicit" />
-                <MasterFlag :bitrate="queue.currenttrack?.bitrate || 0" />
+                <ExplicitIcon class="explicit-icon" v-if="!radio.live && queue.currenttrack?.explicit" />
+                <MasterFlag :bitrate="radio.live ? 0 : queue.currenttrack?.bitrate || 0" />
             </div>
             <MarqueeText class="artist-line" :text="artistKey">
                 <ArtistName
+                    v-if="!radio.live"
                     :artists="queue.currenttrack?.artists || []"
                     :albumartists="queue.currenttrack?.albumartists || 'Welcome to AivinNet'"
                     class="artist"
                 />
+                <LiveLine v-else class="artist" />
             </MarqueeText>
         </div>
         <!-- Right-click or long-press on the heart rates the track; the bar
              gets no rating control of its own (shared/RatableHeart.vue). -->
         <RatableHeart
-            v-if="!isMobile"
+            v-if="!isMobile && !radio.live"
             class="np-fav"
             btn_role="bar"
             :trackhash="queue.currenttrackhash"
@@ -157,6 +160,7 @@ import { Routes } from '@/router'
 import { isLargerMobile, isMobile, isPhoneBar, isSmallPhone } from '@/stores/content-width'
 import { syncLauflicht } from '@/utils/lauflicht'
 import useQStore from '@/stores/queue'
+import useRadio from '@/stores/radio'
 import useDeviceSync from '@/stores/devicesync'
 import useSettingsStore from '@/stores/settings'
 
@@ -171,14 +175,17 @@ import HotKeys from '../LeftSidebar/NP/HotKeys.vue'
 import MasterFlag from '../shared/MasterFlag.vue'
 import RatableHeart from '../shared/RatableHeart.vue'
 import PlayingMeter from '../shared/PlayingMeter.vue'
+import LiveLine from '../Radio/LiveLine.vue'
+import StationTile from '../Radio/StationTile.vue'
 import Actions from './Right.vue'
 import ExplicitIcon from '@/assets/icons/explicit.svg'
 
 const queue = useQStore()
+const radio = useRadio()
 const settings = useSettingsStore()
 const deviceSync = useDeviceSync()
 
-const titleText = computed(() => queue.currenttrack?.title || 'Hello there')
+const titleText = computed(() => radio.station?.name || queue.currenttrack?.title || 'Hello there')
 // Re-measures the artist line when the names change; the slot itself is watched too.
 const artistKey = computed(() => {
     const names = (queue.currenttrack?.artists ?? []).map(a => a.name).join(', ')
@@ -321,7 +328,8 @@ defineEmits<{
 
         // A new track slaps its cover down (the keyed image in the template).
         // The sticker keyframes are the design's own; the image only replays them.
-        img {
+        img,
+        .station-tile {
             animation: mem-sticker-slap $motion-settle $motion-curve-settle backwards;
         }
 
@@ -343,7 +351,8 @@ defineEmits<{
         // (syncLauflicht), the halved one read as the weak copy of the same
         // light (user, 2026-11-09). The level setting still sets the strength.
 
-        img {
+        img,
+        .station-tile {
             height: 100%;
             width: auto;
             aspect-ratio: 1;

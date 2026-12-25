@@ -53,6 +53,15 @@ and they run only on that click:
 - **Find metadata online** (track menu) sends the title and optional artist
   you enter to **MusicBrainz** when you press **Search MusicBrainz**.
   Choose a result to review and edit the tags. **Save** writes just that file.
+- **Internet radio** (Home → Radio): your browser, not the server, asks
+  **Radio Browser** (radio-browser.info, a public station directory) when you
+  pick a genre or type a name, and sends that genre or text. Opening the page
+  asks nothing. Playing a station connects your device straight to it. Both see
+  your device's address and the web address you use AivinNet under, as any page
+  that loads something from them would tell. An address you paste is not sent
+  anywhere until you play it. The stations you save are stored on your server
+  only, and neither they nor what you listen to on the radio count in your
+  statistics or go to ListenBrainz.
 
 **Sync calibration by microphone** (device sync) uses the microphone of the
 device you calibrate from, and only while the calibration runs. The recording

@@ -5,6 +5,7 @@ import type { Track } from '@/interfaces'
 import { FADE_MS, fadeGain, formatRemaining, stopsBeforeTrack, type SleepChoice } from '@/utils/sleepTimer'
 import { usePlayer } from './player'
 import useQueue from './queue'
+import useRadio from './radio'
 
 /** How often the indicator's remaining time is refreshed. */
 const CLOCK_MS = 1000
@@ -72,11 +73,17 @@ export default defineStore('sleep-timer', () => {
         restoreFallback = null
     }
 
+    /** Turn down whatever plays: the queue or a radio station (#1161). */
+    function setDuck(gain: number) {
+        usePlayer().setDuck(gain)
+        useRadio().setDuck(gain)
+    }
+
     /** Drop the timer. If the music is mid-fade, it comes back to full level. */
     function drop() {
         clearTimers()
         stopRestoreWait()
-        if (fadeStartedAt.value !== null) usePlayer().setDuck(1)
+        if (fadeStartedAt.value !== null) setDuck(1)
         fadeStartedAt.value = null
         choice.value = null
         endsAt.value = 0
@@ -113,7 +120,7 @@ export default defineStore('sleep-timer', () => {
 
     function fadeStep() {
         const elapsed = Date.now() - (fadeStartedAt.value ?? Date.now())
-        usePlayer().setDuck(fadeGain(elapsed))
+        setDuck(fadeGain(elapsed))
         if (elapsed >= FADE_MS) finish()
     }
 
@@ -125,13 +132,14 @@ export default defineStore('sleep-timer', () => {
         // The pause button's own action. Only while playing: `playPause()`
         // resumes a paused queue, and a timer must never start the music.
         if (queue.playing) queue.playPause()
+        useRadio().pause()
 
         fadeStartedAt.value = null
         choice.value = null
         endsAt.value = 0
 
         if (!queue.playing) {
-            usePlayer().setDuck(1)
+            setDuck(1)
             return
         }
 
@@ -142,13 +150,13 @@ export default defineStore('sleep-timer', () => {
             playing => {
                 if (!playing) {
                     stopRestoreWait()
-                    usePlayer().setDuck(1)
+                    setDuck(1)
                 }
             }
         )
         restoreFallback = setTimeout(() => {
             stopRestoreWait()
-            usePlayer().setDuck(1)
+            setDuck(1)
         }, RESTORE_FALLBACK_MS)
     }
 

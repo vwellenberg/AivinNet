@@ -14,8 +14,10 @@ const { getAllItems, getGenres } = vi.hoisted(() => ({ getAllItems: vi.fn(), get
 
 vi.mock('@/requests/getall', () => ({ getAllItems }))
 vi.mock('@/requests/genres', () => ({ getGenres }))
+const radio = vi.hoisted(() => ({ stations: [] as { name: string }[], loaded: false, load: vi.fn() }))
+vi.mock('@/stores/radio', () => ({ default: () => radio }))
 vi.mock('@/router', () => ({
-    Routes: { AlbumList: 'AlbumList', ArtistList: 'ArtistList', genres: 'GenreListView' },
+    Routes: { AlbumList: 'AlbumList', ArtistList: 'ArtistList', genres: 'GenreListView', radio: 'RadioView' },
 }))
 vi.mock('@/config', () => ({
     paths: { images: { thumb: { medium: '/img/thumbnail/medium/' }, artist: { medium: '/img/artist/medium/' } } },
@@ -57,14 +59,32 @@ describe('Browse Library', () => {
     beforeEach(() => {
         __resetBrowseCrates()
         getAllItems.mockReset()
+        radio.load.mockReset()
         getAllItems.mockImplementation((type: string) => Promise.resolve(type === 'albums' ? ALBUMS : ARTISTS))
         getGenres.mockReset()
         getGenres.mockResolvedValue([])
     })
 
-    it('links to the album, artist and genre lists, and nothing else', () => {
+    it('links to the album, artist and genre lists and to the radio, and nothing else', () => {
         const links = mountBrowse().findAll('a').map(a => a.attributes('data-to'))
-        expect(links).toEqual(['AlbumList', 'ArtistList', 'GenreListView'])
+        expect(links).toEqual(['AlbumList', 'ArtistList', 'GenreListView', 'RadioView'])
+    })
+
+    // Stations have no cover: their posters stand in the crate, drawn from the
+    // name. Without a saved station it shows a few anyway, and no count.
+    it('fans out the posters of the saved stations', async () => {
+        const crate = () => mountBrowse().findAll('a')[3]
+        expect(radio.load).not.toHaveBeenCalled()
+        expect(crate().findAll('.station-tile').length).toBeGreaterThan(2)
+        expect(crate().find('.count').exists()).toBe(false)
+        expect(radio.load).toHaveBeenCalled()
+
+        radio.stations = [{ name: 'FIP' }]
+        onTestFinished(() => {
+            radio.stations = []
+        })
+        expect(crate().findAll('.station-tile')).toHaveLength(1)
+        expect(crate().find('.count').text()).toBe('1 station')
     })
 
     // The genres crate: the count, and a fan of the genres' lead covers (the

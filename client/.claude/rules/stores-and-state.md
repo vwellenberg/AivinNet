@@ -347,6 +347,23 @@ kein Rollback).
 - Den Namen des Dienstes hinter dem Link nennen nur `interfaces/online.ts` und `utils/online.ts`
   (`LINK_SERVICE`, Wächter `tests/test_no_third_party_brand.py`).
 
+## Internetradio (`stores/radio.ts`, #1161): ein Sender ist kein Track
+
+- Eigenes `<audio>` (`utils/audio/radioPlayer.ts`): `stores/player.ts` mit Preload, Gapless und Scrobble erfährt nie
+  von einem Sender. Er kommt nie in Queue, Playlist, Scrobble oder Statistik; seine Identität ist die Adresse.
+- **Radio und Queue schließen sich aus.** `tune()` pausiert die Queue, und sobald `queue.playing` wahr wird (Song, Medientaste,
+  Story), endet das Radio (`watch` mit `flush: 'sync'`, damit nie beides klingt). Gruppen-Session: kein Radio.
+- **Was die laufende Musik bedient, fragt zuerst `radio.live`:** Leertaste und Pfeile (`useKeyboard`), Sperrbildschirm
+  (`radioMediaNotif`), Sleep-Timer, Leiste, Now Playing. Wer dort etwas ergänzt, nimmt den Sender mit; sonst wirkt die Taste
+  auf die pausierte Queue darunter.
+- Pause nimmt die Quelle vom Element: Ein pausiertes `<audio>` lädt sonst weiter und setzt später dort fort, wo es
+  stand, statt beim Laufenden. Danach meldet das leere Element noch `error`/`pause`; darum zählt der eigene Zustand.
+- Ein toter Sender meldet oft **gar nichts**: 15 s ohne Ton heißen „Not answering right now“, nie endlos laden.
+- Auf https spielt der Browser kein http: Die Suche fragt dann nur https-Sender, eine eingefügte Adresse bekommt eine Erklärung.
+- Das Verzeichnis (`utils/radioDirectory.ts`) wird nur auf Wunsch gefragt, nie beim Öffnen der Seite
+  (`docs/privacy.md` verspricht das, `radioPage.test.ts` hält es).
+- Das Bild eines Senders ist aus seinem Namen gezeichnet (`utils/stationTile.ts`). `hash()` nie ändern: Er IST das Bild.
+
 ## ⚠️ Der Play-Tracker sendet beim Trackwechsel, was VORHER lief (`stores/tracker.ts`)
 
 `changeKey()` markiert nur „neuer Track“, gesendet wird beim nächsten `timeupdate` mit mehr als

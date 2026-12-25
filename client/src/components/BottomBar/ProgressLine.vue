@@ -8,11 +8,15 @@
 import { computed } from 'vue'
 
 import useQueue from '@/stores/queue'
+import useRadio from '@/stores/radio'
 
 const queue = useQueue()
+const radio = useRadio()
 
 /** Played share, 0–1. Nothing loaded (duration 0 or NaN) is an empty line. */
 const played = computed(() => {
+    // Live radio has no position: the line is full.
+    if (radio.live) return 1
     const share = queue.duration.current / queue.duration.full
     return Number.isFinite(share) ? Math.min(Math.max(share, 0), 1) : 0
 })

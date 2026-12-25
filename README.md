@@ -58,6 +58,8 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
   `?` lists every keyboard shortcut.
 - Fix tags in the app, give an album a cover (upload, search online, or write it
   into the files), and give an artist a picture.
+- **Internet radio**: search the public Radio Browser directory by name or genre,
+  or paste a stream address, and keep the stations you like.
 - New music arrives with **Scan for new music** in the profile menu; AivinNet
   does not watch the filesystem.
 
@@ -250,6 +252,7 @@ which needs no open ports and works behind CGNAT.
 **Out of the box, nothing about your library leaves the machine.** Four things
 can talk to the internet — artist images and similar artists during a scan,
 lyrics lookup, ListenBrainz (scrobbling and its weekly playlists), and the online search — and each is off until you switch it on.
+Radio stations are searched and played by your browser, only when you ask for them.
 What goes where: [docs/privacy.md](docs/privacy.md).
 
 ## Tech Stack

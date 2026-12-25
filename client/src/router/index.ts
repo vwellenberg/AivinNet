@@ -277,6 +277,12 @@ const onlineAlbum = {
     component: OnlineAlbumView,
 }
 
+const radio = {
+    path: '/radio',
+    name: 'RadioView',
+    component: () => import('@/views/RadioView.vue'),
+}
+
 // QR deep-link pairing target. Reachable without login (there is no router
 // auth guard; auth is cookie-based) — the view redeems the code itself.
 const Pair = {
@@ -315,6 +321,7 @@ const routes = [
     recentlyAdded,
     onlineArtist,
     onlineAlbum,
+    radio,
 ]
 
 const Routes = {
@@ -342,6 +349,7 @@ const Routes = {
     Rewind: Rewind.name,
     Pair: Pair.name,
     genres: genres.name,
+    radio: radio.name,
     genre: genre.name,
     recentlyAdded: recentlyAdded.name,
     onlineArtist: onlineArtist.name,

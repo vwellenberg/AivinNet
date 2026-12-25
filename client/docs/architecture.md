@@ -108,7 +108,7 @@ Detailseite baut, folgt diesem Muster, statt im `onMounted` zu laden — das war
 
 `settings` (groß, persistiert, spiegelt teils Server-Config), `auth`, `modal`, `notification`
 (Toasts), `loader`, `interface`, `context` (Kontextmenü), `search`, `lyrics`, `colors`,
-`tracker` (Scrobbling), `online` (Online-Suche: Einwilligung, Treffer, Gemerktes; keine Tracks), `content-width` (Layout-Messung, kein `defineStore` sondern geteilte
+`tracker` (Scrobbling), `online` (Online-Suche: Einwilligung, Treffer, Gemerktes; keine Tracks), `radio` (Internetradio mit eigenem `<audio>`, gespeicherte Sender; keine Tracks), `content-width` (Layout-Messung, kein `defineStore` sondern geteilte
 Refs), `devicesync`, `syncCalibration`, `playlistFolders`, `musicbrainz`, `nav`, `tabs`.
 
 ## Datenholen

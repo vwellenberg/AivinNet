@@ -11,22 +11,26 @@
         <ProgressLine v-if="isPhoneStack" />
         <div v-else class="center">
             <div v-if="!isMobile" class="with-time">
-                <div class="time time-current">
+                <!-- Says LIVE only while something is: not over a station that
+                     is paused or does not answer. -->
+                <div class="time time-current" :class="{ blank: radio.live && radio.state !== 'playing' }">
                     <div class="numbers">
-                        {{ formatSeconds(queue.duration.current || 0) }}
+                        {{ radio.live ? 'LIVE' : formatSeconds(queue.duration.current || 0) }}
                     </div>
                 </div>
 
                 <div class="buttons rounded-sm border">
                     <HotKeys />
                 </div>
-                <div class="time time-full">
+                <div class="time time-full" :class="{ blank: radio.live }">
                     <div class="numbers">
                         {{ formatSeconds(queue.duration.full) }}
                     </div>
                 </div>
             </div>
-            <Progress />
+            <!-- No position to show and nothing to seek: the line is simply full. -->
+            <div v-if="radio.live" class="live-line" aria-hidden="true"></div>
+            <Progress v-else />
         </div>
         </div>
         <RightGroup v-if="!isMobile" @handleFav="handleFav" />
@@ -44,6 +48,7 @@ import { isMobile, isPhoneStack } from '@/stores/content-width'
 import { formatSeconds } from '@/utils'
 
 import useQStore from '@/stores/queue'
+import useRadio from '@/stores/radio'
 
 import GestureOverlay from '@/components/DeviceSync/GestureOverlay.vue'
 import HotKeys from '@/components/LeftSidebar/NP/HotKeys.vue'
@@ -55,6 +60,7 @@ import ProgressLine from './ProgressLine.vue'
 import RightGroup from './Right.vue'
 
 const queue = useQStore()
+const radio = useRadio()
 
 function handleFav() {
     favoriteHandler(
@@ -68,6 +74,7 @@ function handleFav() {
 </script>
 
 <style lang="scss">
+
 .b-bar {
     position: relative;
     display: grid;
@@ -404,5 +411,18 @@ function handleFav() {
         place-items: center;
         border: none;
     }
+}
+
+.b-bar .live-line {
+    height: 14px;
+    margin: 1px 0;
+    border: $candy-fill-border;
+    border-radius: $candy-radius-pill;
+    background: $mem-teal;
+}
+
+// Keeps its place, so the transport stays centred.
+.b-bar .time.blank {
+    visibility: hidden;
 }
 </style>

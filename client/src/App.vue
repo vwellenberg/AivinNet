@@ -76,6 +76,7 @@ import { rewindStoryOpen, storyMode } from "@/stores/rewindStory";
 import { shortcutsHelpOpen } from "@/stores/shortcutsHelp";
 import usePlaylistPage from "@/stores/pages/playlist";
 import useQueue from "@/stores/queue";
+import useRadio from "@/stores/radio";
 import useSettings from "@/stores/settings";
 import useTracker from "@/stores/tracker";
 
@@ -123,6 +124,7 @@ const appcontent: Ref<HTMLLegendElement | null> = ref(null);
 const contentEl: Ref<HTMLElement | null> = ref(null);
 const auth = useAuth();
 const queue = useQueue();
+const radio = useRadio();
 const modal = useModal();
 const lyrics = useLyrics();
 const router = useRouter();
@@ -166,7 +168,7 @@ watch(
 // `subtle` dims it (body.lauflicht-subtle), `normal` is full strength (no class).
 // While nothing plays it is paused (body.lauflicht-idle) — see utils/lauflicht.ts.
 watch(
-    () => [settings.np_lauflicht_level, queue.playing, deviceSync.partyActive] as const,
+    () => [settings.np_lauflicht_level, queue.playing || radio.playing, deviceSync.partyActive] as const,
     ([level, playing, party], old) => {
         for (const [cls, on] of Object.entries(lauflichtClasses(level, playing, party))) {
             document.body.classList.toggle(cls, on);
