@@ -101,15 +101,19 @@ describe("the context menu on a short phone", () => {
   // together with the two pieces below: a scroller clips what it positions.
   const MENU = styleBlock(read("src/components/ContextMenu.vue"));
   const phone = block(MENU, "@include largePhones").body;
+  const menu = ownDeclarations(block(MENU, ".context-menu").body);
   const STORE = read("src/stores/context.ts");
   const ITEM = read("src/components/Contextmenu/ContextItem.vue");
 
   it("scrolls within the viewport and stays inside its width", () => {
     expect(phone, "phone menu rule not found").not.toBe("");
-    expect(phone).toMatch(/max-height:\s*calc\(100dvh/);
-    expect(phone).toMatch(/overflow-y:\s*auto;/);
+    // On the menu itself, not in the phone block: a phone held sideways is
+    // wider than `largePhones` and only 300px tall, and the last rows of a
+    // 481px menu stood below the screen, out of reach.
+    expect(menu).toMatch(/max-height:\s*calc\(100% - 1rem\);/);
+    expect(menu).toMatch(/overflow-y:\s*auto;/);
     // `overflow-y: auto` alone turns x to auto as well: the menu panned.
-    expect(phone).toMatch(/overflow-x:\s*hidden;/);
+    expect(menu).toMatch(/overflow-x:\s*hidden;/);
     expect(phone).toMatch(/width:\s*min\(17\.5rem,\s*calc\(100vw/);
   });
 
