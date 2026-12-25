@@ -26,7 +26,7 @@ const highlightFavoriteTracks: Setting = {
     title: 'Highlight favorite tracks',
     desc: 'Keep the teal heart visible on favorited tracks instead of only on hover',
     type: SettingType.binary,
-    state: () => settings()._highlightFavoriteTracks,
+    state: () => settings().keep_favorite_hearts,
     action: () => settings().toggleHighlightFavoriteTracks(),
 }
 

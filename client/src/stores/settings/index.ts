@@ -145,7 +145,13 @@ export default defineStore('settings', {
         // stats
         statsgroup: 'artists',
         statsperiod: 'week',
-        _highlightFavoriteTracks: false,
+        // Whether a favourited row keeps its heart when the pointer leaves. On:
+        // without it a heart set in a row vanished with the pointer, while a
+        // rating ("★ 4") stayed, and the favourite looked unsaved. The field is
+        // a NEW name on purpose: the old one (`_highlightFavoriteTracks`) sits
+        // in every browser as the stored `false` it used to default to, and
+        // that would outrank this default.
+        keep_favorite_hearts: true,
     }),
     actions: {
         mapDbSettings(settings: DBSettings) {
@@ -258,7 +264,7 @@ export default defineStore('settings', {
             this.np_lauflicht_level = order[next]
         },
         toggleHighlightFavoriteTracks() {
-            this._highlightFavoriteTracks = !this._highlightFavoriteTracks
+            this.keep_favorite_hearts = !this.keep_favorite_hearts
         },
         // sidebar 👇
         // No layout guard any more. It read "the alternate layout has no room
@@ -593,7 +599,7 @@ export default defineStore('settings', {
         highlightFavoriteTracks(): boolean {
             return (
                 !router.currentRoute.value.name?.toString().toLowerCase().startsWith('favorite') &&
-                this._highlightFavoriteTracks
+                this.keep_favorite_hearts
             )
         },
     },

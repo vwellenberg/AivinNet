@@ -17,12 +17,12 @@
             <StarSvg v-else class="track-rating-glyph" aria-hidden="true" />
         </button>
 
-        <RatingPicker v-if="showPicker" :value="shown" @pick="onPick" />
+        <RatingPicker v-if="showPicker" ref="pickerRef" :class="{ up: opensUp }" :value="shown" @pick="onPick" />
     </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 
 import StarSvg from '@/assets/icons/star.svg'
@@ -47,12 +47,27 @@ const props = defineProps<{
 const ratings = useRatings()
 const showPicker = ref(false)
 const anchorRef = ref<HTMLElement>()
+const pickerRef = ref<{ $el: HTMLElement } | null>(null)
+const opensUp = ref(false)
 
 // The session's answer wins over the copy this row was loaded with.
 const shown = computed<number | null>(() => ratings.rating(props.trackhash, props.rating ?? null))
 
-function toggle() {
+async function toggle() {
     showPicker.value = !showPicker.value
+    opensUp.value = false
+    if (!showPicker.value) return
+
+    // The picker hangs under its button, and under the last visible row that is
+    // behind the player bar: "Remove rating" could be neither seen nor clicked.
+    // Measured as rendered, not computed from the button, because Now Playing
+    // hangs it upwards already. In `nextTick`, so before the first paint.
+    await nextTick()
+    const picker = pickerRef.value?.$el.getBoundingClientRect()
+    const anchor = anchorRef.value?.getBoundingClientRect()
+    if (!picker || !anchor) return
+    const floor = document.querySelector('.b-bar')?.getBoundingClientRect().top || window.innerHeight
+    opensUp.value = picker.bottom > floor && anchor.top > picker.height
 }
 
 function onPick(rating: number | null) {
@@ -132,5 +147,11 @@ onClickOutside(anchorRef, () => {
     top: calc(100% + 0.4rem);
     right: 0;
     z-index: 30;
+
+    // No room above the player bar (`toggle`): over the button instead.
+    &.up {
+        top: auto;
+        bottom: calc(100% + 0.4rem);
+    }
 }
 </style>

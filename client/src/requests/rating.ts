@@ -38,16 +38,19 @@ export async function clearTrackRating(trackhash: string): Promise<boolean> {
     return true
 }
 
-/** Every track the current user has rated, as `trackhash -> rating`. */
-export async function getAllTrackRatings(): Promise<Record<string, number>> {
+/**
+ * Every track the current user has rated, as `trackhash -> rating`, or null when
+ * the request failed: "nothing is rated" and "no answer" must not look the same.
+ */
+export async function getAllTrackRatings(): Promise<Record<string, number> | null> {
     const { data, error } = await useAxios({
         url: paths.api.allRatings,
         method: 'GET',
     })
 
-    if (error || !data) return {}
+    if (error || !data) return null
 
-    return (data as { ratings: Record<string, number> }).ratings ?? {}
+    return (data as { ratings?: Record<string, number> }).ratings ?? null
 }
 
 export interface RatingImportReport {
