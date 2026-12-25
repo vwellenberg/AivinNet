@@ -159,6 +159,16 @@ onBeforeUnmount(() => {
   width: 14rem;
   z-index: 1000 !important;
   height: min-content;
+  // Never taller than the window, at any width: the track menu is 481px, and a
+  // phone held sideways has 300. Its last rows stood below the screen, where no
+  // finger reaches them. `%` of a fixed box is the window (no `vh`/`dvh`:
+  // styling.md, App-Höhe).
+  max-height: calc(100% - 1rem);
+  overflow-y: auto;
+  // One axis on `auto` turns the other from `visible` to `auto` too, and the
+  // separators reach 4px past the padding box — the menu panned sideways.
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   padding: $small;
   @include candy-box($candy-white, $candy-radius);
   color: $candy-text;
@@ -195,12 +205,6 @@ onBeforeUnmount(() => {
   @include largePhones {
     width: min(17.5rem, calc(100vw - 2rem));
     font-size: $phone-list-font;
-    max-height: calc(100dvh - 1rem);
-    overflow-y: auto;
-    // One axis on `auto` turns the other from `visible` to `auto` too, and the
-    // separators reach 4px past the padding box — the menu panned sideways.
-    overflow-x: hidden;
-    overscroll-behavior: contain;
   }
 
   .critical {

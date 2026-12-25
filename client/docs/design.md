@@ -146,7 +146,8 @@ Standard 192).
 Ein Mix steht auf einer farbigen Matte mit Tintenlinie außen und innen (zwölf feste Farben, nach
 Platz in der Reihe; Boring ohne Matte), abgetönt wie jede andere Fläche (55 %, Kirmes voll). Einmal
 rundum läuft Strich & Punkt, dünn und blass (42 % Tinte, ein Zeichen je 20 px, in jeder Ecke ein
-Punkt). Beim Hover wird die Matte zur Kontrastfläche, wie Etikett und Platte. Jede Home-Zeile scrollt seitwärts: am Handy per Wisch, am
+Punkt). Beim Hover wird die Matte zur Kontrastfläche, wie Etikett und Platte, und die Zeichen
+wandern 6,5 px im Uhrzeigersinn um den Rand (das Gegenstück zum Rutschen der Schraffur). Jede Home-Zeile scrollt seitwärts: am Handy per Wisch, am
 Desktop mit Pfeilen.
 
 ## Radio-Kacheln

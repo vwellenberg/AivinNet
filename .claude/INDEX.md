@@ -64,7 +64,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
   - „Weniger Bewegung“ nur über `:root:not(.motion-full)` bzw. `utils/motion.ts` (Schalter „Animations: Always on“).
   - Icons über `color`, nie `fill`. Touch-Ziele 44 px. Ein `<button>` als Grid-Container
     zentriert seine Spur (`grid-template-columns: minmax(0, 1fr)`).
-  - `:hover` latcht auf Touch. App-Höhe nie aus `vh`. Scroller reservieren die Player-Bar, auch für den Fokus (`scroll-padding`, aus demselben Token).
+  - `:hover` latcht auf Touch. App-Höhe nie aus `vh`. Popper-Panels an `body`: `strategy: 'fixed'`, beim Schließen `destroy()`,
+    sonst wächst die Seite über den Schirm. Scroller reservieren die Player-Bar, auch für den Fokus (`scroll-padding`, aus demselben Token).
     Daueranimationen müssen aufhören können und laufen nur über `transform`/`opacity`.
     Angekommen wird beim Seitenaufbau, nur Kachelraster (`CardRow`) kommen auch beim Scrollen an; ein
     Cover zeigt bis zum Laden nichts statt des alten Bilds (`useCoverLanding`).

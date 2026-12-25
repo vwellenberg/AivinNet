@@ -1073,7 +1073,11 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   deshalb als verschachtelte `<svg>` an Prozent-Positionen und behalten ihre Größe.
   ⚠️ `-webkit-mask-*` gehört dazu: Ohne Maske läge eine Tintenfläche über dem Cover. Unter dem Zeiger
   wird die Matte zur Kontrastfläche wie Etikett und Platte, die Zeichen gehen auf
-  `--mem-hover-text`. Hier rutscht nichts (`$mem-hatch-stir`): Ein Versatz risse die Ecken auf.
+  `--mem-hover-text` und **wandern 6,5 px um den Rand** (`$mem-dashdot-stir`, Nutzer: „wie die
+  Schraffur“, gleiches Tempo). Nicht schräg wie `$mem-hatch-stir`, das risse die Ecken auf: Oben und
+  rechts laufen mit, unten und links dagegen, also reicht jede Kante ihre Zeichen an die nächste
+  weiter und alle vier Ecken sehen gleich aus. Die 6,5 px sind gerechnet: Der Eckpunkt ist ganz aus der
+  Ecke heraus, der Strich dahinter noch nicht darin, auch bei der engsten Kachel (15 px je Zeichen).
 - **Am Handy (≤ 460 px) stehen ZWEI Kacheln in einer Reihe** (Nutzer, 2026-11-28): Mindestbreite
   7rem (7/12 der Kachelgröße) und Spaltenabstand `$card-col-gap-phone` (12 px).
   Vorher 9rem plus 32 px Abstand: Von 320 bis ~390 px passte nur **eine** Kachel, ein Cover so
@@ -1797,8 +1801,11 @@ ebenfalls kleiner als 56), die Browse-Kacheln und die Geräteliste (Container mi
 Bedienelementen).
 
 ⚠️ **56-px-Zeilen machen ein Menü höher als ein kleines Handy.** Das Track-Menü hat elf Einträge,
-das sind 632 px Liste gegen 560 px sichtbaren Viewport. Das Menü scrollt deshalb am Handy
-(`max-height: calc(100dvh - 1rem)`) — und das zieht zwei Dinge nach sich, die zusammengehören:
+das sind 632 px Liste gegen 560 px sichtbaren Viewport. Das Menü scrollt deshalb, und zwar in
+**jeder** Breite (`max-height: calc(100% - 1rem)`): Quer ist ein Handy breiter als `largePhones`,
+aber nur 300 px hoch, und die Regel stand bis 2026-12-25 im Handy-Block. „Download“ bis „Edit
+tags“ lagen dort unter dem Bildschirmrand, unerreichbar. Das Scrollen zieht zwei Dinge nach sich,
+die zusammengehören:
 
 - **Ein Scroller clippt, was er absolut positioniert.** Die Untermenüs (Add to Playlist,
   Search on) sitzen **im** Menüeintrag; sie laufen deshalb mit Popper-`strategy: 'fixed'`
@@ -3150,6 +3157,29 @@ Da die Seite nie scrollt (`overflow: hidden`), klappt die Adressleiste nie ein �
 damit dieselbe sichtbare Höhe, für die `dvh` stand. **Headless reproduziert den Fehler nicht**
 (Chromium aktualisiert beim Resize beides), deshalb hält `viewportShell.test.ts` die Regel am
 Quelltext fest.
+
+## ⚠️ Die Seite darf nie größer werden als der Bildschirm
+
+**Symptom:** Am Handy ließ sich die ganze App samt Player-Leiste nach oben ziehen, darunter nackter
+Grund (gemeldet 2026-12-25 von einem 360-px-Handy, „konnte es nicht reproduzieren“).
+
+**Ursache:** Ragt irgendein Kasten rechts aus dem Bild, erlaubt der mobile Browser Herauszoomen
+und **vergrößert dafür die Seite**. Gemessen: ein unsichtbares Menü, dessen rechte Kante bei
+x = 642 lag, machte aus 360×650 eine Seite von 642×1160, und bei Zoom 1 schiebt der Finger dann
+den Ausschnitt darüber (am Listenende, dort läuft das Scrollen weiter). `overflow: hidden` auf
+`html` und `body` hält das **nicht** auf. Der Kasten war das *geschlossene* Kontextmenü: Seine
+Popper-Instanz wurde nie beendet, lauschte weiter auf `resize` und stellte es beim Drehen wieder
+an den alten Tipp. Nachstellen: quer „…“ öffnen und schließen, hochkant drehen, am Listenende
+ziehen.
+
+**Regel:**
+- `minimum-scale=1` im Viewport-Meta (`index.html`, `share.html`): Die Seite bleibt bildschirmgroß,
+  egal was herausragt. Test: `viewportShell.test.ts`.
+- **Eine Popper-Instanz lebt so lange wie ihr offenes Panel.** Beim Schließen `destroy()`. Auf
+  Ebene von `body` immer `strategy: 'fixed'`: Poppers Vorgabe `absolute` überschreibt das `fixed`
+  aus dem CSS inline und macht das Panel zum Teil der scrollbaren Seite. Test:
+  `contextMenuPopper.test.ts`.
+- Erkennen: `innerWidth` größer als die Gerätebreite (headless mit `isMobile: true`).
 
 ## Player-Leiste quer: Titel lesbar oder weg
 

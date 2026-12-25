@@ -1,4 +1,4 @@
-import { createPopper, VirtualElement } from "@popperjs/core";
+import { createPopper, Instance, VirtualElement } from "@popperjs/core";
 import { defineStore } from "pinia";
 import { ContextSrc } from "../enums";
 import { Option } from "../interfaces";
@@ -12,6 +12,18 @@ function generateGetBoundingClientRect(x = 0, y = 0) {
     bottom: y,
     left: x,
   });
+}
+
+// Lives exactly as long as the menu is open. A Popper instance listens to the
+// window until it is destroyed: left running, it laid the closed, invisible menu
+// out again on every resize, at the old tap. After a turn from landscape to
+// portrait that spot is beyond the right edge, the browser widened the page for
+// it, and the whole app could be dragged up from under the player bar.
+let popper: Instance | null = null;
+
+function dropPopper() {
+  popper?.destroy();
+  popper = null;
 }
 
 export default defineStore("context-menu", {
@@ -64,8 +76,12 @@ export default defineStore("context-menu", {
           this.options = options;
         })
         .then(() => {
-          createPopper(virtualElement, this.elem as HTMLElement, {
+          dropPopper();
+          popper = createPopper(virtualElement, this.elem as HTMLElement, {
             placement: "right-start",
+            // Popper's default is `absolute`, which overrides the menu's own CSS and
+            // makes it part of the page's scroll area. `fixed` never is.
+            strategy: "fixed",
             modifiers: [
               // top/left instead of a transform: a transformed ancestor becomes
               // the containing block of `position: fixed`, and the submenus are
@@ -100,6 +116,8 @@ export default defineStore("context-menu", {
       this.visible = false;
       this.src = null;
       this.options = [];
+      // Before the scale(0): destroying clears the inline styles Popper has set.
+      dropPopper();
       this.elem ? (this.elem.style.transform = "scale(0)") : null;
     },
   },
