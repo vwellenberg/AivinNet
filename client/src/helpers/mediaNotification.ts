@@ -89,6 +89,8 @@ export function radioMediaNotif(
 
     session.metadata = new window.MediaMetadata({ title: station.name, artist: station.genre, album: 'Radio' })
     session.playbackState = playing ? 'playing' : 'paused'
+    // The paused song's length and position would stay under the station.
+    session.setPositionState?.()
     session.setActionHandler('play', toggle)
     session.setActionHandler('pause', pause)
     for (const action of ['previoustrack', 'nexttrack', 'seekto'] as const) session.setActionHandler(action, null)

@@ -104,6 +104,14 @@ export default defineStore('sleep-timer', () => {
         }, CLOCK_MS)
     }
 
+    // "End of song" would show in the bar over a station and never come.
+    watch(
+        () => useRadio().live,
+        live => {
+            if (live && choice.value && choice.value.kind !== 'minutes') drop()
+        }
+    )
+
     /** The "Off" choice, and a tap on the indicator. Nothing is paused. */
     function cancel() {
         drop()

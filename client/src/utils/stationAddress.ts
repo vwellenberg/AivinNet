@@ -8,10 +8,10 @@ export const looksLikeAddress = (text: string) => /^\s*https?:\/\//i.test(text)
 
 /**
  * The address as the server stores it, or null if it can't be a station's: only
- * http(s), and no login in it. The fragment goes, so one address is one station.
+ * http(s), and no login in it. The fragment and an empty query go, so one address is one station.
  */
 export function stationAddress(text: string): string | null {
-    const trimmed = text.trim().replace(/#.*$/, '').replace(/^https?/i, scheme => scheme.toLowerCase())
+    const trimmed = text.trim().replace(/#.*$/, '').replace(/\?$/, '').replace(/^https?/i, scheme => scheme.toLowerCase())
     if (!looksLikeAddress(trimmed) || /\s/.test(trimmed) || trimmed.length > MAX_URL) return null
     try {
         const url = new URL(trimmed)

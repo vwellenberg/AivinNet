@@ -17,6 +17,7 @@ import { ContextSrc } from '@/enums'
 import type { Option } from '@/interfaces'
 import useContextStore from '@/stores/context'
 import useDeviceSync from '@/stores/devicesync'
+import useRadio from '@/stores/radio'
 import useSleepTimer from '@/stores/sleepTimer'
 import { SLEEP_MINUTES } from '@/utils/sleepTimer'
 
@@ -28,6 +29,7 @@ import { AlbumIcon } from '@/icons'
 
 const sleep = useSleepTimer()
 const ds = useDeviceSync()
+const radio = useRadio()
 
 const title = computed(() =>
   sleep.active ? `Sleep timer: ${sleep.label} left. Click to change or turn off` : 'Sleep timer: stop the music after a while'
@@ -36,7 +38,8 @@ const title = computed(() =>
 /**
  * Off (only while a timer runs), the four clock choices, and the two that end
  * with the track. In a group only the device that books the group's next track
- * can end on a track boundary, so there they are offered to that device only.
+ * can end on a track boundary, so there they are offered to that device only. A
+ * radio station has no track that ends, so the two are not offered at all.
  */
 function options(): Option[] {
   const items: Option[] = []
@@ -46,7 +49,7 @@ function options(): Option[] {
     items.push({ label: `${minutes} min`, icon: TimerIcon, action: () => sleep.arm({ kind: 'minutes', minutes }) })
   }
 
-  if (!ds.joined || ds.isScrobbleLeader) {
+  if (!radio.live && (!ds.joined || ds.isScrobbleLeader)) {
     items.push({ label: 'End of song', icon: NoteIcon, action: () => sleep.arm({ kind: 'song' }) })
     items.push({ label: 'End of album', icon: AlbumIcon, action: () => sleep.arm({ kind: 'album' }) })
   }

@@ -27,7 +27,7 @@ beforeEach(() => {
     asked.length = 0
     vi.stubGlobal(
         'fetch',
-        vi.fn(async (url: string, init: RequestInit) => {
+        vi.fn(async (url: string, init: { signal?: AbortSignal }) => {
             asked.push(new URL(url))
             return await new Promise<Response>((resolve, reject) => {
                 init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))

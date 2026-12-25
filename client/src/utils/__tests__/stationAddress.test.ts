@@ -6,6 +6,9 @@ describe('stationAddress', () => {
     it.each([
         ['http://stream.example.org:8000/;stream.mp3', 'http://stream.example.org:8000/;stream.mp3'],
         ['  https://example.org/live#top ', 'https://example.org/live'],
+        // The server drops an empty query: with it, the saved station was never found again.
+        ['http://example.org:8000/stream?', 'http://example.org:8000/stream'],
+        ['http://example.org/;?type=mp3', 'http://example.org/;?type=mp3'],
         // The server stores the scheme in lower case: the same station, not a second one.
         ['HTTPS://example.org/live', 'https://example.org/live'],
     ])('%s', (text, url) => expect(stationAddress(text)).toBe(url))
