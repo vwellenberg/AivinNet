@@ -112,8 +112,8 @@ legt sie dort an — der ist dann ohnehin neuer als die Entfernung.
   Gerechnet wird pro Ordner, gezeigt **jedes Album, jeder Interpret einmal**, am Platz des neuesten
   Ordners: Ein Album aus fünf Ordnern stand sonst fünfmal da (fiel erst bei 200 Karten auf).
   **200 Einträge werden gespeichert** (`RecentlyAdded.ITEM_LIMIT`), die Home-Zeile liefert
-  **mindestens 30** (`RECENTLY_ADDED_ROW_MIN`, auch bei kleinerem `limit` des Clients), weil sie am
-  Desktop seitlich scrollt; das globale `limit` der anderen Zeilen bleibt unberührt. „See all“ führt
+  **mindestens 30** (`RECENTLY_ADDED_ROW_MIN`, auch bei kleinerem `limit` des Clients), weil sie
+  seitlich scrollt (wie alle Home-Zeilen, die übrigen halten 15); das globale `limit` der anderen Zeilen bleibt unberührt. „See all“ führt
   zur **Kachelseite** `/recentlyadded` (dieselben Karten, neueste zuerst), die Titelliste
   (`/playlist/recentlyadded`) bleibt über „As tracks“ im Kopf erreichbar. Die Seite liest
   `GET /nothome/recents/added`: fertige Karten **aus dem gespeicherten Eintrag** (`get_row`, genau
@@ -159,7 +159,9 @@ like** → **Deep cuts** → **Forgotten favorites** → **Top rated** → Redis
     (Werktag/Wochenende × Tageszeit). Dazu kommen Hidden Gems (wöchentlicher Seed), Time Machine,
     All-Time Favorites, Current Rotation (14 Tage) und eine täglich wechselnde Wildcard.
   - Home liefert über `WHOLE_ROWS` alle erlaubten Karten. Erst `client/src/utils/mixRow.ts`
-    kennt die tatsächliche Spaltenzahl und wählt Pins, persönliche und wechselnde Mixes aus.
+    kennt die tatsächliche Spaltenzahl und wählt, was ohne Scrollen zu sehen ist (Pins, persönliche
+    und wechselnde Mixes). Die übrigen folgen in derselben Reihe zum Scrollen; nur „Mixes on Home“
+    (`limit`) kürzt sie.
     `GET /nothome/mixes` zeigt auch zurückgestellte und auf Home ausgeblendete Specials.
     `PUT` speichert die Optionen in `User.extra` (privat) oder zieht aus dem Vorrat neu.
     Die Liste der generierten Playlists und `DATED_PLAYLISTS` nutzen `MIX_PLAYLIST_IDS`.

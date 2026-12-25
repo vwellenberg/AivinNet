@@ -66,7 +66,7 @@
                     v-for="(i, n) in rendered"
                     :key="keys[n]"
                     class="hlistitem"
-                    v-bind="getProps(i)"
+                    v-bind="getProps(i, n)"
                     @playThis="() => $emit('playThis', itemlist.indexOf(i))"
                 ></component>
             </div>
@@ -138,9 +138,12 @@ const props = defineProps<{
     swipe?: boolean
     // A DESKTOP row scrolls sideways too: above the phone breakpoint it renders
     // every item as a whole tile on the columns of the rows around it, with
-    // arrows for the mouse (Home's "Recently added", which keeps far more
-    // than a row holds). A phone keeps its swipe row, with or without this.
+    // arrows for the mouse. A phone keeps its swipe row, with or without this.
+    // Only Home passes it, for every row (user, 2026-12-25).
     scroll?: boolean
+    // Which of the row's selections is shown (the genre chip of "Never played").
+    // Another one is another list: the row goes back to its start.
+    selection?: string | null
 }>()
 
 provide(CARD_MENU_EXTRAS, card => props.cardMenu?.(card) ?? [])
@@ -252,13 +255,13 @@ const itemlist = computed(() => {
  */
 const renderable = computed(() => {
     const cards = itemlist.value.filter(i => getComponent(i.type) !== undefined)
-    return props.mixSettings ? mixRow(cards, columns.value, props.mixSettings) : cards
+    return props.mixSettings ? mixRow(cards, swipes.value ? Infinity : measuredColumns.value, props.mixSettings) : cards
 })
 const visible = computed(() => renderable.value.slice(0, columns.value))
 
 /**
- * A swipe row starts with the cards a phone can show at rest and takes the
- * rest once the row itself is on screen.
+ * A sideways row starts with the cards it shows at rest and takes the rest once
+ * the row itself is on screen.
  *
  * Home has a dozen of these rows with twelve to thirty cards each. All of them
  * at once were 165 cards for the six in view: one block of about a second on a
@@ -269,9 +272,10 @@ const visible = computed(() => renderable.value.slice(0, columns.value))
  */
 const SWIPE_FIRST_CARDS = 4
 const filled = ref(typeof IntersectionObserver === 'undefined')
-const rendered = computed(() =>
-    swipes.value && !filled.value ? visible.value.slice(0, SWIPE_FIRST_CARDS) : visible.value
-)
+const rendered = computed(() => {
+    if (filled.value || columns.value !== Infinity) return visible.value
+    return visible.value.slice(0, swipes.value ? SWIPE_FIRST_CARDS : measuredColumns.value)
+})
 if (!filled.value) {
     const { stop } = useIntersectionObserver(grid, entries => {
         if (!entries.some(entry => entry.isIntersecting)) return
@@ -286,6 +290,13 @@ watch(
         // Restore only after Vue has put all the cards back in the row.
         if (swipe && !wasSwipe && grid.value) grid.value.scrollLeft = swipeLeft
         edges.sync()
+    },
+    { flush: 'post' }
+)
+watch(
+    () => props.selection,
+    () => {
+        if (grid.value) grid.value.scrollLeft = 0
     },
     { flush: 'post' }
 )
@@ -331,7 +342,7 @@ function getComponent(type: string) {
     }
 }
 
-function getProps(item: { type: string; item?: any; with_helptext?: boolean }) {
+function getProps(item: { type: string; item?: any; with_helptext?: boolean }, place: number) {
     if (item.type == 'placeholder') {
         return {
             with_helptext: item.with_helptext,
@@ -360,6 +371,7 @@ function getProps(item: { type: string; item?: any; with_helptext?: boolean }) {
         case 'playlist':
             return {
                 playlist: item.item,
+                tone: place,
             }
         case 'favorite':
             return {
@@ -570,8 +582,8 @@ $row-caption-pad-y: 0.5rem;
         }
     }
 
-    // Scroll rows (Home's "Recently added", above the phone breakpoint). Every
-    // card is a whole tile, as wide as in the rows around it: the column width
+    // Scroll rows (every Home row, above the phone breakpoint). Every card is a
+    // whole tile, as wide as in a row that does not scroll: the column width
     // of the grid they share, (width - (n - 1) gaps) / n, with n from the same
     // measurement the neighbours are cut by (`--cols`, set from `measuredColumns`).
     // The percentage resolves against the grid's content box, which neither the

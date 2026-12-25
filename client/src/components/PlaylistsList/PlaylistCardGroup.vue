@@ -6,7 +6,7 @@
            of tile (smart playlists, #642) passes its own through the slot, and
            gets this caption and grid for free. -->
       <slot>
-        <PlaylistCard v-for="p in playlists" :key="p.id" :playlist="p" />
+        <PlaylistCard v-for="(p, i) in playlists" :key="p.id" :playlist="p" :tone="toneFrom + i" />
       </slot>
     </div>
   </div>
@@ -23,8 +23,10 @@ withDefaults(
     title: string;
     // A glyph drawn before the title, in the caption's own colour.
     icon?: Component;
+    // Where the mix mats' colours go on from, under an earlier group.
+    toneFrom?: number;
   }>(),
-  { playlists: () => [], icon: undefined }
+  { playlists: () => [], icon: undefined, toneFrom: 0 }
 );
 </script>
 

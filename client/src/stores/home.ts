@@ -191,9 +191,8 @@ export default defineStore('homepage', () => {
     }
 
     /**
-     * Refill the rows after the window grew past what was fetched, or after it
-     * became a phone's: a phone opened sideways fetched a desktop row, and its
-     * swipe rows held only those few cards once turned upright. Never shrinks.
+     * Refill the rows after the window grew past what was fetched. Never
+     * shrinks.
      */
     async function refetchIfWider() {
         const wanted = Math.max(maxAbumCards.value, homeFetchCount.value)

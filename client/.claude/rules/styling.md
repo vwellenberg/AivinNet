@@ -1022,8 +1022,8 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   Nutzer, 2026-12-04). Die
   Kachelgröße des Nutzers wirkt in der Wischreihe nicht. ⚠️ Mit Desktop-User-Agent reserviert headless
   `scrollbar-gutter` je Seite 12 px (`.designatedOS`), die ein echtes Handy nicht hat: Randabstände mit Android-UA messen.
-  Home holt deshalb auf dem Handy mindestens
-  `PHONE_SWIPE_CARDS` (12) Karten je Reihe (`homeFetchCount` in `stores/content-width.ts`). Alle
+  Home holt deshalb mindestens `HOME_ROW_CARDS` (15) Karten je Reihe, so viele, wie der Server
+  je Zeile vorhält (`homeFetchCount` in `stores/content-width.ts`). Alle
   anderen Seiten mit `CardScroller` bleiben bei Spalten und Abfrage wie bisher. Zensus:
   `shared/__tests__/cardScrollerSwipe.test.ts`, `stores/__tests__/homeFetchCount.test.ts`.
   ⚠️ **Eine Wischreihe startet mit vier Karten** (`SWIPE_FIRST_CARDS`, die Kacheln in Ruhe plus der
@@ -1036,9 +1036,10 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   eine Karte hinausragt, braucht dort Polster. Die Stempel („3 · to go“) hängen
   `$card-stamp-overhang` über dem Cover und waren am Handy oben abgeschnitten (gemessen: 6 px,
   2026-11-28). Wer einer Karte etwas Überstehendes gibt, misst es im Wisch-Scroller nach.
-- **Ausnahme am Desktop: „Recently added“ ist eine Scrollreihe** (`scroll` am `CardScroller`, nur
-  diese Zeile; Nutzer, 2026-12-19). Über 660 px rendert sie **alle** Karten als ganze Kacheln, so
-  breit wie in den Nachbarzeilen: `grid-auto-columns: (100% − (n−1)·Gap) / n`, `n` = `measuredColumns`
+- **Auch am Desktop scrollt jede Home-Zeile seitwärts** (`scroll` am `CardScroller`; erst nur
+  „Recently added“, 2026-12-19, seit 2026-12-25 alle: „der sollte bei Home ja eigentlich immer am Start
+  sein“). Alle anderen Seiten bleiben bei Spalten. Über 660 px rendert die Zeile **alle** Karten als ganze Kacheln, so
+  breit wie in einer Zeile ohne `scroll`: `grid-auto-columns: (100% − (n−1)·Gap) / n`, `n` = `measuredColumns`
   als `--cols`. Das Prozent löst gegen die **Content-Box** auf, und `useElementSize` misst dieselbe:
   Polster plus gleich große negative Margins (Schatten, Stempel, Fokusring) ändern also weder die
   Spaltenzahl noch die Zeilenhöhe — passen alle Karten, sieht die Zeile aus wie vorher. Kein Fade
@@ -1050,7 +1051,14 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   Deshalb `isolation: isolate` am Scroller, und `is-tight` rückt die Pfeile auf Cover-Mitte nach außen. `scroll-snap-type: x mandatory` mit
   `scroll-padding` = Polster: ein Klick landet auf einer Kachelkante. Neu messen bei Items, Spaltenzahl,
   **Breite der Zeile** (Seitenleiste ziehen schickt kein Window-Resize) und nach dem Webfont. Die
-  Handy-Wischreihe bleibt, wie sie ist; der Wrapper ist dort ein einfacher Block.
+  Handy-Wischreihe bleibt, wie sie ist; der Wrapper ist dort ein einfacher Block. Auch die
+  Scrollreihe startet mit ihren Spalten und füllt sich, sobald sie auf dem Schirm ist. Ein anderer
+  Genre-Chip ist eine andere Liste: `selection` setzt die Zeile an den Anfang zurück.
+- **Mix-Kacheln stehen auf farbigen Matten** (`$mem-mix-colours`, zwölf feste Farben, Nutzer
+  2026-12-25). Die Farbe folgt dem **Platz** in Reihe bzw. Raster (`PlaylistCard`-Prop `tone`), nicht
+  dem Mix: Nur so sind Nachbarn sicher verschieden. Vier Farben je Slot zeigten sofort zweimal
+  Gelb. Schema-Akzente taugen dafür nicht (Weihnachten: zwei Rot, drei Blau). Liste und
+  `MIX_TONES` (`utils/mixRow.ts`) sind gleich lang (`PlaylistCard.test.ts`).
 - **Am Handy (≤ 460 px) stehen ZWEI Kacheln in einer Reihe** (Nutzer, 2026-11-28): Mindestbreite
   7rem (7/12 der Kachelgröße) und Spaltenabstand `$card-col-gap-phone` (12 px).
   Vorher 9rem plus 32 px Abstand: Von 320 bis ~390 px passte nur **eine** Kachel, ein Cover so

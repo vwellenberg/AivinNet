@@ -1,10 +1,11 @@
+import { readFileSync } from 'fs'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { fetchCardCount, homeFetchCount, PHONE_SWIPE_CARDS } from '@/stores/content-width'
+import { fetchCardCount, HOME_ROW_CARDS, homeFetchCount } from '@/stores/content-width'
 
 // ---------------------------------------------------------------------------
-// A phone row is a swipe row and shows every card it is given, so Home asks
-// for at least PHONE_SWIPE_CARDS on a phone. The desktop count is untouched.
+// Every Home row scrolls sideways and shows every card it is given, so Home
+// asks for whole rows, not for the columns that fit the window.
 // ---------------------------------------------------------------------------
 
 function setWidth(px: number) {
@@ -15,17 +16,15 @@ function setWidth(px: number) {
 afterEach(() => setWidth(1024))
 
 describe('homeFetchCount', () => {
-    it('asks a phone for at least a full swipe row', () => {
-        setWidth(390)
+    it.each([390, 1200])('asks for at least a whole row at %d px', width => {
+        setWidth(width)
 
-        expect(PHONE_SWIPE_CARDS).toBe(12)
-        expect(homeFetchCount.value).toBeGreaterThanOrEqual(PHONE_SWIPE_CARDS)
-        expect(homeFetchCount.value).toBe(Math.max(fetchCardCount.value, PHONE_SWIPE_CARDS))
+        expect(homeFetchCount.value).toBe(Math.max(fetchCardCount.value, HOME_ROW_CARDS))
     })
 
-    it('is the desktop count above the phone breakpoint', () => {
-        setWidth(1200)
+    it('is as many as the server keeps for a row', () => {
+        const server = readFileSync('../src/aivinnet/lib/home/homerows.py', 'utf8')
 
-        expect(homeFetchCount.value).toBe(fetchCardCount.value)
+        expect(HOME_ROW_CARDS).toBe(Number(server.match(/^ROW_LIMIT = (\d+)$/m)?.[1]))
     })
 })

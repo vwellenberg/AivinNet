@@ -1,7 +1,12 @@
 import type { MixSettings, MixMeta } from '@/interfaces'
 
-/** Fill the measured row. The wider screen used for prefetching cannot tell
- * us how many cards actually fit between the two sidebars. */
+/** How many mat colours the mix cards have (`$mem-mix-colours`). */
+export const MIX_TONES = 12
+
+/** Every mix, in the row's order: the first `columns` are the balanced pick for
+ * what is on screen, the rest follow for scrolling. Only the user's own "Mixes
+ * on Home" limit cuts the row. The wider screen used for prefetching cannot
+ * tell us how many cards actually fit between the two sidebars. */
 export function mixRow<T extends { item?: { id: string; home?: MixMeta } }>(
     cards: T[], columns: number, settings: Pick<MixSettings, 'limit' | 'specials'>
 ): T[] {
@@ -22,5 +27,6 @@ export function mixRow<T extends { item?: { id: string; home?: MixMeta } }>(
         ...today.slice(0, Math.max(0, featureCount - pins.filter(c => !personal(c) && !now(c)).length)),
     ]
     const first = regular.slice(0, Math.max(0, n - pins.length - featured.length))
-    return [...new Set([...pins, ...first, ...featured, ...regular, ...today, ...clock, ...allowed])].slice(0, n)
+    return [...new Set([...pins, ...first, ...featured, ...regular, ...today, ...clock, ...allowed])]
+        .slice(0, settings.limit || Infinity)
 }

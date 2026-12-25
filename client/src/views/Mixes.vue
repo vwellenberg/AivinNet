@@ -4,7 +4,7 @@
             <template #name>Your mixes</template>
         </GenericHeader>
         <PlaylistCardGroup v-if="personal.length" title="Made from your listening" :playlists="personal" />
-        <PlaylistCardGroup v-if="specials.length" title="Special mixes" :playlists="specials" />
+        <PlaylistCardGroup v-if="specials.length" title="Special mixes" :playlists="specials" :tone-from="personal.length" />
         <p v-if="message" class="mix-note" role="status">{{ message }}</p>
     </div>
 </template>

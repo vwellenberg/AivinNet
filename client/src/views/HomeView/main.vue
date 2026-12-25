@@ -55,7 +55,8 @@
             :card-menu="cardMenuOf(item)"
             :icon="rowIcon(item)"
             swipe
-            :scroll="item.key === 'recently_added'"
+            scroll
+            :selection="chipOf[item.key!]"
         >
             <template v-if="item.key === 'rediscover'" #actions>
                 <button
@@ -240,8 +241,7 @@ onBeforeUnmount(() => stopRestore())
 watch(season, () => void home.refreshIfLoaded(season.value))
 
 // Dragging the window wider adds columns; the rows only fill them if we fetch
-// more. Turning a phone upright makes its rows swipe rows, which want more
-// cards too. Debounced so a drag is one request, not one per pixel.
+// more. Debounced so a drag is one request, not one per pixel.
 watch([maxAbumCards, homeFetchCount], useDebounceFn(() => home.refetchIfWider(), 300))
 </script>
 
