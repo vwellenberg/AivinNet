@@ -2,7 +2,15 @@
 
 import pytest
 
-from aivinnet.lib.listenbrainz import TOKEN_PATTERN, ends_the_run, listen_of, outcome_of
+from aivinnet.lib.listenbrainz import (
+    TOKEN_PATTERN,
+    ImportProgress,
+    ends_the_run,
+    import_progress,
+    listen_of,
+    listen_of_gone,
+    outcome_of,
+)
 
 
 def listen(**overrides):
@@ -88,3 +96,26 @@ def test_a_token_as_listenbrainz_hands_it_out():
 @pytest.mark.parametrize("token", ["", "two words", "line\nbreak", "tökén", "x" * 201])
 def test_what_could_not_go_into_a_header_is_no_token(token):
     assert not TOKEN_PATTERN.fullmatch(token)
+
+
+class TestImportProgress:
+    def test_kept_and_read_again(self):
+        progress = ImportProgress(until=90, total=50, last_id=40, passed=20, sent=7)
+        assert import_progress(progress.to_json()) == progress
+        assert progress.percent == 40
+
+    @pytest.mark.parametrize("data", [None, [], {}, {"until": 1}, {"until": "x", "total": 1}])
+    def test_anything_else_starts_over(self, data):
+        assert import_progress(data) is None
+
+    def test_it_is_not_100_before_it_is_done(self):
+        assert ImportProgress(until=9, total=9, passed=9).percent == 99
+        assert ImportProgress(until=0, total=0).percent == 0
+        assert ImportProgress(until=0, total=0, done=True).percent == 100
+
+
+@pytest.mark.parametrize(
+    "extra", [None, [], "x", {}, {"title": "Blue"}, {"title": "", "artists": ["A"]}, {"artists": "A"}]
+)
+def test_a_song_that_is_gone_needs_its_names(extra):
+    assert listen_of_gone(extra, 300, 1790000000, "1") is None

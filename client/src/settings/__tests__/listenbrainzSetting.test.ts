@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { useAxios, showError } = vi.hoisted(() => ({ useAxios: vi.fn(), showError: vi.fn() }))
 
@@ -31,6 +31,8 @@ describe('ListenBrainz settings', () => {
         setActivePinia(createPinia())
         useAuth().user.roles = ['user']
         useAxios.mockReset()
+        // For whatever a test does not expect: a save also asks how far the import is.
+        useAxios.mockResolvedValue({ status: 500 })
         showError.mockReset()
     })
 
@@ -169,6 +171,104 @@ describe('ListenBrainz settings', () => {
         await flushPromises()
         expect(token().desc).toContain('refused the token')
         expect(remove().show_if!()).toBe(true)
+    })
+
+    describe('the plays from before', () => {
+        const earlier = () => row('Send your earlier plays')
+        const at = (state: string, percent = 0, sent = 0) => ({ status: 200, data: { state, percent, sent } })
+        /** What the server says about the import, one answer after the other; the last one stays. */
+        function server(...states: object[]) {
+            useAxios.mockImplementation(async ({ url, method }: any) => {
+                if (url !== '/plugins/listenbrainz/import') return answer(true, true)
+                if (method === 'POST') return at('running')
+                return states.length > 1 ? states.shift() : states[0]
+            })
+        }
+
+        beforeEach(() => vi.useFakeTimers())
+        afterEach(() => vi.useRealTimers())
+
+        async function shown() {
+            pane().onShow!()
+            await flushPromises()
+        }
+
+        it.each([
+            [false, true],
+            [true, false],
+        ])('are only offered with the switch on and a token (%j, %j)', async (enabled, hasToken) => {
+            useAxios.mockResolvedValue(answer(enabled, hasToken))
+            await shown()
+            expect(earlier().show_if!()).toBe(false)
+            expect(useAxios).toHaveBeenCalledOnce()
+        })
+
+        it('are sent on a tap, and the button says how far it is', async () => {
+            server(at('none'), at('running', 40, 1200), at('done', 100, 3000))
+            await shown()
+            expect(earlier().show_if!()).toBe(true)
+            expect(earlier().button_text!()).toBe('Send')
+            expect(earlier().inactive!()).toBe(false)
+
+            await earlier().action()
+            expect(useAxios).toHaveBeenCalledWith({ url: '/plugins/listenbrainz/import', method: 'POST' })
+            await flushPromises()
+            expect(earlier().button_text!()).toBe('Sending… 40%')
+            expect(earlier().inactive!()).toBe(true)
+
+            await vi.advanceTimersByTimeAsync(2000)
+            expect(earlier().button_text!()).toBe('Send newer plays')
+            expect(earlier().desc).toContain(`${(3000).toLocaleString()} plays`)
+
+            useAxios.mockClear()
+            await vi.advanceTimersByTimeAsync(20000)
+            expect(useAxios).not.toHaveBeenCalled()
+        })
+
+        it('go on where they stopped, and a refused token shows at once', async () => {
+            server(at('running', 10, 5), at('stopped', 20, 9))
+            await shown()
+            useAxios.mockClear()
+            await vi.advanceTimersByTimeAsync(2000)
+            expect(earlier().button_text!()).toBe('Continue')
+            expect(earlier().desc).toContain('9 plays')
+            expect(useAxios).toHaveBeenCalledWith({ url: '/plugins/listenbrainz', method: 'GET', silent: true })
+        })
+
+        it('one answer that got lost ends nothing; none at all offers a retry', async () => {
+            const lost = { status: 500, error: 'boom' }
+            server(at('running', 10, 5), lost, at('running', 30, 5), lost)
+            await shown()
+            await vi.advanceTimersByTimeAsync(2000)
+            expect(earlier().button_text!()).toBe('Sending… 10%')
+            await vi.advanceTimersByTimeAsync(2000)
+            expect(earlier().button_text!()).toBe('Sending… 30%')
+
+            await vi.advanceTimersByTimeAsync(20000)
+            expect(earlier().button_text!()).toBe('Retry')
+            expect(earlier().inactive!()).toBe(false)
+            server(at('done', 100, 1))
+            await earlier().action()
+            expect(earlier().button_text!()).toBe('Send newer plays')
+            expect(earlier().desc).toContain('1 play.')
+        })
+
+        it('says so when they could not be sent', async () => {
+            server(at('none'))
+            await shown()
+            useAxios.mockResolvedValue({ status: 409, error: 'no' })
+            await earlier().action()
+            expect(showError).toHaveBeenCalledOnce()
+            expect(earlier().button_text!()).toBe('Send')
+        })
+
+        it('another token forgets what the last account got', async () => {
+            server(at('done', 100, 7), at('none'))
+            await shown()
+            await token().action(TOKEN)
+            await flushPromises()
+            expect(earlier().button_text!()).toBe('Send')
+        })
     })
 
     it('loads once per pane, not for every new copy of it the search builds', async () => {

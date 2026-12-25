@@ -127,6 +127,8 @@ const CALLS: Record<string, unknown[]> = {
     'plugins/index/createLastfmSession': ['token-123'],
     'plugins/index/deleteLastfmSession': [],
     'plugins/listenbrainz/getListenBrainz': [],
+    'plugins/listenbrainz/getListenBrainzImport': [],
+    'plugins/listenbrainz/startListenBrainzImport': [],
     'plugins/listenbrainz/saveListenBrainz': [{ enabled: true, token: 'token-123' }],
     'plugins/lyrics/findLyrics': ['Blue', 'The Artist', '/music/a.flac', 'Blue Album', 't1'],
     'settings/index/getAllSettings': [],

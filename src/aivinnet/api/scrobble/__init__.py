@@ -25,7 +25,7 @@ from aivinnet.lib.listening_devices import build_devices
 from aivinnet.lib.listening_sources import count_kinds, shares_text, source_shares
 from aivinnet.lib.name_cleanup import current_trackhash
 from aivinnet.lib.placeholder_artists import PLACEHOLDER_ARTIST_HASHES
-from aivinnet.lib.play_floor import min_logged_seconds
+from aivinnet.lib.play_floor import counts_for_lastfm, min_logged_seconds
 from aivinnet.lib.recipes.continuelistening import ContinueListening
 from aivinnet.lib.recipes.homerows import almost_complete_played, track_facts
 from aivinnet.lib.recipes.recents import RecentlyPlayed
@@ -201,16 +201,6 @@ def log_track(body: LogTrackBody):
     # length later (`/track/log/extend`), so a play the page never finishes —
     # paused and closed, skipped on — is in the history all the same.
     return {"msg": "recorded", "plays": plays, "milestone": milestone, "id": play_id}, 201
-
-
-def counts_for_lastfm(track_seconds: float, played_seconds: int) -> bool:
-    """Last.fm's rule: a track over 30 s, played half of it or 4 minutes.
-
-    ListenBrainz follows it too, so both services get the same plays.
-
-    SEE: https://www.last.fm/api/scrobbling#when-is-a-scrobble-a-scrobble
-    """
-    return track_seconds > 30 and played_seconds >= min(track_seconds / 2, 240)
 
 
 def send_to_scrobblers(userid: int, track: Track, timestamp: int) -> None:

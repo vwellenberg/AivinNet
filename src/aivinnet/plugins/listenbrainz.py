@@ -24,10 +24,11 @@ from typing import Any
 import requests
 
 from aivinnet.db.userdata import UserTable
-from aivinnet.lib.listenbrainz import Outcome, ends_the_run, listen_of, outcome_of
+from aivinnet.lib.listenbrainz import ImportProgress, Outcome, ends_the_run, listen_of, outcome_of
 from aivinnet.models.track import Track
 from aivinnet.models.user import (
     LISTENBRAINZ_ENABLED_KEY,
+    LISTENBRAINZ_IMPORT_KEY,
     LISTENBRAINZ_REJECTED_KEY,
     LISTENBRAINZ_TOKEN_KEY,
 )
@@ -43,6 +44,8 @@ SUBMIT_URL = "https://api.listenbrainz.org/1/submit-listens"
 
 LISTENBRAINZ_TIMEOUT = (5, 15)
 """Connect, then read. Never on the request thread, and never without a deadline."""
+IMPORT_TIMEOUT = (5, 60)
+"""For hundreds of listens in one request."""
 
 # One lock for everything that decides which token a waiting listen goes with:
 # queueing it, saving the settings, dropping a refused token and forgetting a
@@ -83,6 +86,10 @@ def save_settings(userid: int, enabled: bool | None = None, token: str | None = 
             UserTable.set_extra(userid, LISTENBRAINZ_TOKEN_KEY, token)
             UserTable.set_extra(userid, LISTENBRAINZ_REJECTED_KEY, False)
 
+            if other_token:
+                # Another account may know nothing of the plays from before.
+                UserTable.set_extra(userid, LISTENBRAINZ_IMPORT_KEY, None)
+
             if not token:
                 clear_queue(userid)
 
@@ -100,6 +107,15 @@ def active_token(userid: int) -> str:
     return extra.get(LISTENBRAINZ_TOKEN_KEY) or ""
 
 
+def keep_import(userid: int, token: str, progress: ImportProgress) -> bool:
+    """Save how far the import is. False, with nothing saved, once it is off or has another token."""
+    with _STATE_LOCK:
+        if active_token(userid) != token:
+            return False
+        UserTable.set_extra(userid, LISTENBRAINZ_IMPORT_KEY, progress.to_json())
+        return True
+
+
 def drop_token(userid: int, token: str):
     """Forget a token ListenBrainz refused, unless another one was saved since."""
     with _STATE_LOCK:
@@ -110,14 +126,17 @@ def drop_token(userid: int, token: str):
         UserTable.set_extra(userid, LISTENBRAINZ_REJECTED_KEY, True)
 
 
-def submit(token: str, listen: dict[str, Any]) -> Outcome:
-    """Send one listen and say what became of it."""
+def submit(token: str, listens: list[dict[str, Any]], listen_type: str = "single") -> Outcome:
+    """
+    Send listens in one request and say what became of them, all or none.
+    "single" takes exactly one, "import" up to a thousand.
+    """
     try:
         response = requests.post(
             SUBMIT_URL,
-            json={"listen_type": "single", "payload": [listen]},
+            json={"listen_type": listen_type, "payload": listens},
             headers={"Authorization": f"Token {token}"},
-            timeout=LISTENBRAINZ_TIMEOUT,
+            timeout=LISTENBRAINZ_TIMEOUT if listen_type == "single" else IMPORT_TIMEOUT,
             # A followed 301-303 turns into a GET, and its 200 would pass for
             # "sent" and delete a listen nobody took.
             allow_redirects=False,
@@ -129,11 +148,24 @@ def submit(token: str, listen: dict[str, Any]) -> Outcome:
 
     outcome = outcome_of(response.status_code)
 
+    if outcome == "sent" and not _is_taken(response):
+        log.warning("ListenBrainz: answered 200 with something else, will retry")
+        return "wait"
+
     if outcome != "sent":
         # The status only: a response body is not ours to trust with the log.
         log.warning("ListenBrainz: answered %s (%s)", response.status_code, outcome)
 
     return outcome
+
+
+def _is_taken(response: requests.Response) -> bool:
+    """A 200 can also be a page of the service in front of it ("Verifying your browser")."""
+    try:
+        answer = response.json()
+    except ValueError:
+        return False
+    return isinstance(answer, dict) and answer.get("status") == "ok"
 
 
 # SECTION: The queue
@@ -193,7 +225,7 @@ def _send_queued(userid: int, token: str, path: Path) -> Outcome | None:
         path.unlink(missing_ok=True)
         return None
 
-    outcome = submit(token, listen)
+    outcome = submit(token, [listen])
 
     if outcome == "bad token":
         drop_token(userid, token)
@@ -251,6 +283,18 @@ def flush(userid: int, token: str, first: Path):
         lock.release()
 
 
+def listen_of_track(track: Track, timestamp: int) -> dict[str, Any] | None:
+    """One way for a play now and for the same play in the import, see `listen_of`."""
+    return listen_of(
+        artists=[artist.get("name", "") for artist in track.artists],
+        title=track.title,
+        album=track.album,
+        duration=track.duration,
+        timestamp=timestamp,
+        version=Metadata.version,
+    )
+
+
 class ListenBrainzPlugin(Plugin):
     """
     ListenBrainz scrobbler plugin.
@@ -265,14 +309,7 @@ class ListenBrainzPlugin(Plugin):
     @plugin_method
     @background
     def scrobble(self, track: Track, timestamp: int):
-        listen = listen_of(
-            artists=[artist.get("name", "") for artist in track.artists],
-            title=track.title,
-            album=track.album,
-            duration=track.duration,
-            timestamp=timestamp,
-            version=Metadata.version,
-        )
+        listen = listen_of_track(track, timestamp)
 
         if listen is None:
             return

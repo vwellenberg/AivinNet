@@ -21,6 +21,8 @@ LISTENBRAINZ_TOKEN_KEY = "listenbrainz_token"
 LISTENBRAINZ_REJECTED_KEY = "listenbrainz_rejected"
 # Consent to the online search (#1138), the same way. Off until the user agrees.
 ONLINE_SEARCH_KEY = "online_search"
+# How far the plays from before are sent to ListenBrainz, the same way.
+LISTENBRAINZ_IMPORT_KEY = "listenbrainz_import"
 PRIVATE_EXTRA_KEYS = frozenset(
     {
         ONLINE_SEARCH_KEY,
@@ -32,6 +34,7 @@ PRIVATE_EXTRA_KEYS = frozenset(
         LISTENBRAINZ_ENABLED_KEY,
         LISTENBRAINZ_TOKEN_KEY,
         LISTENBRAINZ_REJECTED_KEY,
+        LISTENBRAINZ_IMPORT_KEY,
     }
 )
 

@@ -8,7 +8,7 @@ from aivinnet.api.auth import admin_required
 from aivinnet.config import UserConfig
 from aivinnet.db.userdata import PluginTable, UserTable
 from aivinnet.lib.listenbrainz import TOKEN_PATTERN
-from aivinnet.plugins import listenbrainz, listenbrainz_weekly
+from aivinnet.plugins import listenbrainz, listenbrainz_import, listenbrainz_weekly
 from aivinnet.plugins.lastfm import LastFmPlugin
 from aivinnet.utils.auth import get_current_userid
 
@@ -141,3 +141,28 @@ def update_listenbrainz(body: ListenBrainzBody):
     if status["enabled"] and status["has_token"]:
         listenbrainz_weekly.refresh_soon(userid)
     return status
+
+
+@api.get("/listenbrainz/import")
+def get_listenbrainz_import():
+    """
+    How far the plays from before are sent to ListenBrainz.
+    """
+    return listenbrainz_import.status(get_current_userid())
+
+
+@api.post("/listenbrainz/import")
+def start_listenbrainz_import():
+    """
+    Send the user's plays from before to ListenBrainz, in the background. Goes
+    on where it stopped, and does nothing while it is running.
+    """
+    userid = get_current_userid()
+
+    if UserTable.is_guest(userid):
+        return {"error": "The guest account cannot use ListenBrainz."}, 403
+
+    if not listenbrainz_import.start(userid):
+        return {"error": "Switch ListenBrainz on and save your token first."}, 409
+
+    return listenbrainz_import.status(userid)
