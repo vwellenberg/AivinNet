@@ -91,3 +91,20 @@ describe("the modal layer covers the screen by its edges", () => {
     expect(offenders.map(d => d.trim())).toEqual([]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// The page is never bigger than the screen.
+//
+// Without a `minimum-scale`, a mobile browser answers ANY box that sticks out to
+// the right by allowing the page to zoom out, and it does that by enlarging the
+// page: one invisible 280px menu at x = 362 turned 360x650 into 642x1160. At
+// normal zoom a finger could then drag the whole app up, the player bar with it
+// (reported 2026-12-25). `overflow: hidden` on html and body does not prevent it.
+// ---------------------------------------------------------------------------
+describe("the page cannot outgrow the screen", () => {
+  it.each(["index.html", "share.html"])("%s pins the smallest zoom to 1", file => {
+    const content = read(file).match(/<meta name="viewport" content="([^"]*)"/)?.[1] ?? "";
+    expect(content).toContain("width=device-width");
+    expect(content).toMatch(/(?:^|,)\s*minimum-scale=1(?:\.0)?\s*(?:,|$)/);
+  });
+});
