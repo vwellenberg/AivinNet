@@ -252,6 +252,27 @@ describe('dark mode: darker tones, ink still legible', () => {
         }
     })
 
+    it.each(SCHEMES)('%s keeps the twelve mix mats apart at its own dose, in both modes', (scheme) => {
+        // The mats take the dose of every other tint (PlaylistCard.vue), and a
+        // paler colour is closer to its neighbour.
+        const mats = CANDY.match(/\$mem-mix-colours:([^;]+);/)?.[1].match(/#[0-9a-f]{6}/g) ?? []
+        expect(mats).toHaveLength(12)
+        const p = lightRoles(scheme)
+        const { ground, paperShare } = darkScheme(scheme)
+        const bases = { light: rgb(p.paper), dark: mixed(rgb(p.paper), rgb(ground), paperShare) }
+        for (const mode of ['light', 'dark'] as const) {
+            const tones = mats.map((m) => mixed(rgb(m), bases[mode], pastelShare(scheme, mode)))
+            tones.forEach((a, i) => {
+                const next = deltaE(a, tones[(i + 1) % tones.length])
+                expect(next, `${scheme} ${mode}: ${mats[i]} beside the next ${next.toFixed(1)}`).toBeGreaterThanOrEqual(25)
+                tones.slice(i + 1).forEach((b, j) => {
+                    const d = deltaE(a, b)
+                    expect(d, `${scheme} ${mode}: ${mats[i]}/${mats[i + 1 + j]} ${d.toFixed(1)}`).toBeGreaterThanOrEqual(18)
+                })
+            })
+        }
+    })
+
     it.each(SCHEMES)('%s keeps ink on the dark stat tiles at least as legible as on the light ones', (scheme) => {
         // Some scheme accents are below 4.5:1 against ink already in light mode
         // (Lagune's coral); the dusk mix may not make them worse.

@@ -17,7 +17,8 @@
     <div class="image card-art" :class="[{ 'no-scroll': !playlist.has_image && playlist.images.length }, mixTone]">
       <PlaylistImages v-if="!playlist.has_image && playlist.images.length" :images="playlist.images" size="large" />
       <CoverImage v-else :src="imguri + playlist.thumb" />
-      <button v-if="playlist.home?.key" type="button" class="mix-options btn-action"
+      <button
+v-if="playlist.home?.key" type="button" class="mix-options btn-action"
               :aria-label="'Options for ' + playlist.name" @click.prevent.stop="showMenu">
         <MoreSvg />
       </button>
@@ -91,17 +92,20 @@ function showMenu(e: MouseEvent) {
   // A mix is told apart by its colour: the artwork stands on a coloured mat,
   // with the ink line of a picture on both sides of it (user, 2026-12-25; it
   // replaced a patterned strip over the foot of the cover). The covers inside
-  // stay flush, without bars between them. Dark mode takes the colour down like
-  // the stat tiles do; Boring has no mat.
+  // stay flush, without bars between them. The colour takes the same dose of
+  // paper as every other tint, so a mat fits the plates around it: at full
+  // strength twelve mats shouted over a pastel page (user, same day). Kirmes
+  // sets the dose to full for the whole app, mats included. Boring has no mat.
   //
-  // The mat is printed with dash & dot (same day), once round, in static ink:
-  // the mat is a static accent in both themes. Under the pointer it turns into
-  // the contrast surface together with the label and the plate (cards.scss),
-  // and the signs flip with the text colour of that surface.
+  // The mat is printed with dash & dot, once round, in faint static ink: the
+  // mat is a static accent in both themes. In full ink and twice as dense the
+  // print was restless. The strength is an `opacity`, so it holds under the
+  // pointer too, where the mat turns into the contrast surface together with
+  // the label and the plate (cards.scss) and the signs flip with its text.
   .card-art.mix-frame {
     --mix-mat: var(--shape-mix-mat, 0.625rem);
     padding: var(--mix-mat);
-    background-color: var(--look-mix-fill, #{mem-pastel(var(--mix-tone), var(--mem-tile-depth, 100%))});
+    background-color: var(--look-mix-fill, #{mem-pastel(var(--mix-tone))});
 
     &::before {
       content: "";
@@ -109,6 +113,7 @@ function showMenu(e: MouseEvent) {
       inset: 0;
       pointer-events: none;
       background-color: $mem-ink;
+      opacity: 0.42;
       @include mem-dashdot-frame(var(--mix-mat));
     }
 

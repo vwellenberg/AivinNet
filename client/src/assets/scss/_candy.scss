@@ -1800,32 +1800,46 @@ $mem-bacterio-size: calc(38px * 52 / 46) calc(38px * 44 / 46);
   background-size: $size $size;
 }
 
-// DASH & DOT AS A FRAME — the same signs, "/" dot "\\" dot, in one row round a
-// mat of `$width` (the mix cards, user 2026-12-25). The square tile above cuts
-// its signs wherever a narrow strip happens to end; here each edge is a strip
-// of its own, scaled to whole signs (`round`).
+// DASH & DOT AS A FRAME — the same signs in one row round a mat of `$width` (the
+// mix cards, user 2026-12-25), one sign every 20px. The square tile above cuts
+// its signs wherever a narrow strip happens to end; here each edge is a strip of
+// its own that repeats a whole number of times (`round`).
 //
-// Two sequences, so the strips agree in the corners they share: top and left
-// start with "/", right and bottom with the dot the other two end on. The "/"
-// in the first and the last corner follows the rounding.
+// The strips run from corner to corner: their positioning area starts in the
+// MIDDLE of the mat (padding + `mask-origin`), and a tile starts and ends on a
+// dot. So every corner is one dot, and the two edges that meet there agree.
+//
+// `round` stretches a tile to fit. The signs sit at percentages of it and keep
+// their own px size, so only the gaps give way, never the slant of a dash.
 //
 // A MASK, for a pseudo-element: the host gives the signs their colour through
 // `background-color`, and a hover flips it without a second sprite.
-@function mem-dashdot-strip($box, $dashes, $dots) {
-  @return url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 #{$box}" preserveAspectRatio="none"><g fill="none" stroke="%23000" stroke-linecap="round"><path stroke-width="2.6" d="#{$dashes}"/><path stroke-width="4" d="#{$dots}"/></g></svg>');
+$mem-dashdot-dot: '<path stroke-width="2.6" d="M0 0h0"/>';
+$mem-dashdot-rise: '<path stroke-width="1.8" d="M-2.2 2.2l4.4 -4.4"/>';
+$mem-dashdot-fall: '<path stroke-width="1.8" d="M-2.2 -2.2l4.4 4.4"/>';
+
+@function mem-dashdot-strip($axis) {
+  $svg: "";
+  @each $at, $sign in (0: $mem-dashdot-dot, 25: $mem-dashdot-rise, 50: $mem-dashdot-dot, 75: $mem-dashdot-fall, 100: $mem-dashdot-dot) {
+    $place: if($axis == "x", 'x="#{$at}%25" y="50%25"', 'x="50%25" y="#{$at}%25"');
+    $svg: $svg + '<svg #{$place} overflow="visible">#{$sign}</svg>';
+  }
+  @return url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="%23000" stroke-linecap="round">#{$svg}</g></svg>');
 }
 
 @mixin mem-dashdot-frame($width) {
-  $top: mem-dashdot-strip("48 12", "M3.2 8.8l5.6 -5.6M27.2 3.2l5.6 5.6", "M18 6h0M42 6h0");
-  $left: mem-dashdot-strip("12 48", "M3.2 8.8l5.6 -5.6M3.2 27.2l5.6 5.6", "M6 18h0M6 42h0");
-  $bottom: mem-dashdot-strip("48 12", "M15.2 3.2l5.6 5.6M39.2 8.8l5.6 -5.6", "M6 6h0M30 6h0");
-  $right: mem-dashdot-strip("12 48", "M3.2 15.2l5.6 5.6M3.2 44.8l5.6 -5.6", "M6 6h0M6 30h0");
-  $long: calc(#{$width} * 4);
+  $half: calc(#{$width} / 2);
+  $long: calc(#{$width} * 8);
+  $across: mem-dashdot-strip("x");
+  $down: mem-dashdot-strip("y");
+  box-sizing: border-box;
+  padding: $half;
   // Prefixed too: a browser that ignored the mask would paint the pseudo-element
   // as a solid square over the cover.
   @each $prefix in ("-webkit-", "") {
-    #{$prefix}mask-image: $top, $left, $bottom, $right;
-    #{$prefix}mask-position: 0 0, 0 0, 0 100%, 100% 0;
+    #{$prefix}mask-image: $across, $down, $across, $down;
+    #{$prefix}mask-origin: content-box;
+    #{$prefix}mask-position: 0 calc(0% - #{$half}), calc(0% - #{$half}) 0, 0 calc(100% + #{$half}), calc(100% + #{$half}) 0;
     #{$prefix}mask-size: $long $width, $width $long, $long $width, $width $long;
     #{$prefix}mask-repeat: round no-repeat, no-repeat round, round no-repeat, no-repeat round;
   }
@@ -1982,7 +1996,9 @@ $mem-band-colours: $mem-teal;
 // The mats of the mix cards (PlaylistCard.vue). Fixed colours, not scheme
 // roles: what counts is that no two look alike, and a scheme's accents repeat
 // hues (Christmas has two reds and three blues). Ordered so that neighbours are
-// far apart. `MIX_TONES` (utils/mixRow.ts) is this list's length.
+// far apart. The card takes them down like every other tint (`mem-pastel`), so
+// they also have to stay apart at that dose; paletteSchemes.test.ts measures it
+// for every scheme. `MIX_TONES` (utils/mixRow.ts) is this list's length.
 $mem-mix-colours: #e5383b, #ffd23f, #2f6fe4, #7bc043, #9b4dca, #ff8c1a, #14b8a6, #f77fbe, #7fd4f5, #1d6f42,
   #9a6238, #b8b4ff;
 
