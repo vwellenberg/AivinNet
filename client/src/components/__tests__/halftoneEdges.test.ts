@@ -116,6 +116,7 @@ describe('halftone at the ends', () => {
             'src/components/BottomBar/BottomBar.vue': 'surface', // the phone navigation plate, white
             'src/components/LeftSidebar/index.vue': 'surface', // the sidebar plate, a panel
             'src/components/HomeView/ContinueCard.vue': 'surface', // tinted panel in dark mode
+            'src/components/WeeklyPlaylist/WeeklyCard.vue': 'surface', // a card on Home, a panel
             'src/components/HomeView/RadioDial.vue': 'accent', // the radio housing, a lavender pastel that stays light in both themes
             'src/assets/scss/Global/detail-head.scss': 'accent', // the text side of a detail head, the entity pastel
         }

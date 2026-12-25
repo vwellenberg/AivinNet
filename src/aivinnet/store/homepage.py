@@ -18,9 +18,11 @@ from aivinnet.store.homepageentries import (
     RecentlyAddedHomepageEntry,
     RecentlyPlayedHomepageEntry,
     TopRatedEntry,
+    WeeklyEntry,
 )
 from aivinnet.store.onlinesearch import OnlineStore
 from aivinnet.store.stations import StationStore
+from aivinnet.store.weekly import WeeklyStore
 from aivinnet.utils.auth import get_current_userid
 
 # The rows whose cards can be marked "Not interested" (#531), and what kind
@@ -67,6 +69,11 @@ class HomepageStore:
         "your_mixes": MixesEntry(
             title="Your mixes",
             description="Made from what you play together",
+        ),
+        # The weekly playlists of the user's ListenBrainz account (#1149).
+        "from_listenbrainz": WeeklyEntry(
+            title="From ListenBrainz",
+            description="The two playlists ListenBrainz makes for you every week",
         ),
         # Titled per user by the routine: "Like <artist>";
         # one track per album for "Play mix" (playlist "becauseyoulistened").
@@ -171,6 +178,7 @@ class HomepageStore:
         StationStore.forget_user(userid)
         AutoplayStore.forget_user(userid)
         OnlineStore.forget_user(userid)
+        WeeklyStore.forget(userid)
         first_play_cache.forget(userid)
         records.forget(userid)
         forget_advent_calendar(userid)
@@ -248,8 +256,9 @@ class HomepageStore:
             else:
                 row.pop("chips", None)
 
-        # A row with nothing to show is left out, not sent empty.
-        return [{key: row}] if row["items"] else []
+        # A row with nothing to show is left out, not sent empty. The weekly
+        # playlists are no cards (`WeeklyEntry`), but something to show.
+        return [{key: row}] if row["items"] or row.get("weekly") else []
 
     @classmethod
     def _collections(cls) -> list[dict]:

@@ -1,4 +1,5 @@
 import { FromOptions, NotifType } from './enums'
+import type { WeeklyRow } from './interfaces/weekly'
 import type { PlaylistImageEntry } from './utils/playlistImages'
 
 export interface Genre {
@@ -172,6 +173,8 @@ export interface HomePageItem {
     playlist?: string
     /** The kind of card this row lets the user mark "Not interested" (#531), if any. */
     markable?: 'album' | 'artist'
+    /** "From ListenBrainz" (#1149): the row's own content, its `items` are empty. */
+    weekly?: WeeklyRow
 }
 
 export interface Artist {

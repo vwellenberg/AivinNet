@@ -198,7 +198,7 @@ describe('menu label census — inputs', () => {
     })
 
     it('finds both queue lanes, in every menu that has them', () => {
-        // Five containers × two actions. Anchored on the FILES rather than a
+        // Six containers × two actions. Anchored on the FILES rather than a
         // count, so a menu that loses its entries is loud instead of absent.
         expect([...new Set(BULK_ENTRIES.map(entry => entry.file))].sort()).toEqual([
             'src/components/LeftSidebar/index.vue',
@@ -206,6 +206,7 @@ describe('menu label census — inputs', () => {
             'src/context_menus/artist.ts',
             'src/context_menus/folder.ts',
             'src/context_menus/playlist.ts',
+            'src/context_menus/weekly.ts',
         ])
         expect(SINGLE_ENTRIES.map(entry => entry.file)).toEqual([
             'src/context_menus/track.ts',

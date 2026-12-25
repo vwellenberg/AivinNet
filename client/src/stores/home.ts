@@ -1,17 +1,28 @@
 import { computed, reactive, ref, toRaw } from 'vue'
 import { defineStore } from 'pinia'
 
-import { type AdventCalendar, getHomePageData, type WeeklyRecap } from '@/requests/home'
+import { type AdventCalendar, closeWeeklyNote, getHomePageData, getWeeklyRow, type WeeklyRecap } from '@/requests/home'
 import type { RewindYears } from '@/requests/stats'
 import { HomePageItem } from '@/interfaces'
 import type { StationEntry } from '@/utils/radioDial'
 import { afterAlmostCompletePlay, cardHash, withCardAt, withoutCard } from '@/utils/homeRows'
+import { useToast } from './notification'
 import { homeFetchCount, maxAbumCards } from './content-width'
 
 /** A "Continue listening" card's key for the ✕ (#776), as the server sent it. */
 function dismissKey(card: unknown): { type: string; hash: string } | undefined {
     return (card as { dismiss?: { type: string; hash: string } }).dismiss
 }
+
+/** "From ListenBrainz" (#1149) holds two lists or a note instead of cards. */
+function hasWeekly({ weekly }: HomePageItem) {
+    return !!weekly && (weekly.waiting || weekly.lists.length > 0)
+}
+
+// Right after connecting, ListenBrainz' first answer takes a second or two; the
+// server asks for the lists in the background and gives up after a while itself.
+const WEEKLY_POLL_MS = 2000
+const WEEKLY_POLLS = 45
 
 export default defineStore('homepage', () => {
     const homepageData = reactive(<HomePageItem[]>{})
@@ -26,7 +37,7 @@ export default defineStore('homepage', () => {
 
     const homepageItems = computed(() => {
         const items = Object.entries(homepageData)
-            .filter(([key, item]) => key !== 'continue_listening' && item.items.length > 0)
+            .filter(([key, item]) => key !== 'continue_listening' && (item.items.length > 0 || hasWeekly(item)))
             .map(([key, item]) => Object.assign(item, { key }))
         items.sort((a, b) => a.position - b.position)
 
@@ -126,6 +137,9 @@ export default defineStore('homepage', () => {
             }
         }
 
+        // Asked before the note was closed: this answer may still have it.
+        if (mine <= noteClosedAt) hideWeeklyNote()
+
         // remove keys not in response
         for (const key in homepageData) {
             if (!keys.includes(key)) {
@@ -136,6 +150,44 @@ export default defineStore('homepage', () => {
         // The server learns of a song only once its play is logged, at the
         // song's end: until then its answer still counts the song playing now.
         if (started) notePlayed(started)
+
+        void followWeekly()
+    }
+
+    /** The weekly playlists of an account just connected come by themselves: only their row is asked for. */
+    async function followWeekly() {
+        const mine = latestFetch
+        // @ts-ignore
+        const row = (): HomePageItem | undefined => homepageData.from_listenbrainz
+
+        for (let polls = 0; polls < WEEKLY_POLLS && row()?.weekly?.pending; polls++) {
+            await new Promise(done => setTimeout(done, WEEKLY_POLL_MS))
+            // A newer answer for all of Home knows better, and follows them itself.
+            if (mine !== latestFetch) return
+            const weekly = await getWeeklyRow()
+            if (mine !== latestFetch) return
+            const now = row()
+            if (weekly && now) now.weekly = weekly
+        }
+    }
+
+    // The newest fetch when the note "No weekly lists yet" was closed.
+    let noteClosedAt = 0
+
+    function hideWeeklyNote() {
+        // @ts-ignore
+        const row: HomePageItem | undefined = homepageData.from_listenbrainz
+        if (row?.weekly) row.weekly.waiting = false
+    }
+
+    /** The note's ✕: gone once the server has it, so it never comes back by itself. */
+    async function closeNote() {
+        if (!(await closeWeeklyNote())) {
+            useToast().showError('Could not close the note')
+            return
+        }
+        noteClosedAt = latestFetch
+        hideWeeklyNote()
     }
 
     /**
@@ -266,6 +318,7 @@ export default defineStore('homepage', () => {
         advent,
         rewind,
         clearRecap,
+        closeNote,
         fetchAll,
         refetchIfWider,
         refreshIfLoaded,

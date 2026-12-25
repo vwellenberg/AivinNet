@@ -14,6 +14,7 @@ import CalendarDaySvg from '@/assets/icons/calendar.day.svg'
 import CassetteSvg from '@/assets/icons/cassette.svg'
 import CompassSvg from '@/assets/icons/compass.svg'
 import GemSvg from '@/assets/icons/gem.svg'
+import GlobeSvg from '@/assets/icons/globe.svg'
 import HeadphonesSvg from '@/assets/icons/headphones.svg'
 import HeartDashedSvg from '@/assets/icons/heart.dashed.svg'
 import HistorySvg from '@/assets/icons/history.svg'
@@ -28,6 +29,7 @@ import TraySvg from '@/assets/icons/tray.svg'
 
 const BY_KEY: Record<string, Component> = {
     your_mixes: CassetteSvg,
+    from_listenbrainz: GlobeSvg,
     because_you_listened: HeadphonesSvg,
     on_repeat: RepeatSvg,
     recently_played: HistorySvg,

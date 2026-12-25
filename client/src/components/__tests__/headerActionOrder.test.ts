@@ -14,7 +14,8 @@ import { classesOf, scanTags, type Tag } from "./templateTags";
 // ---------------------------------------------------------------------------
 // "links" are no actions: a wide artist head sets its genres behind the row
 // (HeadGenres.vue), so they come after the last button, never between two.
-const CANONICAL = ["play", "favourite", "pin", "secondary", "overflow", "links"] as const;
+// "outside" leaves the app: the last thing before the overflow menu.
+const CANONICAL = ["play", "favourite", "pin", "secondary", "outside", "overflow", "links"] as const;
 type Slot = (typeof CANONICAL)[number];
 
 // Read through Vite rather than `fs`, so the test sees exactly the files the
@@ -31,6 +32,8 @@ const HEADERS = [
   "/src/views/GenreView.vue",
   // An online artist or album (#1138): the way out to where it plays, save, overflow.
   "/src/components/Online/OnlinePageHead.vue",
+  // A weekly playlist (#1149): play, shuffle, the way to ListenBrainz, overflow.
+  "/src/components/WeeklyPlaylist/Header.vue",
 ];
 
 /**
@@ -49,6 +52,8 @@ function slotOf(tag: Tag): Slot {
     ListenButton: "play",
   };
   if (byComponent[tag.name]) return byComponent[tag.name];
+
+  if (tag.name === "a" && /\btarget="_blank"/.test(tag.attrs)) return "outside";
 
   if (tag.name !== "button") {
     throw new Error(`unknown header action <${tag.name}> — decide its slot in headerActionOrder.test.ts first`);

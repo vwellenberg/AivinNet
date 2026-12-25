@@ -163,14 +163,15 @@ export async function playFromFavorites(track: Track | undefined) {
     queue.play(tracklist.tracklist.findIndex(t => t.trackhash === track.trackhash))
 }
 
-export async function playFromPlaylist(id: string, track?: Track) {
+export async function playFromPlaylist(id: string, track?: Track, shuffle = false) {
     const queue = useQueue()
     const tracklist = useTracklist()
     const data = await getPlaylist(id, false, 0, -1)
 
     if (!data) return
 
-    const { tracks, info } = data
+    const { info } = data
+    const tracks = shuffle ? shuffledCopy(data.tracks) : data.tracks
 
     tracklist.setFromPlaylist(info.name, info.id, tracks)
 

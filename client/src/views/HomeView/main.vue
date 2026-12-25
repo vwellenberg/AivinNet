@@ -38,9 +38,11 @@
              stays away while there are only mixes, which the row below already
              shows (utils/radioDial.ts::dialIsWorthShowing). -->
         <RadioDial />
+        <template v-for="item in rows" :key="item.key">
+        <!-- "From ListenBrainz" (#1149): the user's weekly playlists, in the row's place. -->
+        <WeeklyRow v-if="item.weekly" :title="item.title || ''" :weekly="item.weekly" />
         <PageItem
-            v-for="item in rows"
-            :key="item.key"
+            v-else
             :title="item.title || ''"
             :class="'home-row-' + item.key"
             :description="item.description"
@@ -131,6 +133,7 @@
                 </div>
             </template>
         </PageItem>
+        </template>
     </div>
 </template>
 
@@ -164,6 +167,7 @@ import { HomePageItem } from '@/interfaces'
 import PlaySvg from '@/assets/icons/play.svg'
 import GenericHeader from '@/components/shared/GenericHeader.vue'
 import PageItem from '@/components/shared/CardScroller.vue'
+import WeeklyRow from '@/components/WeeklyPlaylist/HomeRow.vue'
 import { brandGradient } from '@/utils/colortools/pageGradient'
 import { homeScroll, scrollWhenReady } from '@/utils/scrollMemory'
 import { useGrowingCount } from '@/composables/useGrowingCount'

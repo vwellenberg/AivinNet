@@ -12,16 +12,20 @@ Home rows that are also playlists, served like "recentlyplayed":
 - "genre1" … "genre4" and "decade1" … "decade4": the subspace radio's stations (#640).
 - "almostcomplete": the songs never played of "Almost complete", album after
   album in album order — "Play the rest".
+- "weeklyjams", "weeklyexploration": the songs the library has of ListenBrainz's
+  weekly playlists (#1149). The others are no tracks and never in here.
 
 Read from what the routines already computed (RAM), so a playlist and its row
 always agree.
 """
 
 from aivinnet.lib.playlistlib import get_first_4_images
+from aivinnet.lib.weekly_playlists import KINDS
 from aivinnet.models.playlist import Playlist
 from aivinnet.store.homepage import HomepageStore
 from aivinnet.store.stations import StationStore
 from aivinnet.store.tracks import TrackStore
+from aivinnet.store.weekly import shown_to
 from aivinnet.utils.auth import get_current_userid
 
 
@@ -115,3 +119,8 @@ def get_station_playlist(playlistid: str):
         name = f"{prefix.capitalize()} {number}" if number else prefix.capitalize()
         station = {"name": name, "trackhashes": []}
     return _playlist(playlistid, station["name"], station["trackhashes"])
+
+
+def get_weekly_playlist(playlistid: str):
+    weekly = shown_to(get_current_userid()).get(playlistid)
+    return _playlist(playlistid, KINDS[playlistid], list(weekly.trackhashes) if weekly else [])

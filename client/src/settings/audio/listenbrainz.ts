@@ -17,7 +17,7 @@ const send: Setting = {
     get desc() {
         if (useListenBrainz().failed && !useListenBrainz().loaded)
             return 'Could not load your ListenBrainz settings. Tap to try again.'
-        return 'Title, artists, album and time of what you play go to your account at listenbrainz.org, where listens are public. Needs your user token.'
+        return 'Title, artists, album and time of what you play go to your account at listenbrainz.org, where listens are public. Its weekly playlists show up on Home. Needs your user token.'
     },
     get type() {
         return useListenBrainz().loaded ? SettingType.binary : SettingType.button

@@ -25,6 +25,7 @@ COLLECTIONS = "collections"
 DEFAULT_ORDER: tuple[str, ...] = (
     "continue_listening",
     "your_mixes",
+    "from_listenbrainz",
     "because_you_listened",
     "on_repeat",
     "recently_played",

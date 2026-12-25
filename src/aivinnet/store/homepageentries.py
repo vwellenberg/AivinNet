@@ -253,6 +253,26 @@ class ChipsEntry(GenericRecoverableEntry):
         return row
 
 
+class WeeklyEntry(HomepageEntry):
+    """
+    "From ListenBrainz" (#1149): the weekly playlists of the user's account. A
+    list is mostly songs the library does not have, so it is no playlist card:
+    the lists are in `weekly`, and `items` stays empty for clients (and the
+    Android app) that know cards only.
+    """
+
+    def __init__(self, title: str, description: str = "", playlist: str | None = None):
+        super().__init__(title, description, playlist)
+        self.items = {}
+
+    def get_items(self, userid: int, limit: int | None = None):
+        from aivinnet.store.weekly import home_row
+
+        row = {"title": self.title, "description": self.description, "items": []}
+        weekly = home_row(userid)
+        return {**row, "weekly": weekly} if any(weekly.values()) else row
+
+
 class MixesEntry(GenericRecoverableEntry):
     """
     "Your mixes": one playlist card per mix. `mixes[userid]` holds one slot per

@@ -17,6 +17,7 @@ import pendulum
 
 from aivinnet.lib.home.mixes import MIX_PLAYLIST_IDS
 from aivinnet.lib.home.stations import STATION_PLAYLIST_IDS
+from aivinnet.lib.weekly_playlists import KINDS as WEEKLY_PLAYLIST_IDS
 
 
 class ScrobbleLike(Protocol):
@@ -66,12 +67,13 @@ CUSTOM_PLAYLISTS = {
     "deepcuts",
     *MIX_PLAYLIST_IDS,
     *STATION_PLAYLIST_IDS,
+    *WEEKLY_PLAYLIST_IDS,
 }
 
 # Generated playlists whose content belongs to the moment they were played: one
 # day, the seed artist of the week, the mixes of the day (re-drawn daily, and a
-# slot can change hands), the songs still missing and the deep cuts (playing
-# them makes them heard). A "Recently played" card for one would play whatever
+# slot can change hands), ListenBrainz's lists of the week, the songs still
+# missing and the deep cuts (playing them makes them heard). A "Recently played" card for one would play whatever
 # it is when it is clicked, under the old name, so none is made.
 DATED_PLAYLISTS = {
     "onthisday",
@@ -80,6 +82,7 @@ DATED_PLAYLISTS = {
     "deepcuts",
     *MIX_PLAYLIST_IDS,
     *STATION_PLAYLIST_IDS,
+    *WEEKLY_PLAYLIST_IDS,
 }
 
 

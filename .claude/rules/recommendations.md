@@ -128,7 +128,7 @@ Store-Imports, damit sie in der schnellen Testbahn testbar bleiben. Die Routinen
 ### Die Empfehlungszeilen (#138)
 
 Regeln in `lib/home/discover.py` (ebenfalls frei von DB und Stores, strikt unter mypy), Routinen
-in `lib/recipes/homerows.py`. Reihenfolge auf Home: Continue → **Your mixes** → **Like <Artist>** → **On repeat** → Recently played → **Weekday evenings** → **Never played** → **Artists you might
+in `lib/recipes/homerows.py`. Reihenfolge auf Home: Continue → **Your mixes** → **From ListenBrainz** → **Like <Artist>** → **On repeat** → Recently played → **Weekday evenings** → **Never played** → **Artists you might
 like** → **Deep cuts** → **Forgotten favorites** → **Top rated** → Rediscover → **Almost complete** → On this day → Collections → Recently added.
 
 - **„Your mixes“** (alle 6 h, `lib/home/mixes.py` und `lib/recipes/homerows.py`). Ab 50 Plays in
@@ -367,9 +367,34 @@ Der Schritt läuft unter dem Bibliotheks-Lock: nach 5 Artists in Folge ohne erre
 bricht er ab und fragt beim nächsten Scan wieder.
 
 Das **Last.fm-Plugin** (`plugins/lastfm.py`) ist **nur** Scrobble-Export (optional), keine
-Empfehlungsquelle. **ListenBrainz** (`plugins/listenbrainz.py`, #1134) ebenso. Dort wartet jeder Play
+Empfehlungsquelle. **ListenBrainz** (`plugins/listenbrainz.py`, #1134) bekommt jeden Play. Er wartet
 als Datei je User (`plugins/listenbrainz/<userid>/`), bis er angenommen ist; der Token liegt in den
-privaten `extra`-Schlüsseln und darf weder in eine Antwort noch ins Log.
+privaten `extra`-Schlüsseln und darf weder in eine Antwort noch ins Log. Zurück kommen zwei Listen:
+
+### „From ListenBrainz“: Weekly Jams und Weekly Exploration (#1149)
+
+`lib/weekly_playlists.py` = Regeln (ohne Netz, Datei, Store), `plugins/listenbrainz_weekly.py` = holen,
+`store/weekly.py` = je User `plugins/listenbrainz-weekly/<userid>.json` und RAM.
+
+- **Geholt wird nur im Hintergrund** (alle 5 min der Cron, der meist nichts zu tun findet, und nach dem
+  Verbinden). Eine Liste entsteht montags in der Zeitzone des Kontos: Bis beide da sind, alle 3 h fragen,
+  nach Ärger ab 5 min mit Verdopplung bis 1 h. `Retry-After` gilt für alle User.
+- ⚠️ **ListenBrainz antwortet manchmal 200 mit einer HTML-Seite** („Verifying your browser“). Das ist
+  Ärger, nie „es gibt keine Listen“. „No weekly lists yet“ sagt Home erst, wenn ListenBrainz geantwortet
+  hat (`answered`). Bis zur ersten Antwort ist die Zeile `pending`, und Home fragt nur sie nach (`GET /nothome/weekly`).
+- Jede Liste scheitert für sich (404, leer); nur ein Ausfall (`_Down`) beendet die Runde.
+- **Eine Liste gilt in ihrer Woche und der danach** (dann mit „Last week“). Ein Fehlschlag nimmt nichts weg.
+- ⚠️ **Gespeichert sind Songs, nie Trackhashes.** Abgeglichen wird beim Anzeigen, gemerkt pro
+  `TrackStore.generation`: So spielt ein später hinzugefügter Song sofort. Erst die Recording-ID im
+  Tag, sonst Titel + Interpret; Remix, Live und Co. gelten nur, wenn beide Seiten dieselbe Fassung nennen
+  (`_OTHER_VERSIONS`). ⚠️ Dafür zählen `og_title` und `og_album`: `Track` nimmt „(Live)“ und „(Acoustic)“ vom
+  Album und jedes „(with …)“ vom Titel ab. „with“ ist nur ein Gast, wenn ein genannter Interpret folgt. In MP3s steht die ID in einem UFID-Frame, den der Scanner nicht liest: dort zählt der Name.
+- `weeklyjams`/`weeklyexploration` sind zugleich **generierte Playlists** mit den Bibliotheks-Songs (Play, Shuffle,
+  Queue und die Quelle eines Plays gehen den üblichen Weg). Die übrigen sind Einträge der Online-Suche, nie Tracks.
+- Links dazu sucht `OnlineStore.look_up_songs` beim Öffnen der Seite, nur mit Einwilligung zur Online-Suche und in
+  **einer** Anfrage an ListenBrainz. MusicBrainz fragt erst, wer auf „Find“ tippt: 44 Songs wären dort Minuten.
+- **Abschalten, neuer Token und gelöschter User löschen die Listen.** Was noch unterwegs ist, verwirft
+  `WeeklyStore.keep` über die Epoche.
 
 ⚠️ **Privacy:** Wer eine neue externe Quelle für Empfehlungen ergänzt, ändert damit das
 Datenschutz-Versprechen. Die Quelle gehört dann unten in die Tabelle und in die CLAUDE.md
@@ -510,7 +535,8 @@ wird jede neue Quelle eingetragen:
 | `musicbrainz.org` | Songtitel und optional Interpret aus den Suchfeldern | Songmenü → Find metadata online → Search MusicBrainz |
 | `api.deezer.com` | Artist-Namen | nur mit `enableOnlineMetadata` (ab Werk **aus**) |
 | `api.listenbrainz.org` | Titel, Interpreten, Album, Länge und Zeitpunkt eines Plays, mit dem Token des Users | pro User, ab Werk **aus** (Settings → Audio); im Hintergrund, nach der Last.fm-Regel (#1134) |
-| `labs.api.listenbrainz.org`, `musicbrainz.org` | Suchtext der Online-Suche; MusicBrainz-IDs geöffneter und gemerkter Einträge (Links zum Anhören) | pro User nach Einwilligung, ab Werk **aus**; `lib/online_engine.py` (#1138) |
+| `api.listenbrainz.org` | der Token (einmal je Verbindung, für den Kontonamen), danach Kontoname und Playlist-IDs; nichts über die Bibliothek | mit demselben Schalter; im Hintergrund, bis die zwei Listen der Woche da sind (#1149) |
+| `labs.api.listenbrainz.org`, `musicbrainz.org` | Suchtext der Online-Suche; MusicBrainz-IDs geöffneter und gemerkter Einträge und der fehlenden Songs einer geöffneten Wochen-Playlist (Links zum Anhören) | pro User nach Einwilligung, ab Werk **aus**; `lib/online_engine.py` (#1138) |
 | `www.googleapis.com` (YouTube) | Titel + Interpret eines Eintrags der Online-Suche, der API-Schlüssel im Header | nur mit Schlüssel des Admins, beim Öffnen der YouTube-Liste; beim Speichern des Schlüssels eine Probe (#1138) |
 | `ws.audioscrobbler.com` (Last.fm) | dasselbe als Scrobble, ohne Länge | nur mit API-Schlüssel und Sitzung in der Config; im Client ohne Schalter |
 

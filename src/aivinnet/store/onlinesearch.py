@@ -21,7 +21,7 @@ from typing import Any
 from aivinnet.config import UserConfig
 from aivinnet.db.userdata import OnlineItemTable, UserTable
 from aivinnet.lib import online_catalog as catalog
-from aivinnet.lib.online_catalog import ALBUM, Item
+from aivinnet.lib.online_catalog import ALBUM, SONG, Item
 from aivinnet.lib.online_engine import OnlineEngine, Wanted
 from aivinnet.models.user import ONLINE_SEARCH_KEY
 from aivinnet.settings import Metadata
@@ -271,6 +271,29 @@ class OnlineStore:
             for item_type, id, _ in wanted:
                 cls.tried[(userid, item_type, id)] = now
         return engine.resolve(userid, wanted) if wanted else None
+
+    @classmethod
+    def look_up_songs(cls, userid: int, ids: list[str]) -> str | None:
+        """
+        Look for the links of songs that are on screen but came from no search
+        (the weekly playlists, #1149). The id of the job that does, new or
+        already running; None when all are known or the user has not agreed to
+        asking anybody.
+        """
+        if not cls.is_enabled(userid):
+            return None
+        rows = cls._rows(userid)
+        wanted = []
+        for id in ids:
+            row = rows.get((SONG, id))
+            if not ((row and row["link"]) or engine.links.get((SONG, id))):
+                wanted.append(id)
+        if not wanted:
+            return None
+        # Somebody looks for all of them already (the page was opened twice): the
+        # same job tells when they are there. For a part of them there is a new
+        # one with all: one request more, and one job to wait for.
+        return engine.links_job_for(userid, wanted) or engine.song_links(userid, wanted)
 
     @classmethod
     def keep_link(cls, userid: int, item_type: str, id: str, link: dict[str, Any]) -> None:

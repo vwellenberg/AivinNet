@@ -60,6 +60,7 @@ repos:
           src/aivinnet/lib/artwork.py,
           src/aivinnet/lib/home/recap.py,
           src/aivinnet/lib/listenbrainz.py,
+          src/aivinnet/lib/weekly_playlists.py,
           src/aivinnet/lib/online_catalog.py,
           src/aivinnet/lib/online_engine.py,
           --config-file, pyproject.toml,

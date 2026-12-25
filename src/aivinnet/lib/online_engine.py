@@ -51,11 +51,14 @@ log = logging.getLogger(__name__)
 MUSICBRAINZ = "musicbrainz"
 LISTENBRAINZ = "listenbrainz"
 YOUTUBE = "youtube"
+# Not asked by the online search but for the weekly playlists (`plugins/listenbrainz_weekly.py`).
+LISTENBRAINZ_API = "listenbrainz api"
 
 BASE_URLS = {
     MUSICBRAINZ: "https://musicbrainz.org/ws/2/",
     LISTENBRAINZ: "https://labs.api.listenbrainz.org/",
     YOUTUBE: "https://www.googleapis.com/youtube/v3/",
+    LISTENBRAINZ_API: "https://api.listenbrainz.org/1/",
 }
 
 CONNECT_TIMEOUT = 4.0
@@ -151,16 +154,18 @@ def fetch(call: Call, headers: dict[str, str]) -> Response:
             for chunk in response.iter_content(65536):
                 body += chunk
                 if len(body) > MAX_RESPONSE_BYTES or time.monotonic() - started > RESPONSE_SECONDS:
-                    log.info("online search: the answer of %s was too slow or too long", call.service)
+                    log.info("online: the answer of %s was too slow or too long", call.service)
                     return Response(None)
             try:
                 data = json.loads(body)
             except ValueError:
                 data = None
-            return Response(response.status_code, data, response.headers.get("Retry-After"))
+            # ListenBrainz says it in a header of its own.
+            pause = response.headers.get("Retry-After") or response.headers.get("X-RateLimit-Reset-In")
+            return Response(response.status_code, data, pause)
     except requests.RequestException as error:
         # The class only: the text of the exception holds the address with the search in it.
-        log.info("online search: %s could not be reached (%s)", call.service, error.__class__.__name__)
+        log.info("online: %s could not be reached (%s)", call.service, error.__class__.__name__)
         return Response(None)
 
 
@@ -401,6 +406,19 @@ class OnlineEngine:
         with self._cond:
             mine = [job for job in self._jobs.values() if job.userid == userid and job.state == "running"]
             return {key for job in mine for key in job.looking}
+
+    def links_job_for(self, userid: int, ids: list[str]) -> str | None:
+        """
+        A running job in the background that looks for the links of all these
+        songs. No other kind: a search is dropped for the next one, and does not
+        say when its links are there.
+        """
+        wanted = {(SONG, id, None) for id in ids}
+        with self._cond:
+            for job in self._jobs.values():
+                if job.userid == userid and job.kind == "links" and job.state == "running" and wanted <= job.looking:
+                    return job.id
+        return None
 
     # ---------------------------------------------------------- worker
 
@@ -860,6 +878,22 @@ class OnlineEngine:
         job.deadline = self.clock() + BACKGROUND_SECONDS
         job.looking = frozenset(items)
         return self._submit(job, lambda job: self._resolve(job, items))
+
+    def song_links(self, userid: int, ids: list[str]) -> str:
+        """
+        What ListenBrainz knows of the links of these songs, in the background:
+        one request for all of them, and MusicBrainz is not asked about each.
+        """
+        job = self._job(userid, "links", ("links",), tuple(ids))
+        job.background = True
+        return self._submit(job, lambda job: self._links_of(job, ids))
+
+    def _links_of(self, job: Job, ids: list[str]) -> Flow:
+        failure = yield from self._song_links(job, ids)
+        if failure:
+            job.fail("links", failure)
+        else:
+            job.ready("links")
 
     def _resolve(self, job: Job, items: list[Wanted]) -> Flow:
         # The songs share one request; `_item_link` then finds the answers remembered.

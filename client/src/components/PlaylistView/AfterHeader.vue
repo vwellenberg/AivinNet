@@ -12,7 +12,8 @@
             <div v-if="editing" class="ah-label">
                 Edit order <span class="ah-count">· {{ count }}</span>
             </div>
-            <div v-else class="ah-label ah-nowrap">All Tracks</div>
+            <div v-else class="ah-label ah-nowrap">{{ label ?? 'All Tracks' }}</div>
+            <div v-if="hint" class="ah-hint ellip">{{ hint }}</div>
             <div v-if="showDateHeading" class="date-added-heading">Date added</div>
             <ListFind
                 v-if="showFind"
@@ -58,6 +59,10 @@ const props = defineProps<{
     // Offer the in-playlist find (there are tracks to search). Never in the
     // edit mode: that list shows every track in stored order.
     findable?: boolean
+    // The caption's words, on a page whose list is not all tracks.
+    label?: string
+    // A quiet word at the bar's other end.
+    hint?: string
 }>()
 
 defineEmits<{
@@ -266,6 +271,15 @@ const showDateHeading = computed(
 .p-after-header.with-date > .ah-bar > .ah-edit {
     grid-column: -2;
     justify-self: end;
+}
+
+.p-after-header .ah-hint {
+    margin-left: auto;
+    padding-left: $small;
+    min-width: 0;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: none;
 }
 
 .p-after-header .ah-find {

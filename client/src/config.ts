@@ -174,6 +174,9 @@ export const paths = {
             get stations() {
                 return this.base + '/stations'
             },
+            get weekly() {
+                return this.base + '/weekly'
+            },
             get layout() {
                 return this.base + '/layout'
             },

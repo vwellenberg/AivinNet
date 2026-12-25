@@ -63,7 +63,7 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
 
 **Home, from your own listening**
 - *Continue listening*, *Your mixes* (up to 24, cut from your own listening
-  sessions; pin, refresh or tone them down), *Like …*, *On repeat*, *Top rated*, *Never played*,
+  sessions; pin, refresh or tone them down), ListenBrainz's weekly playlists if you scrobble there, *Like …*, *On repeat*, *Top rated*, *Never played*,
   *Deep cuts*, *Forgotten favorites*, *Almost complete*, *On this day* and more.
   Each user picks which rows appear and in what order.
 - **Browse Library** sits under Continue listening as two record crates.
@@ -249,7 +249,7 @@ which needs no open ports and works behind CGNAT.
 
 **Out of the box, nothing about your library leaves the machine.** Four things
 can talk to the internet — artist images and similar artists during a scan,
-lyrics lookup, ListenBrainz scrobbling, and the online search — and each is off until you switch it on.
+lyrics lookup, ListenBrainz (scrobbling and its weekly playlists), and the online search — and each is off until you switch it on.
 What goes where: [docs/privacy.md](docs/privacy.md).
 
 ## Tech Stack

@@ -1,0 +1,193 @@
+{
+ "playlist": {
+  "creator": "listenbrainz",
+  "date": "2026-08-23T22:07:21.126678+00:00",
+  "extension": {
+   "https://musicbrainz.org/doc/jspf#playlist": {
+    "additional_metadata": {
+     "algorithm_metadata": {
+      "source_patch": "weekly-jams"
+     },
+     "expires_at": "2026-09-06T22:07:08.989997+00:00"
+    },
+    "created_for": "listener",
+    "public": true
+   }
+  },
+  "identifier": "https://listenbrainz.org/playlist/00000003-1111-4222-8333-444455556666",
+  "title": "Weekly Jams for listener, week of 2026-08-24 Mon",
+  "track": [
+   {
+    "album": "Nebulous Nights",
+    "creator": "Röyksopp & KAREN HARDING",
+    "duration": 393670,
+    "identifier": [
+     "https://musicbrainz.org/recording/454ee7fd-3621-4d2c-a900-dc43b23d2ef4"
+    ],
+    "title": "Come With Me",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#track": {
+      "additional_metadata": {
+       "artists": [
+        {
+         "artist_credit_name": "Röyksopp",
+         "artist_mbid": "1c70a3fc-fa3c-4be1-8b55-c3192db8a884",
+         "join_phrase": " & "
+        },
+        {
+         "artist_credit_name": "KAREN HARDING",
+         "artist_mbid": "25441822-c48a-4c46-af6f-fb03339d03bb",
+         "join_phrase": ""
+        }
+       ],
+       "caa_release_mbid": "1653aad5-487f-4608-8e85-436b88491836"
+      }
+     }
+    }
+   },
+   {
+    "album": "The North Borders",
+    "creator": "Bonobo feat. Grey Reverend",
+    "duration": 278000,
+    "identifier": [
+     "https://musicbrainz.org/recording/f13e86f0-013f-4ba7-aa4c-d2c26f817422"
+    ],
+    "title": "First Fires",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#track": {
+      "additional_metadata": {
+       "artists": [
+        {
+         "artist_credit_name": "Bonobo",
+         "artist_mbid": "9a709693-b4f8-4da9-8cc1-038c911a61be",
+         "join_phrase": " feat. "
+        },
+        {
+         "artist_credit_name": "Grey Reverend",
+         "artist_mbid": "88ed5fcb-9656-4d1e-a0d5-ddb07c66d058",
+         "join_phrase": ""
+        }
+       ],
+       "caa_release_mbid": "a108bf59-0887-4699-9edf-718b32cdc951"
+      }
+     }
+    }
+   },
+   {
+    "album": "Slippery When Wet",
+    "creator": "Bon Jovi",
+    "duration": 250000,
+    "identifier": [
+     "https://musicbrainz.org/recording/c7e5ae79-b20b-46ab-89b4-63612ac3206f"
+    ],
+    "title": "Livin’ on a Prayer",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#track": {
+      "additional_metadata": {
+       "artists": [
+        {
+         "artist_credit_name": "Bon Jovi",
+         "artist_mbid": "5dcdb5eb-cb72-4e6e-9e63-b7bace604965",
+         "join_phrase": ""
+        }
+       ],
+       "caa_release_mbid": "260849ba-38e8-4ad5-bf8a-bff47eb91f93"
+      }
+     }
+    }
+   },
+   {
+    "album": "Dreamland",
+    "creator": "Robert Miles",
+    "duration": 426107,
+    "identifier": [
+     "https://musicbrainz.org/recording/b4b4191c-6e41-46c4-b864-7560e2e334ed"
+    ],
+    "title": "Children (dream version)",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#track": {
+      "additional_metadata": {
+       "artists": [
+        {
+         "artist_credit_name": "Robert Miles",
+         "artist_mbid": "e83144dd-bb95-49fe-b1dd-00bab25cca9e",
+         "join_phrase": ""
+        }
+       ],
+       "caa_release_mbid": "60a793b3-83c3-4446-a7b6-296fe1e2f880"
+      }
+     }
+    }
+   },
+   {
+    "album": "[Led Zeppelin IV]",
+    "creator": "Led Zeppelin",
+    "duration": 482000,
+    "identifier": [
+     "https://musicbrainz.org/recording/ccfdd180-22e1-49b9-bd81-b5fcf2c6474e"
+    ],
+    "title": "Stairway to Heaven",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#track": {
+      "additional_metadata": {
+       "artists": [
+        {
+         "artist_credit_name": "Led Zeppelin",
+         "artist_mbid": "678d88b2-87b0-403b-b63d-5da7465aecc3",
+         "join_phrase": ""
+        }
+       ],
+       "caa_release_mbid": "959621bf-6536-4f37-a60d-148168d98700"
+      }
+     }
+    }
+   },
+   {
+    "album": "Back in Black",
+    "creator": "AC/DC",
+    "duration": 255773,
+    "identifier": [
+     "https://musicbrainz.org/recording/ef71afb6-5e51-41df-999b-9e7c7306063a"
+    ],
+    "title": "Back in Black",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#track": {
+      "additional_metadata": {
+       "artists": [
+        {
+         "artist_credit_name": "AC/DC",
+         "artist_mbid": "66c662b6-6e2f-4930-8610-912e24c63ed1",
+         "join_phrase": ""
+        }
+       ],
+       "caa_release_mbid": "38914b29-7788-4cff-80b7-1ced523f8675"
+      }
+     }
+    }
+   },
+   {
+    "album": "Sweet Dreams (Are Made of This)",
+    "creator": "Eurythmics",
+    "duration": 216346,
+    "identifier": [
+     "https://musicbrainz.org/recording/bf8e28bb-b4ef-4b9a-bc64-8f58dd4ff5dd"
+    ],
+    "title": "Sweet Dreams (Are Made of This)",
+    "extension": {
+     "https://musicbrainz.org/doc/jspf#track": {
+      "additional_metadata": {
+       "artists": [
+        {
+         "artist_credit_name": "Eurythmics",
+         "artist_mbid": "b4d32cff-f19e-455f-86c4-f347d824ca61",
+         "join_phrase": ""
+        }
+       ],
+       "caa_release_mbid": "d25d4f95-64c3-4cd5-8f7e-f0af5fa066f9"
+      }
+     }
+    }
+   }
+  ]
+ }
+}
