@@ -133,7 +133,7 @@ describe("now-playing row", () => {
     expect(mixin).not.toContain("$mem-teal");
     expect(mixin).not.toContain("$mem-coral");
     // Leading edge, not the bottom one: the old strip ate the row's bottom air.
-    expect(mixin).toMatch(/left:\s*0/);
+    expect(blockFor(mixin ?? "", "&::after")).toMatch(/inset:[^;]* auto [^;]*;/);
   });
 
   it("leaves texture between song labels but keeps the continuous lyric line clear", () => {
@@ -184,6 +184,22 @@ describe("now-playing row", () => {
     expect(blockFor(mixin, "&::before")).toMatch(/border-radius\s*:\s*inherit/);
     expect(blockFor(mixin, "&::after")).toMatch(/border-top-left-radius\s*:\s*inherit/);
     expect(blockFor(mixin, "&::after")).toMatch(/border-bottom-left-radius\s*:\s*inherit/);
+  });
+
+  // The band ended short of the frame at the top and the bottom (user,
+  // 2026-12-25): its last tooth was cut through (66px are 4.7 teeth), and it
+  // rounded its corners with the frame's OUTER radius inside the frame.
+  it("closes the teeth against the frame at the top and the bottom", () => {
+    const candy = readFileSync(CANDY_FILE, "utf-8");
+    const band = blockFor(blockFor(candy, `@mixin ${MIXIN}`) ?? "", "&::after") ?? "";
+    expect(band).toMatch(/background-repeat:\s*no-repeat round/);
+    expect(band).toContain('preserveAspectRatio="none"');
+    expect(band).toMatch(/inset:\s*\(-\$candy-border-w\) auto \(-\$candy-border-w\) \(-\$candy-border-w\)/);
+    expect(band).toMatch(/border:\s*\$candy-border-w solid transparent/);
+    expect(band).toMatch(/background-clip:\s*padding-box/);
+
+    const marker = blockFor(candy, "@mixin mem-row-marker") ?? "";
+    expect(marker).toMatch(/background-repeat:\s*no-repeat round, repeat/);
   });
 
   it("wipes the texture in without painting outside the row", () => {

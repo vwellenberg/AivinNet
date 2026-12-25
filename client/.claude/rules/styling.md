@@ -312,6 +312,14 @@ Das Zackenband sitzt an der **linken** Kante, nicht mehr unten. Drei Gründe, di
 Die Ink-Farbe steht **im Asset** (`fill="%2317171A"` im data-URI), nicht in einer CSS-Regel: sie
 ist die Kontrastkante, unabhängig davon, was ein Wirt als `color` pinnt.
 
+**Das Band schließt oben und unten am Rahmen** (Nutzer, 2026-12-25). Zwei Ursachen ließen dort Gelb
+stehen. Die Zeilenhöhe ging nicht in ganzen Zacken auf (66 px innen, 14 px je Zacke):
+`background-repeat: no-repeat round` plus `viewBox` und `preserveAspectRatio="none"` im Sprite,
+auch in `mem-row-marker`. Und das Band erbte den **Außenradius** des Rahmens (10 px), lag aber
+**innerhalb** (dort sind es 7 px): Die Box umfasst jetzt den Rahmen, mit eigenem durchsichtigem
+Rand und `background-clip: padding-box`, den Innenradius rechnet der Browser. Gilt für jede Ebene
+in einer gerahmten Fläche, die `border-radius: inherit` nimmt.
+
 Das horizontale `mem-zigzag`-Mixin gibt es damit nicht mehr — wer danach sucht, sucht vergeblich.
 
 **Schraffur zwischen den Beschriftungen erhalten.** Die durchgehende Maske der Lyrics nimmt bei
@@ -1311,6 +1319,13 @@ Drei Regeln, alle getestet (`shapeTokens.test.ts`):
   Seit 2026-12-13 auf Nutzerwunsch auch auf Stats: `RewindStory/parts/StoryTape.vue` mit drei
   Streifen und Steg. Die frühere schlichte CSS-Kassette entfällt. `Stats/__tests__/RewindLink.test.ts`
   prüft die gemeinsame Komponente und ihre ruhenden Spulen.
+- ⚠️ **Senderbilder sind Zeichnungen in jeder Größe, 38 px bis 30 rem.** Ein Strich in
+  viewBox-Einheiten schrumpft mit: `6` von 400 waren in der Liste 0,6 px (Nutzer, 2026-12-25:
+  „Strichdicke wirkt nicht ganz passend“). `StationTile.vue` zieht mit `non-scaling-stroke`
+  `$mem-ring-w` auf der kleinen Kachel, `$candy-border-w` auf dem Poster. Dafür müssen die Formen
+  grob sein, und die kleine Kachel zeigt nur den Ausschnitt mit dem Motiv (`SMALL_VIEW`, ohne den
+  Platz für den Namen, ohne Aufdruck). Ein neues Motiv in `utils/stationTile.ts` bei beiden Größen
+  ansehen, und um (200, 275) herum zeichnen.
 - **Schatten-Versätze: 3 px (Ruhe) und 4 px (gehoben).** Modal und Now-Playing-Panel schweben
   bewusst höher. 2 px war Drift an drei Elementen gegen über tausend; `.shadow-sm` gibt es nicht
   mehr, die Nutzer tragen `.shadow-md`.
@@ -2033,7 +2048,10 @@ Saison-Emojis zählt nur, was man sieht.
   Kartenreihe (`CardScroller.vue`, am Handy neben „Play mix“ stand „Because you liste…“). Die
   Bewegung ist eine CSS-Animation (`marquee-sway`), JS misst nur Breite und setzt zwei Properties —
   kein Frame wird von Script erzeugt. In Songlisten läuft nichts: eine Zeilenspalte voller Laufschriften
-  wäre zu viel Bewegung. ⚠️ **Die Ellipse gehört dann dem Marquee**, nicht dem Sticker drumherum: ein
+  wäre zu viel Bewegung. **Senderlisten (`Radio/CutText.vue`, 2026-12-25):** Dort läuft **eine**
+  Zeile, die laufende oder die unter der Maus, und nur, wenn ihr Text wirklich abgeschnitten ist.
+  In Ruhe steht „…“, am Handy nach zwei Zeilen; der Tipp, der den Sender startet, zeigt den Rest.
+  ⚠️ **Die Ellipse gehört dann dem Marquee**, nicht dem Sticker drumherum: ein
   `text-overflow` am Sticker schneidet den Kasten, und der Wirt muss unter seinen Text schrumpfen
   dürfen (`min-width: 0` bis hinunter zum Link), sonst misst der Marquee nie einen Überlauf.
   ⚠️ **Bei „weniger Bewegung" läuft er weiter, halb so schnell** (mindestens 12 s pro Runde;

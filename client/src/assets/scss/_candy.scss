@@ -1308,7 +1308,7 @@ $mem-seg-reserve: 4px !default;
 // Drawn with `border-left` + a background layer rather than a pseudo-element:
 // both of those are spoken for by the drag/drop markers on these rows.
 // ---------------------------------------------------------------------------
-$mem-row-marker-sprite: var(--look-marker, url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="9" height="14"><path d="M0 0 L9 3.5 L0 7 L9 10.5 L0 14 Z" fill="%2317171A"/></svg>'));
+$mem-row-marker-sprite: var(--look-marker, url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="9" height="14" viewBox="0 0 9 14" preserveAspectRatio="none"><path d="M0 0 L9 3.5 L0 7 L9 10.5 L0 14 Z" fill="%2317171A"/></svg>'));
 
 // The band's width, under a name: a row that wants its content centred on the
 // whole plate mirrors it on the trailing side (phone nav, NavButtons.vue).
@@ -1328,7 +1328,8 @@ $mem-row-marker-w: 9px;
   background-color: var(--look-active-fill, var(--row-fill));
   color: var(--look-active-text, var(--look-tint-text, #{$mem-ink}));
   background-image: $mem-row-marker-sprite, var(--mem-hatch-accent);
-  background-repeat: repeat-y, repeat;
+  // `round`: whole teeth, whatever the row's height (see mem-now-playing-row).
+  background-repeat: no-repeat round, repeat;
   // The hatch's position travels as a property so `mem-marker-in` can name it
   // in its from-frame: a keyframe has to give every layer a position, and a
   // literal there would yank the texture under the pointer for the length of
@@ -1938,17 +1939,27 @@ $mem-dashdot-fall: '<path stroke-width="1.8" d="M-2.2 -2.2l4.4 4.4"/>';
   &::after {
     content: "";
     position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 10px;
+    // The box is the row's own, FRAME INCLUDED, behind a clear border of the
+    // same width: so the inherited corners are the frame's outer ones, and the
+    // browser derives the inner curve the teeth are clipped to. Laid inside the
+    // frame, the band wore the outer radius (10px) where the frame's inner edge
+    // turns at 7px, and the fill showed in the gap at the top and the bottom.
+    inset: (-$candy-border-w) auto (-$candy-border-w) (-$candy-border-w);
+    box-sizing: border-box;
+    width: 10px + $candy-border-w;
+    border: $candy-border-w solid transparent;
+    border-right: 0;
+    background-clip: padding-box;
     // Only the leading corners, the row's actual ones (see `::before`).
     border-top-left-radius: inherit;
     border-bottom-left-radius: inherit;
     pointer-events: none;
-    background-image: var(--look-marker, url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="14"><path d="M0 0 H3 L10 7 L3 14 H0 Z" fill="%2317171A"/></svg>'));
+    background-image: var(--look-marker, url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="14" viewBox="0 0 10 14" preserveAspectRatio="none"><path d="M0 0 H3 L10 7 L3 14 H0 Z" fill="%2317171A"/></svg>'));
     background-size: 10px 14px;
-    background-repeat: repeat-y;
+    // `round`: whole teeth only. The 66px inside a song row held 4.7 of them,
+    // and the last one was cut through. The sprite stretches by that little
+    // (viewBox + preserveAspectRatio above).
+    background-repeat: no-repeat round;
     // Der Kassetten-Ruck (#143): das Zahnband schießt von oben herunter und
     // federt einmal nach, statt einfach dazusein. Es ist ein Etikett auf der
     // Kante einer Kassette — und ein Etikett wird aufgezogen, nicht eingeblendet.

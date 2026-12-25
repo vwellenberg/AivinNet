@@ -1,18 +1,25 @@
 <template>
     <!-- Decoration: the name stands beside or under the tile wherever it is used. -->
-    <span class="station-tile" aria-hidden="true">
-        <svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice">
+    <!-- The ground is on the box too: on a tile of a broken px width the svg ends
+         a hair short of the frame. -->
+    <span
+        class="station-tile"
+        :class="{ 'is-poster': poster }"
+        :style="{ backgroundColor: tile.ground }"
+        aria-hidden="true"
+    >
+        <svg :viewBox="poster ? POSTER_VIEW : SMALL_VIEW" preserveAspectRatio="xMidYMid slice">
             <rect width="400" height="400" :style="{ fill: tile.ground }" />
             <path
-                v-for="(shape, i) in tile.shapes"
+                v-for="(shape, i) in poster ? [...tile.print, ...tile.shapes] : tile.shapes"
                 :key="i"
                 :d="shape.d"
                 :class="{ flat: shape.flat }"
                 :style="{ fill: shape.fill }"
             />
         </svg>
-        <span v-if="poster" class="station-tile-name" :style="{ fontSize: `${type.size}cqw` }">
-            <span v-for="line in type.lines" :key="line">{{ line }}</span>
+        <span v-if="poster" class="station-tile-name" :style="{ fontSize: `${type.size}cqw`, rotate: `${tile.tilt}deg` }">
+            <span v-for="(line, i) in type.lines" :key="i">{{ line }}</span>
         </span>
     </span>
 </template>
@@ -20,7 +27,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { posterType, stationTile } from '@/utils/stationTile'
+import { POSTER_VIEW, posterType, SMALL_VIEW, stationTile } from '@/utils/stationTile'
 
 const props = defineProps<{
     name: string
@@ -46,14 +53,22 @@ const type = computed(() => posterType(props.name))
         height: 100%;
     }
 
+    // The app's two strokes, in px on the screen (styling.md): the ring on a
+    // small tile, the plate's frame on a poster. Drawn in the picture's own
+    // units they shrank with the tile, to 0.6px in a list.
     path {
         stroke: $mem-ink;
-        stroke-width: 6;
+        stroke-width: $mem-ring-w;
         stroke-linejoin: round;
+        vector-effect: non-scaling-stroke;
 
         &.flat {
             stroke: none;
         }
+    }
+
+    &.is-poster path {
+        stroke-width: $candy-border-w;
     }
 
     // A label stuck on the poster. Its sizes hang on the tile, not on the page:
@@ -67,12 +82,11 @@ const type = computed(() => posterType(props.name))
         background: $mem-paper;
         color: $mem-ink;
         border: $candy-fill-border;
-        border-radius: 3cqw;
-        box-shadow: 2cqw 2cqw 0 $mem-ink;
+        border-radius: $candy-radius-xs;
+        box-shadow: mem-shadow(3px, 3px);
         font-weight: 700;
         line-height: 1.05;
         letter-spacing: -0.02em;
-        transform: rotate(-2.5deg);
 
         span {
             display: block;

@@ -1,5 +1,11 @@
 <template>
-    <div class="album-card station-card" :class="{ 'is-on': on }" @click="radio.press(station)">
+    <div
+        class="album-card station-card"
+        :class="{ 'is-on': on }"
+        @click="radio.press(station)"
+        @pointerenter="pointed = $event.pointerType === 'mouse'"
+        @pointerleave="pointed = false"
+    >
         <div class="with-img card-art no-scroll">
             <StationTile :name="station.name" poster />
             <span v-if="on && radio.playing" class="station-live"><i></i>LIVE</span>
@@ -14,19 +20,20 @@
             </button>
         </div>
         <div class="card-plate">
-            <h4 class="title ellip" :title="station.name">{{ station.name }}</h4>
+            <h4 class="title"><CutText :text="station.name" :run="on || pointed" /></h4>
             <div class="artist-line">
-                <div class="artist ellip">{{ [station.genre, station.country].filter(Boolean).join(' • ') || 'Radio' }}</div>
+                <div class="artist"><CutText :text="sub" :run="on || pointed" /></div>
             </div>
         </div>
     </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import PauseSvg from '@/assets/icons/pause.svg'
 import PlaySvg from '@/assets/icons/play.svg'
+import CutText from '@/components/Radio/CutText.vue'
 import StationTile from '@/components/Radio/StationTile.vue'
 import type { RadioStation } from '@/interfaces/radio'
 import useRadio from '@/stores/radio'
@@ -35,7 +42,9 @@ const props = defineProps<{ station: RadioStation }>()
 
 const radio = useRadio()
 const on = computed(() => radio.station?.url === props.station.url)
+const pointed = ref(false)
 const pressed = computed(() => on.value && radio.playing)
+const sub = computed(() => [props.station.genre, props.station.country].filter(Boolean).join(' • ') || 'Radio')
 </script>
 
 <style lang="scss">
