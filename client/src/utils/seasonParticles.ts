@@ -360,8 +360,9 @@ function sign(random: () => number): 1 | -1 {
     return random() < 0.5 ? -1 : 1
 }
 
+// Seconds for one fall over the whole screen (user, 2026-12-25: 12–22 s was too slow).
 function snowflake(random: () => number): Particle {
-    const duration = between(random, 12, 22)
+    const duration = between(random, 8, 14)
     return {
         kind: 'flake',
         group: [],
