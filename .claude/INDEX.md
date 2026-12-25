@@ -62,6 +62,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
   - Bedienelemente auf heller Füllung tragen einen Tinten-Rahmen (`$candy-fill-border`).
     Auch im Dunkelmodus ist der Schatten Tinte.
   - „Weniger Bewegung“ nur über `:root:not(.motion-full)` bzw. `utils/motion.ts` (Schalter „Animations: Always on“).
+  - Zeichnungen (SVG) haben am Bildschirm 3 px Strich, klein 2 px, in jeder Größe (`non-scaling-stroke`).
+    Text von außen: eine Zeile mit „…“, mit dem längsten Namen bei 360 px ansehen.
   - Icons über `color`, nie `fill`. Touch-Ziele 44 px. Ein `<button>` als Grid-Container
     zentriert seine Spur (`grid-template-columns: minmax(0, 1fr)`).
   - `:hover` latcht auf Touch. App-Höhe nie aus `vh`. Popper-Panels an `body`: `strategy: 'fixed'`, beim Schließen `destroy()`,
