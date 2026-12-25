@@ -18,6 +18,9 @@ MAX_BITRATE = 10_000
 # Per user. A list somebody made by hand stays far below it.
 MAX_STATIONS = 500
 
+# Invisible, but part of the spelling: Persian and Indic names, joined emoji.
+JOINERS = "\u200c\u200d"
+
 TEXT_FIELDS = ("genre", "country", "codec")
 
 
@@ -25,7 +28,7 @@ def clean_text(value: Any) -> str:
     """One line of text, without control characters, cut to a sane length."""
     if not isinstance(value, str):
         return ""
-    return " ".join("".join(c if c.isprintable() else " " for c in value).split())[:MAX_TEXT].strip()
+    return " ".join("".join(c if c.isprintable() or c in JOINERS else " " for c in value).split())[:MAX_TEXT].strip()
 
 
 def clean_url(value: Any) -> str | None:
@@ -60,7 +63,7 @@ def clean_station(value: Any) -> dict[str, Any] | None:
         return None
 
     url, name = clean_url(value.get("url")), clean_text(value.get("name"))
-    if url is None or not name:
+    if url is None or not name.strip(JOINERS + " "):
         return None
 
     bitrate = value.get("bitrate")

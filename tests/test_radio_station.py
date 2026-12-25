@@ -75,6 +75,14 @@ def test_text_becomes_one_line_of_sane_length():
     assert station["country"] == ""
 
 
+def test_joiners_belong_to_the_name():
+    name = "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645"  # Persian, one word with a joiner in it
+    station = clean_station({**STATION, "name": name})
+    assert station is not None
+    assert station["name"] == name
+    assert clean_station({**STATION, "name": "\u200c"}) is None
+
+
 @pytest.mark.parametrize("bitrate", [None, -1, True, "128", 10**9, 1.5])
 def test_a_bitrate_that_is_none_reads_unknown(bitrate):
     station = clean_station({**STATION, "bitrate": bitrate})
