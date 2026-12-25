@@ -89,8 +89,8 @@ export default defineConfig({
             purpose: "any",
           },
           {
-            // Full-bleed paper with the planet inside the 80 % safe circle;
-            // the transparent icon would be cropped into the planet's rim.
+            // The pixel planet on the Android app's purple: a home screen would
+            // put the transparent icon on a white plate (scripts/icons/render.py).
             src: "maskable-icon-512x512.png",
             sizes: "512x512",
             type: "image/png",

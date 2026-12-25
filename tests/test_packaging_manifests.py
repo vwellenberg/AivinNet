@@ -300,6 +300,36 @@ def test_the_android_icon_is_the_pixel_planet_and_nothing_else(density):
     assert 35 < reach * 108 / size <= 36, "cut off, or too small for the round icon"
 
 
+_ICON_PURPLE = bytes((0x5B, 0x33, 0x70, 255))
+
+
+@pytest.mark.parametrize(
+    ("name", "cell", "ground"),
+    [
+        ("favicon.png", 6, bytes(4)),
+        ("pwa-64x64.png", 2, bytes(4)),
+        ("pwa-192x192.png", 6, bytes(4)),
+        ("pwa-512x512.png", 16, bytes(4)),
+        ("maskable-icon-512x512.png", 15, _ICON_PURPLE),
+        ("apple-touch-icon-180x180.png", 6, _ICON_PURPLE),
+    ],
+)
+def test_the_browser_icons_are_the_pixel_planet_of_the_android_app(name, cell, ground):
+    """Tab, start-page tile and home screen showed a smooth planet with a black rim, the last on a light plate."""
+    size, _, icon = _decode_png_rgba((REPO_ROOT / "client" / "public" / name).read_bytes())
+    cells, _, planet = _decode_png_rgba((REPO_ROOT / "scripts" / "icons" / "planet-pixel.png").read_bytes())
+    off = (size - cells * cell) // 2
+    wrong = 0
+    for y in range(size):
+        for x in range(size):
+            cx, cy = (x - off) // cell, (y - off) // cell
+            at = (cy * cells + cx) * 4
+            inside = 0 <= cx < cells and 0 <= cy < cells and planet[at + 3]
+            expected = planet[at : at + 4] if inside else ground
+            wrong += icon[(y * size + x) * 4 : (y * size + x) * 4 + 4] != expected
+    assert wrong == 0, "not the bare pixel planet: run scripts/icons/render.py"
+
+
 def test_no_upstream_lamp_logo_is_referenced():
     """The swingmusic lamp logos were deleted; nothing may point at them again."""
     offenders = [
