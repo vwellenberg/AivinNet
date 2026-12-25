@@ -57,6 +57,9 @@
 - Radien: `$candy-radius` (Karten, Panels, Dialoge) · `$candy-radius-sm` (Buttons, Inputs,
   Thumbnails) · `$candy-radius-xs` (Etiketten in einer Textzeile) · `$candy-radius-pill`
   (Pillen, runde Scheiben).
+- **Eine Zeichnung (SVG, Illustration) trägt dieselben Strichstärken wie die Chrome:** 3 px
+  (`$candy-border-w`), klein 2 px (`$mem-ring-w`), nichts feiner. Gemessen am **Bildschirm**: Was in
+  mehreren Größen erscheint, zieht mit `vector-effect: non-scaling-stroke`.
 - **Wort-Etiketten** („NEW“, „REMASTERED“, das „M“) sind Sticker: `mem-tag` — Akzentfüllung,
   Ink-Schrift, 2-px-Ring in `$mem-frame`, Etikett-Ecken, harter Schatten. Keine Haarlinie, keine Pille.
 - **Ein Schatten:** hart, ohne Blur, nach rechts unten, in beiden Themes Tinte (`--mem-shadow`) — über
@@ -105,6 +108,8 @@
   ihr Wort; am Handy volle Breite untereinander).
 - **Glyph neben einem Wort** (Wort-Button mit Icon): Rolle + `btn-glyph-label`, Glyph zuerst, Wort
   in `.text`, Glyph 20 px (`$glyph-label`) — in jeder Rolle gleich groß.
+- **Text von außen (Sender, Online-Treffer) ist beliebig lang:** eine Zeile mit „…“, nie ein Umbruch
+  in einer Zeile mit fester Höhe. Mit dem längsten Namen bei 360 px ansehen.
 - **Icons:** 24×24-Satz in `currentColor`, offene Formen als 2,4-px-Striche. Einfärben über
   `color`, nie `fill`. `opacity` auf einem Glyph ist ein Zustand (z. B. Shuffle aus), keine Deko.
 - **Hover nur auf Zeigergeräten** (`@media (hover: hover)`, an der Quelle); `:hover` latcht auf
@@ -153,8 +158,9 @@ Desktop mit Pfeilen.
 ## Radio-Kacheln
 
 Ein Sender hat kein Cover. Seine Kachel ist ein Poster aus seinem Namen (`StationTile.vue`, `utils/stationTile.ts`): eins von
-sechs Motiven in den Farben des Schemas, oben ein schräges Papierschild mit dem Namen (höchstens zwei Zeilen). Gleicher
-Name, gleiches Bild. Klein (Zeile, Leiste) steht das Motiv ohne Schild. Der laufende Sender trägt unten links „LIVE“.
+22 Motiven in den Farben des Schemas, oben ein schräges Papierschild mit dem Namen (höchstens drei Zeilen). Gleicher
+Name, gleiches Bild. Klein (Zeile, Leiste) steht nur das Motiv, größer und ohne Schild. Ein zu langer Name endet mit „…“ und
+läuft durch, sobald der Zeiger auf der Zeile steht oder der Sender spielt (`CutText.vue`). Der laufende Sender trägt unten links „LIVE“.
 
 ## Seitenbreite
 

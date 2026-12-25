@@ -80,7 +80,10 @@ function open() {
     color: $mem-content-text;
     user-select: none;
     cursor: pointer;
-    @include candy-row-base;
+    // Square like the song list's rows, or the band and the edge line get a
+    // notch between any two rows. The first and last round their outer corners
+    // (app-grid.scss).
+    @include candy-row-base($radius: 0);
     @include mem-band-tint;
 
     @media (hover: hover) {
@@ -115,7 +118,8 @@ function open() {
         cursor: pointer;
         border-radius: $candy-radius-xs;
 
-        span {
+        // The child only: a scrolling title brings its own spans.
+        > span {
             display: block;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -164,7 +168,7 @@ function open() {
         }
 
         // What stands in brackets is what tells two results apart: two lines.
-        .online-title span {
+        .online-title > span {
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;

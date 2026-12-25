@@ -4,13 +4,13 @@
         :class="[{ 'is-first': index === 0, 'is-last': index === total - 1, current: on }, trackBandClass(index)]"
         :style="{ '--band-fade': trackBandFade(index, total) }"
         @click="radio.press(station)"
+        @pointerenter="pointed = $event.pointerType === 'mouse'"
+        @pointerleave="pointed = false"
     >
         <StationTile class="station-pic" :name="station.name" />
         <div class="online-text">
-            <span class="online-title ellip" :title="station.name">{{ station.name }}</span>
-            <div v-if="sub" class="online-sub">
-                <span class="ellip">{{ sub }}</span>
-            </div>
+            <div class="online-title"><CutText :text="station.name" :run="on || pointed" /></div>
+            <div v-if="sub" class="online-sub"><CutText :text="sub" :run="on || pointed" /></div>
         </div>
         <div class="online-extra ellip station-quality"><span v-if="quality">{{ quality }}</span></div>
         <button
@@ -37,7 +37,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 // Their global styles: the row and the bookmark are the online search's.
 import '@/components/Online/OnlineRow.vue'
@@ -46,6 +46,7 @@ import EmptySvg from '@/assets/icons/bookmark.svg'
 import FillSvg from '@/assets/icons/bookmark.fill.svg'
 import PauseSvg from '@/assets/icons/pause.svg'
 import PlaySvg from '@/assets/icons/play.svg'
+import CutText from '@/components/Radio/CutText.vue'
 import StationTile from '@/components/Radio/StationTile.vue'
 import type { RadioStation } from '@/interfaces/radio'
 import useRadio from '@/stores/radio'
@@ -55,6 +56,8 @@ const props = defineProps<{ station: RadioStation; index: number; total: number 
 
 const radio = useRadio()
 const on = computed(() => radio.station?.url === props.station.url)
+/** Under the mouse. A finger has no hover: there the tap that plays the row shows the rest. */
+const pointed = ref(false)
 const pressed = computed(() => on.value && radio.playing)
 const saved = computed(() => radio.isSaved(props.station))
 const sub = computed(() => [props.station.genre, props.station.country].filter(Boolean).join(' • '))
