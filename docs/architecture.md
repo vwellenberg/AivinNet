@@ -184,6 +184,7 @@ nicht durchgehend dem Modulnamen:
 | `/auth` | `auth.py` | Login, Profile, QR-Pairing |
 | `/autoplay` | `autoplay.py` | Ähnliche Musik für das Ende der Queue (`/next`) und ihr Schalter pro User (`/settings`); Regeln in `lib/home/similar.py`, Index im RAM (`store/autoplay.py`) |
 | `/onlinesearch` | `onlinesearch.py` | Online-Suche (#1138): Einwilligung, Suche als Job mit Polling, Gemerktes, YouTube-Schlüssel; Worker in `lib/online_engine.py`, RAM und Tabelle `online_item` in `store/onlinesearch.py` |
+| `/radio` | `radio.py` | Gespeicherte Internetradio-Sender pro User (#1161), Tabelle `radio_station`. Nur die Liste: Sendersuche und Stream laufen im Browser |
 | `/plugins/*` | `api/plugins/` | Lyrics |
 
 `/docs` liefert die generierte OpenAPI-Oberfläche — der schnellste Weg, eine Signatur

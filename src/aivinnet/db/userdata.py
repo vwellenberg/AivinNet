@@ -21,6 +21,7 @@ from sqlalchemy import (
     false,
     func,
     insert,
+    literal,
     select,
     update,
 )
@@ -1960,3 +1961,62 @@ class OnlineItemTable(Base):
     def remove(cls, userid: int, type: str, catalog_id: str) -> None:
         stmt = delete(cls).where(cls.userid == userid, cls.type == type, cls.catalog_id == catalog_id)
         next(cls.execute(stmt, commit=True))
+
+
+class RadioStationTable(Base):
+    """
+    An internet radio station a user saved (#1161), once per user and address.
+
+    ⚠️ Not a library track: nothing here goes into queues, plays or playlists.
+    Rows pass `lib/radio_station.clean_station` before they get here.
+    """
+
+    __tablename__ = "radio_station"
+    __table_args__ = (UniqueConstraint("userid", "url"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    userid: Mapped[int] = mapped_column(Integer(), ForeignKey("user.id", ondelete="cascade"), index=True)
+    url: Mapped[str] = mapped_column(String())
+    name: Mapped[str] = mapped_column(String())
+    genre: Mapped[str] = mapped_column(String(), default="")
+    country: Mapped[str] = mapped_column(String(), default="")
+    codec: Mapped[str] = mapped_column(String(), default="")
+    bitrate: Mapped[int] = mapped_column(Integer(), default=0)
+
+    _SHOWN = ("url", "name", "genre", "country", "codec", "bitrate")
+
+    @classmethod
+    def of_user(cls, userid: int) -> list[dict[str, Any]]:
+        """The user's stations in the order they were saved."""
+        stmt = select(*(getattr(cls, c) for c in cls._SHOWN)).where(cls.userid == userid).order_by(cls.id)
+        return [dict(zip(cls._SHOWN, row, strict=True)) for row in next(cls.execute(stmt))]
+
+    @classmethod
+    def everyone(cls) -> list[dict[str, Any]]:
+        """Every user's rows, for the backup."""
+        columns = ("userid", *cls._SHOWN)
+        stmt = select(*(getattr(cls, c) for c in columns)).order_by(cls.id)
+        return [dict(zip(columns, row, strict=True)) for row in next(cls.execute(stmt))]
+
+    @classmethod
+    def add(cls, userid: int, station: dict[str, Any], limit: int) -> bool:
+        """
+        Save a station. An address the user already has stays as it is. False
+        only when the list is full. Count and insert are one statement, so two
+        requests at once cannot pass the limit together.
+        """
+        values = {"userid": userid, **station}
+        count = select(func.count()).select_from(cls).where(cls.userid == userid).scalar_subquery()
+        row = select(*(literal(value) for value in values.values())).where(count < limit)
+        stmt = sqlite_insert(cls).from_select(list(values), row).on_conflict_do_nothing()
+        next(cls.execute(stmt, commit=True))
+        return cls.has(userid, station["url"])
+
+    @classmethod
+    def has(cls, userid: int, url: str) -> bool:
+        stmt = select(cls.id).where(cls.userid == userid, cls.url == url)
+        return next(cls.execute(stmt)).first() is not None
+
+    @classmethod
+    def remove(cls, userid: int, url: str) -> None:
+        next(cls.execute(delete(cls).where(cls.userid == userid, cls.url == url), commit=True))

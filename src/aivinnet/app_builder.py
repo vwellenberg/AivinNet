@@ -195,6 +195,7 @@ def load_endpoints(web: OpenAPI):
         # Similar music after the end of a queue
         web.register_api(aivinnet_api.autoplay.api)
         web.register_api(aivinnet_api.onlinesearch.api)
+        web.register_api(aivinnet_api.radio.api)
 
         # Rewind share link: owner endpoints, and the public ones (see PUBLIC_ENDPOINTS)
         web.register_api(aivinnet_api.share.api)
