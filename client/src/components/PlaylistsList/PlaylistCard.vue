@@ -101,7 +101,8 @@ function showMenu(e: MouseEvent) {
   // mat is a static accent in both themes. In full ink and twice as dense the
   // print was restless. The strength is an `opacity`, so it holds under the
   // pointer too, where the mat turns into the contrast surface together with
-  // the label and the plate (cards.scss) and the signs flip with its text.
+  // the label and the plate (cards.scss) and the signs flip with its text and
+  // walk a few pixels round the mat, at the pace of the hatch on that plate.
   .card-art.mix-frame {
     --mix-mat: var(--shape-mix-mat, 0.625rem);
     padding: var(--mix-mat);
@@ -115,6 +116,7 @@ function showMenu(e: MouseEvent) {
       background-color: $mem-ink;
       opacity: 0.42;
       @include mem-dashdot-frame(var(--mix-mat));
+      transition: mask-position $motion-move $motion-curve;
     }
 
     > .playlist-collage,
@@ -131,6 +133,7 @@ function showMenu(e: MouseEvent) {
 
       &::before {
         background-color: var(--mem-hover-text);
+        --mem-dashdot-at: #{$mem-dashdot-stir};
       }
     }
   }

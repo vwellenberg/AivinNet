@@ -1073,7 +1073,11 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   deshalb als verschachtelte `<svg>` an Prozent-Positionen und behalten ihre Größe.
   ⚠️ `-webkit-mask-*` gehört dazu: Ohne Maske läge eine Tintenfläche über dem Cover. Unter dem Zeiger
   wird die Matte zur Kontrastfläche wie Etikett und Platte, die Zeichen gehen auf
-  `--mem-hover-text`. Hier rutscht nichts (`$mem-hatch-stir`): Ein Versatz risse die Ecken auf.
+  `--mem-hover-text` und **wandern 6,5 px um den Rand** (`$mem-dashdot-stir`, Nutzer: „wie die
+  Schraffur“, gleiches Tempo). Nicht schräg wie `$mem-hatch-stir`, das risse die Ecken auf: Oben und
+  rechts laufen mit, unten und links dagegen, also reicht jede Kante ihre Zeichen an die nächste
+  weiter und alle vier Ecken sehen gleich aus. Die 6,5 px sind gerechnet: Der Eckpunkt ist ganz aus der
+  Ecke heraus, der Strich dahinter noch nicht darin, auch bei der engsten Kachel (15 px je Zeichen).
 - **Am Handy (≤ 460 px) stehen ZWEI Kacheln in einer Reihe** (Nutzer, 2026-11-28): Mindestbreite
   7rem (7/12 der Kachelgröße) und Spaltenabstand `$card-col-gap-phone` (12 px).
   Vorher 9rem plus 32 px Abstand: Von 320 bis ~390 px passte nur **eine** Kachel, ein Cover so

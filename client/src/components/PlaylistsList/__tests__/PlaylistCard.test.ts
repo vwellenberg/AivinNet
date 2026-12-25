@@ -97,7 +97,7 @@ describe("PlaylistCard: the mix mat", () => {
 describe("PlaylistCard: the print on the mat", () => {
   const candy = readFileSync("src/assets/scss/_candy.scss", "utf-8");
   const card = readFileSync("src/components/PlaylistsList/PlaylistCard.vue", "utf-8");
-  const mixin = candy.slice(candy.indexOf("$mem-dashdot-dot:"), candy.indexOf("@mixin mem-sprinkle("));
+  const mixin = candy.slice(candy.indexOf("$mem-dashdot-stir:"), candy.indexOf("@mixin mem-sprinkle("));
   const css = compileString(`${mixin}\n.a { @include mem-dashdot-frame(10px); }`).css;
   const line = (property: string) => css.match(new RegExp(`^\\s*${property}: (.+);$`, "m"))?.[1] ?? "";
 
@@ -132,6 +132,26 @@ describe("PlaylistCard: the print on the mat", () => {
     expect(Math.max(...widths)).toBeLessThanOrEqual(2.6);
     const opacity = Number(card.match(/&::before \{[^}]*?opacity: ([\d.]+);\s*@include mem-dashdot-frame/)?.[1]);
     expect(opacity).toBeLessThanOrEqual(0.5);
+  });
+
+  it("walks round the mat under the pointer, clockwise, and leaves the corners clean", () => {
+    // Top and right follow the shift, bottom and left run against it: each edge
+    // hands its signs to the next. One edge the other way and a corner tears.
+    const on = "var(--mem-dashdot-at, 0px)";
+    const back = "calc(var(--mem-dashdot-at, 0px) * -1)";
+    const [near, far] = ["calc(0% - calc(10px / 2))", "calc(100% + calc(10px / 2))"];
+    expect(line("mask-position")).toBe(`${on} ${near}, ${near} ${back}, ${back} ${far}, ${far} ${on}`);
+
+    const stir = Number(mixin.match(/\$mem-dashdot-stir: ([\d.]+)px;/)?.[1]);
+    // Half the mat plus the dot's radius: past the corner, not cut by it.
+    expect(stir).toBeGreaterThan(5 + 1.3);
+    // `round` leaves at least 15px between two signs (a 60px tile); the dash
+    // behind the corner (2.2px and its round end) must not reach into it.
+    expect(15 - stir).toBeGreaterThanOrEqual(5 + 2.2 + 0.9);
+
+    expect(card).toMatch(/&::before \{\s*background-color: var\(--mem-hover-text\);\s*--mem-dashdot-at: #\{\$mem-dashdot-stir\};/);
+    // Motion only, at the pace of the hatch: the colour is a cut.
+    expect(card).toContain("transition: mask-position $motion-move $motion-curve;");
   });
 
   it("puts the mat at the dose of every other tint, so it fits the scheme around it", () => {
