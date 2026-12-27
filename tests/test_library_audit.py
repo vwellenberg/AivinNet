@@ -7,7 +7,10 @@ folders of home recordings would be ignored, and then it finds nothing.
 
 from dataclasses import dataclass, field
 
+import pytest
+
 from aivinnet.lib.library_audit import (
+    NO_TRACK_NUMBERS,
     NUMBER_ARTIST,
     PLACEHOLDER_ARTIST,
     PLACEHOLDER_TITLE,
@@ -25,6 +28,8 @@ class T:
     albumhash: str
     artists: list = field(default_factory=list)
     albumartists: list = field(default_factory=list)
+    track: int = 1
+    disc: int = 1
 
     @property
     def folder(self) -> str:
@@ -35,7 +40,7 @@ def people(*names):
     return [{"name": n} for n in names]
 
 
-def track(folder, name, title, album, albumhash, artist, albumartist=None):
+def track(folder, name, title, album, albumhash, artist, albumartist=None, number=1, disc=1):
     return T(
         filepath=f"/m/{folder}/{name}",
         title=title,
@@ -43,6 +48,8 @@ def track(folder, name, title, album, albumhash, artist, albumartist=None):
         albumhash=albumhash,
         artists=people(artist),
         albumartists=people(albumartist or artist),
+        track=number,
+        disc=disc,
     )
 
 
@@ -104,6 +111,115 @@ class TestWhatItFinds:
         [finding] = find_suspicious_albums(tracks)
 
         assert finding.reasons == [UNKNOWN_ARTIST]
+
+    def test_a_disc_and_track_number_as_the_artist(self):
+        # From track 10 on: "1-13. The Plains - Night.mp3" without an artist tag.
+        tracks = [track("Rip", "1-13. The Plains - Night.mp3", "Night", "The Album", "h", "1-13. The Plains")]
+
+        [finding] = find_suspicious_albums(tracks)
+
+        assert finding.reasons == [NUMBER_ARTIST]
+
+
+def _covers(*albumhashes):
+    return lambda albumhash: albumhash in albumhashes
+
+
+def _never_asked(albumhash):
+    raise AssertionError(f"looked for the cover of {albumhash!r}, which is no candidate")
+
+
+class TestNoTrackNumbers:
+    """Every track says the same number, so the album plays in random order."""
+
+    def _album(self, count=5, albumhash="h", **position):
+        return [
+            track("Rip", f"Song {n}.mp3", f"Song {n}", "The Album", albumhash, "Someone", **position)
+            for n in range(count)
+        ]
+
+    def test_an_album_with_a_cover(self):
+        [finding] = find_suspicious_albums(self._album(), has_cover=_covers("h"))
+
+        assert finding.reasons == [NO_TRACK_NUMBERS]
+        assert finding.trackcount == 5
+
+    def test_the_shared_number_need_not_be_one(self):
+        [finding] = find_suspicious_albums(self._album(number=7, disc=2), has_cover=_covers("h"))
+
+        assert finding.reasons == [NO_TRACK_NUMBERS]
+
+    def test_without_a_cover_it_is_quiet(self):
+        # 88 folders of the reference library have one number for every track,
+        # nearly all of them sounds and home recordings. With a cover: 12, all real.
+        assert find_suspicious_albums(self._album(), has_cover=_covers()) == []
+        assert find_suspicious_albums(self._album()) == []
+
+    def test_songs_without_an_album_have_no_cover(self):
+        # Loose songs in a library root share an empty albumhash, not a picture.
+        tracks = [track("music", f"{n}.mp3", f"S{n}", "", "", "Someone") for n in range(6)]
+
+        assert find_suspicious_albums(tracks, has_cover=_never_asked) == []
+
+    @pytest.mark.parametrize("numbers", [[1, 1, 1, 1], [1, 1, 1, 1, 2], [1, 2, 3, 4, 5, 6]])
+    def test_a_short_or_numbered_album_is_never_a_candidate(self, numbers):
+        tracks = [
+            track("A", f"S{i}.mp3", f"S{i}", "Album", "h", "Band", number=number) for i, number in enumerate(numbers)
+        ]
+
+        assert find_suspicious_albums(tracks, has_cover=_never_asked) == []
+
+    def test_the_same_number_on_two_discs_is_two_numbers(self):
+        tracks = [*self._album(3), *self._album(3, disc=2)]
+
+        assert find_suspicious_albums(tracks, has_cover=_never_asked) == []
+
+    def test_a_folder_of_loose_singles_is_no_album(self):
+        # "sort" again, now with the pictures downloaded singles carry: each its own.
+        tracks = [track("sort", f"{n}.mp3", f"S{n}", "sort", f"h{n}", f"Artist {n}") for n in range(8)]
+
+        assert find_suspicious_albums(tracks, has_cover=lambda albumhash: True) == []
+
+
+class TestAnAlbumWithoutAnAlbumTag:
+    """The folder's name stands in for the title; is it one album, or a folder of singles?"""
+
+    def _folder(self, together, apart):
+        # Three file names of the shape "Artist - Title" gave those tracks an artist of their own.
+        one = [
+            track("Rip", f"Song {n}.mp3", f"Song {n}", "Rip", "big", "Unknown", number=n)
+            for n in range(1, together + 1)
+        ]
+        rest = [
+            track("Rip", f"Guest {n} - X.mp3", "X", "Rip", f"small{n}", f"Guest {n}", number=50 + n)
+            for n in range(apart)
+        ]
+        return [*one, *rest]
+
+    def test_a_large_fragment_with_a_cover_is_an_album_in_pieces(self):
+        [finding] = find_suspicious_albums(self._folder(10, 3), has_cover=_covers("big"))
+
+        assert finding.reasons == [SPLIT]
+        assert finding.albumhash == "big"
+        assert finding.fragments == 4
+        assert finding.trackcount == 13
+
+    def test_without_a_cover_it_stays_a_folder_of_songs(self):
+        assert find_suspicious_albums(self._folder(10, 3), has_cover=_covers("small0", "small1")) == []
+
+    @pytest.mark.parametrize("together,apart", [(3, 1), (4, 2), (6, 3), (5, 5)])
+    def test_too_few_tracks_or_no_clear_majority(self, together, apart):
+        # Four tracks are too few, and exactly two thirds is not more than two thirds.
+        assert find_suspicious_albums(self._folder(together, apart), has_cover=_never_asked) == []
+
+    def test_all_its_tracks_with_one_number_are_named_as_well(self):
+        tracks = self._folder(10, 3)
+        for t in tracks:
+            t.track = 1
+
+        [finding] = find_suspicious_albums(tracks, has_cover=_covers("big"))
+
+        assert finding.reasons == [SPLIT, NO_TRACK_NUMBERS]
 
 
 class TestWhatItLeavesAlone:
@@ -171,6 +287,13 @@ class TestMergeCandidates:
 
     def test_a_track_number_is_never_offered_as_the_artist(self):
         tracks = [track("R", f"{n:02} - S.mp3", f"S{n}", "R", f"h{n}", f"{n:02}") for n in (1, 2)]
+
+        [finding] = find_suspicious_albums(tracks)
+
+        assert finding.merge_candidates == ["Various Artists"]
+
+    def test_nor_a_disc_with_a_track_number(self):
+        tracks = [track("K", f"1-{n} X.mp3", f"S{n}", "OST", f"h{n}", f"1-{n}. The Plains") for n in (13, 14)]
 
         [finding] = find_suspicious_albums(tracks)
 

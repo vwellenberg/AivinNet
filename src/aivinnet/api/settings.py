@@ -126,6 +126,8 @@ def get_all_settings():
     del config["serverId"]
     # A secret as well, and nobody needs it back: `/onlinesearch/youtube-key` says whether there is one.
     del config["youtubeApiKey"]
+    # The library check's memory, not a setting: `/metadata/audit/new` has it, for admins.
+    del config["libraryAuditNew"]
 
     config["plugins"] = [p for p in PluginTable.get_all()]
     config["version"] = Metadata.version

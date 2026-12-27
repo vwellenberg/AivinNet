@@ -1,5 +1,6 @@
 import json
 import os
+import threading
 from dataclasses import InitVar, asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
@@ -42,6 +43,13 @@ def load_user_artist_ignore_list() -> set[str]:
         return set([line.strip() for line in lines if line.strip()])
     else:
         return set()
+
+
+# Requests write the config, and so does a scan on its own thread. Every write
+# goes through the same temporary file: two at once could swap in a torn one, and
+# a damaged settings.json keeps the server from starting. Here and not on the
+# config, which is pickled for the scan's worker processes.
+_WRITE_LOCK = threading.Lock()
 
 
 @dataclass
@@ -124,6 +132,11 @@ class UserConfig(metaclass=Singleton):
     # artists on purpose, say. Keys are folder + album title, so a finding comes
     # back if the album's tags change. Managed from the check's own dialog.
     libraryAuditIgnored: list[str] = field(default_factory=list)
+
+    # Findings that came in with a scan and that nobody has looked at yet, under
+    # the same keys (`lib/library_check.py`). The check's memory, not a setting:
+    # kept here so that a restart does not lose it.
+    libraryAuditNew: list[str] = field(default_factory=list)
 
     # plugins
     lastfmApiKey: str = "0553005e93f9a4b4819d835182181806"
@@ -260,4 +273,7 @@ class UserConfig(metaclass=Singleton):
         if key.startswith("_") or not self._config_path:
             return
 
-        self.write_to_file(asdict(self))
+        # The snapshot too: taken before another thread's change and written
+        # after it, it would put the old value back.
+        with _WRITE_LOCK:
+            self.write_to_file(asdict(self))

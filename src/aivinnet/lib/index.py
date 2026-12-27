@@ -1,10 +1,11 @@
 import gc
 import logging
 import os
+import threading
 from time import time
 
 from aivinnet.config import UserConfig
-from aivinnet.lib import genres, library_lock
+from aivinnet.lib import genres, library_check, library_lock
 from aivinnet.lib.mapstuff import (
     map_album_colors,
     map_artist_colors,
@@ -17,7 +18,7 @@ from aivinnet.lib.orphaned_plays import carry_orphaned_plays
 from aivinnet.lib.populate import CordinateMedia
 from aivinnet.lib.recipes.recents import RecentlyAdded
 from aivinnet.lib.tagger import IndexTracks
-from aivinnet.lib.taglib import read_before_artist_rule
+from aivinnet.lib.taglib import read_by_an_old_rule
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistStore
 from aivinnet.store.folder import FolderStore
@@ -27,15 +28,51 @@ from aivinnet.utils.threading import background
 log = logging.getLogger(__name__)
 
 
-@background
+# Scans that run or wait for the library. A count, not a flag: two may overlap
+# (a folder added while a scan runs), and the first one's end is not the end.
+_scans = 0
+_scans_lock = threading.Lock()
+
+
+def is_scanning() -> bool:
+    """Whether a scan runs or waits for its turn. RAM only, so it is cheap to poll."""
+    return _scans > 0
+
+
+def _count_scans(change: int) -> None:
+    global _scans
+    with _scans_lock:
+        _scans += change
+
+
 def index_everything():
-    # After an apply or edit in progress, never alongside it (lib/library_lock.py).
-    with library_lock.hold():
-        _index_everything()
-    # The scan changed the library: the genre index and covers are rebuilt
-    # here, on this thread, not by the next request (lib/genres.py::warm).
-    # Outside the lock: it only reads, and an edit need not wait ~1 s for it.
-    genres.warm()
+    """
+    Scan the library in the background.
+
+    Counted here, on the caller's thread: the client asks "still scanning?" right
+    after the answer to the request that started the scan, when the thread may
+    not have run a line yet, and would take that for "done".
+    """
+    _count_scans(+1)
+    try:
+        _scan_in_background()
+    except BaseException:  # no thread, so nobody else counts it down
+        _count_scans(-1)
+        raise
+
+
+@background
+def _scan_in_background():
+    try:
+        # After an apply or edit in progress, never alongside it (lib/library_lock.py).
+        with library_lock.hold():
+            _index_everything()
+        # The scan changed the library: the genre index and covers are rebuilt
+        # here, on this thread, not by the next request (lib/genres.py::warm).
+        # Outside the lock: it only reads, and an edit need not wait ~1 s for it.
+        genres.warm()
+    finally:
+        _count_scans(-1)
 
 
 def _index_everything():
@@ -72,6 +109,11 @@ def _index_everything():
 
     scan.extract_thumb_with_overwrite(scan.covers)
     CordinateMedia(instance_key=str(time()))
+    try:
+        library_check.remember_new(scan.new_files)
+    except Exception:
+        # A hint, not part of the scan: the library is complete without it.
+        log.exception("Could not check the new files for missing tags")
     gc.collect()
     log.info("Indexing completed")
 
@@ -95,27 +137,31 @@ def index_if_never_scanned() -> bool:
     return True
 
 
-def index_if_read_before_artist_rule() -> bool:
+def index_if_read_by_an_old_rule() -> bool:
     """
-    Scan once at startup when rows may hold a file's ARTISTS tag instead of TPE1.
+    Scan once at startup when rows are from before a rule that may read their
+    file differently (`taglib.read_by_an_old_rule`). One scan for all rules.
 
-    Read in file order, such a row flipped to TPE1 on the next write of its
-    file, whenever that came (62 files with the genre cleanup of 2026-12-04).
-    The scan reads them now, once: `filter_modded` takes them as changed, the
-    references follow a changed hash in the same transaction, and every row it
-    writes carries the mark of the new rule, so the next start finds none. A
+    - They may hold a file's ARTISTS tag instead of TPE1. Read in file order,
+      such a row flipped to TPE1 on the next write of its file, whenever that
+      came (62 files with the genre cleanup of 2026-12-04).
+    - They may say track 1 where the file has no number tag and its name says
+      another number: such an album played in random order.
+
+    A changed parser alone reaches no row, because a scan reads only files that
+    changed. This one reads them, once: `filter_modded` takes them as changed,
+    the references follow a changed hash in the same transaction, and every row
+    it writes carries the marks of the rules, so the next start finds none. A
     file that is not there (an offline share) is not counted: the scan would
     keep its row as it is, and every start would scan again. One that is there
     but cannot be read keeps its row too, and the next start tries it again.
     """
     stale = sum(
-        1
-        for track in TrackStore.get_flat_list()
-        if read_before_artist_rule(track.extra) and os.path.exists(track.filepath)
+        1 for track in TrackStore.get_flat_list() if read_by_an_old_rule(track) and os.path.exists(track.filepath)
     )
     if not stale:
         return False
 
-    log.info("%d tracks were read before TPE1 came before ARTISTS: scanning once to read them again.", stale)
+    log.info("%d tracks were read by an older rule: scanning once to read them again.", stale)
     index_everything()
     return True

@@ -10,7 +10,7 @@ from aivinnet.db.libdata import TrackTable
 from aivinnet.lib.reference_migration import migrate_identity_references, migrate_track_references_many
 from aivinnet.lib.rescan_remap import hashes_by_path, remap_albums_by_path, remap_by_path
 from aivinnet.lib.shared_album_artist import shared_album_changes
-from aivinnet.lib.taglib import extract_thumb, get_tags, read_before_artist_rule
+from aivinnet.lib.taglib import extract_thumb, get_tags, read_by_an_old_rule
 from aivinnet.models.album import Album
 from aivinnet.models.artist import Artist
 from aivinnet.models.track import Track
@@ -109,6 +109,10 @@ class IndexTracks:
         # the stores are loaded: it takes minutes after a big retag, and until
         # the load the server knows none of the hashes the references now hold.
         self.covers: list[tuple[str, str]] = []
+        # The files this scan brought into a library that had tracks before. On
+        # the first scan everything is there for the first time and nothing is
+        # new (lib/library_check.py).
+        self.new_files: set[str] = set()
         dirs_to_scan = UserConfig().rootDirs
 
         if len(dirs_to_scan) == 0:
@@ -132,6 +136,8 @@ class IndexTracks:
         tracks, albums, modified, changed_files, removed = self.filter_modded(scope)
         untagged = {path for path in files if path not in tracks or path in modified}
         results = self.tag_untagged(untagged, added=modified)
+        if tracks or removed:
+            self.new_files = {tags["filepath"] for tags in results} - tracks.keys()
 
         # A failed read leaves the old row (including its mtime) for the next scan.
         removed |= modified.keys() & {tags["filepath"] for tags in results}
@@ -204,9 +210,9 @@ class IndexTracks:
                 log.warning(e)
                 continue
 
-            # An unchanged file is read again only when its row may hold the
-            # file's ARTISTS tag instead of TPE1 (lib/taglib.py, ARTISTS_KEY).
-            if not changed and not read_before_artist_rule(track.extra):
+            # An unchanged file is read again only when its row is from before a
+            # rule that may read it differently (lib/taglib.py).
+            if not changed and not read_by_an_old_rule(track):
                 continue
 
             modified[track.filepath] = track.added

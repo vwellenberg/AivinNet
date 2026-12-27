@@ -51,6 +51,8 @@ class TestAZeroPaddedNumberInFrontOfText:
             ("01. Intro - Reprise", "Intro - Reprise"),
             # Disc and track (Kenshi): artist "1-04. Home" before.
             ("1-04. Home - a place to enjoy", "Home - a place to enjoy"),
+            # From track 10 on nothing is padded: artist "1-13. The Plains" before.
+            ("1-13. The Plains - Night", "The Plains - Night"),
         ],
     )
     def test_it_is_a_track_number_and_the_dash_is_part_of_the_title(self, stem, title):
@@ -65,6 +67,7 @@ class TestAZeroPaddedNumberInFrontOfText:
             ("50 Cent - In da Club", "50 Cent"),
             ("3 Doors Down - Kryptonite", "3 Doors Down"),
             ("10 Years - Wasteland", "10 Years"),
+            ("24-7 Spyz - Song", "24-7 Spyz"),
         ],
     )
     def test_a_band_name_with_a_number_is_still_an_artist(self, stem, artist):

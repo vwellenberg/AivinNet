@@ -10,6 +10,9 @@ paths:
   - "src/aivinnet/lib/track_edit.py"
   - "src/aivinnet/lib/reference_migration.py"
   - "src/aivinnet/lib/name_cleanup.py"
+  - "src/aivinnet/lib/filename_meta.py"
+  - "src/aivinnet/lib/library_audit.py"
+  - "src/aivinnet/lib/library_check.py"
   - "src/aivinnet/api/track.py"
   - "mcp_server/server.py"
   - "src/aivinnet/utils/stats.py"
@@ -353,7 +356,20 @@ nichts zu tun: der andere springt ein.
 Seit 2026-10-02 zusätzlich: Eine **null-gepolsterte** Nummer vor Text (`05 Dark - Light`) ist
 ebenfalls Tracknummer, der Bindestrich gehört zum Titel. Ohne führende Null bleibt es Interpret
 (`50 Cent`, `3 Doors Down`). Zweite Falle in derselben Funktion: Sie bekommt schon den **Stem**
-und schnitt trotzdem noch eine „Endung" ab — `01. Intro` wurde zu `01`.
+und schnitt trotzdem noch eine „Endung" ab — `01. Intro` wurde zu `01`. Mit Disc davor ist ab Track 10
+nichts mehr gepolstert, und „1-13. The Plains" war ein Interpret. Eine einstellige Disc plus genau
+zwei Ziffern plus Trenner zählt deshalb auch („24-7 Spyz" nicht).
+
+**Fehlt die Tracknummer, kommt sie aus dem Dateinamen, und der ORDNER entscheidet, nicht die Datei**
+(`filename_meta.folder_track_numbers`, seit 2026-12-27). Vorher stand jede solche Datei als Track 1 da,
+und ein Album aus `01.mp3`, `02.mp3` … spielte in zufälliger Reihenfolge. „10 New camp" ist allein
+nicht von „50 Cent" zu unterscheiden, in einem durchnummerierten Ordner schon: mindestens 3 Namen
+mit Nummer, das mindestens 80 % aller Namen, und mindestens 80 % der Nummern verschieden.
+`X.mp3` neben `X.wav` ist ein Name. Tags gewinnen immer, die Disc aus dem Namen gilt nur
+zusammen mit der Nummer aus dem Namen. Die Disc ist **eine** Ziffer: Mit zweien wäre
+`01-50_cent-in_da_club` Track 50 von Disc 1. Boxen ab Disc 10 liest die Regel deshalb nicht.
+⚠️ Grenze: Entschieden wird beim Lesen der Datei. Scannt jemand, während ein Album noch kopiert
+wird, bleiben die schon gelesenen Dateien auf Track 1, bis sich die Datei ändert.
 
 ⚠️ **Eine Parser-Änderung erreicht den Bestand nicht** (anders als eine Bereinigung im Modell,
 siehe oben — die greift bei jedem Start). Der Scan liest eine Datei nur neu, wenn
@@ -364,18 +380,38 @@ Playlists/Favoriten mit. Wer vorher die Tabelle leert, verliert diese Zuordnung.
 Ohne Handarbeit geht es, wenn der Parser jede Zeile, die er liest, **markiert** und sich an der
 Zeile erkennen lässt, wo die alte Regel anders entschieden haben kann. Dann liest `filter_modded`
 genau diese Zeilen neu, und ein einmaliger Scan beim Start zieht über `_apply_scan` die
-Referenzen mit. Vorbild ist die Interpret-Regel unten (`read_before_artist_rule`,
-`index_if_read_before_artist_rule`).
+Referenzen mit. So laufen zwei Regeln, über **ein** Prädikat (`taglib.read_by_an_old_rule`) und
+**einen** Startscan (`index_if_read_by_an_old_rule`): die Interpret-Regel unten und die Tracknummer
+von oben (`extra["track_number_rule"]`; veraltet ist Track 1 ohne Markierung, wenn der Dateiname
+eine andere Nummer nennt). Eine dritte Regel kommt in dasselbe Prädikat, nicht in einen zweiten Scan.
+Der trackhash kennt die Nummer nicht, `strip_track_number` aber schon: Aus „7. Intro" wird mit der
+richtigen Nummer „Intro", und der Hash ändert sich (`tests_api/test_track_number_rescan.py`).
 
 ⚠️ `CD - Album - 01 Titel` ist **kein** Lesefehler: Bei Dream.Corp heißt der Künstler wirklich
 „CD" (Bandcamp-Tag). Vor einer Massenkorrektur die Rohtags der Datei ansehen (`ffprobe`), nicht
 nur, was die Bibliothek anzeigt.
 
 **Prüfliste** (`lib/library_audit.py`, Einstellungen → MusicBrainz → *Check library*): findet
-zerfallene Alben, Nummern als Interpret, Platzhalter. Live aus dem RAM-Store, also nach jedem Scan
-aktuell. Schreibt nur auf Klick, und „Merge" ändert nur den Album-Interpreten (nicht im
-trackhash), per Dateipfad. Ein Album-Titel, der nur der Ordnername ist, zählt **nicht** als
-zerfallen — sonst steht jeder Sammelordner loser Singles auf der Liste.
+zerfallene Alben, Nummern als Interpret, Platzhalter, Alben ohne Tracknummern. Live aus dem
+RAM-Store, also nach jedem Scan aktuell. Schreibt nur auf Klick, und „Merge" ändert nur den
+Album-Interpreten (nicht im trackhash), per Dateipfad.
+
+- **Ob etwas ein Album ist, sagt das Cover.** „Alle Tracks haben dieselbe Nummer" traf in 13.171
+  Tracks 88 Ordner, fast alles Geräusche und eigene Aufnahmen. Mit Cover bleiben 12, alle echt
+  (`no_track_numbers`, ab 5 Tracks).
+- **Ein Album-Titel, der nur der Ordnername ist, zählt nicht als zerfallen**, sonst steht jeder
+  Sammelordner loser Singles auf der Liste. Ausnahmen: eine Nummer als Interpret, oder ab 5 Tracks
+  ein Bruchstück mit Cover, das **mehr** als zwei Drittel hält. Für `no_track_numbers` gilt
+  dasselbe: Heruntergeladene Singles haben oft je ein Bild und keine Nummer.
+- Die Regeln bleiben rein, das Cover kommt als Funktion herein. Stores, Dateien und Config hängen
+  in `lib/library_check.py`.
+
+**Neue Befunde nennt die App von selbst** (`library_check.remember_new`, am Ende jedes Scans, wenn die
+Thumbnails da sind): Ein Befund mit mindestens einer **neuen** Datei kommt in `libraryAuditNew`, bis
+jemand die Liste ansieht (`POST /metadata/audit/seen`) oder das Album in Ordnung ist. Der erste Scan
+einer leeren Bibliothek meldet nichts. ⚠️ `scanning` in `GET /metadata/audit/new` zählt schon im
+aufrufenden Thread hoch (`index.index_everything`), nicht erst im Scan-Thread: Der Client fragt
+direkt nach der Antwort, und ein Scan, der noch auf `library_lock` wartet, sah sonst „fertig" aus.
 
 Beim Nachziehen per Skript auf den **Schaden** filtern (beide Tags leer), nicht auf die
 Namensform `NN - Titel` — sonst überschreibt man Nachbardateien, die schon richtig getaggt waren.
@@ -413,7 +449,7 @@ für sie ändert sich also nichts. Die Namen trennt `split_artists` auch aus `TP
 **Bestand:** Jede neu gelesene Zeile trägt `extra["artist_rule"]`. Die alte Regel legte alle
 Interpret-Werte in `extra["artist"]` ab. Eine Zeile **ohne** Markierung **mit** mehr als einem
 Wert kann also den ARTISTS-Wert halten. Genau diese liest der Scan neu, auch bei unveränderter
-mtime. Der Start scannt dafür einmal, wenn es solche Zeilen gibt und ihre Dateien da sind. Eine
+mtime. Der Start scannt dafür einmal (`index_if_read_by_an_old_rule`), wenn es solche Zeilen gibt und ihre Dateien da sind. Eine
 nur neu gelesene Datei bekommt **kein** neues Cover aus der Datei: ein online gewähltes Cover
 liegt nur in den Thumbnails. Live am 2026-12-05 (nur lesend geprüft): 168 Zeilen werden einmal
 neu gelesen, **0** von 12 947 ändern ihren Interpreten. Die 62 gedrehten Dateien stehen seit dem

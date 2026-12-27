@@ -137,7 +137,7 @@ def test_the_start_reads_an_old_row_again_and_its_references_follow(library, mon
     monkeypatch.setattr(index, "index_everything", lambda: (scans.append(1), index._index_everything()))
     thumbs.clear()
 
-    assert index.index_if_read_before_artist_rule() is True
+    assert index.index_if_read_by_an_old_rule() is True
     assert scans == [1]
 
     new = _track(file)
@@ -155,7 +155,7 @@ def test_the_start_reads_an_old_row_again_and_its_references_follow(library, mon
     assert rows == [TPE1]
 
     # Once: the next start finds nothing to read again.
-    assert index.index_if_read_before_artist_rule() is False
+    assert index.index_if_read_by_an_old_rule() is False
     assert scans == [1]
 
 
@@ -165,7 +165,7 @@ def test_a_library_read_by_the_new_rule_does_not_scan(library, monkeypatch):
     index._index_everything()
     monkeypatch.setattr(index, "index_everything", lambda: pytest.fail("scanned without a reason"))
 
-    assert index.index_if_read_before_artist_rule() is False
+    assert index.index_if_read_by_an_old_rule() is False
 
 
 def test_an_old_row_whose_file_is_away_does_not_scan_every_start(library, monkeypatch):
@@ -178,7 +178,7 @@ def test_an_old_row_whose_file_is_away_does_not_scan_every_start(library, monkey
     file.unlink()
     monkeypatch.setattr(index, "index_everything", lambda: pytest.fail("scanned for a file that is not there"))
 
-    assert index.index_if_read_before_artist_rule() is False
+    assert index.index_if_read_by_an_old_rule() is False
 
 
 @pytest.fixture()

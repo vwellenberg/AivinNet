@@ -7,7 +7,6 @@ one of them twice and reported success (seen live on 2026-10-02).
 """
 
 from dataclasses import dataclass, field
-from types import SimpleNamespace
 
 import pytest
 from test_metadata_api import await_job
@@ -22,6 +21,8 @@ class Track:
     trackhash: str
     artists: list = field(default_factory=list)
     albumartists: list = field(default_factory=list)
+    track: int = 1
+    disc: int = 1
 
     @property
     def folder(self) -> str:
@@ -44,13 +45,15 @@ SPLIT_ALBUM = [
 @pytest.fixture()
 def audit_api(api_client, monkeypatch):
     import aivinnet.api.metadata as metadata_module
+    from aivinnet.config import UserConfig
     from aivinnet.lib import mbjobs
 
     monkeypatch.setattr("aivinnet.api.auth.current_user", {"roles": ["admin"]})
     mbjobs.reset_for_tests()
 
-    config = SimpleNamespace(libraryAuditIgnored=[])
-    monkeypatch.setattr(metadata_module, "UserConfig", lambda: config)
+    config = UserConfig()
+    monkeypatch.setattr(config, "libraryAuditIgnored", [])
+    monkeypatch.setattr(config, "libraryAuditNew", [])
     monkeypatch.setattr(metadata_module.TrackStore, "get_flat_list", classmethod(lambda cls: list(SPLIT_ALBUM)))
 
     written = []
@@ -83,7 +86,7 @@ class TestTheList:
 
         assert res.status_code == 200
         assert config.libraryAuditIgnored == [key]
-        assert api.get("/metadata/audit").json == {"albums": [], "ignored": 1}
+        assert api.get("/metadata/audit").json == {"albums": [], "new": [], "ignored": 1}
 
     def test_ignoring_twice_stores_it_once(self, audit_api):
         api, config, _written = audit_api

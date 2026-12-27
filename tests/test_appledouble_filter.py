@@ -169,7 +169,7 @@ class TestFilterModdedPrunesHidden:
 
         monkeypatch.setattr("os.path.getmtime", fake_getmtime)
         # taglib may be a MagicMock here, and a mock answers "yes" to "read again?".
-        monkeypatch.setattr(tagger, "read_before_artist_rule", lambda extra: False)
+        monkeypatch.setattr(tagger, "read_by_an_old_rule", lambda track: False)
         monkeypatch.setattr(tagger.TrackTable, "get_all", lambda: iter(tracks), raising=False)
         kept, _, modified, _, removed = tagger.IndexTracks.filter_modded(ScanScope(roots={"/music/": True}))
 

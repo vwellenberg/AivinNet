@@ -64,6 +64,9 @@ repos:
           src/aivinnet/lib/online_catalog.py,
           src/aivinnet/lib/online_engine.py,
           src/aivinnet/lib/radio_station.py,
+          src/aivinnet/lib/filename_meta.py,
+          src/aivinnet/lib/library_audit.py,
+          src/aivinnet/lib/library_check.py,
           --config-file, pyproject.toml,
         ]
         additional_dependencies: [xxhash, unidecode, pendulum]

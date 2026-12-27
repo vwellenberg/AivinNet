@@ -52,6 +52,11 @@ GUARDED_ROUTES = [
     ("POST", "/metadata/track/candidates", {"title": "Still in the Groove"}),
     ("POST", "/metadata/album/preview", {"albumhash": ALBUM_HASH, "mbid": "0f1e2d3c"}),
     ("POST", "/metadata/album/apply", {"changes": [{"filepath": "/music/x.mp3", "track": 3}]}),
+    # The library check names folders of the server, and "seen" takes the hint
+    # away from the admin it is meant for.
+    ("GET", "/metadata/audit", None),
+    ("GET", "/metadata/audit/new", None),
+    ("POST", "/metadata/audit/seen", None),
     # The job slot is guarded too: a preview holds the absolute file paths of
     # the library, and an id is only as private as the guess that finds it.
     ("GET", "/metadata/job/deadbeef", None),

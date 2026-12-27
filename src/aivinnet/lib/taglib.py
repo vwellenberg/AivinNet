@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from io import BytesIO
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, Protocol
 
 from PIL import Image, UnidentifiedImageError
 from tinytag import TinyTag
@@ -16,7 +16,9 @@ from tinytag import TinyTag
 from aivinnet.config import UserConfig
 from aivinnet.lib import replaygain
 from aivinnet.lib.albumhash import album_hash, album_title
+from aivinnet.lib.filename_meta import folder_track_numbers, leading_number
 from aivinnet.settings import Defaults, Paths
+from aivinnet.utils.filesystem import SUPPORTED_FILES, is_hidden_path
 from aivinnet.utils.hashing import create_hash
 from aivinnet.utils.parsers import split_artists
 from aivinnet.utils.thumbs import crop_box, thumb_size
@@ -49,6 +51,17 @@ _ARTISTS_TAG_MAPPINGS = (
 
 # Set on every row read with TPE1 before ARTISTS (`read_before_artist_rule`).
 ARTIST_RULE_KEY = "artist_rule"
+
+# Set on every row whose missing track number was looked for in the file name
+# (`read_before_track_number_rule`), found or not.
+TRACK_NUMBER_RULE_KEY = "track_number_rule"
+
+
+class _Row(Protocol):
+    extra: dict[str, Any]
+    filepath: str
+    track: int
+    disc: int
 
 
 def _keep_artists_tag_apart() -> list[str]:
@@ -95,6 +108,32 @@ def read_before_artist_rule(extra: Mapping[str, Any] | None) -> bool:
     if not isinstance(values, list):
         return False
     return len({str(value) for value in values if value}) > 1
+
+
+def read_before_track_number_rule(extra: Mapping[str, Any] | None, filepath: str, track: int, disc: int) -> bool:
+    """
+    Whether a row says track 1 only because its file has no number tag, while
+    the file name gives another number (`_number_from_folder`).
+
+    The row does not say whether the 1 came from a tag, and asking the folder
+    costs a listing per row, so this goes by the name alone. A file whose tag
+    really says 1, or whose folder is not numbered, is read once and keeps what
+    it had: the mark in its new row ends it there.
+    """
+    if track != 1 or (extra and TRACK_NUMBER_RULE_KEY in extra):
+        return False
+    number = leading_number(filepath.rsplit("/", 1)[-1])
+    return number is not None and number not in ((None, track), (disc, track))
+
+
+def read_by_an_old_rule(track: _Row) -> bool:
+    """
+    Whether the scan has to read an unchanged file again: its row was written
+    before one of the rules above, and that rule may read the file differently.
+    """
+    return read_before_artist_rule(track.extra) or read_before_track_number_rule(
+        track.extra, track.filepath, track.track, track.disc
+    )
 
 
 def parse_album_art(filepath: str):
@@ -326,8 +365,10 @@ def clean_filename(filename: str):
 
 
 _AUDIO_SUFFIX = re.compile(r"\.(mp3|flac|ogg|m4a|wav|wma|opus|aac|aiff?)$", re.IGNORECASE)
-# An optional disc in front: "1-04. Home - a place to enjoy" (Kenshi).
-_ZERO_PADDED_TRACK = re.compile(r"(?:\d+-)?0\d+[\s._)]+(\S.*)$")
+# An optional disc in front: "1-04. Home - a place to enjoy" (Kenshi). From track
+# 10 on there is no zero left ("1-13. The Plains - ..."): one digit, a dash and
+# exactly two digits are a disc and a track as well. "24-7 Spyz" is neither.
+_ZERO_PADDED_TRACK = re.compile(r"(?:(?:\d+-)?0\d+|\d-\d{2})[\s._)]+(\S.*)$")
 
 
 @dataclass
@@ -423,6 +464,29 @@ def read_genres(filepath: str) -> list[str]:
         # WAV and AIFF have plain ID3 frames even with easy=True.
         raw = ", ".join(map(str, found.get("genre") or found.get("TCON") or []))
     return split_genres(raw or "", UserConfig().genreSeparators, original=True)
+
+
+def _number_from_folder(filepath: pathlib.Path) -> tuple[int | None, int] | None:
+    """
+    The (disc, track) number a file without a number tag has in its folder
+    (`filename_meta.folder_track_numbers`), or None.
+
+    Lists the folder only for a name that starts with a number, and each time
+    anew: the tag editor reads in the server's own process, where a remembered
+    listing would outlive the files.
+    """
+    if leading_number(filepath.name) is None:
+        return None
+    try:
+        with os.scandir(filepath.parent) as entries:
+            names = [
+                entry.name
+                for entry in entries
+                if entry.name.lower().endswith(SUPPORTED_FILES) and not is_hidden_path(entry.name) and entry.is_file()
+            ]
+    except OSError:
+        return None
+    return folder_track_numbers(names).get(filepath.name)
 
 
 def get_tags(filepath: str, config: UserConfig) -> dict:
@@ -544,6 +608,14 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
         except (ValueError, TypeError):
             metadata[prop] = 1
 
+    # Without a number tag every track was number 1, and an album of `01.mp3`,
+    # `02.mp3`, ... played in random order. The tags always win, and the disc in
+    # a name belongs to the number in it: it is only taken together with that one.
+    if tags.track is None and (number := _number_from_folder(filepath)):
+        disc, metadata["track"] = number
+        if disc is not None and tags.disc is None:
+            metadata["disc"] = disc
+
     # generate hash
     #
     # The rule lives in lib/albumhash.py, not here: the repair migration has to
@@ -588,6 +660,7 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
     extra[replaygain.CHECKED_KEY] = ["1"]
     # Read with the artist tag before ARTISTS: the scan need not read it again.
     extra[ARTIST_RULE_KEY] = ["tpe1"]
+    extra[TRACK_NUMBER_RULE_KEY] = ["filename"]
 
     metadata["extra"] = extra
     return metadata

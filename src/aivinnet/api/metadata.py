@@ -31,7 +31,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from aivinnet.api.apischemas import AlbumHashSchema
 from aivinnet.api.auth import admin_required
 from aivinnet.config import UserConfig
-from aivinnet.lib import filename_meta, filename_pattern, library_audit, library_lock, mbjobs, song_duplicates
+from aivinnet.lib import filename_meta, filename_pattern, library_check, library_lock, mbjobs, song_duplicates
+from aivinnet.lib.index import is_scanning
 from aivinnet.lib.mbrelease import fetch_release_tracks, search_recordings, search_releases
 from aivinnet.lib.track_edit import ReferenceBatch, TrackEditError, TrackNotFoundError, edit_track_tags_by_filepath
 from aivinnet.lib.track_match import LocalTrack, align, order_local, track_numbers_are_useless
@@ -571,11 +572,50 @@ def job_status(path: JobPath):
 def audit_albums():
     """
     Albums whose tags look broken: split into fragments, a track number for an
-    artist, placeholder titles. Reads only.
+    artist, placeholder titles, no track numbers. Reads only.
+
+    `new` holds the keys of those that came in with a scan and that nobody has
+    looked at yet; they come first.
     """
-    ignored = UserConfig().libraryAuditIgnored
-    findings = library_audit.find_suspicious_albums(TrackStore.get_flat_list(), ignored)
-    return {"albums": [f.todict() for f in findings], "ignored": len(ignored)}
+    config = UserConfig()
+    unseen = set(config.libraryAuditNew)
+    # A stable sort: within the new ones and the others, most tracks first as before.
+    findings = sorted(library_check.current_findings(), key=lambda f: f.key not in unseen)
+    return {
+        "albums": [f.todict() for f in findings],
+        "new": [f.key for f in findings if f.key in unseen],
+        "ignored": len(config.libraryAuditIgnored),
+    }
+
+
+# Enough for a sentence; the dialog has the list.
+_NEW_TITLES = 3
+
+
+@api.get("/audit/new")
+@admin_required()
+def audit_new():
+    """
+    How many new albums need a look, the names of the first three, and whether a
+    scan still runs. Cheap: the client asks at every start and polls it during a scan.
+    """
+    # Before the list, never after it: a scan that ends in between would answer
+    # "done, nothing new", and the client stops asking there.
+    scanning = is_scanning()
+    findings = library_check.new_findings()
+    return {
+        "count": len(findings),
+        "titles": [f.name for f in findings[:_NEW_TITLES]],
+        "scanning": scanning,
+    }
+
+
+@api.post("/audit/seen")
+@admin_required()
+def audit_seen():
+    """The list has been looked at: nothing on it is new any more. The findings stay."""
+    library_check.mark_seen()
+    return {"count": 0}
 
 
 class SongDuplicateQuery(BaseModel):
