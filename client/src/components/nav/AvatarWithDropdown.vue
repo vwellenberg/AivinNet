@@ -43,7 +43,7 @@ const libraryCheck = useLibraryCheck()
 const menuLabel = computed(() => {
     const count = libraryCheck.count
     if (!count) return 'Account menu'
-    return `Account menu, ${count === 1 ? '1 new album is' : `${count} new albums are`} missing tags`
+    return `Account menu, ${count === 1 ? '1 new album has' : `${count} new albums have`} tag problems`
 })
 
 import Avatar from '../shared/Avatar.vue';

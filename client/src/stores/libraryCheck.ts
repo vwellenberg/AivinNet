@@ -98,8 +98,8 @@ export default defineStore('libraryCheck', () => {
         if (!count.value) return
         const text =
             count.value === 1 && titles.value[0]
-                ? `"${titles.value[0]}" is missing tags`
-                : `${count.value} new albums are missing tags`
+                ? `"${titles.value[0]}" has tag problems`
+                : `${count.value} new albums have tag problems`
         useToast().showNotification(text, NotifType.Info, {
             label: 'Check',
             handler: () => useModal().showLibraryAuditModal(),

@@ -63,10 +63,10 @@ describe('new findings in the account menu', () => {
         await nextTick()
 
         expect(w.find('.check-dot').attributes('aria-hidden')).toBe('true')
-        expect(w.find('button.img').attributes('aria-label')).toBe('Account menu, 1 new album is missing tags')
+        expect(w.find('button.img').attributes('aria-label')).toBe('Account menu, 1 new album has tag problems')
 
         useLibraryCheck().count = 3
         await nextTick()
-        expect(w.find('button.img').attributes('aria-label')).toBe('Account menu, 3 new albums are missing tags')
+        expect(w.find('button.img').attributes('aria-label')).toBe('Account menu, 3 new albums have tag problems')
     })
 })

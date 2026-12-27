@@ -98,7 +98,7 @@ describe('library check: after a scan', () => {
         await vi.advanceTimersByTimeAsync(POLL_MS * 3)
 
         expect(getNew).toHaveBeenCalledTimes(3)
-        expect(useToast().notifs.map(n => n.text)).toEqual(['"Blue" is missing tags'])
+        expect(useToast().notifs.map(n => n.text)).toEqual(['"Blue" has tag problems'])
 
         const open = vi.spyOn(useModal(), 'showLibraryAuditModal')
         const action = useToast().notifs[0].action!
@@ -115,7 +115,7 @@ describe('library check: after a scan', () => {
         store.watchScan()
         await vi.advanceTimersByTimeAsync(POLL_MS)
 
-        expect(useToast().notifs.map(n => n.text)).toEqual(['3 new albums are missing tags'])
+        expect(useToast().notifs.map(n => n.text)).toEqual(['3 new albums have tag problems'])
     })
 
     it('says nothing when the scan turned nothing up', async () => {
