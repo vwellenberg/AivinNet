@@ -283,6 +283,8 @@ onMounted(load)
         padding: 0 $smaller;
         font-size: $medium;
         @include candy-box($mem-yellow, $candy-radius-sm);
+        // The fill is the same in both themes, so the ink is too.
+        color: $mem-ink;
     }
 
     .why {

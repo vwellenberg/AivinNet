@@ -31,6 +31,8 @@ export default defineStore('libraryCheck', () => {
     /** Scans started here: "not scanning" only counts if asked after the last one. */
     let scans = 0
     let listening = false
+    /** The toast that names the findings; it goes when they do. */
+    let toast: number | undefined
 
     async function ask() {
         const asked = epoch
@@ -100,7 +102,7 @@ export default defineStore('libraryCheck', () => {
             count.value === 1 && titles.value[0]
                 ? `"${titles.value[0]}" has tag problems`
                 : `${count.value} new albums have tag problems`
-        useToast().showNotification(text, NotifType.Info, {
+        toast = useToast().showNotification(text, NotifType.Info, {
             label: 'Check',
             handler: () => useModal().showLibraryAuditModal(),
         })
@@ -110,6 +112,9 @@ export default defineStore('libraryCheck', () => {
         epoch += 1
         count.value = 0
         titles.value = []
+        // Opened from the menu, the dialog had it lying over its last album.
+        if (toast !== undefined) useToast().dismiss(toast)
+        toast = undefined
     }
 
     /** The dialog has shown them. */

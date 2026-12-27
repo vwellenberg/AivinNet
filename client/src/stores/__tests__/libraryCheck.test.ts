@@ -196,4 +196,15 @@ describe('library check: seen', () => {
         expect(seen).toHaveBeenCalledTimes(1)
         expect(store.count).toBe(0)
     })
+
+    it('takes the toast along, so it does not lie over the dialog', async () => {
+        getNew.mockResolvedValue(answer(1, ['Blue']))
+        store.watchScan()
+        await vi.advanceTimersByTimeAsync(POLL_MS)
+        expect(useToast().notifs).toHaveLength(1)
+
+        await store.markSeen()
+
+        expect(useToast().notifs).toHaveLength(0)
+    })
 })

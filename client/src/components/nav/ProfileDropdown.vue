@@ -87,7 +87,7 @@ function onLogout() {
     z-index: 9999;
     top: 2.25rem;
     right: 0;
-    width: 10.25rem;
+    width: 11.25rem;
     font-size: 0.95rem;
     font-weight: 400;
     display: flex;

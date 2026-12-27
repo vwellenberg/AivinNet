@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { getAlbums, ignoreAlbum, seen } = vi.hoisted(() => ({
@@ -86,5 +87,14 @@ describe('library check dialog', () => {
         expect(w.find('.why').text()).toContain('order is random')
         expect(w.find('.why').text()).toContain('"Titles & file names"')
         expect(w.find('.why').text()).toContain('"Edit tags"')
+    })
+
+    it('writes dark on the yellow tag, whose fill is the same in both themes', () => {
+        // Inherited, the ink turned white in the dark theme: white on yellow.
+        const source = readFileSync('src/components/modals/LibraryAudit.vue', 'utf8')
+        const rule = source.match(/\n {4}\.reason \{[\s\S]*?\n {4}\}/)![0]
+
+        expect(rule).toContain('$mem-yellow')
+        expect(rule).toContain('color: $mem-ink;')
     })
 })
