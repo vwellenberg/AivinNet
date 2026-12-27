@@ -98,6 +98,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
 ## Doku (nur auf Anforderung lesen)
 
 - **`docs/architecture.md`**: Backend-Bauplan (Schichten, Stores, Datenfluss).
+- **`docs/codex.md`**: Codex aus einer Claude-Session (Login per Code, im Container oder `--cloud`,
+  Sandbox-Freigaben, Limit). Vor dem ersten Codex-Lauf lesen.
 - **`client/docs/design.md`**: Design-Spec in Kurzform (Achsen, Farben, Rahmen, Schraffur, Rollen, Maße, Play-Scheibe, Layout).
   Ändert sich eine Regel in der Styling-Regel, ändert sich die Spec im selben PR.
 - **`client/docs/architecture.md`**: Client-Bauplan (Pinia, Router, Player mit zwei `<audio>`).
