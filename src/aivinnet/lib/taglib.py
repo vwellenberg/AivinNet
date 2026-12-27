@@ -3,9 +3,11 @@ import os
 import pathlib
 import re
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from io import BytesIO
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from PIL import Image, UnidentifiedImageError
@@ -199,9 +201,9 @@ def extract_thumb(filepath: str, webp_path: str, overwrite=False, paths: Paths =
 
     images = [
         (lg_img_path, Defaults.LG_THUMB_SIZE),
-        (sm_img_path, Defaults.SM_THUMB_SIZE),
         (xms_img_path, Defaults.XSM_THUMB_SIZE),
         (md_img_path, Defaults.MD_THUMB_SIZE),
+        (sm_img_path, Defaults.SM_THUMB_SIZE),
     ]
 
     def save_image(img: Image.Image):
@@ -211,10 +213,16 @@ def extract_thumb(filepath: str, webp_path: str, overwrite=False, paths: Paths =
         box = crop_box(*img.size)
         source = img.crop(box) if box else img
         try:
-            for path, size in images:
-                resized = source.resize(thumb_size(*source.size, size), Image.LANCZOS)
-                resized.save(path, "webp")
-                resized.close()
+            # Publish only complete files, small last: it marks the album as done.
+            # A stop of the server ends a scan worker in the middle of its work.
+            with TemporaryDirectory(dir=paths.thumbs_path) as folder:
+                staged = [pathlib.Path(folder) / f"{i}.webp" for i in range(len(images))]
+                for temp, (_, size) in zip(staged, images, strict=True):
+                    resized = source.resize(thumb_size(*source.size, size), Image.LANCZOS)
+                    resized.save(temp, "webp")
+                    resized.close()
+                for temp, (path, _) in zip(staged, images, strict=True):
+                    temp.replace(path)
         finally:
             if source is not img:
                 source.close()
@@ -223,7 +231,9 @@ def extract_thumb(filepath: str, webp_path: str, overwrite=False, paths: Paths =
         # A half-written set reads as done: the next scan sees the small thumb
         # and never makes the others.
         for path, _size in images:
-            path.unlink(missing_ok=True)
+            # Windows refuses while the server sends the file: the old cover stays.
+            with suppress(OSError):
+                path.unlink(missing_ok=True)
 
     if not overwrite and sm_img_path.exists():
         img_size = os.path.getsize(sm_img_path)

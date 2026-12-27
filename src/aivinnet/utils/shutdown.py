@@ -29,8 +29,13 @@ rewrites a file's tags, then its row, then its references; exiting between
 those left a file with new tags under its old row and references, and the rest
 of the album unprocessed and unreported (#296). So a stop asks writers to end
 between files and waits up to ``WRITE_GRACE_SECONDS`` for the current one.
+
+**All of this is the server's, never a worker's** (``_leave_the_stop_to_the_server``).
+A process forked for a scan starts as a copy of the server, handler included,
+and a worker pool ends its workers with SIGTERM.
 """
 
+import multiprocessing
 import os
 import signal
 import sys
@@ -87,6 +92,47 @@ class LibraryWriters:
 
 WRITERS = LibraryWriters()
 
+STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)
+
+_fork = threading.local()
+_fork_hooks_installed = False
+
+
+def _leave_the_stop_to_the_server() -> None:
+    """
+    From now on a forked process dies of SIGTERM and SIGINT, as any other does.
+
+    With the server's handler, a scan worker told to end ran the server's
+    cleanup a second later. That blocked for ever if another thread had held the
+    lock of the database pool at the fork, and the scan waited for the worker
+    with the library lock in hand (2026-12-27: a first scan that never ended).
+
+    ⚠️ Resetting the handlers in the child is not enough. Python drops the
+    signals a new child has noted before its hooks run, so a SIGTERM in the
+    first moment was lost, and a pool with nothing to do sends it right then.
+    Blocked across the fork, it waits in the kernel until the default is back.
+
+    The hooks cannot be taken back, hence only once per process. A spawned
+    worker (Docker, AppImage) starts with the defaults and never needed them.
+    """
+    global _fork_hooks_installed
+    if _fork_hooks_installed or not hasattr(os, "register_at_fork"):
+        return
+    _fork_hooks_installed = True
+
+    def before() -> None:
+        _fork.mask = signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
+
+    def in_parent() -> None:
+        signal.pthread_sigmask(signal.SIG_SETMASK, _fork.mask)
+
+    def in_child() -> None:
+        for sig in STOP_SIGNALS:
+            signal.signal(sig, signal.SIG_DFL)
+        signal.pthread_sigmask(signal.SIG_SETMASK, _fork.mask)
+
+    os.register_at_fork(before=before, after_in_parent=in_parent, after_in_child=in_child)
+
 
 class ServerShutdown:
     """
@@ -112,6 +158,7 @@ class ServerShutdown:
 
     def install(self) -> None:
         """Only from the main thread, the one Python lets set handlers."""
+        _leave_the_stop_to_the_server()
         signal.signal(signal.SIGTERM, self._on_sigterm)
 
     def finish(self) -> None:
@@ -158,6 +205,13 @@ class ServerShutdown:
         self._cleanup_once()
         sys.stdout.flush()
         sys.stderr.flush()
-        # Not sys.exit: this is not the main thread, and the main thread is the
-        # one stuck in the server loop (or waiting for that other thread).
-        os._exit(0)
+        try:
+            # Exiting like this skips the end multiprocessing gives its workers.
+            # Left behind, an idle scan worker kept its copy of the listening
+            # socket, and the next start found the port taken.
+            for worker in multiprocessing.active_children():
+                worker.kill()
+        finally:
+            # Not sys.exit: this is not the main thread, and the main thread is the
+            # one stuck in the server loop (or waiting for that other thread).
+            os._exit(0)

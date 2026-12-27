@@ -1,7 +1,7 @@
 import os
+from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from logging import getLogger
-from multiprocessing import Pool, cpu_count
 from types import SimpleNamespace
 
 from aivinnet import settings
@@ -231,14 +231,16 @@ class IndexTracks:
         config = UserConfig()
         added = added or {}
 
-        # Create process pool with worker function
-        with Pool(processes=max(1, cpu_count() // 2)) as pool:
+        # Not multiprocessing.Pool: when a worker dies, that one waits for its
+        # result for ever. This one raises BrokenProcessPool.
+        with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 1) // 2)) as pool:
             worker = partial(parse_file_tags, config=config)
 
             # Process files and track progress
             results = []
             for result in tqdm(
-                pool.imap_unordered(worker, files),
+                # In batches: one future per file adds up in a library of 200k.
+                pool.map(worker, files, chunksize=16),
                 total=len(files),
                 desc="Reading files",
             ):

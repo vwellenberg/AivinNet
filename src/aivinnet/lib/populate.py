@@ -1,8 +1,7 @@
 import functools
 import logging
-import multiprocessing as mp
 import os
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import asdict
 from itertools import chain
 
@@ -104,18 +103,18 @@ class ProcessTrackThumbnails:
         Extracts the album art with platform-specific logic.
         """
 
-        cpus = max(1, os.cpu_count() // 2)
+        cpus = max(1, (os.cpu_count() or 1) // 2)
 
         albumsMap = (AlbumStore.get_album_tracks(album.albumhash) for album in albums)
 
-        # Create process pool with worker function
-        with mp.Pool(processes=cpus) as pool:
+        # Not multiprocessing.Pool: see lib/tagger.py::tag_untagged
+        with ProcessPoolExecutor(max_workers=cpus) as pool:
             worker = functools.partial(get_image, paths=settings.Paths())
             # Process files and track progress
 
             results = list(
                 tqdm(
-                    pool.imap_unordered(worker, chain(albumsMap, loose.values())),
+                    pool.map(worker, chain(albumsMap, loose.values())),
                     total=len(albums) + len(loose),
                     desc="Extracting track images",
                 )

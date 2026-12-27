@@ -98,6 +98,51 @@ def test_a_failed_extraction_leaves_no_half_set(thumbs, monkeypatch):
     )
 
 
+class Killed(BaseException):
+    """A scan worker ended by the stop of the server: nothing in it gets to clean up."""
+
+
+@pytest.mark.parametrize("step", [1, 2, 3, 4])
+@pytest.mark.parametrize("during", ["write", "publish"])
+def test_a_worker_ended_in_the_middle_leaves_nothing_that_reads_as_done(thumbs, monkeypatch, during, step):
+    """A cut-off file stayed: the small one counts as "has a cover", so no later scan replaced it."""
+    from pathlib import Path
+
+    from aivinnet.lib import taglib
+    from aivinnet.settings import Paths
+
+    name = f"killed-{during}-{step}.webp"
+    calls = []
+    real_save, real_replace = Image.Image.save, Path.replace
+
+    def save(self, target, *args, **kwargs):
+        calls.append(1)
+        real_save(self, target, *args, **kwargs)
+        if during == "write" and len(calls) == step:
+            Path(target).write_bytes(Path(target).read_bytes()[:20])
+            raise Killed
+
+    def replace(self, target):
+        calls.append(1)
+        if during == "publish" and len(calls) == 4 + step:
+            raise Killed
+        return real_replace(self, target)
+
+    cover = _png(600, 600)
+    monkeypatch.setattr(taglib, "parse_album_art", lambda _path: cover)
+    monkeypatch.setattr(Image.Image, "save", save)
+    monkeypatch.setattr(Path, "replace", replace)
+    with pytest.raises(Killed):
+        taglib.extract_thumb("/music/x.mp3", name, paths=Paths())
+
+    paths = Paths()
+    assert not (paths.sm_thumb_path / name).exists(), "the next scan takes this album for done"
+    for folder in (paths.lg_thumb_path, paths.xsm_thumb_path, paths.md_thumb_path):
+        if (folder / name).exists():
+            with Image.open(folder / name) as img:
+                img.load()
+
+
 def test_a_decompression_bomb_is_a_clean_no(thumbs, monkeypatch):
     """Not an OSError: it escaped and ended the whole thumbnail pass."""
     from aivinnet.lib import taglib

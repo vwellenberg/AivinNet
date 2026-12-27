@@ -7,6 +7,7 @@ import os
 import pathlib
 from collections.abc import Generator
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 import colorgram
@@ -195,6 +196,9 @@ class ColorProcessor:
 
                     processed_count += 1
 
+                except BrokenProcessPool:
+                    # Every future left fails the same way: one error, not one per item.
+                    raise
                 except Exception as e:
                     item_data = future_to_item[future]
                     item_hash = item_data[self.hash_field]

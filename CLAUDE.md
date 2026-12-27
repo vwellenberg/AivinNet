@@ -351,6 +351,12 @@ nicht gespeichert; der WSGI-Server bjoern ist evented und single-threaded.
   Wer Musikdateien schreibt (Album-Apply), hält jede Datei in `utils/shutdown.WRITERS.active()`
   und fragt vor der nächsten `stopping()`: Der Stopp wartet bis zu 6 s auf die Datei in der Hand,
   der Rest wird als „nicht bearbeitet“ gemeldet (#296).
+  **Der Stopp gehört nur dem Serverprozess.** Ein geforkter Scan-Worker erbte den Handler, führte beim
+  Beenden das Server-Aufräumen aus und hing an der mitkopierten Sperre des DB-Pools. Der Scan wartete
+  ewig, die Bibliothek blieb leer. `utils/shutdown.py` gibt jedem Fork das Standardverhalten zurück und
+  blockiert SIGTERM/SIGINT über den Fork hinweg, sonst verliert Python ein Signal direkt danach.
+  Worker nur über `ProcessPoolExecutor`: `multiprocessing.Pool` wartet auf einen gestorbenen Worker ewig.
+  Nachstellen nur über den Befehl `aivinnet` (fork); `python -m aivinnet` (Docker, AppImage) nimmt spawn.
 - `src/aivinnet/lib/pydub/` — vendored pydub, nicht anfassen.
 
 Bereichsregeln laden sich, sobald eine passende Datei mit dem Read-Werkzeug gelesen wird —
