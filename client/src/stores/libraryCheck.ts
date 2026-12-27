@@ -22,9 +22,8 @@ export default defineStore('libraryCheck', () => {
     let askedAt = -Infinity
     /** Moves when the count is cleared: an answer asked before must not restore it. */
     let epoch = 0
-    /** Questions asked, and the latest one answered: a late answer must not undo a newer one. */
-    let asks = 0
-    let answered = 0
+    /** The last request. The next one waits for it, so no answer overtakes another. */
+    let last: Promise<unknown> = Promise.resolve()
     /** The running poll loop; stop() and a new loop move it on. */
     let run = 0
     let watching = false
@@ -37,16 +36,20 @@ export default defineStore('libraryCheck', () => {
     /** The toast that names the findings; it goes when they do. */
     let toast: number | undefined
 
-    async function ask() {
+    /** Send it after the ones before it, or not at all if the count was cleared meanwhile. */
+    async function inTurn<T>(request: () => Promise<T>): Promise<T | null> {
         const asked = epoch
-        const mine = ++asks
+        const answer = last.then(() => (asked === epoch ? request() : null))
+        last = answer.catch(() => null)
+        const result = await answer
+        return asked === epoch ? result : null
+    }
+
+    async function ask() {
         askedAt = Date.now()
-        const answer = await getNewAuditFindings()
+        const answer = (await inTurn(getNewAuditFindings)) ?? { data: null, gone: false }
         // During a scan the server does not look, so what is known stays.
-        if (answer.data && !answer.data.scanning && asked === epoch && mine > answered) {
-            answered = mine
-            apply(answer.data)
-        }
+        if (answer.data && !answer.data.scanning) apply(answer.data)
         return answer
     }
 
@@ -60,6 +63,7 @@ export default defineStore('libraryCheck', () => {
     function apply(data: NewFindings) {
         count.value = data.count
         titles.value = data.titles
+        if (!data.count) dismissToast()
     }
 
     function onVisible() {
@@ -140,11 +144,12 @@ export default defineStore('libraryCheck', () => {
     /** The dialog has shown these. What a scan has added since is asked for again. */
     async function markSeen(keys: string[]) {
         if (!useAuth().is_admin) return
-        const known = count.value
-        clear()
-        const cleared = epoch
-        const left = keys.length ? await markAuditSeen(keys) : known
-        if (left && cleared === epoch) await ask()
+        if (keys.length) {
+            clear()
+            if (await inTurn(() => markAuditSeen(keys))) await ask()
+        } else if (count.value) {
+            await ask()
+        }
     }
 
     /** Logout: a poll answered 401 would put the login box up. */

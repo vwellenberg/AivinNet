@@ -372,9 +372,9 @@ eine Nummer vom Titel, wenn das Tag sie bestätigt. Bestätigte der Dateiname si
 „4-08. Music Bank“, „4-09. Music Bank“ … ein Titel für alle, also **ein** trackhash: Im Probelauf an der
 echten Bibliothek verschwanden so 193 von 238 Stücken eines Albums. Ausnahmen („nur wenn der Rest
 eindeutig ist“) ließen jeweils einen Weg offen, Songs zu verschmelzen oder einen geteilten Hash
-aufzuteilen, dem dann nichts folgen kann. Deshalb trägt die Zeile `extra["number_from_name"]`
-(`track`, `disc`), und die Titel-Regel rechnet damit, als gäbe es keine Nummer: Kein Titel und kein
-trackhash ändert sich. Aus demselben Grund bleibt „1-13. The Plains - Night“ ohne Interpret-Tag beim
+aufzuteilen, dem dann nichts folgen kann. Deshalb trägt die Zeile in `extra["track_number_rule"]` die
+Nummern, die sie **ohne** den Dateinamen hatte (`{"track": 1, "disc": 2}`, oder `{}`, wenn der Name
+keine gab), und die Titel-Regel rechnet genau mit denen: Kein Titel und kein trackhash ändert sich. Aus demselben Grund bleibt „1-13. The Plains - Night“ ohne Interpret-Tag beim
 Interpreten „1-13. The Plains“ (die Prüfliste meldet ihn): Ihn wegzunehmen hat je nach vorhandenen
 Tags Songs verschmolzen oder einen Hash geteilt. Woran man so etwas erkennt: die Zahl **verschiedener** Hashes vor und nach einer
 Titel-Regel vergleichen, nicht nur die verwaisten Referenzen (die stimmten).
@@ -383,8 +383,10 @@ eingelesen.** Eine neu gelesene Datei ergibt eine ganz neue Zeile: Interpret aus
 geänderten Dateinamen, Album-Interpret nach dem Stand der Geschwister. Beides steckt in Hashes, und
 in der Gegenprüfung verschmolzen so Songs und Alben samt Favoriten und Playlists. Wer nur **ein Feld**
 braucht, das in keinem Hash steckt, ergänzt genau dieses Feld (`TrackTable.add_to_rows`).
-⚠️ Eine interne Markierung in `extra` ist ein **Objekt**, wenn die Titel-Regel auf sie hört
-(`{"track": 8}`): Dateien bringen Felder mit beliebigem Namen mit, aber nie ein Objekt.
+Und was die Titel-Regel dafür braucht, kommt aus der **Zeile**, nie aus einer Annahme („ohne Tag ist die
+Disc 1“): Die Datei kann seit dem Einlesen andere Tags haben, dann passt die Annahme nicht zum Titel.
+⚠️ Diese Markierung ist ein **Objekt**: Dateien bringen Felder mit beliebigem Namen mit, aber nie ein
+Objekt. Ein Ordner, der sich gerade nicht auflisten lässt, bekommt keine, sonst wäre er für immer erledigt.
 ⚠️ **Wer `extra` nachträgt, ergänzt die Zeile, statt sie zu ersetzen** (`add_to_rows`): Der
 ReplayGain-Nachzug hielt alte Werte samt Zeilen-ID, ein Scan tauschte die Zeilen inzwischen aus, SQLite
 vergab dieselben IDs neu, und die Markierungen des Scans waren weg.
@@ -412,6 +414,10 @@ nur, was die Bibliothek anzeigt.
 zerfallene Alben, Nummern als Interpret, Platzhalter, Alben ohne Tracknummern. Live aus dem
 RAM-Store, also nach jedem Scan aktuell. Schreibt nur auf Klick, und „Merge" ändert nur den
 Album-Interpreten (nicht im trackhash), per Dateipfad.
+⚠️ Eine Datei **ohne Interpret-Tag** nimmt den Album-Interpreten als Interpreten, und der steht im
+trackhash: „1-11. The Plains - Night“, „1-12. The Plains - Night“ … wurden so ein Song. „Merge“ rechnet
+deshalb vor dem ersten Schreiben aus, was herauskäme (`track_edit.songs_an_album_artist_would_join`),
+und lehnt dann ab.
 
 - **Ob etwas ein Album ist, sagt das Cover.** „Alle Tracks haben dieselbe Nummer" traf in 13.171
   Tracks 88 Ordner, fast alles Geräusche und eigene Aufnahmen. Mit Cover bleiben 12, alle echt

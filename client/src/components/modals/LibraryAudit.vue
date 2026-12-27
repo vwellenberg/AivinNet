@@ -68,7 +68,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { AuditAlbum, AuditReason, getAuditAlbums, ignoreAuditAlbum, mergeAuditAlbum } from '@/requests/metadata'
 import useLibraryCheck from '@/stores/libraryCheck'
@@ -97,10 +97,13 @@ const mergeArtist = ref<Record<string, string>>({})
 // Kept for as long as the dialog is open: the server forgets them once seen,
 // and a reload after a merge must not take the tags away.
 const newKeys = ref(new Set<string>())
+let closed = false
 
 async function load() {
     loading.value = true
     const data = await getAuditAlbums()
+    // Closed while loading: nobody has seen these.
+    if (closed) return
     loading.value = false
 
     if (!data) {
@@ -198,6 +201,7 @@ async function merge(album: AuditAlbum) {
 }
 
 onMounted(load)
+onBeforeUnmount(() => (closed = true))
 </script>
 
 <style lang="scss">

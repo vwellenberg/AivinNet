@@ -73,6 +73,17 @@ describe('library check dialog', () => {
         expect(seen).not.toHaveBeenCalled()
     })
 
+    it('marks nothing seen when it was closed before the list came', async () => {
+        let release!: (value: unknown) => void
+        getAlbums.mockReturnValue(new Promise(resolve => (release = resolve)))
+        const w = mount(LibraryAudit)
+        w.unmount()
+        release({ albums: [album('New')], ignored: 0, new: ['/music/New/|New'] })
+        await flushPromises()
+
+        expect(seen).not.toHaveBeenCalled()
+    })
+
     it('does not mark anything seen when the check could not be loaded', async () => {
         useLibraryCheck().count = 1
         await open(null)

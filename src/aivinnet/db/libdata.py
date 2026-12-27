@@ -76,7 +76,8 @@ class TrackTable(Base):
         The backfill read its rows a while ago. A scan may have replaced them
         since, and SQLite gives their ids out again: writing the old `extra` back
         took the marks off the new row. So the keys go INTO what is there now, and
-        only into a row of the same file that does not have `mark` yet.
+        only into a row of the same file that does not have `mark` yet. A field of
+        the file by that name is no mark: it is of another JSON type.
         """
         if not values:
             return
@@ -85,7 +86,8 @@ class TrackTable(Base):
                 text(
                     "UPDATE track SET extra = json_patch(coalesce(extra, '{}'), :extra), "
                     "track = coalesce(:track, track), disc = coalesce(:disc, disc) "
-                    "WHERE id = :rowid AND filepath = :path AND json_extract(extra, :mark) IS NULL"
+                    "WHERE id = :rowid AND filepath = :path "
+                    "AND json_type(extra, :mark) IS NOT json_type(:extra, :mark)"
                 ),
                 [
                     {"track": None, "disc": None, **value, "extra": json.dumps(value["extra"]), "mark": f"$.{mark}"}

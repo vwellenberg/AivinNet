@@ -91,10 +91,26 @@ describe('library check: who asks', () => {
     })
 
     it('does not follow a running scan after logging out', async () => {
-        getNew.mockResolvedValue(answer(0, [], true))
+        let release!: (value: unknown) => void
+        getNew.mockReturnValueOnce(new Promise(resolve => (release = resolve)))
         store.start()
+        await vi.advanceTimersByTimeAsync(0)
         store.stop()
+        release(answer(0, [], true))
         await vi.advanceTimersByTimeAsync(POLL_MS * 3)
+
+        expect(getNew).toHaveBeenCalledTimes(1)
+    })
+
+    it('sends nothing that was still waiting at the logout: a 401 puts the login box up', async () => {
+        let release!: (value: unknown) => void
+        getNew.mockReturnValueOnce(new Promise(resolve => (release = resolve)))
+        store.start()
+        store.watchScan()
+        await vi.advanceTimersByTimeAsync(POLL_MS)
+        store.stop()
+        release(answer(0))
+        await vi.advanceTimersByTimeAsync(POLL_MS)
 
         expect(getNew).toHaveBeenCalledTimes(1)
     })
@@ -110,6 +126,7 @@ describe('library check: who asks', () => {
         expect(getNew).toHaveBeenCalledTimes(1)
         setVisibility('visible')
         setVisibility('visible')
+        await vi.advanceTimersByTimeAsync(0)
         expect(getNew).toHaveBeenCalledTimes(2)
     })
 
@@ -256,6 +273,65 @@ describe('library check: seen', () => {
 
         expect(seen).toHaveBeenCalledWith(['blue'])
         expect(store.count).toBe(1)
+    })
+
+    it('a question asked while the server is told comes after it', async () => {
+        getNew.mockResolvedValue(answer(1, ['Blue']))
+        store.watchScan()
+        await vi.advanceTimersByTimeAsync(POLL_MS)
+        let told!: (value: unknown) => void
+        seen.mockReturnValueOnce(new Promise(resolve => (told = resolve)))
+        const done = store.markSeen(['blue'])
+        store.watchScan()
+        await vi.advanceTimersByTimeAsync(POLL_MS)
+        expect(getNew).toHaveBeenCalledTimes(1)
+
+        getNew.mockResolvedValue(answer(0))
+        told(0)
+        await done
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(getNew).toHaveBeenCalledTimes(2)
+        expect(store.count).toBe(0)
+    })
+
+    it('a dialog with nothing new does not swallow what a scan has just found', async () => {
+        let release!: (value: unknown) => void
+        getNew.mockReturnValueOnce(new Promise(resolve => (release = resolve)))
+        store.watchScan()
+        await vi.advanceTimersByTimeAsync(POLL_MS)
+        await store.markSeen([])
+        release(answer(1, ['Green']))
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(seen).not.toHaveBeenCalled()
+        expect(store.count).toBe(1)
+        expect(useToast().notifs).toHaveLength(1)
+    })
+
+    it('a scan that answers while the dialog opens is asked again, not dropped', async () => {
+        let release!: (value: unknown) => void
+        getNew.mockReturnValueOnce(new Promise(resolve => (release = resolve)))
+        store.watchScan()
+        await vi.advanceTimersByTimeAsync(POLL_MS)
+        const done = store.markSeen(['blue'])
+        getNew.mockResolvedValue(answer(1, ['Green']))
+        release(answer(2, ['Blue', 'Green']))
+        await done
+        await vi.advanceTimersByTimeAsync(POLL_MS)
+
+        expect(store.count).toBe(1)
+        expect(useToast().notifs.map(n => n.text)).toEqual(['"Green" has tag problems'])
+    })
+
+    it('a second scan that finds them in order takes the toast away', async () => {
+        getNew.mockResolvedValueOnce(answer(1, ['Blue'])).mockResolvedValue(answer(0))
+        for (let scan = 0; scan < 2; scan++) {
+            store.watchScan()
+            await vi.advanceTimersByTimeAsync(POLL_MS)
+        }
+
+        expect(useToast().notifs).toHaveLength(0)
     })
 
     it('two scans in a row leave one toast, and it goes as well', async () => {

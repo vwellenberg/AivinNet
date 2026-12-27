@@ -31,7 +31,7 @@ from aivinnet.lib.reference_migration import (
 )
 from aivinnet.lib.shared_album_artist import adopt_shared_album_artist
 from aivinnet.lib.tagger import create_albums, create_artists
-from aivinnet.lib.taglib import extract_thumb, get_tags
+from aivinnet.lib.taglib import extract_thumb, get_tags, has_artist_tag
 from aivinnet.models import Track
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistMapEntry, ArtistStore
@@ -287,6 +287,39 @@ def resolve_track(old_trackhash: str, filepath: str | None = None) -> Track:
         raise AmbiguousTrackError([t.filepath for t in group.tracks])
 
     return group.tracks[0]
+
+
+def songs_an_album_artist_would_join(filepaths: list[str], albumartist: str) -> list[Track]:
+    """
+    The tracks that would become one song with another if these files got this
+    album artist. Reads the files, writes nothing.
+
+    The album artist is no part of the trackhash, but a file without an artist
+    tag takes its artist from it. Three files "1-11. The Plains - Night", "1-12.
+    The Plains - Night", ... had an artist each, from their names, and one title:
+    with one artist they are one song, and plays, favourites and playlist
+    entries cannot be told apart again.
+    """
+    after: dict[str, str] = {}
+    for track in TrackStore.get_tracks_by_filepaths(filepaths):
+        try:
+            tags = _read_tags(track.filepath)
+            if not has_artist_tag(track.filepath):
+                tags["artists"] = albumartist
+        except Exception as exc:
+            log.warning("Could not read %s before a merge: %s", track.filepath, exc)
+            continue  # its edit will fail the same way, and say so
+        after[track.filepath] = _as_track(tags, 0).trackhash
+
+    before: dict[str, set[str]] = {}
+    for track in TrackStore.get_flat_list():
+        before.setdefault(after.get(track.filepath, track.trackhash), set()).add(track.trackhash)
+
+    return [
+        track
+        for track in TrackStore.get_tracks_by_filepaths(list(after))
+        if after[track.filepath] != track.trackhash and len(before[after[track.filepath]]) > 1
+    ]
 
 
 class ReferenceBatch:

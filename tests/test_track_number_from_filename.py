@@ -20,11 +20,10 @@ import pytest  # noqa: E402
 
 from aivinnet.lib import taglib  # noqa: E402
 from aivinnet.lib.taglib import (  # noqa: E402
-    TRACK_NUMBER_RULE_KEY,
     get_tags,
 )
 from aivinnet.lib.track_numbers import needs_reading  # noqa: E402
-from aivinnet.utils.parsers import NUMBER_FROM_NAME_KEY, strip_track_number  # noqa: E402
+from aivinnet.utils.parsers import TRACK_NUMBER_RULE_KEY, strip_track_number, track_number_rule  # noqa: E402
 
 CONFIG = SimpleNamespace(artistSeparators=[",", ";", "/", "&"], artistSplitIgnoreList=[])
 MPEG_FRAME = b"\xff\xfb\x90\x00" + b"\x00" * 413  # one silent MPEG-1 Layer III frame
@@ -137,29 +136,34 @@ class TestTheTitleStaysAsItWas:
     def test_a_number_tag_is_still_a_witness(self, tmp_path):
         path = _file(tmp_path, "7. Intro.mp3", TRCK="7")
 
-        assert NUMBER_FROM_NAME_KEY not in get_tags(path, CONFIG)["extra"]
+        assert track_number_rule(get_tags(path, CONFIG)["extra"]) == {}
         assert self._title(path) == "Intro"
 
-    def test_a_field_of_the_file_by_that_name_is_no_mark(self, tmp_path):
-        from mutagen import id3
+    def test_a_field_of_the_file_by_that_name_is_no_mark(self):
+        """In a row that was stored before the mark existed: tinytag gives every field as a list."""
+        extra = {TRACK_NUMBER_RULE_KEY: ["track"]}
 
-        # Also in a row that was stored before the mark existed.
-        path = _file(tmp_path, "7. Intro.mp3", TRCK="7")
-        tags = id3.ID3(path)
-        tags.add(id3.TXXX(encoding=3, desc=NUMBER_FROM_NAME_KEY, text="track"))
-        tags.save(path)
+        assert strip_track_number("7. Intro", 7, 1, "/m/7. Intro.mp3", extra) == "Intro"
+        assert needs_reading(extra, "/m/7. Intro.mp3", track=1, disc=1)
 
-        assert NUMBER_FROM_NAME_KEY in get_tags(path, CONFIG)["extra"], "the premise: the field is there"
-        assert self._title(path) == "Intro"
+    def test_a_folder_that_cannot_be_listed_leaves_no_mark(self, tmp_path, monkeypatch):
+        path = _file(tmp_path, "02.mp3")
+        monkeypatch.setattr(taglib.os, "scandir", lambda folder: (_ for _ in ()).throw(PermissionError(folder)))
 
-    def test_the_row_says_what_came_from_the_name(self, tmp_path):
+        tags = get_tags(path, CONFIG)
+
+        assert tags["track"] == 1
+        assert needs_reading(tags["extra"], tags["filepath"], tags["track"], tags["disc"])
+
+    def test_the_row_keeps_the_numbers_it_had_without_the_name(self, tmp_path):
         paths = [
             _file(tmp_path, f"4-{n:02}. A{n}.mp3", **frames) for n, frames in ((7, {}), (8, {"TPOS": "2"}), (9, {}))
         ]
 
-        assert [get_tags(p, CONFIG)["extra"][NUMBER_FROM_NAME_KEY] for p in paths[:2]] == [
-            {"track": 7, "disc": 4},
-            {"track": 8},
+        assert [_position(p) for p in paths[:2]] == [(4, 7), (2, 8)]
+        assert [track_number_rule(get_tags(p, CONFIG)["extra"]) for p in paths[:2]] == [
+            {"track": 1, "disc": 1},
+            {"track": 1, "disc": 2},
         ]
 
 

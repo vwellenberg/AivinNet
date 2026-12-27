@@ -20,7 +20,7 @@ from aivinnet.lib.filename_meta import folder_track_numbers, leading_number
 from aivinnet.settings import Defaults, Paths
 from aivinnet.utils.filesystem import SUPPORTED_FILES, is_hidden_path
 from aivinnet.utils.hashing import create_hash
-from aivinnet.utils.parsers import NUMBER_FROM_NAME_KEY, split_artists
+from aivinnet.utils.parsers import TRACK_NUMBER_RULE_KEY, split_artists
 from aivinnet.utils.thumbs import crop_box, thumb_size
 
 log = logging.getLogger(__name__)
@@ -51,10 +51,6 @@ _ARTISTS_TAG_MAPPINGS = (
 
 # Set on every row read with TPE1 before ARTISTS (`read_before_artist_rule`).
 ARTIST_RULE_KEY = "artist_rule"
-
-# Set on every row whose missing track number was looked for in the file name
-# (`number_from_name`), found or not. Rows without it: `lib/track_numbers.py`.
-TRACK_NUMBER_RULE_KEY = "track_number_rule"
 
 
 def _keep_artists_tag_apart() -> list[str]:
@@ -409,6 +405,12 @@ def _genre_text(tags: TinyTag) -> str | None:
     return ", ".join(filter(None, [tags.genre, *more]))
 
 
+def has_artist_tag(filepath: str) -> bool:
+    """Whether the file names its artist. Without one, `get_tags` takes the album artist, or the file name."""
+    tags = TinyTag.get(filepath)
+    return bool(tags.artist or next(iter(tags.other.get(ARTISTS_KEY, [])), None))
+
+
 def read_genres(filepath: str) -> list[str]:
     """Read the actual file for the editor, without decoding images or timing the stream."""
     from aivinnet.lib.genres import split_genres
@@ -431,8 +433,8 @@ def read_genres(filepath: str) -> list[str]:
     return split_genres(raw or "", UserConfig().genreSeparators, original=True)
 
 
-def music_files_in(folder: pathlib.Path) -> list[str]:
-    """The names of the audio files the scan sees in a folder; none if it cannot be listed."""
+def music_files_in(folder: pathlib.Path) -> list[str] | None:
+    """The names of the audio files the scan sees in a folder; None if it cannot be listed now."""
     try:
         with os.scandir(folder) as entries:
             return [
@@ -441,15 +443,16 @@ def music_files_in(folder: pathlib.Path) -> list[str]:
                 if entry.name.lower().endswith(SUPPORTED_FILES) and not is_hidden_path(entry.name) and entry.is_file()
             ]
     except OSError:
-        return []
+        return None
 
 
 def number_from_name(
-    tags: TinyTag, filepath: pathlib.Path, names_in: Callable[[pathlib.Path], list[str]] = music_files_in
-) -> dict[str, int]:
+    tags: TinyTag, filepath: pathlib.Path, names_in: Callable[[pathlib.Path], list[str] | None] = music_files_in
+) -> dict[str, int] | None:
     """
     The `track`, and the `disc` if there is one, that a file without a number tag
-    has in its folder (`filename_meta.folder_track_numbers`). Empty if none.
+    has in its folder (`filename_meta.folder_track_numbers`). Empty if none. None
+    if the folder cannot be listed: then nobody knows, and the row gets no mark.
 
     The tags always win, and the disc in a name belongs to the number in it: it
     is only taken together with that one.
@@ -460,19 +463,19 @@ def number_from_name(
     """
     if tags.track is not None or leading_number(filepath.name) is None:
         return {}
-    number = folder_track_numbers(names_in(filepath.parent)).get(filepath.name)
+    names = names_in(filepath.parent)
+    if names is None:
+        return None
+    number = folder_track_numbers(names).get(filepath.name)
     if number is None:
         return {}
     disc, track = number
     return {"track": track} if disc is None or tags.disc is not None else {"track": track, "disc": disc}
 
 
-def number_marks(from_name: dict[str, int]) -> dict[str, Any]:
-    """What a row's `extra` says about its number, for the title rule and the next start."""
-    marks: dict[str, Any] = {TRACK_NUMBER_RULE_KEY: ["filename"]}
-    if from_name:
-        marks[NUMBER_FROM_NAME_KEY] = from_name
-    return marks
+def number_mark(from_name: dict[str, int], track: int, disc: int) -> dict[str, dict[str, int]]:
+    """For a row's `extra`: that the name was looked at, and the row's numbers without what it gave."""
+    return {TRACK_NUMBER_RULE_KEY: {"track": track, "disc": disc} if from_name else {}}
 
 
 def get_tags(filepath: str, config: UserConfig) -> dict:
@@ -597,7 +600,8 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
     # Without a number tag every track was number 1, and an album of `01.mp3`,
     # `02.mp3`, ... played in random order.
     from_name = number_from_name(tags, filepath)
-    metadata.update(from_name)
+    mark = {} if from_name is None else number_mark(from_name, metadata["track"], metadata["disc"])
+    metadata.update(from_name or {})
 
     # generate hash
     #
@@ -643,7 +647,7 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
     extra[replaygain.CHECKED_KEY] = ["1"]
     # Read with the artist tag before ARTISTS: the scan need not read it again.
     extra[ARTIST_RULE_KEY] = ["tpe1"]
-    extra.update(number_marks(from_name))
+    extra.update(mark)
 
     metadata["extra"] = extra
     return metadata

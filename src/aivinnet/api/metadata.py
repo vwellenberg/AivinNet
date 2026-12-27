@@ -34,7 +34,13 @@ from aivinnet.config import UserConfig
 from aivinnet.lib import filename_meta, filename_pattern, library_check, library_lock, mbjobs, song_duplicates
 from aivinnet.lib.index import is_scanning
 from aivinnet.lib.mbrelease import fetch_release_tracks, search_recordings, search_releases
-from aivinnet.lib.track_edit import ReferenceBatch, TrackEditError, TrackNotFoundError, edit_track_tags_by_filepath
+from aivinnet.lib.track_edit import (
+    ReferenceBatch,
+    TrackEditError,
+    TrackNotFoundError,
+    edit_track_tags_by_filepath,
+    songs_an_album_artist_would_join,
+)
 from aivinnet.lib.track_match import LocalTrack, align, order_local, track_numbers_are_useless
 from aivinnet.lib.track_rename import rename_files
 from aivinnet.store.albums import AlbumStore
@@ -669,9 +675,11 @@ def audit_merge(body: AuditMergeBody):
     Join a split album: give every track of it the same album artist.
 
     Only the album artist changes, and that is not part of the trackhash — so
-    playlists, favourites and history keep pointing at the same tracks. Written
-    by file path, because two files of one album can share a trackhash (an MP3
-    next to its WAV), and a lookup by hash would edit one of them twice.
+    playlists, favourites and history keep pointing at the same tracks. Files
+    without an artist tag take their artist from it, though: if that would make
+    one song of several, the job fails before it writes anything. Written by
+    file path, because two files of one album can share a trackhash (an MP3 next
+    to its WAV), and a lookup by hash would edit one of them twice.
 
     Returns a job id; poll `/metadata/job/<job_id>`.
     """
@@ -688,22 +696,29 @@ def audit_merge(body: AuditMergeBody):
 
     changes = [{"filepath": fp, "albumartists": [body.albumartist]} for fp in filepaths]
     job_id = mbjobs.create()
-    mbjobs.spawn(job_id, lambda: _run_merge(changes), writes=True)
+    mbjobs.spawn(job_id, lambda: _run_merge(changes, body.albumartist), writes=True)
     return {"job": job_id}
 
 
-def _run_merge(changes: list[dict]) -> dict:
+def _run_merge(changes: list[dict], albumartist: str) -> dict:
     global _applying
 
     try:
-        return _merge(changes)
+        return _merge(changes, albumartist)
     finally:
         with _apply_lock:
             _applying = False
 
 
-def _merge(changes: list[dict]) -> dict:
+def _merge(changes: list[dict], albumartist: str) -> dict:
     with library_lock.hold():
+        joined = songs_an_album_artist_would_join([change["filepath"] for change in changes], albumartist)
+        if joined:
+            raise TrackEditError(
+                f"Nothing was changed. {len(joined)} tracks have no artist tag, and with one album artist they would "
+                f'become the same song as another ("{joined[0].title}"). Give them an artist first.'
+            )
+
         applied, failed = [], []
         for change in changes:
             if WRITERS.stopping():

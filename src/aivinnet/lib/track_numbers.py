@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from aivinnet.lib.filename_meta import leading_number
+from aivinnet.utils.parsers import TRACK_NUMBER_RULE_KEY, track_number_rule
 
 log = logging.getLogger(__name__)
 
@@ -45,9 +46,7 @@ def needs_reading(extra: Mapping[str, Any] | None, filepath: str, track: int, di
     it gives another number. A file whose tag really says 1, or whose folder is
     not numbered, is read once and marked.
     """
-    from aivinnet.lib.taglib import TRACK_NUMBER_RULE_KEY
-
-    if track != 1 or (extra and TRACK_NUMBER_RULE_KEY in extra):
+    if track != 1 or track_number_rule(extra) is not None:
         return False
     number = leading_number(filepath.rsplit("/", 1)[-1])
     return number is not None and number not in ((None, track), (disc, track))
@@ -60,15 +59,15 @@ def pending(tracks: Iterable[_Row]) -> list[_Row]:
 def backfill() -> int:
     """
     Number the rows that lack it, in the database and on the loaded tracks.
-    Returns how many got a number. Once: every row read is marked. A file that
-    cannot be read now is tried again at the next start.
+    Returns how many got a number. Once: every row read is marked. A file or a
+    folder that cannot be read now is tried again at the next start.
 
     Holds the library, so no scan replaces the rows and no edit writes the files
     meanwhile. Stops between batches when the server shuts down.
     """
     from aivinnet.db.libdata import TrackTable
     from aivinnet.lib import library_lock
-    from aivinnet.lib.taglib import TRACK_NUMBER_RULE_KEY, TinyTag, music_files_in, number_from_name, number_marks
+    from aivinnet.lib.taglib import TinyTag, music_files_in, number_from_name, number_mark
     from aivinnet.store.tracks import TrackStore
     from aivinnet.utils.shutdown import WRITERS
 
@@ -81,7 +80,7 @@ def backfill() -> int:
             log.info("Looking for the track numbers of %d files in their names", len(todo))
 
         for start in range(0, len(todo), BATCH):
-            found: list[tuple[_Row, dict[str, int]]] = []
+            found: list[tuple[_Row, dict[str, int], dict[str, Any]]] = []
             for track in todo[start : start + BATCH]:
                 if WRITERS.stopping():
                     break
@@ -89,7 +88,9 @@ def backfill() -> int:
                     tags = TinyTag.get(track.filepath)
                 except Exception:
                     continue  # gone, unreadable or not audio
-                found.append((track, number_from_name(tags, Path(track.filepath), names_in)))
+                number = number_from_name(tags, Path(track.filepath), names_in)
+                if number is not None:
+                    found.append((track, number, number_mark(number, track.track, track.disc)))
 
             # The check sits inside `active()`, see lib/replaygain.py.
             with WRITERS.active():
@@ -98,14 +99,14 @@ def backfill() -> int:
                     break
                 TrackTable.add_to_rows(
                     [
-                        {"rowid": track.id, "path": track.filepath, "extra": number_marks(number), **number}
-                        for track, number in found
+                        {"rowid": track.id, "path": track.filepath, "extra": mark, **number}
+                        for track, number, mark in found
                     ],
                     TRACK_NUMBER_RULE_KEY,
                 )
 
-            for track, number in found:
-                track.extra = {**(track.extra or {}), **number_marks(number)}
+            for track, number, mark in found:
+                track.extra = {**(track.extra or {}), **mark}
                 track.track = number.get("track", track.track)
                 track.disc = number.get("disc", track.disc)
                 numbered += bool(number)
