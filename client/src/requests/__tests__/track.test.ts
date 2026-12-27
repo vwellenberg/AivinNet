@@ -104,10 +104,10 @@ describe('editTrackTags', () => {
 
     it.each([
         [3, 0, undefined, 'Genres set for 12 songs', 8],
-        [11, 0, undefined, 'Genres set for 12 songs'],
-        [9, 2, { name: '01 - Song.mp3' }, 'Genres set for 10 songs, 2 could not be written, file renamed to 01 - Song.mp3'],
-        [0, 1, { error: 'taken' }, 'Genres set for 1 song, 1 could not be written — the file kept its name: taken'],
-    ] as const)('reports the other %i writes and %i failures together with the source', async (changed, failed, rename, text, unchanged = 0) => {
+        [11, 0, undefined, 'Genres set for 12 songs', 0],
+        [9, 2, { name: '01 - Song.mp3' }, 'Genres set for 10 songs, 2 could not be written, file renamed to 01 - Song.mp3', 0],
+        [0, 1, { error: 'taken' }, 'Genres set for 1 song, 1 could not be written — the file kept its name: taken', 0],
+    ] as const)('reports the other %i writes and %i failures together with the source', async (changed, failed, rename, text, unchanged) => {
         const { Notification, NotifType } = await import('@/stores/notification')
         asJob({ track: { trackhash: 'H' }, album: { changed, unchanged, failed: Array(failed) }, rename })
         await editTrackTags('H', { genres: ['Soul'], genres_for_album: true })
