@@ -1,0 +1,20 @@
+name: macOS runner probe (temporary)
+
+# Throwaway: which macOS images get a runner right now? Never merged.
+on:
+  push:
+    branches: [claude/festive-cannon-nnz34c]
+
+permissions: {}
+
+jobs:
+  probe:
+    name: probe ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - run: sw_vers -productVersion && uname -m
