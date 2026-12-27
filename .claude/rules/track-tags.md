@@ -419,8 +419,10 @@ trackhash: „1-11. The Plains - Night“, „1-12. The Plains - Night“ … wu
 deshalb vor dem ersten Schreiben alle neuen Hashes aus (`track_edit.plan_album_merge`) und lehnt ab,
 sobald einer schon vergeben ist, auch an eine Datei, die ihn im selben Merge erst später abgibt, oder
 sobald sich eine Datei nicht lesen lässt. Jeder Schreibvorgang prüft seinen Hash dann noch einmal und
-nimmt sich sonst zurück. Dateien ohne Album-Tag bekommen den Albumtitel dazu, wenn andere einen haben:
-Ihr Album ist der Ordner, und kein Album-Interpret führt die beiden zusammen.
+nimmt sich sonst zurück. Dateien ohne Album-Tag bekommen das Album-Tag der anderen dazu: Ihr Album ist
+der Ordner, und kein Album-Interpret führt die beiden zusammen. ⚠️ Das Tag, wie es in den Dateien steht,
+nie den **angezeigten** Titel: „Rip (Deluxe Edition)“ heißt auf dem Schirm „Rip“, und das ist ein anderes
+Album. Sind sich die anderen nicht einig, bleibt die Datei ohne.
 
 - **Ob etwas ein Album ist, sagt das Cover.** „Alle Tracks haben dieselbe Nummer" traf in 13.171
   Tracks 88 Ordner, fast alles Geräusche und eigene Aufnahmen. Mit Cover bleiben 12, alle echt

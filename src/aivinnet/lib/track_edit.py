@@ -26,6 +26,7 @@ from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
 from aivinnet.db.utils import track_to_dataclass
 from aivinnet.lib import tag_writer
+from aivinnet.lib.albumhash import album_hash
 from aivinnet.lib.reference_migration import (
     migrate_identity_references,
     migrate_track_references,
@@ -313,11 +314,15 @@ def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> list
     has, before the merge or after it: a hash that is given up later in the same
     merge is still taken when the first file arrives there.
 
-    A file without an album tag gets the title as well if others have one: its
-    album is the FOLDER (lib/albumhash.py), and no album artist joins the two.
+    A file without an album tag gets the tag of the others as well: its album is
+    the FOLDER (lib/albumhash.py), and no album artist joins the two. The tag as
+    it stands in their files, never ``title``: that is the name on screen, where
+    "Rip (Deluxe Edition)" is "Rip", another album. If the others disagree, it
+    keeps none.
     """
     numbers_in = cache(folder_numbers)
     read: list[tuple[Track, bool, str]] = []
+    album_tags: dict[str, str] = {}
     for track in TrackStore.get_tracks_by_filepaths(filepaths):
         try:
             tags = get_tags(track.filepath, UserConfig(), numbers_in)
@@ -327,7 +332,10 @@ def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> list
             raise TrackEditError(f'Nothing was changed: "{name}" cannot be read ({exc}).') from exc
         if not has_artist:
             tags["artists"] = albumartist
-        read.append((track, has_album, _as_track(tags, 0).trackhash))
+        planned = _as_track(tags, 0)
+        read.append((track, has_album, planned.trackhash))
+        if has_album and title and planned.album == title:
+            album_tags.setdefault(album_hash(tags["album"], "", ""), tags["album"])
 
     songs: dict[str, set[str]] = {}
     for track in TrackStore.get_flat_list():
@@ -338,15 +346,15 @@ def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> list
     joined = [track for track, _, trackhash in read if trackhash != track.trackhash and len(songs[trackhash]) > 1]
     if joined:
         raise TrackEditError(
-            f"Nothing was changed. {len(joined)} tracks have no artist tag, and with one album artist they would "
-            f'become the same song as another ("{joined[0].title}"). Give them an artist first.'
+            f"Nothing was changed. With one album artist, {len(joined)} tracks would become the same song as another "
+            f'("{joined[0].title}"). Give them their own title or artist first.'
         )
 
-    some_have_album = bool(title) and any(has_album for _, has_album, _ in read)
+    shared_tag = {"album": next(iter(album_tags.values()))} if len(album_tags) == 1 else {}
     return [
         AlbumMergeEdit(
             track.filepath,
-            {"albumartists": [albumartist], **({"album": title} if some_have_album and not has_album else {})},
+            {"albumartists": [albumartist], **({} if has_album else shared_tag)},
             trackhash,
         )
         for track, has_album, trackhash in read

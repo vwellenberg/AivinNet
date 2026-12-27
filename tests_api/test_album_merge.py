@@ -213,6 +213,46 @@ def test_a_file_without_an_album_tag_joins_the_others(root, api):
     assert {name: trackhash for name, (trackhash, *_) in _identity().items()} == hashes
 
 
+def test_a_file_without_an_album_tag_joins_its_own_edition(root, api):
+    """
+    On screen "Rip (Deluxe Edition)" is "Rip". Written into the file, that name
+    moved the song, and the favourite of its album, to the standard edition.
+    """
+    deluxe = "Rip (Deluxe Edition)"
+    for n in range(1, 5):
+        _song(root / deluxe / f"d{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB=deluxe)
+    _song(root / deluxe / "d5.mp3", TIT2="Song 5", TPE1="Ada")
+    for n in (6, 7):
+        _song(root / "Rip" / f"s{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Rip")
+    _scan()
+    before = {name: (t.album, t.albumhash, t.trackhash) for name, t in _tracks().items()}
+    assert before["d1.mp3"][0] == before["d5.mp3"][0] == before["s6.mp3"][0] == "Rip", "the premise"
+    assert len({before[name][1] for name in ("d1.mp3", "d5.mp3", "s6.mp3")}) == 3
+
+    job = _merge(api, root / deluxe, "Rip", "Ada")
+
+    assert (job["state"], job["result"]["failed"]) == ("done", [])
+    after = {name: (t.album, t.albumhash, t.trackhash) for name, t in _tracks().items()}
+    assert after["d5.mp3"][1] == before["d1.mp3"][1]
+    assert {n: v for n, v in after.items() if n != "d5.mp3"} == {n: v for n, v in before.items() if n != "d5.mp3"}
+    assert after["d5.mp3"][2] == before["d5.mp3"][2]
+
+
+def test_a_file_without_an_album_tag_keeps_none_when_the_others_disagree(root, api):
+    from mutagen import id3
+
+    _song(root / "Rip" / "1.mp3", TIT2="Song 1", TPE1="Ada", TALB="Rip")
+    _song(root / "Rip" / "2.mp3", TIT2="Song 2", TPE1="Ada", TALB="Rip (Deluxe Edition)")
+    _song(root / "Rip" / "3.mp3", TIT2="Song 3", TPE1="Ada")
+    _scan()
+
+    job = _merge(api, root / "Rip", "Rip", "Ada")
+
+    assert (job["state"], job["result"]["failed"]) == ("done", [])
+    tags = id3.ID3(root / "Rip" / "3.mp3")
+    assert (str(tags["TPE2"]), "TALB" in tags) == ("Ada", False)
+
+
 def test_the_same_song_twice_still_merges(root, api):
     """Two files, one hash before and one after: no song joins another."""
     for name in ("01 - A.mp3", "01 - A (copy).mp3"):

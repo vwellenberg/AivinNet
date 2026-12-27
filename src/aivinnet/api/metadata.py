@@ -674,7 +674,7 @@ def audit_merge(body: AuditMergeBody):
     """
     Join a split album: give every track of it the same album artist.
 
-    Only the album artist changes (and the album title in files that have none),
+    Only the album artist changes (and the album tag in files that have none),
     and that is not part of the trackhash — so playlists, favourites and history
     keep pointing at the same tracks. Files without an artist tag take their
     artist from it, though: if that would make one song of several, the job fails
