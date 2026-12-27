@@ -105,15 +105,17 @@ Pro Aufgabe/Issue:
 - **Danach genau EIN Aufruf im Hintergrund: `bash scripts/after-merge.sh <PR>`.** Er wartet auf Merge und Deploy, prüft die laufende App (200 und Home-Prüfung, eigene Skripte per `--probe <datei>`) und berichtet in höchstens 10 Zeilen (Exit 0 gut · 1 Merge oder Deploy gescheitert · 2 live kaputt). **Keine eigenen Warteschleifen, kein PR-Polling:** Jeder Blick liest den ganzen Verlauf neu ein. Server über `AIVINNET_TEST_HOST`/`AIVINNET_TEST_KEY` (Werte: `MAINTAINER.local.md`); Deploy ohne Timer: ebenfalls dort.
 - Nach dem Merge Worktree entfernen und am Rundenende **einmal die Leichen wegkehren** (siehe unten).
 - Kein `dev`-Branch. (Policy-Memory: `feedback-workflow-pr-worktree`.)
-- **Umsetzung** (Wunsch des Users, steht hier statt im Memory, weil Cloud-Sessions keins
-  behalten): Wo die Codex-CLI verfügbar ist (lokal, Einrichtung in der globalen Config des
-  Users), baut **Codex** — je Aufgabe ein Lauf im eigenen Worktree, Modell im Zweifel stärker statt
-  schwächer, es darf dort auch die Tests fahren. **Ohne Codex** (Cloud-Sessions): Subagenten, je
-  einer pro Aufgabe im eigenen Worktree, parallel, nur lokal committen; **Modell nach
-  Komplexität** wählen, Tokens sparen, **Haiku wo es reicht**. Größere Umbauten (z. B. ein
-  Major-Bump mit API-Bruch) mit Abbruchkriterium im Auftrag. In beiden Fällen liest die
-  Hauptsession jeden Diff und fährt die Tests selbst gegen, bevor sie pusht und den PR öffnet —
-  das ersetzt nicht das Self-Review oben.
+- **Umsetzung und Gegenprüfung** (Wunsch des Users, steht hier statt im Memory, damit jede Session
+  es sieht): **Codex** baut, die Hauptsession prüft, und was sie selbst baut, prüft Codex vor dem PR.
+  Je Aufgabe ein Lauf im eigenen Worktree, Modell im Zweifel stärker statt schwächer
+  (`gpt-6.3-astra`), Tests darf es selbst fahren. **Das geht auch in Cloud-Sessions:** einmal pro
+  Session Login per Code, im Container oder in Codex' eigener Cloud (`codex exec --cloud`). Befehle, nötige
+  Freigaben und Fallen: [docs/codex.md](docs/codex.md), **vor dem ersten Lauf lesen**.
+  **Ohne Codex** (kein Login, Limit zu): Subagenten, je einer pro Aufgabe im eigenen Worktree,
+  parallel, nur lokal committen; **Modell nach Komplexität** wählen, Tokens sparen, **Haiku wo es
+  reicht**. Größere Umbauten (z. B. ein Major-Bump mit API-Bruch) mit Abbruchkriterium im Auftrag.
+  In beiden Fällen liest die Hauptsession jeden Diff und fährt die Tests selbst gegen, bevor sie
+  pusht und den PR öffnet — das ersetzt nicht das Self-Review oben.
 
 ### Branch-Hygiene — `--delete-branch` räumt nur die HÄLFTE
 
