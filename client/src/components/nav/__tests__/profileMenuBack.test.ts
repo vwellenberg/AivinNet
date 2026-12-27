@@ -8,6 +8,7 @@ import AvatarWithDropdown from '../AvatarWithDropdown.vue'
 const { settings } = vi.hoisted(() => ({ settings: vi.fn() }))
 vi.mock('@/router', () => ({ Routes: { Stats: 'Stats' } }))
 vi.mock('@/stores/auth', () => ({ default: () => ({ user: { username: 'Listener' } }) }))
+vi.mock('@/stores/libraryCheck', () => ({ default: () => ({ count: 0 }) }))
 vi.mock('@/stores/modal', () => ({ default: () => ({ showSettingsModal: settings }) }))
 vi.mock('@/stores/content-width', () => ({ isMobile: true }))
 vi.mock('@/requests/settings/rootdirs', () => ({ triggerScan: vi.fn() }))

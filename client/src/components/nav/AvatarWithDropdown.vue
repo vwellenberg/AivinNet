@@ -11,7 +11,7 @@
         <button
             class="img circular"
             type="button"
-            aria-label="Account menu"
+            :aria-label="menuLabel"
             aria-haspopup="menu"
             :aria-expanded="isOpen"
             @click="toggle"
@@ -20,6 +20,8 @@
                  authority on the rendered size; this only keeps the generated
                  fallback avatar from being drawn at a smaller raster. -->
             <Avatar :name="auth.user.username || ''" :size="44" :image="auth.user.image" />
+            <!-- New albums with broken tags; the menu says which entry. -->
+            <span v-if="libraryCheck.count > 0" class="check-dot" aria-hidden="true"></span>
         </button>
         <Transition name="profiledrop-fade">
             <ProfileDropdown v-if="isOpen" @select="close" />
@@ -28,12 +30,21 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { profileMenuOpen as isOpen } from '@/router/history'
 
 import useAuth from '@/stores/auth';
 const auth = useAuth()
+
+import useLibraryCheck from '@/stores/libraryCheck';
+const libraryCheck = useLibraryCheck()
+
+const menuLabel = computed(() => {
+    const count = libraryCheck.count
+    if (!count) return 'Account menu'
+    return `Account menu, ${count === 1 ? '1 new album is' : `${count} new albums are`} missing tags`
+})
 
 import Avatar from '../shared/Avatar.vue';
 import ProfileDropdown from './ProfileDropdown.vue';
@@ -141,6 +152,24 @@ onBeforeUnmount(() => {
             // the ring stays a light disc in dark (pairs with the paper border).
             background-color: $mem-panel-static;
         }
+    }
+
+    // Still, small and on the rim: it sits where the round picture has already
+    // curved away from its box, and takes no room in the 44px button.
+    .img {
+        position: relative;
+    }
+
+    .check-dot {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 0.75rem;
+        height: 0.75rem;
+        border: $mem-ring-w solid $mem-line;
+        border-radius: 50%;
+        background-color: $mem-lavender;
+        pointer-events: none;
     }
 
     .img[aria-expanded='true'] {
