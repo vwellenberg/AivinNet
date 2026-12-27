@@ -335,11 +335,10 @@ def scan_in_threads(monkeypatch):
     stay covered by test_rescan_real_scan.py and the Docker smoke test.
     """
     from concurrent.futures import ThreadPoolExecutor
-    from multiprocessing.pool import ThreadPool
 
     from aivinnet.lib import artistlib, colorlib, populate, tagger
 
-    monkeypatch.setattr(tagger, "Pool", ThreadPool)
-    monkeypatch.setattr(populate.mp, "Pool", ThreadPool)
+    monkeypatch.setattr(tagger, "ProcessPoolExecutor", ThreadPoolExecutor)
+    monkeypatch.setattr(populate, "ProcessPoolExecutor", ThreadPoolExecutor)
     monkeypatch.setattr(colorlib, "ProcessPoolExecutor", ThreadPoolExecutor)
     monkeypatch.setattr(artistlib, "ProcessPoolExecutor", ThreadPoolExecutor)

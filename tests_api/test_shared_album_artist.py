@@ -281,7 +281,7 @@ def test_loose_songs_retain_identity_without_creating_albums(library, monkeypatc
 def test_loose_cover_uses_the_track_image(library, monkeypatch, changed):
     import io
     import os
-    from multiprocessing.pool import ThreadPool
+    from concurrent.futures import ThreadPoolExecutor
 
     from mutagen.id3 import APIC, ID3
     from PIL import Image
@@ -290,8 +290,8 @@ def test_loose_cover_uses_the_track_image(library, monkeypatch, changed):
     from aivinnet.settings import Paths
     from aivinnet.store.tracks import TrackStore
 
-    monkeypatch.setattr(tagger, "Pool", lambda processes: ThreadPool(1))
-    monkeypatch.setattr(populate.mp, "Pool", lambda processes: ThreadPool(1))
+    monkeypatch.setattr(tagger, "ProcessPoolExecutor", lambda max_workers: ThreadPoolExecutor(1))
+    monkeypatch.setattr(populate, "ProcessPoolExecutor", lambda max_workers: ThreadPoolExecutor(1))
     monkeypatch.setattr(index, "CordinateMedia", lambda instance_key: populate.ProcessTrackThumbnails())
     file = library / "Single.mp3"
     _write(file, "Single", "Singer", None)
@@ -317,7 +317,7 @@ def test_loose_cover_uses_the_track_image(library, monkeypatch, changed):
 def test_a_new_cover_reaches_an_album_with_a_shared_album_artist(library, monkeypatch):
     import io
     import os
-    from multiprocessing.pool import ThreadPool
+    from concurrent.futures import ThreadPoolExecutor
 
     from mutagen.id3 import APIC, ID3
     from PIL import Image
@@ -326,8 +326,8 @@ def test_a_new_cover_reaches_an_album_with_a_shared_album_artist(library, monkey
     from aivinnet.settings import Paths
     from aivinnet.store.tracks import TrackStore
 
-    monkeypatch.setattr(tagger, "Pool", lambda processes: ThreadPool(1))
-    monkeypatch.setattr(populate.mp, "Pool", lambda processes: ThreadPool(1))
+    monkeypatch.setattr(tagger, "ProcessPoolExecutor", lambda max_workers: ThreadPoolExecutor(1))
+    monkeypatch.setattr(populate, "ProcessPoolExecutor", lambda max_workers: ThreadPoolExecutor(1))
     monkeypatch.setattr(index, "CordinateMedia", lambda instance_key: populate.ProcessTrackThumbnails())
     files = [library / f"{name}.mp3" for name in ("One", "Two", "Three", "Four")]
 
@@ -359,14 +359,14 @@ def test_a_new_cover_reaches_an_album_with_a_shared_album_artist(library, monkey
 
 def test_the_favourite_of_a_compilation_stays_when_its_files_are_retagged(library, monkeypatch):
     import os
-    from multiprocessing.pool import ThreadPool
+    from concurrent.futures import ThreadPoolExecutor
 
     from aivinnet.db.engine import DbEngine
     from aivinnet.db.userdata import FavoritesTable
     from aivinnet.lib import tagger
     from aivinnet.store.tracks import TrackStore
 
-    monkeypatch.setattr(tagger, "Pool", lambda processes: ThreadPool(1))
+    monkeypatch.setattr(tagger, "ProcessPoolExecutor", lambda max_workers: ThreadPoolExecutor(1))
     _write(library / "Queen" / "01.mp3", "Innuendo", "Queen", "Greatest Hits")
     files = [library / "Compilation" / f"{n}.mp3" for n in range(4)]
     for file, artist in zip(files, ("Queen", "Queen", "Seal", "Primus"), strict=True):

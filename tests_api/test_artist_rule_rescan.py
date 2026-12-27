@@ -11,7 +11,7 @@ Real files, the real scanner and the temporary database from `api_client`.
 """
 
 import os
-from multiprocessing.pool import ThreadPool
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from sqlalchemy import event, insert, select, update
@@ -67,7 +67,7 @@ def library(api_client, monkeypatch, tmp_path):
     monkeypatch.setattr(TrackStore, "trackhashmap", {})
 
     monkeypatch.setattr(name_cleanup, "_current", {})
-    monkeypatch.setattr(tagger, "Pool", lambda processes: ThreadPool(1))
+    monkeypatch.setattr(tagger, "ProcessPoolExecutor", lambda max_workers: ThreadPoolExecutor(1))
     monkeypatch.setattr(index, "CordinateMedia", lambda instance_key: None)
 
     thumbs: list[list[str]] = []
@@ -262,12 +262,12 @@ def test_interrupted_scan_keeps_the_old_row_and_references(old_song, stage, monk
 
     if stage == "before_insert":
         # The pool has finished reading every file. No write should have happened yet.
-        class StopAfterParsing(ThreadPool):
+        class StopAfterParsing(ThreadPoolExecutor):
             def __exit__(self, *args):
                 super().__exit__(*args)
                 raise RuntimeError("interrupted")
 
-        monkeypatch.setattr(tagger, "Pool", lambda processes: StopAfterParsing(1))
+        monkeypatch.setattr(tagger, "ProcessPoolExecutor", lambda max_workers: StopAfterParsing(1))
     else:
         event.listen(DbEngine.engine, "after_cursor_execute", interrupt)
     try:

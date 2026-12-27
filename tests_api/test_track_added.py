@@ -207,7 +207,7 @@ def scan(tracks_db, tmp_path, monkeypatch):
             return getattr(real, name)
 
     class InlinePool:
-        def __init__(self, processes):
+        def __init__(self, max_workers):
             pass
 
         def __enter__(self):
@@ -216,11 +216,11 @@ def scan(tracks_db, tmp_path, monkeypatch):
         def __exit__(self, *exc):
             return False
 
-        def imap_unordered(self, func, items):
+        def map(self, func, items, chunksize=1):
             return map(func, items)
 
     monkeypatch.setattr(tagger, "UserConfig", Config)
-    monkeypatch.setattr(tagger, "Pool", InlinePool)
+    monkeypatch.setattr(tagger, "ProcessPoolExecutor", InlinePool)
     monkeypatch.setattr(tagger.IndexTracks, "extract_thumb_with_overwrite", staticmethod(lambda tracks: None))
 
     def song(name: str, title: str, mtime: int) -> Path:
