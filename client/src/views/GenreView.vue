@@ -80,6 +80,7 @@ import useTracklist from '@/stores/queue/tracklist'
 
 import { playSources } from '@/enums'
 import { GenreDetail, Track } from '@/interfaces'
+import { genreRevision } from '@/composables/useGenreList'
 import { getGenre, getGenreTracks } from '@/requests/genres'
 import { Routes } from '@/router'
 import { shuffledCopy } from '@/utils/shuffleCopy'
@@ -132,7 +133,7 @@ function withPlace(list: Track[], start: number): Track[] {
     return list.map((track, i) => ({ ...track, master_index: start + i }))
 }
 
-async function load(genrehash: string) {
+async function load(genrehash: string, revision: number) {
     loaded.value = false
     notFound.value = false
     detail.value = null
@@ -142,7 +143,7 @@ async function load(genrehash: string) {
 
     const [info, first] = await Promise.all([getGenre(genrehash), getGenreTracks(genrehash, 0, PAGE)])
     // The route moved on while this was in flight: that genre's answer is stale.
-    if (genrehash !== hash.value) return
+    if (genrehash !== hash.value || revision !== genreRevision.value) return
 
     if (!info) {
         notFound.value = true
@@ -164,10 +165,11 @@ async function loadMore() {
 
     loadingMore = true
     const genrehash = hash.value
+    const revision = genreRevision.value
     const start = tracks.value.length
     try {
         const page = await getGenreTracks(genrehash, start, PAGE)
-        if (!page || genrehash !== hash.value) return
+        if (!page || genrehash !== hash.value || revision !== genreRevision.value) return
         total.value = page.total
         tracks.value = [...tracks.value, ...withPlace(page.tracks, start)]
     } finally {
@@ -184,7 +186,9 @@ let everything: { genrehash: string; tracks: Track[] } | null = null
 
 async function allTracks(genrehash: string): Promise<Track[]> {
     if (everything?.genrehash === genrehash) return everything.tracks
+    const revision = genreRevision.value
     const res = await getGenreTracks(genrehash, 0, -1)
+    if (revision !== genreRevision.value) return []
     const list = res?.tracks ?? []
     if (list.length) everything = { genrehash, tracks: list }
     return list
@@ -237,7 +241,7 @@ async function handlePlay(index: number) {
     }
 }
 
-watch(hash, next => load(next), { immediate: true })
+watch([hash, genreRevision], ([next, revision]) => load(next, revision), { immediate: true })
 </script>
 
 <style lang="scss">

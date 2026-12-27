@@ -60,6 +60,18 @@ def _track(
     )
 
 
+@pytest.mark.parametrize("raw", ["R&B/Soul", "Rock & Roll", "rock; ;pop;", "Rnb, contemporary R&B;Jazz/Jazz", " / "])
+def test_model_keeps_the_pre_editor_names_and_hashes(raw):
+    track = _track(1, "Alpha", "Ann", "A1", raw)
+    # Frozen comparison with process_genres before the editor shared its splitter.
+    text = raw.lower().replace("r&b", "RnB").replace("rock & roll", "rock")
+    for separator in ("/", ";", "&"):
+        text = text.replace(separator, ",")
+    names = [name.strip() for name in text.split(",") if name.strip()]
+    assert track.genres == [{"name": name, "genrehash": create_hash(name)} for name in names]
+    assert track.genrehashes == list(map(create_hash, names))
+
+
 def _library_tracks():
     return [
         _track(1, "Alpha", "Ann", "A1", "Rock;Pop", playcount=5),

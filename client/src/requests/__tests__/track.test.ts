@@ -11,7 +11,18 @@ vi.mock('@/stores/notification', () => ({
     Notification: vi.fn(),
 }))
 
-import { editTrackTags } from '@/requests/track'
+import { genreRevision } from '@/composables/useGenreList'
+import { editTrackTags, fetchTrackTags } from '@/requests/track'
+
+it('encodes the complete filepath and distinguishes a read failure from no genres', async () => {
+    useAxiosMock.mockResolvedValueOnce({ status: 200, data: { genres: [], album_files: 1 } })
+    expect(await fetchTrackTags('H', '/a & b/#1.mp3')).toEqual({ genres: [], album_files: 1 })
+    expect(useAxiosMock.mock.calls[0][0]).toMatchObject({
+        method: 'GET', url: '/track/H/tags?filepath=%2Fa%20%26%20b%2F%231.mp3',
+    })
+    useAxiosMock.mockResolvedValueOnce({ status: 404, data: { error: 'missing' } })
+    expect(await fetchTrackTags('H', '/a')).toBeNull()
+})
 
 describe('editTrackTags', () => {
     beforeEach(() => {
@@ -38,6 +49,18 @@ describe('editTrackTags', () => {
         expect(arg.props).toEqual({ title: 'X', artists: ['A', 'B'] })
         expect(useAxiosMock.mock.calls[1][0]).toMatchObject({ url: '/metadata/job/j1', method: 'GET' })
         expect(res).toEqual(track)
+    })
+
+    it('invalidates genre lists only after a successful genre edit, including removal', async () => {
+        const before = genreRevision.value
+        asJob(null, 'error', 'failed')
+        await editTrackTags('H', { genres: ['Jazz'] })
+        asJob({ track: { trackhash: 'H' } })
+        await editTrackTags('H', { title: 'X' })
+        expect(genreRevision.value).toBe(before)
+        asJob({ track: { trackhash: 'H' } })
+        await editTrackTags('H', { genres: [] })
+        expect(genreRevision.value).toBe(before + 1)
     })
 
     it('keeps polling while the write runs', async () => {
@@ -77,6 +100,17 @@ describe('editTrackTags', () => {
         await editTrackTags('H', { title: 'Game Lost', rename_file: true })
 
         expect((Notification as any).mock.calls.at(-1)[0]).toBe(text)
+    })
+
+    it.each([
+        [11, 0, undefined, 'Genres set for 12 songs'],
+        [9, 2, { name: '01 - Song.mp3' }, 'Genres set for 10 songs, 2 could not be written, file renamed to 01 - Song.mp3'],
+        [0, 1, { error: 'taken' }, 'Genres set for 1 song, 1 could not be written — the file kept its name: taken'],
+    ] as const)('reports the other %i writes and %i failures together with the source', async (changed, failed, rename, text) => {
+        const { Notification, NotifType } = await import('@/stores/notification')
+        asJob({ track: { trackhash: 'H' }, album: { changed, failed: Array(failed) }, rename })
+        await editTrackTags('H', { genres: ['Soul'], genres_for_album: true })
+        expect(Notification).toHaveBeenLastCalledWith(text, failed ? NotifType.Info : NotifType.Success)
     })
 
     it('returns null on 403 (non-admin)', async () => {

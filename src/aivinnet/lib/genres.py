@@ -19,6 +19,7 @@ request time.
 """
 
 import logging
+import re
 import threading
 import time
 from collections import Counter
@@ -27,12 +28,55 @@ from dataclasses import dataclass
 from itertools import combinations
 from typing import TYPE_CHECKING, NamedTuple, TypeVar
 
+from aivinnet.utils.hashing import create_hash
+
 if TYPE_CHECKING:
     from aivinnet.models.album import Album
     from aivinnet.models.artist import Artist
     from aivinnet.models.track import Track
 
 T = TypeVar("T")
+
+
+def _index_spelling(raw: str) -> str:
+    return raw.lower().replace("r&b", "RnB").replace("rock & roll", "rock")
+
+
+def split_genres(raw: str, separators: Iterable[str], *, original: bool = False) -> list[str]:
+    """The index normalises two names before splitting. Keep their spelling in the editor."""
+    if not original:
+        raw = _index_spelling(raw)
+    for separator in set(separators):
+        if original and separator == "&":
+            # Keep the ampersand in the two names recognised above.
+            raw = re.sub(r"r&b|rock & roll|&", lambda m: "," if m[0] == "&" else m[0], raw, flags=re.I)
+        else:
+            raw = raw.replace(separator, ",")
+    return [name.strip() for name in raw.split(",") if name.strip()]
+
+
+def file_genre_names(names: Iterable[str], separators: Iterable[str]) -> list[str]:
+    """Clean names in order. A chip's ampersand belongs to the name, unlike a separator on disk."""
+    separators = set(separators)
+    unique: dict[str, str] = {}
+    for value in names:
+        for name in split_genres(value, separators - {"&"}, original=True):
+            name = " ".join(name.split())
+            name = re.sub(r"\brnb\b", "R&B", name, flags=re.I)
+            # Even without '&' as a separator the index shortens 'Rock & Roll' to 'rock'.
+            name = re.sub(r"(?<=rock )&(?= roll)", "and", name, flags=re.I)
+            if "&" in separators:
+                name = re.sub(r"\br&b\b|&", lambda m: " and " if m[0] == "&" else m[0], name, flags=re.I)
+                name = " ".join(name.split())
+            unique.setdefault(create_hash(_index_spelling(name)), name)
+    return list(unique.values())
+
+
+def join_genres(names: Iterable[str], separators: Iterable[str]) -> str:
+    """One text value that splits back into the same names on the next scan."""
+    separators = set(separators)
+    return ("; " if ";" in separators else ", ").join(file_genre_names(names, separators))
+
 
 RELATED_LIMIT = 12
 """How many genres the detail page offers as "related"."""

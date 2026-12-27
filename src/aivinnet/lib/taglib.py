@@ -384,6 +384,30 @@ def extract_artist_title(filename: str, config: UserConfig):
     return ParseData(artist, title, config)
 
 
+def _genre_text(tags: TinyTag) -> str | None:
+    # TinyTag keeps additional Vorbis fields and ID3 values in other.
+    more = getattr(tags, "other", {}).get("genre", [])
+    if not more:
+        return tags.genre
+    return "; ".join(filter(None, [tags.genre, *more]))
+
+
+def read_genres(filepath: str) -> list[str]:
+    """Read the actual file for the editor, without decoding images or timing the stream."""
+    from aivinnet.lib.genres import split_genres
+
+    tags = TinyTag.get(filepath, duration=False, image=False)
+    raw = _genre_text(tags)
+    if not raw and not (tags.title or tags.album or tags.artist):
+        # With duration disabled TinyTag accepts arbitrary bytes named .mp3 as
+        # an untagged file. Check the container before reporting an empty list.
+        import mutagen
+
+        if mutagen.File(filepath) is None:
+            raise ValueError("Unreadable audio file")
+    return split_genres(raw or "", UserConfig().genreSeparators, original=True)
+
+
 def get_tags(filepath: str, config: UserConfig) -> dict:
     """
     Parse tags from an audio file.
@@ -431,7 +455,7 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
         "duration": tags.duration,
         "track": tags.track,
         "disc": tags.disc,
-        "genres": tags.genre,
+        "genres": _genre_text(tags),
         "copyright": " ".join(other.get("copyright", [])),  # INFO: Extract copyright from extra data
         "extra": {},
         "date": date,

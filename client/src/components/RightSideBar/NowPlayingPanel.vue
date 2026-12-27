@@ -106,6 +106,7 @@ import { paths } from '@/config'
 import { dropSources, favType } from '@/enums'
 import { Routes } from '@/router'
 import favoriteHandler from '@/helpers/favoriteHandler'
+import { genreRevision } from '@/composables/useGenreList'
 import { getArtistSummary } from '@/requests/artists'
 import useQueue from '@/stores/queue'
 import { audioQuality } from '@/utils/audioQuality'
@@ -140,8 +141,8 @@ const summary = ref<Awaited<ReturnType<typeof getArtistSummary>>>(null)
 const artistHash = computed(() => track.value?.albumartists?.[0]?.artisthash || track.value?.artists?.[0]?.artisthash)
 
 watch(
-    artistHash,
-    async hash => {
+    [artistHash, genreRevision],
+    async ([hash, revision]) => {
         if (!hash) {
             summary.value = null
             return
@@ -151,7 +152,7 @@ watch(
         // The artist can change while this is in flight (skipping through the
         // queue). Dropping a stale answer keeps the card from showing the
         // previous artist under the current title.
-        if (artistHash.value === hash) summary.value = result
+        if (artistHash.value === hash && revision === genreRevision.value) summary.value = result
     },
     { immediate: true }
 )

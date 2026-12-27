@@ -1,6 +1,7 @@
 from dataclasses import asdict, dataclass, field
 
 from aivinnet.config import UserConfig
+from aivinnet.lib.genres import split_genres
 from aivinnet.utils.auth import get_current_userid
 from aivinnet.utils.dates import tag_year
 from aivinnet.utils.hashing import create_hash
@@ -289,27 +290,7 @@ class Track:
         Processes and standardizes the genre information for the track.
         """
         if self.genres:
-            src_genres: str = self.genres
-
-            src_genres = src_genres.lower()
-            # separators = {"/", ";", "&"}
-            separators = set(self.config.genreSeparators)
-
-            contains_rnb = "r&b" in src_genres
-            contains_rock = "rock & roll" in src_genres
-
-            if contains_rnb:
-                src_genres = src_genres.replace("r&b", "RnB")
-
-            if contains_rock:
-                src_genres = src_genres.replace("rock & roll", "rock")
-
-            for s in separators:
-                src_genres = src_genres.replace(s, ",")
-
-            # A stray separator ("rock;", "rock; ; pop") leaves an empty name: no
-            # genre, and no chip on the album page that leads to no genre page.
-            genres_list = [g.strip() for g in src_genres.split(",") if g.strip()]
+            genres_list = split_genres(self.genres, self.config.genreSeparators)
             self.genres = [{"name": g, "genrehash": create_hash(g)} for g in genres_list]
             self.genrehashes = [g["genrehash"] for g in self.genres]
 

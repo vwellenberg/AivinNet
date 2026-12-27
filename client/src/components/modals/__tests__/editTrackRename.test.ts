@@ -10,7 +10,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // ---------------------------------------------------------------------------
 
 const { editTrackTags } = vi.hoisted(() => ({ editTrackTags: vi.fn(() => Promise.resolve(null)) }))
-vi.mock('@/requests/track', () => ({ editTrackTags }))
+vi.mock('@/requests/genres', () => ({ getGenres: async () => [] }))
+vi.mock('@/requests/track', () => ({ fetchTrackTags: async () => ({ genres: ['Jazz'], album_files: 1 }), editTrackTags }))
 vi.mock('@/stores/notification', () => ({ Notification: vi.fn(), NotifType: {} }))
 vi.mock('@/stores/queue/tracklist', () => ({ default: () => ({ retagTrack: vi.fn() }) }))
 

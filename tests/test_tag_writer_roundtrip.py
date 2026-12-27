@@ -167,3 +167,50 @@ def test_empty_required_field_rejected_before_touching_file(tmp_path):
     with pytest.raises(TagWriteError):
         write_tags(str(path), {"title": "  ", "album": "A", "artists": ["x"]})
     assert path.read_bytes() == before  # untouched
+
+
+def _make_ogg(path):
+    from mutagen.ogg import OggPage
+
+    # Vorbis identification, empty comments and a final audio page.
+    packets = [
+        b"\x01vorbis" + struct.pack("<IBIiiiBB", 0, 1, 44100, 0, 128000, 0, 0xB8, 1),
+        b"\x03vorbis" + bytes(8) + b"\x01",
+        bytes(8),
+    ]
+    with path.open("wb") as stream:
+        for i, packet in enumerate(packets):
+            page = OggPage()
+            page.sequence, page.serial = i, 1
+            page.first, page.last = i == 0, i == 2
+            page.packets = [packet]
+            stream.write(page.write())
+
+
+def _make_m4a(path):
+    def box(kind, body):
+        return struct.pack(">I", 8 + len(body)) + kind + body
+
+    ftyp = box(b"ftyp", b"M4A " + b"\0\0\2\0" + b"M4A isommp42")
+    mvhd = box(b"mvhd", bytes(12) + struct.pack(">II", 1000, 0) + bytes(80))
+    path.write_bytes(ftyp + box(b"moov", mvhd) + box(b"free", bytes(8)))
+
+
+@pytest.mark.parametrize(
+    "ext,make", [("mp3", _make_mp3), ("flac", _make_flac), ("ogg", _make_ogg), ("m4a", _make_m4a), ("wav", _make_wav)]
+)
+def test_genres_roundtrip_and_clear(tmp_path, ext, make, config, monkeypatch):
+    import mutagen
+    from tinytag import TinyTag
+
+    monkeypatch.setattr("aivinnet.config.UserConfig", lambda: config)
+    path = tmp_path / f"song.{ext}"
+    make(path)
+    write_tags(path.as_posix(), {"genres": ["Rock", "R&B", "Drum & Bass"]})
+    expected = "Rock; R&B; Drum and Bass"
+    assert TinyTag.get(path, duration=False).genre == expected
+    key = "TCON" if ext == "wav" else "genre"
+    assert list(mutagen.File(path, easy=True)[key]) == [expected]
+    write_tags(path.as_posix(), {"genres": []})
+    assert key not in mutagen.File(path, easy=True)
+    assert TinyTag.get(path, duration=False).genre is None

@@ -1,10 +1,26 @@
+import { invalidateGenreList } from '@/composables/useGenreList'
 import { paths } from '@/config'
 import { Track } from '@/interfaces'
 import { NotifType, Notification } from '@/stores/notification'
 import { pollJob, WRITE_TIMEOUT_MS } from './metadata'
 import useAxios from './useAxios'
 
+interface TrackTags {
+    genres: string[]
+    album_files: number
+}
+
+export async function fetchTrackTags(trackhash: string, filepath: string): Promise<TrackTags | null> {
+    const { data, status } = await useAxios({
+        method: 'GET',
+        url: paths.api.track + `/${trackhash}/tags?filepath=${encodeURIComponent(filepath)}`,
+    })
+    return status === 200 && Array.isArray(data?.genres) ? data : null
+}
+
 export interface EditTrackTagsPayload {
+    genres?: string[]
+    genres_for_album?: boolean
     title?: string
     album?: string
     artists?: string[]
@@ -28,16 +44,28 @@ interface RenameOutcome {
     error?: string
 }
 
-/** One message for both halves: a second notification would replace the first. */
-function savedMessage(rename?: RenameOutcome): { text: string; type: NotifType } {
-    if (!rename || rename.unchanged) return { text: 'Track tags updated', type: NotifType.Success }
+interface AlbumOutcome {
+    changed: number
+    failed: { filepath: string; error: string }[]
+}
+
+/** One notification for all outcomes. The album counts only the other files. */
+function savedMessage(rename?: RenameOutcome, album?: AlbumOutcome): { text: string; type: NotifType } {
+    const count = (album?.changed ?? 0) + 1
+    const failed = album?.failed.length ?? 0
+    let text = album ? `Genres set for ${count} ${count === 1 ? 'song' : 'songs'}` : 'Track tags updated'
+    if (failed) text += `, ${failed} could not be written`
+    const type = failed ? NotifType.Info : NotifType.Success
+    if (!rename || rename.unchanged) return { text, type }
+    if (!album) text = 'Tags updated'
     if (rename.error) {
-        return { text: `Tags updated — the file kept its name: ${rename.error}`, type: NotifType.Info }
+        return { text: `${text} — the file kept its name: ${rename.error}`, type: NotifType.Info }
     }
+    text += `, file renamed to ${rename.name}`
     if (rename.warning) {
-        return { text: `Tags updated, file renamed to ${rename.name} — the lyrics file kept the old name`, type: NotifType.Info }
+        return { text: `${text} — the lyrics file kept the old name`, type: NotifType.Info }
     }
-    return { text: `Tags updated, file renamed to ${rename.name}`, type: NotifType.Success }
+    return { text, type }
 }
 
 /**
@@ -59,12 +87,13 @@ export async function editTrackTags(trackhash: string, tags: EditTrackTagsPayloa
     })
 
     if (status === 200 && data?.job) {
-        const { result, error } = await pollJob<{ track: Track; rename?: RenameOutcome }>(data.job as string, {
+        const { result, error } = await pollJob<{ track: Track; rename?: RenameOutcome; album?: AlbumOutcome }>(data.job as string, {
             timeout: WRITE_TIMEOUT_MS,
             what: 'edit',
         })
         if (result?.track) {
-            const { text, type } = savedMessage(result.rename)
+            if (tags.genres !== undefined) invalidateGenreList()
+            const { text, type } = savedMessage(result.rename, result.album)
             new Notification(text, type)
             return result.track
         }

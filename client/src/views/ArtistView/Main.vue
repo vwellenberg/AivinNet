@@ -29,7 +29,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick } from 'vue'
+import { computed, nextTick, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
 
 import useArtist from '@/stores/pages/artist'
@@ -38,7 +38,8 @@ import useTracklist from '@/stores/queue/tracklist'
 
 import { discographyAlbumTypes, dropSources } from '@/enums'
 import { Album, ScrollerItem, StatItem } from '@/interfaces'
-import { getArtistTracks } from '@/requests/artists'
+import { genreRevision } from '@/composables/useGenreList'
+import { getArtistSummary, getArtistTracks } from '@/requests/artists'
 import { pageTint } from '@/utils/colortools/pageGradient'
 
 import GenreBanner from '@/components/AlbumView/GenreBanner.vue'
@@ -54,6 +55,13 @@ const route = useRoute()
 const queue = useQueue()
 const store = useArtist()
 const tracklist = useTracklist()
+
+watch(genreRevision, async revision => {
+    const current = store.info
+    if (!current.artisthash) return
+    const artist = await getArtistSummary(current.artisthash)
+    if (artist && store.info === current && genreRevision.value === revision) current.genres = artist.genres
+})
 
 // function fetchArtistAlbums() {
 //   return store.getArtistAlbums();

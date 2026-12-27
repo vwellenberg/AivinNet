@@ -15,6 +15,7 @@ import { fetchCardCount } from './content-width'
 import useOnline from './online'
 import { recordRecentSearch } from '@/utils/recentSearches'
 
+import { genreRevision } from '@/composables/useGenreList'
 import { Album, Artist, Folder, GenreRelated, GenreSummary, Playlist, Track } from '../interfaces'
 import type { OnlineItem } from '@/interfaces/online'
 
@@ -44,12 +45,11 @@ export default defineStore('search', () => {
     const genre = ref<Pick<GenreSummary, 'genrehash' | 'name'> | null>(null)
 
     /**
-     * What a tab's results answer: the query AND the genre. The tabs cache by
-     * it, so a tab opened after the genre changed fetches again instead of
-     * showing the other genre's results.
+     * Each tab caches the query, genre and last edit. A genre edit can
+     * change the matches even if the selected filter stays the same.
      */
     function keyOf(searchQuery: string) {
-        return `${searchQuery}\u0000${genre.value?.genrehash ?? ''}`
+        return `${genreRevision.value}:${searchQuery}\u0000${genre.value?.genrehash ?? ''}`
     }
 
     /** The top results on screen answer what is asked now: only then is "nothing found" true. */
@@ -408,7 +408,7 @@ export default defineStore('search', () => {
     // A new genre answers the tab on screen again. The others refetch when
     // they are opened: their cache key no longer matches (keyOf).
     watch(
-        () => genre.value?.genrehash,
+        [() => genre.value?.genrehash, genreRevision],
         () => {
             const current_query = query.value
             if (!current_query || !current_query.trim()) return

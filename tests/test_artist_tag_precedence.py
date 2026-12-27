@@ -203,3 +203,16 @@ class TestRowsReadByTheOldRule:
     )
     def test_a_row_without_a_choice_is_not(self, extra):
         assert not read_before_artist_rule(extra)
+
+
+def test_all_genre_fields_are_read_and_replaced_together(tmp_path, monkeypatch, config):
+    from mutagen.flac import FLAC
+
+    from aivinnet.lib.tag_writer import write_tags
+
+    monkeypatch.setattr("aivinnet.config.UserConfig", lambda: config)
+    path = _write_flac(tmp_path / "song.flac", [("GENRE", "Rock"), ("GENRE", "Alternative Rock")])
+    assert get_tags(path, CONFIG)["genres"] == "Rock; Alternative Rock"
+    write_tags(path, {"genres": ["Jazz", "Soul"]})
+    assert FLAC(path)["genre"] == ["Jazz; Soul"]
+    assert get_tags(path, CONFIG)["genres"] == "Jazz; Soul"

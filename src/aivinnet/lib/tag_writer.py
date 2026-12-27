@@ -1,7 +1,7 @@
 """
 Write metadata tags back to audio files using mutagen.
 
-P1 scope: text tags only (title, artists, album, album artists, track and disc
+P1 scope: text tags only (title, artists, album, album artists, genres, track and disc
 number).
 Cover-art editing is intentionally deferred to P1b because it is format-specific
 (ID3 ``APIC`` / MP4 ``covr`` / FLAC ``picture``) and needs per-container testing.
@@ -28,6 +28,7 @@ _EASY_KEYS = {
     "albumartists": "albumartist",
     "track": "tracknumber",
     "disc": "discnumber",
+    "genres": "genre",
 }
 
 # Fields that must not be written empty (they feed the trackhash identity).
@@ -45,6 +46,7 @@ _ID3_FRAME_NAMES = {
     "albumartists": "TPE2",
     "track": "TRCK",
     "disc": "TPOS",
+    "genres": "TCON",
 }
 
 
@@ -54,6 +56,12 @@ class TagWriteError(Exception):
 
 def _easy_value(field: str, value) -> list[str]:
     """Convert an incoming field value to the list[str] mutagen easy tags expect."""
+    if field == "genres":
+        from aivinnet.config import UserConfig
+        from aivinnet.lib.genres import join_genres
+
+        return [join_genres(value, UserConfig().genreSeparators)]
+
     if field in ("artists", "albumartists"):
         names = [str(v).strip() for v in value if str(v).strip()]
         return [", ".join(names)]
@@ -81,7 +89,7 @@ def write_tags(filepath: str, fields: dict) -> None:
 
     :param filepath: Path to the audio file.
     :param fields: Mapping of field name -> new value. Recognised text fields are
-        ``title``, ``album`` (str), ``artists``, ``albumartists`` (list[str]) and
+        ``title``, ``album`` (str), ``artists``, ``albumartists``, ``genres`` (list[str]) and
         ``track`` (int). Unknown keys (e.g. a future ``cover``) are ignored here.
     :raises TagWriteError: If the file is unsupported/unreadable or a required
         field is empty.
