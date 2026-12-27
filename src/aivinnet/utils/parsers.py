@@ -1,4 +1,6 @@
 import re
+from collections.abc import Mapping
+from typing import Any
 
 from aivinnet.config import UserConfig
 from aivinnet.enums.album_versions import AlbumVersionEnum, get_all_keywords
@@ -134,7 +136,14 @@ _TITLE_NUMBER = re.compile(r"(?:(?P<disc>\d{1,2})-)?(?P<num>\d{1,4})(?P<sep>\s*[
 _LEADING_NUMBER = re.compile(r"(?:\d{1,2}-)?\d{1,4}(?!\d)")
 
 
-def strip_track_number(title: str, track: int, disc: int, filepath: str = "") -> str:
+# In a track's `extra` when its title would be the title of other files of the
+# folder without the number in front (`lib/filename_meta.told_apart_by_number`).
+NUMBER_IS_NAME_KEY = "number_is_name"
+
+
+def strip_track_number(
+    title: str, track: int, disc: int, filepath: str = "", extra: Mapping[str, Any] | None = None
+) -> str:
     """
     `title` without a track number in front of it, when the number is one.
 
@@ -157,7 +166,15 @@ def strip_track_number(title: str, track: int, disc: int, filepath: str = "") ->
     And it must be a number in FRONT of words, not part of one: the rest has to
     contain a letter, and a separator without a space only counts after a
     padded number and before a letter — "1-Up", "24-7" and "1.5 Degrees" stay.
+
+    ⚠️ And never where it is all that tells songs apart (`NUMBER_IS_NAME_KEY` in
+    `extra`): the trackhash is made of title, album and artists, so a game's dozens
+    of files called "4-NN. Swamplands Music Bank" would be one song with one row,
+    and share every play and favourite.
     """
+    if extra and NUMBER_IS_NAME_KEY in extra:
+        return title
+
     match = _TITLE_NUMBER.fullmatch(title)
     if not match:
         return title

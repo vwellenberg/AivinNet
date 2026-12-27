@@ -256,7 +256,7 @@ class Track:
         its cover and its favourites are filed under.
         """
         # Not a setting: a track number in the title is never part of the name.
-        new_title = self.title = strip_track_number(self.title, self.track, self.disc, self.filepath)
+        new_title = self.title = strip_track_number(self.title, self.track, self.disc, self.filepath, self.extra)
 
         # Extract featured artists
         if self.config.extractFeaturedArtists:
@@ -326,7 +326,7 @@ class Track:
                     pairs.add((old_hash, new))
         self._legacy_artisthashes = tuple(sorted(pairs))
 
-        stripped_title = strip_track_number(title, self.track, self.disc, self.filepath)
+        stripped_title = strip_track_number(title, self.track, self.disc, self.filepath, self.extra)
         if stripped_title == title and not pairs and not repaired:
             return
 

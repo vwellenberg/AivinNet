@@ -9,7 +9,13 @@ not invented.
 
 import pytest
 
-from aivinnet.lib.filename_meta import folder_track_numbers, leading_number, looks_like_placeholder, parse
+from aivinnet.lib.filename_meta import (
+    folder_track_numbers,
+    leading_number,
+    looks_like_placeholder,
+    parse,
+    told_apart_by_number,
+)
 
 
 class TestRealLibraryNames:
@@ -163,3 +169,24 @@ class TestTheFolderDecides:
     )
     def test_not_a_numbered_folder(self, stems):
         assert folder_track_numbers(_names(*stems)) == {}
+
+
+class TestToldApartByNumber:
+    def test_one_name_behind_several_numbers(self):
+        names = ["4-08. Music Bank.mp3", "4-09. Music Bank.mp3", "4-10. Home.mp3"]
+
+        assert [told_apart_by_number(name, names) for name in names] == [True, True, False]
+
+    def test_on_two_discs_as_well(self):
+        names = ["1-01. Intro.mp3", "2-01. Intro.mp3"]
+
+        assert all(told_apart_by_number(name, names) for name in names)
+
+    def test_compares_names_like_the_trackhash_does(self):
+        assert told_apart_by_number("08 Music Bank.mp3", ["08 Music Bank.mp3", "09. music-bank.mp3"])
+
+    def test_the_same_song_in_another_format_is_no_other_song(self):
+        assert not told_apart_by_number("08 Dusk.mp3", ["08 Dusk.mp3", "08 Dusk.wav"])
+
+    def test_a_name_in_another_script_counts_as_words(self):
+        assert not told_apart_by_number("01 夜明け.mp3", ["01 夜明け.mp3", "02 夕暮れ.mp3"])

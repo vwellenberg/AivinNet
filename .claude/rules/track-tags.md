@@ -368,6 +368,13 @@ mit Nummer, das mindestens 80 % aller Namen, und mindestens 80 % der Nummern ver
 `X.mp3` neben `X.wav` ist ein Name. Tags gewinnen immer, die Disc aus dem Namen gilt nur
 zusammen mit der Nummer aus dem Namen. Die Disc ist **eine** Ziffer: Mit zweien wäre
 `01-50_cent-in_da_club` Track 50 von Disc 1. Boxen ab Disc 10 liest die Regel deshalb nicht.
+⚠️ **Die Nummer ist manchmal der Name.** Sobald ein Track seine Nummer kennt, nimmt
+`strip_track_number` sie vom Titel ab. Bei „4-08. Music Bank“, „4-09. Music Bank“ … blieb dann ein
+Titel für alle, also **ein** trackhash: Im Probelauf an der echten Bibliothek verschwanden so 193
+von 238 Stücken eines Albums aus der Liste. Heißt eine andere Datei des Ordners hinter der Nummer
+genauso (`filename_meta.told_apart_by_number`), trägt die Zeile `extra["number_is_name"]`, und die
+Nummer bleibt im Titel. Woran man so etwas erkennt: die Zahl **verschiedener** Hashes vor und nach
+einer Titel-Regel vergleichen, nicht nur die verwaisten Referenzen (die stimmten).
 ⚠️ Grenze: Entschieden wird beim Lesen der Datei. Scannt jemand, während ein Album noch kopiert
 wird, bleiben die schon gelesenen Dateien auf Track 1, bis sich die Datei ändert.
 

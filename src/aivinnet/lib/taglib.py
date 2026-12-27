@@ -16,11 +16,11 @@ from tinytag import TinyTag
 from aivinnet.config import UserConfig
 from aivinnet.lib import replaygain
 from aivinnet.lib.albumhash import album_hash, album_title
-from aivinnet.lib.filename_meta import folder_track_numbers, leading_number
+from aivinnet.lib.filename_meta import folder_track_numbers, leading_number, told_apart_by_number
 from aivinnet.settings import Defaults, Paths
 from aivinnet.utils.filesystem import SUPPORTED_FILES, is_hidden_path
 from aivinnet.utils.hashing import create_hash
-from aivinnet.utils.parsers import split_artists
+from aivinnet.utils.parsers import NUMBER_IS_NAME_KEY, split_artists
 from aivinnet.utils.thumbs import crop_box, thumb_size
 
 log = logging.getLogger(__name__)
@@ -466,10 +466,11 @@ def read_genres(filepath: str) -> list[str]:
     return split_genres(raw or "", UserConfig().genreSeparators, original=True)
 
 
-def _number_from_folder(filepath: pathlib.Path) -> tuple[int | None, int] | None:
+def _number_from_folder(filepath: pathlib.Path) -> tuple[int | None, int, bool] | None:
     """
     The (disc, track) number a file without a number tag has in its folder
-    (`filename_meta.folder_track_numbers`), or None.
+    (`filename_meta.folder_track_numbers`), and whether the number is all that
+    tells it from another file there (`told_apart_by_number`). Or None.
 
     Lists the folder only for a name that starts with a number, and each time
     anew: the tag editor reads in the server's own process, where a remembered
@@ -486,7 +487,8 @@ def _number_from_folder(filepath: pathlib.Path) -> tuple[int | None, int] | None
             ]
     except OSError:
         return None
-    return folder_track_numbers(names).get(filepath.name)
+    number = folder_track_numbers(names).get(filepath.name)
+    return None if number is None else (*number, told_apart_by_number(filepath.name, names))
 
 
 def get_tags(filepath: str, config: UserConfig) -> dict:
@@ -611,8 +613,9 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
     # Without a number tag every track was number 1, and an album of `01.mp3`,
     # `02.mp3`, ... played in random order. The tags always win, and the disc in
     # a name belongs to the number in it: it is only taken together with that one.
+    number_is_name = False
     if tags.track is None and (number := _number_from_folder(filepath)):
-        disc, metadata["track"] = number
+        disc, metadata["track"], number_is_name = number
         if disc is not None and tags.disc is None:
             metadata["disc"] = disc
 
@@ -661,6 +664,8 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
     # Read with the artist tag before ARTISTS: the scan need not read it again.
     extra[ARTIST_RULE_KEY] = ["tpe1"]
     extra[TRACK_NUMBER_RULE_KEY] = ["filename"]
+    if number_is_name:
+        extra[NUMBER_IS_NAME_KEY] = ["1"]
 
     metadata["extra"] = extra
     return metadata

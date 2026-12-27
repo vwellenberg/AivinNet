@@ -202,3 +202,31 @@ def test_an_old_row_whose_file_is_away_does_not_scan_every_start(root, scans):
 
     assert index.index_if_read_by_an_old_rule() is False
     assert scans == []
+
+
+def test_tracks_only_their_number_tells_apart_stay_apart(root, scans):
+    """
+    A game's music banks: dozens of files with one name and a number. Once the
+    number was known it came off the title, and all of them were ONE song: the
+    album showed a single row for them, with every play and favourite on it.
+    """
+    from aivinnet.lib import index
+    from aivinnet.store.albums import AlbumStore
+
+    names = ["4-08. Music Bank.mp3", "4-09. Music Bank.mp3", "4-10. Music Bank.mp3", "4-11. Music Bank.mp3"]
+    names += ["4-12. Home.mp3"]
+    for name in names:
+        _untagged(root / "Game" / name)
+    index._index_everything()
+    _as_stored_before(*names)
+
+    assert index.index_if_read_by_an_old_rule() is True
+
+    tracks = _tracks()
+    assert [(tracks[name].disc, tracks[name].track) for name in names] == [(4, 8), (4, 9), (4, 10), (4, 11), (4, 12)]
+    assert len({t.trackhash for t in tracks.values()}) == len(names)
+    assert [tracks[name].title for name in names[:4]] == [name[:-4] for name in names[:4]]
+    assert tracks["4-12. Home.mp3"].title == "Home", "one of a kind: here the number is no part of the name"
+
+    (entry,) = AlbumStore.albummap.values()
+    assert len(AlbumStore.get_album_tracks(entry.album.albumhash)) == len(names)
