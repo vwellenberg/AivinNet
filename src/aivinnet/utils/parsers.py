@@ -137,7 +137,8 @@ _LEADING_NUMBER = re.compile(r"(?:\d{1,2}-)?\d{1,4}(?!\d)")
 
 
 # In a track's `extra` when its file has no number tag and the scan took the number
-# from the file name (`lib/taglib.get_tags`): which of "track" and "disc" it took.
+# from the file name (`lib/taglib.number_from_name`): {"track": 8, "disc": 4}. An
+# object, because no tag is one: files bring fields of any name into `extra`.
 NUMBER_FROM_NAME_KEY = "number_from_name"
 
 
@@ -173,11 +174,10 @@ def strip_track_number(
     name as its own witness, a game's dozens of files called "4-NN. Swamplands
     Music Bank" became one song, and shared every play and favourite.
     """
-    from_name = (extra or {}).get(NUMBER_FROM_NAME_KEY, ())
-    if "track" in from_name:
+    from_name = (extra or {}).get(NUMBER_FROM_NAME_KEY)
+    if isinstance(from_name, dict):
         track = 1  # what a file without a number tag reads as
-    if "disc" in from_name:
-        disc = 1
+        disc = 1 if "disc" in from_name else disc
 
     match = _TITLE_NUMBER.fullmatch(title)
     if not match:

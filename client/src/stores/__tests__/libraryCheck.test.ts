@@ -26,7 +26,7 @@ beforeEach(() => {
     vi.useFakeTimers()
     setActivePinia(createPinia())
     getNew.mockReset().mockResolvedValue(answer(0))
-    seen.mockReset().mockResolvedValue(true)
+    seen.mockReset().mockResolvedValue(0)
     useAuth().user = { roles: ['admin'] } as any
     store = useLibraryCheck()
 })
@@ -42,7 +42,7 @@ describe('library check: who asks', () => {
         store.start()
         store.watchScan()
         setVisibility('visible')
-        await store.markSeen()
+        await store.markSeen(['a'])
         await vi.advanceTimersByTimeAsync(SCAN_CEILING_MS)
 
         expect(getNew).not.toHaveBeenCalled()
@@ -75,6 +75,19 @@ describe('library check: who asks', () => {
         await vi.advanceTimersByTimeAsync(POLL_MS)
         expect(store.count).toBe(2)
         expect(useToast().notifs).toHaveLength(1)
+    })
+
+    it('a late answer does not undo a newer one', async () => {
+        let release!: (value: unknown) => void
+        getNew.mockReturnValueOnce(new Promise(resolve => (release = resolve)))
+        store.start()
+        getNew.mockResolvedValue(answer(1, ['Blue']))
+        store.watchScan()
+        await vi.advanceTimersByTimeAsync(POLL_MS)
+        release(answer(0))
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(store.count).toBe(1)
     })
 
     it('does not follow a running scan after logging out', async () => {
@@ -216,7 +229,7 @@ describe('library check: seen', () => {
         let release!: (value: unknown) => void
         getNew.mockReturnValueOnce(new Promise(resolve => (release = resolve)))
         store.start()
-        await store.markSeen()
+        await store.markSeen(['a'])
         release(answer(2, ['A']))
         await vi.advanceTimersByTimeAsync(0)
 
@@ -230,8 +243,30 @@ describe('library check: seen', () => {
         await vi.advanceTimersByTimeAsync(POLL_MS)
         expect(useToast().notifs).toHaveLength(1)
 
-        await store.markSeen()
+        await store.markSeen(['a'])
 
+        expect(useToast().notifs).toHaveLength(0)
+    })
+
+    it('asks again when the server says more came in since', async () => {
+        seen.mockResolvedValue(1)
+        getNew.mockResolvedValue(answer(1, ['Green']))
+
+        await store.markSeen(['blue'])
+
+        expect(seen).toHaveBeenCalledWith(['blue'])
+        expect(store.count).toBe(1)
+    })
+
+    it('two scans in a row leave one toast, and it goes as well', async () => {
+        getNew.mockResolvedValue(answer(1, ['Blue']))
+        for (let scan = 0; scan < 2; scan++) {
+            store.watchScan()
+            await vi.advanceTimersByTimeAsync(POLL_MS)
+        }
+        expect(useToast().notifs).toHaveLength(1)
+
+        await store.markSeen(['blue'])
         expect(useToast().notifs).toHaveLength(0)
     })
 })

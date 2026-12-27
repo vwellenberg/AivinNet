@@ -20,12 +20,10 @@ import pytest  # noqa: E402
 
 from aivinnet.lib import taglib  # noqa: E402
 from aivinnet.lib.taglib import (  # noqa: E402
-    ARTIST_RULE_KEY,
     TRACK_NUMBER_RULE_KEY,
     get_tags,
-    read_before_track_number_rule,
-    read_by_an_old_rule,
 )
+from aivinnet.lib.track_numbers import needs_reading  # noqa: E402
 from aivinnet.utils.parsers import NUMBER_FROM_NAME_KEY, strip_track_number  # noqa: E402
 
 CONFIG = SimpleNamespace(artistSeparators=[",", ";", "/", "&"], artistSplitIgnoreList=[])
@@ -145,11 +143,13 @@ class TestTheTitleStaysAsItWas:
     def test_a_field_of_the_file_by_that_name_is_no_mark(self, tmp_path):
         from mutagen import id3
 
+        # Also in a row that was stored before the mark existed.
         path = _file(tmp_path, "7. Intro.mp3", TRCK="7")
         tags = id3.ID3(path)
         tags.add(id3.TXXX(encoding=3, desc=NUMBER_FROM_NAME_KEY, text="track"))
         tags.save(path)
 
+        assert NUMBER_FROM_NAME_KEY in get_tags(path, CONFIG)["extra"], "the premise: the field is there"
         assert self._title(path) == "Intro"
 
     def test_the_row_says_what_came_from_the_name(self, tmp_path):
@@ -157,7 +157,10 @@ class TestTheTitleStaysAsItWas:
             _file(tmp_path, f"4-{n:02}. A{n}.mp3", **frames) for n, frames in ((7, {}), (8, {"TPOS": "2"}), (9, {}))
         ]
 
-        assert [get_tags(p, CONFIG)["extra"][NUMBER_FROM_NAME_KEY] for p in paths[:2]] == [["track", "disc"], ["track"]]
+        assert [get_tags(p, CONFIG)["extra"][NUMBER_FROM_NAME_KEY] for p in paths[:2]] == [
+            {"track": 7, "disc": 4},
+            {"track": 8},
+        ]
 
 
 class TestTheTagsWin:
@@ -183,12 +186,12 @@ class TestTheTagsWin:
         get_tags(path, CONFIG)
 
 
-class TestRowsReadBeforeTheRule:
-    """An unchanged file is read again only when its name gives another number than its row."""
+class TestRowsStoredBeforeTheRule:
+    """The file of such a row is only looked at when its name gives another number (`lib/track_numbers.py`)."""
 
     def test_a_row_of_track_1_whose_name_says_otherwise(self):
-        assert read_before_track_number_rule({}, "/m/Rip/07. Intro.mp3", track=1, disc=1)
-        assert read_before_track_number_rule(None, "/m/Rip/2-01. Desert.mp3", track=1, disc=1)
+        assert needs_reading({}, "/m/Rip/07. Intro.mp3", track=1, disc=1)
+        assert needs_reading(None, "/m/Rip/2-01. Desert.mp3", track=1, disc=1)
 
     @pytest.mark.parametrize(
         "filepath,track,disc",
@@ -202,25 +205,12 @@ class TestRowsReadBeforeTheRule:
         ],
     )
     def test_the_others_stay(self, filepath, track, disc):
-        assert not read_before_track_number_rule({}, filepath, track=track, disc=disc)
+        assert not needs_reading({}, filepath, track=track, disc=disc)
 
     def test_a_row_read_by_this_rule_is_not_read_again(self, tmp_path):
-        """ "50 Cent - ..." keeps track 1 for good; without the mark every scan would read it again."""
+        """ "50 Cent - ..." keeps track 1 for good; without the mark every start would read it again."""
         path = _file(tmp_path, "50 Cent - In da Club.mp3")
         extra = get_tags(path, CONFIG)["extra"]
 
         assert TRACK_NUMBER_RULE_KEY in extra
-        assert not read_before_track_number_rule(extra, path.replace(os.sep, "/"), track=1, disc=1)
-
-    @pytest.mark.parametrize(
-        "extra,filepath,stale",
-        [
-            ({ARTIST_RULE_KEY: ["tpe1"]}, "/m/Rip/02.mp3", True),
-            ({TRACK_NUMBER_RULE_KEY: ["filename"], "artist": ["A", "B"]}, "/m/Rip/02.mp3", True),
-            ({TRACK_NUMBER_RULE_KEY: ["filename"], ARTIST_RULE_KEY: ["tpe1"]}, "/m/Rip/02.mp3", False),
-        ],
-    )
-    def test_either_rule_is_reason_enough(self, extra, filepath, stale):
-        track = SimpleNamespace(extra=extra, filepath=filepath, track=1, disc=1)
-
-        assert read_by_an_old_rule(track) is stale
+        assert not needs_reading(extra, path.replace(os.sep, "/"), track=1, disc=1)

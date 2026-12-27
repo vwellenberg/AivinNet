@@ -115,7 +115,7 @@ async function load() {
     }
     if (data.new) {
         for (const key of data.new) newKeys.value.add(key)
-        libraryCheck.markSeen()
+        libraryCheck.markSeen(data.new)
     }
 }
 

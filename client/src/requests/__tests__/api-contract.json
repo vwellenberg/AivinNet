@@ -1109,7 +1109,17 @@
       "type": "json"
     }
   },
-  "POST /metadata/audit/seen": {},
+  "POST /metadata/audit/seen": {
+    "body": {
+      "allowed": [
+        "keys"
+      ],
+      "required": [
+        "keys"
+      ],
+      "type": "json"
+    }
+  },
   "POST /metadata/track/candidates": {
     "body": {
       "allowed": [

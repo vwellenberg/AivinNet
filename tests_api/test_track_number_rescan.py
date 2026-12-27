@@ -2,10 +2,10 @@
 
 A file without a number tag was stored as track 1, so `01.mp3`, `02.mp3`, ...
 played in random order. The scan reads the number from the name now, if the
-folder counts through its files. A parser change does not reach the rows it was
-too late for (their files are unchanged), so the start reads those again, once.
-The number orders the album and nothing else: title and trackhash stay, so no
-favourite, play, rating or playlist entry has to move.
+folder counts through its files. The rows it is too late for get theirs added
+after the start (`lib/track_numbers.py`), and nothing else in them changes: read
+anew as whole files, some came back as another song or on another album, with
+the favourites of both on one hash.
 
 Real files, the real scanner and the temporary database from `api_client`.
 """
@@ -13,7 +13,7 @@ Real files, the real scanner and the temporary database from `api_client`.
 import os
 
 import pytest
-from sqlalchemy import insert, select, update
+from sqlalchemy import select, update
 
 FRAME = bytes([0xFF, 0xFB, 0x90, 0xC4]) + bytes(413)  # one silent MPEG-1 Layer III frame
 LONG_AGO = 1_600_000_000
@@ -55,11 +55,12 @@ def _as_stored_before(*names: str) -> None:
     from aivinnet.db.libdata import TrackTable
     from aivinnet.lib.taglib import TRACK_NUMBER_RULE_KEY
     from aivinnet.store.tracks import TrackStore
+    from aivinnet.utils.parsers import NUMBER_FROM_NAME_KEY
 
     with DbEngine.manager(commit=True) as session:
         for path, extra in session.execute(select(TrackTable.filepath, TrackTable.extra)).all():
             if path.rsplit("/", 1)[-1] in names:
-                extra = {k: v for k, v in extra.items() if k != TRACK_NUMBER_RULE_KEY}
+                extra = {k: v for k, v in extra.items() if k not in (TRACK_NUMBER_RULE_KEY, NUMBER_FROM_NAME_KEY)}
                 session.execute(
                     update(TrackTable)
                     .where(TrackTable.filepath == path)
@@ -68,14 +69,31 @@ def _as_stored_before(*names: str) -> None:
     TrackStore.load_all_tracks("before-the-rule")
 
 
-@pytest.fixture()
-def scans(monkeypatch):
-    """Let the start scan at once instead of in a thread, and count how often it does."""
-    from aivinnet.lib import index
+def _rows() -> dict[str, dict]:
+    """The rows as stored, by file name, without what the numbering may change."""
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.libdata import TrackTable
+    from aivinnet.lib.taglib import TRACK_NUMBER_RULE_KEY
+    from aivinnet.utils.parsers import NUMBER_FROM_NAME_KEY
 
-    calls: list[int] = []
-    monkeypatch.setattr(index, "index_everything", lambda: (calls.append(1), index._index_everything()))
-    return calls
+    ours = (TRACK_NUMBER_RULE_KEY, NUMBER_FROM_NAME_KEY)
+    with DbEngine.manager() as session:
+        rows = session.execute(select(TrackTable.__table__)).mappings().all()
+    return {
+        row["filepath"].rsplit("/", 1)[-1]: {k: v for k, v in row.items() if k not in ("track", "disc", "extra")}
+        | {"extra": {k: v for k, v in row["extra"].items() if k not in ours}}
+        for row in rows
+    }
+
+
+def _identity() -> dict[str, tuple]:
+    return {name: (t.trackhash, t.albumhash, t.title, str(t.artists)) for name, t in _tracks().items()}
+
+
+def _restart() -> None:
+    from aivinnet.store.tracks import TrackStore
+
+    TrackStore.load_all_tracks("restart")
 
 
 def test_a_scan_of_bare_numbers_gives_the_album_its_order(root):
@@ -89,172 +107,167 @@ def test_a_scan_of_bare_numbers_gives_the_album_its_order(root):
     assert {name: t.track for name, t in _tracks().items()} == {f"{n:02}.mp3": n for n in range(1, 13)}
 
 
-def test_the_start_reads_old_rows_again_once_and_their_references_stay(root, scans, monkeypatch):
-    from aivinnet.db.engine import DbEngine
-    from aivinnet.db.userdata import FavoritesTable, PlaylistTable, ScrobbleTable
-    from aivinnet.lib import index, tagger
-
-    names = ["6. Dawn.mp3", "7. Intro.mp3", "8. Dusk.mp3"]
-    for name in names:
-        _untagged(root / "Rip" / name)
-    index._index_everything()
-    _as_stored_before(*names)
-
-    old = _tracks()["7. Intro.mp3"]
-    assert (old.track, old.title) == (1, "7. Intro"), "the premise: nothing confirmed the 7, so it stayed in the title"
-
-    with DbEngine.manager(commit=True) as session:
-        session.execute(
-            insert(FavoritesTable).values(hash=f"track_{old.trackhash}", type="track", timestamp=1, userid=1, extra={})
-        )
-        session.execute(
-            insert(ScrobbleTable).values(
-                trackhash=old.trackhash, duration=39, timestamp=2, source="al:x", userid=1, extra={}
-            )
-        )
-        session.execute(
-            insert(PlaylistTable).values(
-                name="Mine", userid=1, settings={}, last_updated=1, trackhashes=[old.trackhash], extra={}
-            )
-        )
-
-    covers: list[str] = []
-    monkeypatch.setattr(
-        tagger.IndexTracks,
-        "extract_thumb_with_overwrite",
-        staticmethod(lambda changed: covers.extend(path for path, _name in changed)),
-    )
-
-    assert index.index_if_read_by_an_old_rule() is True
-    assert scans == [1]
-
-    tracks = _tracks()
-    assert {name: t.track for name, t in tracks.items()} == {"6. Dawn.mp3": 6, "7. Intro.mp3": 7, "8. Dusk.mp3": 8}
-    new = tracks["7. Intro.mp3"]
-    assert (new.title, new.trackhash) == (old.title, old.trackhash)
-    assert new.added == LONG_AGO - 5, "a file read again is not new music"
-    assert os.stat(root / "Rip" / "7. Intro.mp3").st_mtime == LONG_AGO, "the file itself is not touched"
-    assert covers == [], "an unchanged file keeps its cover; one picked online lives in the thumbnails alone"
-
-    with DbEngine.manager() as session:
-        assert session.scalars(select(FavoritesTable.hash)).all() == [f"track_{new.trackhash}"]
-        assert session.scalars(select(ScrobbleTable.trackhash)).all() == [new.trackhash]
-        assert session.scalar(select(PlaylistTable.trackhashes)) == [new.trackhash]
-
-    assert index.index_if_read_by_an_old_rule() is False, "the second start scanned again"
-    assert scans == [1]
-
-
-def test_a_name_whose_folder_is_not_numbered_is_read_again_only_once(root, scans):
-    """The row alone cannot say whether the folder counts: it is read, stays track 1, and is marked."""
-    from aivinnet.lib import index
-
-    name = "50 Cent - In da Club.mp3"
-    _untagged(root / "sort" / name)
-    index._index_everything()
-    _as_stored_before(name)
-    before = _tracks()[name]
-
-    assert index.index_if_read_by_an_old_rule() is True
-    after = _tracks()[name]
-    assert (after.track, after.trackhash) == (1, before.trackhash)
-
-    assert index.index_if_read_by_an_old_rule() is False
-    assert scans == [1]
-
-
-def test_both_old_rules_share_one_scan(root, scans):
-    from aivinnet.db.engine import DbEngine
-    from aivinnet.db.libdata import TrackTable
-    from aivinnet.lib import index
-    from aivinnet.lib.taglib import ARTIST_RULE_KEY, TRACK_NUMBER_RULE_KEY
-    from aivinnet.store.tracks import TrackStore
-
-    names = [f"{n:02}.mp3" for n in (1, 2, 3)]
-    for name in names:
-        _untagged(root / "Rip" / name)
-    index._index_everything()
-    _as_stored_before("02.mp3")
-    with DbEngine.manager(commit=True) as session:
-        path = (root / "Rip" / "03.mp3").as_posix()
-        extra = session.scalar(select(TrackTable.extra).where(TrackTable.filepath == path))
-        extra = {k: v for k, v in extra.items() if k != ARTIST_RULE_KEY} | {"artist": ["Jan Valta", "Adam Sporka"]}
-        session.execute(update(TrackTable).where(TrackTable.filepath == path).values(extra=extra))
-    TrackStore.load_all_tracks("both")
-
-    assert index.index_if_read_by_an_old_rule() is True
-    assert scans == [1]
-
-    tracks = _tracks()
-    assert [tracks[name].track for name in names] == [1, 2, 3]
-    assert all(ARTIST_RULE_KEY in t.extra and TRACK_NUMBER_RULE_KEY in t.extra for t in tracks.values())
-    assert index.index_if_read_by_an_old_rule() is False
-
-
-def test_an_old_row_whose_file_is_away_does_not_scan_every_start(root, scans):
-    from aivinnet.lib import index
-
-    file = root / "Rip" / "02 B.mp3"
-    _untagged(file)
-    index._index_everything()
-    _as_stored_before("02 B.mp3")
-    file.unlink()
-
-    assert index.index_if_read_by_an_old_rule() is False
-    assert scans == []
-
-
 @pytest.mark.parametrize(
     "names",
     [
+        ["6. Dawn", "7. Intro", "8. Dusk"],
         ["4-08. Music Bank", "4-09. Music Bank", "4-10. Music Bank", "4-12. Home"],
-        # The dash makes it an artist and a title; the artists are all that differs.
         ["1-10. Music Bank - Night", "1-11. Music Bank - Night", "1-12. Music Bank - Night"],
-        # Two that shared one title before share it still: apart, neither could keep the plays.
         ["01. Dawn", "02. Music Bank", "03. Music Bank"],
     ],
 )
-def test_no_song_merges_with_another_and_none_splits(root, scans, names):
+def test_old_rows_get_their_number_and_nothing_else(root, names):
     """
-    A game's music banks: dozens of files with one name and a number. Once the
-    number was known it came off the title, and all of them were ONE song, with
-    every play and favourite on it.
+    A game's music banks: dozens of files with one name and a number. With the
+    number taken off the title all of them were ONE song, with every play on it.
     """
-    from aivinnet.lib import index
+    from aivinnet.lib import index, track_numbers
 
     files = [f"{name}.mp3" for name in names]
     for name in files:
         _untagged(root / "Game" / name)
     index._index_everything()
     _as_stored_before(*files)
-    before = {name: t.trackhash for name, t in _tracks().items()}
+    rows, identity = _rows(), _identity()
+    numbers = [int(name.split(".")[0].split("-")[-1]) for name in names]
 
-    assert index.index_if_read_by_an_old_rule() is True
+    track_numbers.backfill()
 
-    tracks = _tracks()
-    assert {name: t.trackhash for name, t in tracks.items()} == before
-    assert [tracks[name].track for name in files] == [int(n.split(".")[0].split("-")[-1]) for n in names]
+    assert [_tracks()[name].track for name in files] == numbers, "at once, not only after the next start"
+    assert _identity() == identity
+    assert _rows() == rows
+
+    _restart()
+    assert [_tracks()[name].track for name in files] == numbers
+    assert _identity() == identity
+    assert track_numbers.pending(_tracks().values()) == []
 
 
-def test_no_start_scan_without_a_music_folder(root, scans, monkeypatch):
-    """It would read nothing, mark nothing, and come back at every start."""
-    from aivinnet.config import UserConfig
-    from aivinnet.lib import index
+def test_a_file_renamed_since_it_was_read_stays_the_song_it_was(root):
+    """Its artist came from the old name. Read anew it was "Unknown", like its neighbour, and one song with it."""
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.libdata import TrackTable
+    from aivinnet.lib import index, track_numbers
 
-    _untagged(root / "Rip" / "02 B.mp3")
+    for name in ("01 - Intro.mp3", "Ada - Intro.mp3", "03 - Dusk.mp3"):
+        _untagged(root / "Rip" / name)
     index._index_everything()
-    _as_stored_before("02 B.mp3")
-    monkeypatch.setattr(UserConfig(), "rootDirs", [])
+    old, new = root / "Rip" / "Ada - Intro.mp3", root / "Rip" / "02 - Intro.mp3"
+    old.rename(new)
+    with DbEngine.manager(commit=True) as session:
+        session.execute(update(TrackTable).where(TrackTable.filepath == old.as_posix()).values(filepath=new.as_posix()))
+    _as_stored_before("01 - Intro.mp3", "02 - Intro.mp3", "03 - Dusk.mp3")
+    identity = _identity()
+    assert len({trackhash for trackhash, *_ in identity.values()}) == 3
 
-    assert index.index_if_read_by_an_old_rule() is False
-    assert scans == []
+    track_numbers.backfill()
+    _restart()
+
+    assert _tracks()["02 - Intro.mp3"].track == 2
+    assert _identity() == identity
 
 
-def test_a_late_replaygain_write_leaves_the_scans_marks(root, scans, monkeypatch):
+def test_the_album_keeps_the_artist_its_files_agreed_on(root):
+    """
+    Two artists share the lead, and the first file in the database decides. One
+    file read anew moved to the end, the other artist won, and the album was
+    another one: its favourite landed on an album that already had that name.
+    """
+    from mutagen import id3
+
+    from aivinnet.lib import index, track_numbers
+
+    for name, artist, number in (("01.mp3", "Carl", None), ("02.mp3", "Ada;Ben", None), ("03.mp3", "Ben;Ada", "3")):
+        _untagged(root / "Rip" / name)
+        tags = id3.ID3()
+        tags.add(id3.TPE1(encoding=3, text=artist))
+        tags.add(id3.TALB(encoding=3, text="Shared"))
+        if number:
+            tags.add(id3.TRCK(encoding=3, text=number))
+        tags.save(root / "Rip" / name)
+        index._index_everything()  # one by one: the order of the rows is the point
+    _as_stored_before("01.mp3", "02.mp3")
+    identity = _identity()
+
+    track_numbers.backfill()
+    _restart()
+
+    assert _tracks()["02.mp3"].track == 2
+    assert _identity() == identity
+
+
+def test_a_tag_wins_and_a_folder_that_does_not_count_is_marked_once(root, monkeypatch):
+    from mutagen import id3
+
+    from aivinnet.lib import index, taglib, track_numbers
+
+    for name in ("02 A.mp3", "03 B.mp3", "04 C.mp3"):
+        _untagged(root / "Rip" / name)
+    tags = id3.ID3()
+    tags.add(id3.TRCK(encoding=3, text="1"))
+    tags.save(root / "Rip" / "04 C.mp3")
+    _untagged(root / "sort" / "50 Cent - In da Club.mp3")
+    index._index_everything()
+    _as_stored_before("02 A.mp3", "03 B.mp3", "04 C.mp3", "50 Cent - In da Club.mp3")
+
+    assert track_numbers.backfill() == 2
+    assert {name: t.track for name, t in _tracks().items()} == {
+        "02 A.mp3": 2,
+        "03 B.mp3": 3,
+        "04 C.mp3": 1,
+        "50 Cent - In da Club.mp3": 1,
+    }
+
+    _restart()
+    monkeypatch.setattr(taglib.TinyTag, "get", lambda *a, **k: pytest.fail("read a file again"))
+    assert track_numbers.backfill() == 0
+
+
+def test_a_file_that_is_away_is_tried_again_at_the_next_start(root):
+    from aivinnet.lib import index, track_numbers
+
+    names = ["01 A.mp3", "02 B.mp3", "03 C.mp3", "04 D.mp3"]
+    for name in names:
+        _untagged(root / "Rip" / name)
+    index._index_everything()
+    _as_stored_before(*names)
+    file = root / "Rip" / "02 B.mp3"
+    away = file.rename(root / "away")
+
+    assert track_numbers.backfill() == 2
+    assert _tracks()["02 B.mp3"].track == 1
+
+    away.rename(file)
+    _restart()
+    assert track_numbers.backfill() == 1
+    assert _tracks()["02 B.mp3"].track == 2
+
+
+def test_a_shutdown_stops_it_and_the_next_start_goes_on(root, monkeypatch):
+    from aivinnet.lib import index, track_numbers
+    from aivinnet.utils.shutdown import WRITERS
+
+    names = [f"{n:02}.mp3" for n in range(1, 5)]
+    for name in names:
+        _untagged(root / "Rip" / name)
+    index._index_everything()
+    _as_stored_before(*names)
+
+    with monkeypatch.context() as stopping:
+        stopping.setattr(WRITERS, "stopping", lambda: True)
+        assert track_numbers.backfill() == 0
+    assert len(track_numbers.pending(_tracks().values())) == 3
+
+    assert track_numbers.backfill() == 3
+
+
+def test_a_late_replaygain_write_leaves_the_scans_marks(root, monkeypatch):
     """
     The backfill reads its rows, a scan replaces them (SQLite gives the same ids
     out again), and then the backfill writes. It used to put the old `extra` back.
     """
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.libdata import TrackTable
     from aivinnet.lib import index, replaygain
     from aivinnet.lib.taglib import TRACK_NUMBER_RULE_KEY
     from aivinnet.store.tracks import TrackStore
@@ -265,21 +278,25 @@ def test_a_late_replaygain_write_leaves_the_scans_marks(root, scans, monkeypatch
         _untagged(root / "Game" / name)
     index._index_everything()
     _as_stored_before(*names)
+    with DbEngine.manager(commit=True) as session:
+        session.execute(update(TrackTable).values(extra={}, last_mod=1))  # changed files, for the scan
+    _restart()
     stale = TrackStore.get_flat_list()
-    for track in stale:
-        track.extra = {k: v for k, v in track.extra.items() if k != replaygain.CHECKED_KEY}
     hashes = {t.trackhash for t in stale}
+    scanned = []
 
     def read_while_a_scan_runs(filepath):
-        if not scans:
-            assert index.index_if_read_by_an_old_rule() is True
+        if not scanned:
+            scanned.append(1)
+            index._index_everything()
         return {"replaygain_track_gain": ["-6 dB"]}
 
     monkeypatch.setattr(replaygain, "_read", read_while_a_scan_runs)
     replaygain.backfill(stale)
-    TrackStore.load_all_tracks("restart")
+    _restart()
 
     tracks = _tracks()
+    assert [tracks[name].track for name in names] == [10, 11, 12]
     assert all(TRACK_NUMBER_RULE_KEY in t.extra and NUMBER_FROM_NAME_KEY in t.extra for t in tracks.values())
     assert {t.trackhash for t in tracks.values()} == hashes
     assert len(hashes) == len(names)

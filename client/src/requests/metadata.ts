@@ -259,9 +259,10 @@ export async function getNewAuditFindings(): Promise<{ data: NewFindings | null;
     return { data: null, gone: [200, 401, 403, 404].includes(status as number) }
 }
 
-export async function markAuditSeen(): Promise<boolean> {
-    const { status } = await useAxios({ url: '/metadata/audit/seen', silent: true })
-    return status === 200
+/** Only the keys that were shown: a scan may have found more since. Says how many are left. */
+export async function markAuditSeen(keys: string[]): Promise<number> {
+    const { data, status } = await useAxios({ url: '/metadata/audit/seen', props: { keys }, silent: true })
+    return status === 200 ? (data?.count ?? 0) : 0
 }
 
 export interface SongDuplicateGroup {

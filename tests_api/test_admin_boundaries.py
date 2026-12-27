@@ -56,7 +56,7 @@ GUARDED_ROUTES = [
     # away from the admin it is meant for.
     ("GET", "/metadata/audit", None),
     ("GET", "/metadata/audit/new", None),
-    ("POST", "/metadata/audit/seen", None),
+    ("POST", "/metadata/audit/seen", {"keys": []}),
     # The job slot is guarded too: a preview holds the absolute file paths of
     # the library, and an id is only as private as the guess that finds it.
     ("GET", "/metadata/job/deadbeef", None),

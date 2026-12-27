@@ -2,13 +2,13 @@ import logging
 import os
 import pathlib
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from io import BytesIO
 from tempfile import TemporaryDirectory
-from typing import Any, Protocol
+from typing import Any
 
 from PIL import Image, UnidentifiedImageError
 from tinytag import TinyTag
@@ -53,15 +53,8 @@ _ARTISTS_TAG_MAPPINGS = (
 ARTIST_RULE_KEY = "artist_rule"
 
 # Set on every row whose missing track number was looked for in the file name
-# (`read_before_track_number_rule`), found or not.
+# (`number_from_name`), found or not. Rows without it: `lib/track_numbers.py`.
 TRACK_NUMBER_RULE_KEY = "track_number_rule"
-
-
-class _Row(Protocol):
-    extra: dict[str, Any]
-    filepath: str
-    track: int
-    disc: int
 
 
 def _keep_artists_tag_apart() -> list[str]:
@@ -108,32 +101,6 @@ def read_before_artist_rule(extra: Mapping[str, Any] | None) -> bool:
     if not isinstance(values, list):
         return False
     return len({str(value) for value in values if value}) > 1
-
-
-def read_before_track_number_rule(extra: Mapping[str, Any] | None, filepath: str, track: int, disc: int) -> bool:
-    """
-    Whether a row says track 1 only because its file has no number tag, while
-    the file name gives another number (`_number_from_folder`).
-
-    The row does not say whether the 1 came from a tag, and asking the folder
-    costs a listing per row, so this goes by the name alone. A file whose tag
-    really says 1, or whose folder is not numbered, is read once and keeps what
-    it had: the mark in its new row ends it there.
-    """
-    if track != 1 or (extra and TRACK_NUMBER_RULE_KEY in extra):
-        return False
-    number = leading_number(filepath.rsplit("/", 1)[-1])
-    return number is not None and number not in ((None, track), (disc, track))
-
-
-def read_by_an_old_rule(track: _Row) -> bool:
-    """
-    Whether the scan has to read an unchanged file again: its row was written
-    before one of the rules above, and that rule may read the file differently.
-    """
-    return read_before_artist_rule(track.extra) or read_before_track_number_rule(
-        track.extra, track.filepath, track.track, track.disc
-    )
 
 
 def parse_album_art(filepath: str):
@@ -464,27 +431,48 @@ def read_genres(filepath: str) -> list[str]:
     return split_genres(raw or "", UserConfig().genreSeparators, original=True)
 
 
-def _number_from_folder(filepath: pathlib.Path) -> tuple[int | None, int] | None:
-    """
-    The (disc, track) number a file without a number tag has in its folder
-    (`filename_meta.folder_track_numbers`), or None.
-
-    Lists the folder only for a name that starts with a number, and each time
-    anew: the tag editor reads in the server's own process, where a remembered
-    listing would outlive the files.
-    """
-    if leading_number(filepath.name) is None:
-        return None
+def music_files_in(folder: pathlib.Path) -> list[str]:
+    """The names of the audio files the scan sees in a folder; none if it cannot be listed."""
     try:
-        with os.scandir(filepath.parent) as entries:
-            names = [
+        with os.scandir(folder) as entries:
+            return [
                 entry.name
                 for entry in entries
                 if entry.name.lower().endswith(SUPPORTED_FILES) and not is_hidden_path(entry.name) and entry.is_file()
             ]
     except OSError:
-        return None
-    return folder_track_numbers(names).get(filepath.name)
+        return []
+
+
+def number_from_name(
+    tags: TinyTag, filepath: pathlib.Path, names_in: Callable[[pathlib.Path], list[str]] = music_files_in
+) -> dict[str, int]:
+    """
+    The `track`, and the `disc` if there is one, that a file without a number tag
+    has in its folder (`filename_meta.folder_track_numbers`). Empty if none.
+
+    The tags always win, and the disc in a name belongs to the number in it: it
+    is only taken together with that one.
+
+    Lists the folder only for a name that starts with a number, and each time
+    anew: the tag editor reads in the server's own process, where a remembered
+    listing would outlive the files.
+    """
+    if tags.track is not None or leading_number(filepath.name) is None:
+        return {}
+    number = folder_track_numbers(names_in(filepath.parent)).get(filepath.name)
+    if number is None:
+        return {}
+    disc, track = number
+    return {"track": track} if disc is None or tags.disc is not None else {"track": track, "disc": disc}
+
+
+def number_marks(from_name: dict[str, int]) -> dict[str, Any]:
+    """What a row's `extra` says about its number, for the title rule and the next start."""
+    marks: dict[str, Any] = {TRACK_NUMBER_RULE_KEY: ["filename"]}
+    if from_name:
+        marks[NUMBER_FROM_NAME_KEY] = from_name
+    return marks
 
 
 def get_tags(filepath: str, config: UserConfig) -> dict:
@@ -607,15 +595,9 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
             metadata[prop] = 1
 
     # Without a number tag every track was number 1, and an album of `01.mp3`,
-    # `02.mp3`, ... played in random order. The tags always win, and the disc in
-    # a name belongs to the number in it: it is only taken together with that one.
-    from_name = []
-    if tags.track is None and (number := _number_from_folder(filepath)):
-        disc, metadata["track"] = number
-        from_name.append("track")
-        if disc is not None and tags.disc is None:
-            metadata["disc"] = disc
-            from_name.append("disc")
+    # `02.mp3`, ... played in random order.
+    from_name = number_from_name(tags, filepath)
+    metadata.update(from_name)
 
     # generate hash
     #
@@ -661,12 +643,7 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
     extra[replaygain.CHECKED_KEY] = ["1"]
     # Read with the artist tag before ARTISTS: the scan need not read it again.
     extra[ARTIST_RULE_KEY] = ["tpe1"]
-    extra[TRACK_NUMBER_RULE_KEY] = ["filename"]
-    # For the title rule: this number does not come from a tag. Popped first, a file
-    # may carry a field of its own by that name.
-    extra.pop(NUMBER_FROM_NAME_KEY, None)
-    if from_name:
-        extra[NUMBER_FROM_NAME_KEY] = from_name
+    extra.update(number_marks(from_name))
 
     metadata["extra"] = extra
     return metadata

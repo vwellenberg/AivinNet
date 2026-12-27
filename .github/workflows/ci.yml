@@ -80,6 +80,8 @@ jobs:
           src/aivinnet/lib/filename_meta.py
           src/aivinnet/lib/library_audit.py
           src/aivinnet/lib/library_check.py
+          src/aivinnet/lib/track_numbers.py
+          src/aivinnet/lib/backfills.py
           --config-file pyproject.toml
 
       # These two shell scripts are shipped, not internal tooling: install.sh is

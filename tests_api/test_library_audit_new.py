@@ -196,10 +196,19 @@ class TestHowLongItStays:
         _scan()
         assert UserConfig().libraryAuditNew == []
 
+    def test_what_a_scan_added_after_the_list_was_shown_stays_new(self, new, api, root):
+        shown = api.get("/metadata/audit").json["new"]
+        _album(root, "Late Arrival")
+        _scan()
+
+        assert api.post("/metadata/audit/seen", json={"keys": shown}).json == {"count": 1}
+        assert _news(api) == {"count": 1, "titles": ["Late Arrival"], "scanning": False}
+
     def test_seen_empties_the_list(self, new, api):
         from aivinnet.config import UserConfig
 
-        assert api.post("/metadata/audit/seen").status_code == 200
+        shown = api.get("/metadata/audit").json["new"]
+        assert api.post("/metadata/audit/seen", json={"keys": shown}).json == {"count": 0}
 
         assert UserConfig().libraryAuditNew == []
         assert _news(api) == NOTHING

@@ -10,7 +10,7 @@ from aivinnet.db.libdata import TrackTable
 from aivinnet.lib.reference_migration import migrate_identity_references, migrate_track_references_many
 from aivinnet.lib.rescan_remap import hashes_by_path, remap_albums_by_path, remap_by_path
 from aivinnet.lib.shared_album_artist import shared_album_changes
-from aivinnet.lib.taglib import extract_thumb, get_tags, read_by_an_old_rule
+from aivinnet.lib.taglib import extract_thumb, get_tags, read_before_artist_rule
 from aivinnet.models.album import Album
 from aivinnet.models.artist import Artist
 from aivinnet.models.track import Track
@@ -210,9 +210,9 @@ class IndexTracks:
                 log.warning(e)
                 continue
 
-            # An unchanged file is read again only when its row is from before a
-            # rule that may read it differently (lib/taglib.py).
-            if not changed and not read_by_an_old_rule(track):
+            # An unchanged file is read again only when its row may hold the
+            # file's ARTISTS tag instead of TPE1 (lib/taglib.py, ARTISTS_KEY).
+            if not changed and not read_before_artist_rule(track.extra):
                 continue
 
             modified[track.filepath] = track.added

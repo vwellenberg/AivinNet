@@ -75,9 +75,11 @@ def new_findings() -> list[Finding]:
     return current_findings(t for t in TrackStore.get_flat_list() if finding_key(t.folder, t.album) in keys)
 
 
-def mark_seen() -> None:
-    """The owner has looked at the list: nothing on it is news any more."""
+def mark_seen(keys: Iterable[str]) -> None:
+    """The owner has looked at these. What a scan added since they were listed stays new."""
+    shown = set(keys)
     with _new_lock:
         config = UserConfig()
-        if config.libraryAuditNew:
-            config.libraryAuditNew = []
+        left = [key for key in config.libraryAuditNew if key not in shown]
+        if left != config.libraryAuditNew:
+            config.libraryAuditNew = left

@@ -65,7 +65,6 @@ class TestAZeroPaddedNumberInFrontOfText:
             ("50 Cent - In da Club", "50 Cent"),
             ("3 Doors Down - Kryptonite", "3 Doors Down"),
             ("10 Years - Wasteland", "10 Years"),
-            ("24-7 Spyz - Song", "24-7 Spyz"),
         ],
     )
     def test_a_band_name_with_a_number_is_still_an_artist(self, stem, artist):

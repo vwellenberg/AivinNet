@@ -38,7 +38,7 @@ beforeEach(() => {
     useAuth().user = { roles: ['admin'] } as any
     getAlbums.mockReset()
     ignoreAlbum.mockReset().mockResolvedValue(true)
-    seen.mockReset().mockResolvedValue(true)
+    seen.mockReset().mockResolvedValue(0)
 })
 
 async function open(data: unknown) {
@@ -57,6 +57,7 @@ describe('library check dialog', () => {
         expect(cards[0].find('.new-tag').text()).toBe('New')
         expect(cards[1].find('.new-tag').exists()).toBe(false)
         expect(seen).toHaveBeenCalledTimes(1)
+        expect(seen).toHaveBeenCalledWith(['/music/New/|New'])
         expect(useLibraryCheck().count).toBe(0)
 
         await cards[1].find('button.ignore').trigger('click')

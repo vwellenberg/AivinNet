@@ -13,6 +13,7 @@ paths:
   - "src/aivinnet/lib/filename_meta.py"
   - "src/aivinnet/lib/library_audit.py"
   - "src/aivinnet/lib/library_check.py"
+  - "src/aivinnet/lib/track_numbers.py"
   - "src/aivinnet/api/track.py"
   - "mcp_server/server.py"
   - "src/aivinnet/utils/stats.py"
@@ -356,9 +357,7 @@ nichts zu tun: der andere springt ein.
 Seit 2026-10-02 zusätzlich: Eine **null-gepolsterte** Nummer vor Text (`05 Dark - Light`) ist
 ebenfalls Tracknummer, der Bindestrich gehört zum Titel. Ohne führende Null bleibt es Interpret
 (`50 Cent`, `3 Doors Down`). Zweite Falle in derselben Funktion: Sie bekommt schon den **Stem**
-und schnitt trotzdem noch eine „Endung" ab — `01. Intro` wurde zu `01`. Mit Disc davor ist ab Track 10
-nichts mehr gepolstert, und „1-13. The Plains" war ein Interpret. Eine einstellige Disc plus genau
-zwei Ziffern plus Trenner zählt deshalb auch („24-7 Spyz" nicht).
+und schnitt trotzdem noch eine „Endung" ab — `01. Intro` wurde zu `01`.
 
 **Fehlt die Tracknummer, kommt sie aus dem Dateinamen, und der ORDNER entscheidet, nicht die Datei**
 (`filename_meta.folder_track_numbers`, seit 2026-12-27). Vorher stand jede solche Datei als Track 1 da,
@@ -379,7 +378,14 @@ trackhash ändert sich. Aus demselben Grund bleibt „1-13. The Plains - Night�
 Interpreten „1-13. The Plains“ (die Prüfliste meldet ihn): Ihn wegzunehmen hat je nach vorhandenen
 Tags Songs verschmolzen oder einen Hash geteilt. Woran man so etwas erkennt: die Zahl **verschiedener** Hashes vor und nach einer
 Titel-Regel vergleichen, nicht nur die verwaisten Referenzen (die stimmten).
-⚠️ **Wer `extra` nachträgt, ergänzt die Zeile, statt sie zu ersetzen** (`TrackTable.add_replaygain`): Der
+⚠️ **Der Bestand bekommt die Nummer nachgetragen (`lib/track_numbers.py`), er wird dafür nicht neu
+eingelesen.** Eine neu gelesene Datei ergibt eine ganz neue Zeile: Interpret aus einem inzwischen
+geänderten Dateinamen, Album-Interpret nach dem Stand der Geschwister. Beides steckt in Hashes, und
+in der Gegenprüfung verschmolzen so Songs und Alben samt Favoriten und Playlists. Wer nur **ein Feld**
+braucht, das in keinem Hash steckt, ergänzt genau dieses Feld (`TrackTable.add_to_rows`).
+⚠️ Eine interne Markierung in `extra` ist ein **Objekt**, wenn die Titel-Regel auf sie hört
+(`{"track": 8}`): Dateien bringen Felder mit beliebigem Namen mit, aber nie ein Objekt.
+⚠️ **Wer `extra` nachträgt, ergänzt die Zeile, statt sie zu ersetzen** (`add_to_rows`): Der
 ReplayGain-Nachzug hielt alte Werte samt Zeilen-ID, ein Scan tauschte die Zeilen inzwischen aus, SQLite
 vergab dieselben IDs neu, und die Markierungen des Scans waren weg.
 ⚠️ Grenze: Entschieden wird beim Lesen der Datei. Scannt jemand, während ein Album noch kopiert
@@ -394,12 +400,9 @@ Playlists/Favoriten mit. Wer vorher die Tabelle leert, verliert diese Zuordnung.
 Ohne Handarbeit geht es, wenn der Parser jede Zeile, die er liest, **markiert** und sich an der
 Zeile erkennen lässt, wo die alte Regel anders entschieden haben kann. Dann liest `filter_modded`
 genau diese Zeilen neu, und ein einmaliger Scan beim Start zieht über `_apply_scan` die
-Referenzen mit. So laufen zwei Regeln, über **ein** Prädikat (`taglib.read_by_an_old_rule`) und
-**einen** Startscan (`index_if_read_by_an_old_rule`): die Interpret-Regel unten und die Tracknummer
-von oben (`extra["track_number_rule"]`; veraltet ist Track 1 ohne Markierung, wenn der Dateiname
-eine andere Nummer nennt). Eine dritte Regel kommt in dasselbe Prädikat, nicht in einen zweiten Scan.
-Der trackhash kennt die Nummer nicht, `strip_track_number` aber schon: Aus „7. Intro" wird mit der
-richtigen Nummer „Intro", und der Hash ändert sich (`tests_api/test_track_number_rescan.py`).
+Referenzen mit. Vorbild ist die Interpret-Regel unten (`read_before_artist_rule`,
+`index_if_read_before_artist_rule`). Das lohnt nur, wenn die Regel etwas ändert, das
+im Hash steckt. Sonst das eine Feld nachtragen, wie bei der Tracknummer oben.
 
 ⚠️ `CD - Album - 01 Titel` ist **kein** Lesefehler: Bei Dream.Corp heißt der Künstler wirklich
 „CD" (Bandcamp-Tag). Vor einer Massenkorrektur die Rohtags der Datei ansehen (`ffprobe`), nicht
@@ -463,7 +466,7 @@ für sie ändert sich also nichts. Die Namen trennt `split_artists` auch aus `TP
 **Bestand:** Jede neu gelesene Zeile trägt `extra["artist_rule"]`. Die alte Regel legte alle
 Interpret-Werte in `extra["artist"]` ab. Eine Zeile **ohne** Markierung **mit** mehr als einem
 Wert kann also den ARTISTS-Wert halten. Genau diese liest der Scan neu, auch bei unveränderter
-mtime. Der Start scannt dafür einmal (`index_if_read_by_an_old_rule`), wenn es solche Zeilen gibt und ihre Dateien da sind. Eine
+mtime. Der Start scannt dafür einmal, wenn es solche Zeilen gibt und ihre Dateien da sind. Eine
 nur neu gelesene Datei bekommt **kein** neues Cover aus der Datei: ein online gewähltes Cover
 liegt nur in den Thumbnails. Live am 2026-12-05 (nur lesend geprüft): 168 Zeilen werden einmal
 neu gelesen, **0** von 12 947 ändern ihren Interpreten. Die 62 gedrehten Dateien stehen seit dem

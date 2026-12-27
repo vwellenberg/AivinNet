@@ -18,7 +18,7 @@ from aivinnet.lib.orphaned_plays import carry_orphaned_plays
 from aivinnet.lib.populate import CordinateMedia
 from aivinnet.lib.recipes.recents import RecentlyAdded
 from aivinnet.lib.tagger import IndexTracks
-from aivinnet.lib.taglib import read_by_an_old_rule
+from aivinnet.lib.taglib import read_before_artist_rule
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistStore
 from aivinnet.store.folder import FolderStore
@@ -137,35 +137,27 @@ def index_if_never_scanned() -> bool:
     return True
 
 
-def index_if_read_by_an_old_rule() -> bool:
+def index_if_read_before_artist_rule() -> bool:
     """
-    Scan once at startup when rows are from before a rule that may read their
-    file differently (`taglib.read_by_an_old_rule`). One scan for all rules.
+    Scan once at startup when rows may hold a file's ARTISTS tag instead of TPE1.
 
-    - They may hold a file's ARTISTS tag instead of TPE1. Read in file order,
-      such a row flipped to TPE1 on the next write of its file, whenever that
-      came (62 files with the genre cleanup of 2026-12-04).
-    - They may say track 1 where the file has no number tag and its name says
-      another number: such an album played in random order.
-
-    A changed parser alone reaches no row, because a scan reads only files that
-    changed. This one reads them, once: `filter_modded` takes them as changed,
-    the references follow a changed hash in the same transaction, and every row
-    it writes carries the marks of the rules, so the next start finds none. A
+    Read in file order, such a row flipped to TPE1 on the next write of its
+    file, whenever that came (62 files with the genre cleanup of 2026-12-04).
+    The scan reads them now, once: `filter_modded` takes them as changed, the
+    references follow a changed hash in the same transaction, and every row it
+    writes carries the mark of the new rule, so the next start finds none. A
     file that is not there (an offline share) is not counted: the scan would
     keep its row as it is, and every start would scan again. One that is there
     but cannot be read keeps its row too, and the next start tries it again.
-    Without a music folder a scan reads nothing, so there is none.
     """
-    if not UserConfig().rootDirs:
-        return False
-
     stale = sum(
-        1 for track in TrackStore.get_flat_list() if read_by_an_old_rule(track) and os.path.exists(track.filepath)
+        1
+        for track in TrackStore.get_flat_list()
+        if read_before_artist_rule(track.extra) and os.path.exists(track.filepath)
     )
     if not stale:
         return False
 
-    log.info("%d tracks were read by an older rule: scanning once to read them again.", stale)
+    log.info("%d tracks were read before TPE1 came before ARTISTS: scanning once to read them again.", stale)
     index_everything()
     return True

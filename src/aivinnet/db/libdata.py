@@ -9,7 +9,6 @@ from aivinnet.config import UserConfig
 from aivinnet.db import Base
 from aivinnet.db.engine import DbEngine
 from aivinnet.db.utils import loose_track_folders, track_to_dataclass
-from aivinnet.lib.replaygain import CHECKED_KEY
 
 # Well below SQLite's 32 766 bound variables per statement.
 _PATHS_PER_STATEMENT = 900
@@ -68,27 +67,29 @@ class TrackTable(Base):
             session.execute(update(cls).where(cls.added.is_(None)).values(added=cls.last_mod))
 
     @classmethod
-    def add_replaygain(cls, values: Sequence[tuple[int, str, dict[str, Any]]]) -> None:
+    def add_to_rows(cls, values: Sequence[dict[str, Any]], mark: str) -> None:
         """
-        Add these keys to `extra`, by (row id, file path), in one transaction.
+        Add what a backfill found in the files to their rows, in one transaction.
+        Each value has `rowid`, `path`, the keys to add to `extra`, and optionally
+        a `track` and a `disc` number. Nothing else in the row changes.
 
-        For the backfill (`lib/replaygain.py`), which read the rows a while ago. A
-        scan may have replaced them since, and SQLite gives their ids out again:
-        writing the old `extra` back took the marks off the new row. So the keys
-        go INTO what is there now, and only into a row of the same file that has
-        not been read for ReplayGain by the scan itself.
+        The backfill read its rows a while ago. A scan may have replaced them
+        since, and SQLite gives their ids out again: writing the old `extra` back
+        took the marks off the new row. So the keys go INTO what is there now, and
+        only into a row of the same file that does not have `mark` yet.
         """
         if not values:
             return
         with DbEngine.manager(commit=True) as session:
             session.connection().execute(
                 text(
-                    "UPDATE track SET extra = json_patch(coalesce(extra, '{}'), :found) "
+                    "UPDATE track SET extra = json_patch(coalesce(extra, '{}'), :extra), "
+                    "track = coalesce(:track, track), disc = coalesce(:disc, disc) "
                     "WHERE id = :rowid AND filepath = :path AND json_extract(extra, :mark) IS NULL"
                 ),
                 [
-                    {"rowid": rowid, "path": path, "found": json.dumps(found), "mark": f"$.{CHECKED_KEY}"}
-                    for rowid, path, found in values
+                    {"track": None, "disc": None, **value, "extra": json.dumps(value["extra"]), "mark": f"$.{mark}"}
+                    for value in values
                 ],
             )
 

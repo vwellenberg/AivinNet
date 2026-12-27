@@ -22,6 +22,9 @@ export default defineStore('libraryCheck', () => {
     let askedAt = -Infinity
     /** Moves when the count is cleared: an answer asked before must not restore it. */
     let epoch = 0
+    /** Questions asked, and the latest one answered: a late answer must not undo a newer one. */
+    let asks = 0
+    let answered = 0
     /** The running poll loop; stop() and a new loop move it on. */
     let run = 0
     let watching = false
@@ -36,10 +39,14 @@ export default defineStore('libraryCheck', () => {
 
     async function ask() {
         const asked = epoch
+        const mine = ++asks
         askedAt = Date.now()
         const answer = await getNewAuditFindings()
         // During a scan the server does not look, so what is known stays.
-        if (answer.data && !answer.data.scanning && asked === epoch) apply(answer.data)
+        if (answer.data && !answer.data.scanning && asked === epoch && mine > answered) {
+            answered = mine
+            apply(answer.data)
+        }
         return answer
     }
 
@@ -110,6 +117,7 @@ export default defineStore('libraryCheck', () => {
             count.value === 1 && titles.value[0]
                 ? `"${titles.value[0]}" has tag problems`
                 : `${count.value} new albums have tag problems`
+        dismissToast()
         toast = useToast().showNotification(text, NotifType.Info, {
             label: 'Check',
             handler: () => useModal().showLibraryAuditModal(),
@@ -121,15 +129,22 @@ export default defineStore('libraryCheck', () => {
         count.value = 0
         titles.value = []
         // Opened from the menu, the dialog had it lying over its last album.
+        dismissToast()
+    }
+
+    function dismissToast() {
         if (toast !== undefined) useToast().dismiss(toast)
         toast = undefined
     }
 
-    /** The dialog has shown them. */
-    async function markSeen() {
+    /** The dialog has shown these. What a scan has added since is asked for again. */
+    async function markSeen(keys: string[]) {
         if (!useAuth().is_admin) return
+        const known = count.value
         clear()
-        await markAuditSeen()
+        const cleared = epoch
+        const left = keys.length ? await markAuditSeen(keys) : known
+        if (left && cleared === epoch) await ask()
     }
 
     /** Logout: a poll answered 401 would put the login box up. */

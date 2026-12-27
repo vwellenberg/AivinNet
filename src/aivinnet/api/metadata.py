@@ -611,12 +611,16 @@ def audit_new():
     }
 
 
+class AuditSeenBody(BaseModel):
+    keys: list[str] = Field(..., description="The keys of the new findings that were shown")
+
+
 @api.post("/audit/seen")
 @admin_required()
-def audit_seen():
-    """The list has been looked at: nothing on it is new any more. The findings stay."""
-    library_check.mark_seen()
-    return {"count": 0}
+def audit_seen(body: AuditSeenBody):
+    """These have been looked at and are not new any more. They stay in the check."""
+    library_check.mark_seen(body.keys)
+    return {"count": len(UserConfig().libraryAuditNew)}
 
 
 class SongDuplicateQuery(BaseModel):

@@ -44,8 +44,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
   Titel + Album + Interpreten, nicht die Datei. Server bereinigt Namen beim Laden. Interpret:
   `TPE1` vor ARTISTS, nie die Frame-Reihenfolge (mutagen sortiert beim Speichern um). Ein Hash, mehrere
   Dateien. DB-Hashes teils SHA1-Ära, immer aus der API holen. `album_artist` geht in den
-  albumhash ein. Fehlende Tracknummer: aus dem Dateinamen, der Ordner entscheidet. Eine
-  Parser-Änderung erreicht den Bestand nur über eine Markierung (`read_by_an_old_rule`). Was der Indexer überspringt.
+  albumhash ein. Fehlende Tracknummer: aus dem Dateinamen, der Ordner entscheidet. Bestand: nur das
+  fehlende Feld nachtragen (`lib/track_numbers.py`), nie neu einlesen. Was der Indexer überspringt.
 
 ## Client-Regeln (`client/.claude/rules/`, Pfade relativ zu `client/`)
 
