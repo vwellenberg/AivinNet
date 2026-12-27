@@ -19,6 +19,8 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+from dataclasses import dataclass
+from functools import cache
 
 from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
@@ -31,7 +33,7 @@ from aivinnet.lib.reference_migration import (
 )
 from aivinnet.lib.shared_album_artist import adopt_shared_album_artist
 from aivinnet.lib.tagger import create_albums, create_artists
-from aivinnet.lib.taglib import extract_thumb, get_tags, has_artist_tag
+from aivinnet.lib.taglib import extract_thumb, folder_numbers, get_tags, has_own_names
 from aivinnet.models import Track
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistMapEntry, ArtistStore
@@ -289,36 +291,65 @@ def resolve_track(old_trackhash: str, filepath: str | None = None) -> Track:
     return group.tracks[0]
 
 
-def songs_an_album_artist_would_join(filepaths: list[str], albumartist: str) -> list[Track]:
+@dataclass(frozen=True)
+class AlbumMergeEdit:
+    """One file of a merge: what to write, and the trackhash the file must have afterwards."""
+
+    filepath: str
+    fields: dict
+    trackhash: str
+
+
+def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> list[AlbumMergeEdit]:
     """
-    The tracks that would become one song with another if these files got this
-    album artist. Reads the files, writes nothing.
+    How to file these tracks as one album without a song losing its identity.
+    Reads the files, writes nothing, and raises if it cannot be done.
 
     The album artist is no part of the trackhash, but a file without an artist
     tag takes its artist from it. Three files "1-11. The Plains - Night", "1-12.
     The Plains - Night", ... had an artist each, from their names, and one title:
-    with one artist they are one song, and plays, favourites and playlist
-    entries cannot be told apart again.
+    with one artist they are one song, and plays, favourites and playlist entries
+    cannot be told apart again. So a changed hash must be one that no other song
+    has, before the merge or after it: a hash that is given up later in the same
+    merge is still taken when the first file arrives there.
+
+    A file without an album tag gets the title as well if others have one: its
+    album is the FOLDER (lib/albumhash.py), and no album artist joins the two.
     """
-    after: dict[str, str] = {}
+    numbers_in = cache(folder_numbers)
+    read: list[tuple[Track, bool, str]] = []
     for track in TrackStore.get_tracks_by_filepaths(filepaths):
         try:
-            tags = _read_tags(track.filepath)
-            if not has_artist_tag(track.filepath):
-                tags["artists"] = albumartist
+            tags = get_tags(track.filepath, UserConfig(), numbers_in)
+            has_artist, has_album = has_own_names(track.filepath)
         except Exception as exc:
-            log.warning("Could not read %s before a merge: %s", track.filepath, exc)
-            continue  # its edit will fail the same way, and say so
-        after[track.filepath] = _as_track(tags, 0).trackhash
+            name = os.path.basename(track.filepath)
+            raise TrackEditError(f'Nothing was changed: "{name}" cannot be read ({exc}).') from exc
+        if not has_artist:
+            tags["artists"] = albumartist
+        read.append((track, has_album, _as_track(tags, 0).trackhash))
 
-    before: dict[str, set[str]] = {}
+    songs: dict[str, set[str]] = {}
     for track in TrackStore.get_flat_list():
-        before.setdefault(after.get(track.filepath, track.trackhash), set()).add(track.trackhash)
+        songs.setdefault(track.trackhash, set()).add(track.trackhash)
+    for track, _, trackhash in read:
+        songs.setdefault(trackhash, set()).add(track.trackhash)
 
+    joined = [track for track, _, trackhash in read if trackhash != track.trackhash and len(songs[trackhash]) > 1]
+    if joined:
+        raise TrackEditError(
+            f"Nothing was changed. {len(joined)} tracks have no artist tag, and with one album artist they would "
+            f'become the same song as another ("{joined[0].title}"). Give them an artist first.'
+        )
+
+    some_have_album = bool(title) and any(has_album for _, has_album, _ in read)
     return [
-        track
-        for track in TrackStore.get_tracks_by_filepaths(list(after))
-        if after[track.filepath] != track.trackhash and len(before[after[track.filepath]]) > 1
+        AlbumMergeEdit(
+            track.filepath,
+            {"albumartists": [albumartist], **({"album": title} if some_have_album and not has_album else {})},
+            trackhash,
+        )
+        for track, has_album, trackhash in read
     ]
 
 
@@ -355,7 +386,9 @@ class ReferenceBatch:
         self.pending = {}
 
 
-def edit_track_tags_by_filepath(filepath: str, fields: dict, batch: ReferenceBatch | None = None) -> Track:
+def edit_track_tags_by_filepath(
+    filepath: str, fields: dict, batch: ReferenceBatch | None = None, trackhash: str | None = None
+) -> Track:
     """
     Edit the tags of one specific FILE.
 
@@ -364,15 +397,18 @@ def edit_track_tags_by_filepath(filepath: str, fields: dict, batch: ReferenceBat
     it: addressing the rows by trackhash means several of them can name the same
     group, and then ``get_best()`` decides which file receives which title.
     A batch passes its ``ReferenceBatch`` so chained renames move together.
+    With ``trackhash`` the edit is undone unless the file has that one afterwards.
     """
     tracks = TrackStore.get_tracks_by_filepaths([filepath])
     if not tracks:
         raise TrackNotFoundError("Track not found")
 
-    return _edit(tracks[0], fields, batch)
+    return _edit(tracks[0], fields, batch, trackhash)
 
 
-def _edit(old_track: Track, fields: dict, batch: ReferenceBatch | None = None) -> Track:
+def _edit(
+    old_track: Track, fields: dict, batch: ReferenceBatch | None = None, expected_trackhash: str | None = None
+) -> Track:
     """The edit itself, once the exact track to change has been resolved."""
     fields = {k: v for k, v in fields.items() if k in EDITABLE_FIELDS}
     if not fields:
@@ -416,6 +452,8 @@ def _edit(old_track: Track, fields: dict, batch: ReferenceBatch | None = None) -
         tags["added"] = old_track.added
         new_track = _as_track(tags, 0)
         new_trackhash = new_track.trackhash
+        if expected_trackhash is not None and new_trackhash != expected_trackhash:
+            raise TrackEditError("The file's tags are not what they were when this was checked")
 
         # Repoint references only when the old identity is fully gone. If other
         # files still share the old trackhash (duplicate tracks), the old hash

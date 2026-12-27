@@ -416,8 +416,11 @@ RAM-Store, also nach jedem Scan aktuell. Schreibt nur auf Klick, und „Merge" �
 Album-Interpreten (nicht im trackhash), per Dateipfad.
 ⚠️ Eine Datei **ohne Interpret-Tag** nimmt den Album-Interpreten als Interpreten, und der steht im
 trackhash: „1-11. The Plains - Night“, „1-12. The Plains - Night“ … wurden so ein Song. „Merge“ rechnet
-deshalb vor dem ersten Schreiben aus, was herauskäme (`track_edit.songs_an_album_artist_would_join`),
-und lehnt dann ab.
+deshalb vor dem ersten Schreiben alle neuen Hashes aus (`track_edit.plan_album_merge`) und lehnt ab,
+sobald einer schon vergeben ist, auch an eine Datei, die ihn im selben Merge erst später abgibt, oder
+sobald sich eine Datei nicht lesen lässt. Jeder Schreibvorgang prüft seinen Hash dann noch einmal und
+nimmt sich sonst zurück. Dateien ohne Album-Tag bekommen den Albumtitel dazu, wenn andere einen haben:
+Ihr Album ist der Ordner, und kein Album-Interpret führt die beiden zusammen.
 
 - **Ob etwas ein Album ist, sagt das Cover.** „Alle Tracks haben dieselbe Nummer" traf in 13.171
   Tracks 88 Ordner, fast alles Geräusche und eigene Aufnahmen. Mit Cover bleiben 12, alle echt

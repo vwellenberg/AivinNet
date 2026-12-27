@@ -47,6 +47,7 @@ def audit_api(api_client, monkeypatch):
     import aivinnet.api.metadata as metadata_module
     from aivinnet.config import UserConfig
     from aivinnet.lib import mbjobs
+    from aivinnet.lib.track_edit import AlbumMergeEdit
 
     monkeypatch.setattr("aivinnet.api.auth.current_user", {"roles": ["admin"]})
     mbjobs.reset_for_tests()
@@ -58,10 +59,15 @@ def audit_api(api_client, monkeypatch):
 
     written = []
 
-    def fake_edit(filepath, fields):
+    def fake_edit(filepath, fields, trackhash):
         written.append((filepath, fields))
 
+    # The files are made up; the plan reads real ones (test_album_merge.py).
+    def fake_plan(filepaths, title, albumartist):
+        return [AlbumMergeEdit(fp, {"albumartists": [albumartist]}, "hash") for fp in filepaths]
+
     monkeypatch.setattr(metadata_module, "edit_track_tags_by_filepath", fake_edit)
+    monkeypatch.setattr(metadata_module, "plan_album_merge", fake_plan)
     return api_client("aivinnet.api.metadata"), config, written
 
 

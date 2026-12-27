@@ -261,7 +261,12 @@ export async function getNewAuditFindings(): Promise<{ data: NewFindings | null;
 
 /** Only the keys that were shown: a scan may have found more since. Says how many are left. */
 export async function markAuditSeen(keys: string[]): Promise<number> {
-    const { data, status } = await useAxios({ url: '/metadata/audit/seen', props: { keys }, silent: true })
+    const { data, status } = await useAxios({
+        url: '/metadata/audit/seen',
+        props: { keys },
+        silent: true,
+        timeout: 30_000,
+    })
     return status === 200 ? (data?.count ?? 0) : 0
 }
 

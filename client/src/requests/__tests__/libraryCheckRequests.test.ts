@@ -6,7 +6,7 @@ vi.mock('@/requests/useAxios', () => ({ default: request }))
 vi.mock('@/stores/libraryCheck', () => ({ default: () => ({ watchScan, stop }) }))
 vi.mock('@/requests/auth', () => ({ logoutUser: vi.fn(async () => expect(stop).toHaveBeenCalled()) }))
 
-import { getNewAuditFindings } from '@/requests/metadata'
+import { getNewAuditFindings, markAuditSeen } from '@/requests/metadata'
 import { addRootDirs, triggerScan } from '@/requests/settings/rootdirs'
 import useAuth from '@/stores/auth'
 
@@ -65,5 +65,17 @@ describe('logout', () => {
         await useAuth().logout()
 
         expect(stop).toHaveBeenCalled()
+    })
+})
+
+describe('telling the server what was seen', () => {
+    it('gives up after a while: the next question waits for it', async () => {
+        request.mockResolvedValue({ data: { count: 2 }, status: 200 })
+
+        expect(await markAuditSeen(['a'])).toBe(2)
+        expect(request.mock.calls[0][0]).toMatchObject({ props: { keys: ['a'] }, silent: true, timeout: 30_000 })
+
+        request.mockResolvedValue({ error: 'x', status: 500 })
+        expect(await markAuditSeen(['a'])).toBe(0)
     })
 })

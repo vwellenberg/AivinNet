@@ -141,7 +141,7 @@ function reasonLabel(reason: AuditReason, album: AuditAlbum) {
 function reasonHelp(reason: AuditReason, album: AuditAlbum) {
     switch (reason) {
         case 'split':
-            return `Its tracks name different album artists, so the library shows it as ${album.fragments} albums. Pick the album artist below and press Merge. Only that tag changes; playlists and favorites keep working.`
+            return `Its tracks name different album artists, so the library shows it as ${album.fragments} albums. Pick the album artist below and press Merge. Only the album tags change; playlists and favorites keep working.`
         case 'number_artist':
             return 'A track number was read as the artist (like "01"). Open the album and fix the artist with "Edit tags" in a track\'s menu.'
         case 'placeholder_title':

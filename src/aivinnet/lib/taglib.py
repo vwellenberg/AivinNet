@@ -405,10 +405,13 @@ def _genre_text(tags: TinyTag) -> str | None:
     return ", ".join(filter(None, [tags.genre, *more]))
 
 
-def has_artist_tag(filepath: str) -> bool:
-    """Whether the file names its artist. Without one, `get_tags` takes the album artist, or the file name."""
+def has_own_names(filepath: str) -> tuple[bool, bool]:
+    """
+    Whether the file itself names its (artist, album). Where it does not,
+    `get_tags` takes the album artist or the file name, and the folder's name.
+    """
     tags = TinyTag.get(filepath)
-    return bool(tags.artist or next(iter(tags.other.get(ARTISTS_KEY, [])), None))
+    return bool(tags.artist or next(iter(tags.other.get(ARTISTS_KEY, [])), None)), bool(tags.album)
 
 
 def read_genres(filepath: str) -> list[str]:
@@ -433,21 +436,27 @@ def read_genres(filepath: str) -> list[str]:
     return split_genres(raw or "", UserConfig().genreSeparators, original=True)
 
 
-def music_files_in(folder: pathlib.Path) -> list[str] | None:
-    """The names of the audio files the scan sees in a folder; None if it cannot be listed now."""
+# (disc, track) by file name, for the files of one folder that its names number.
+FolderNumbers = dict[str, tuple[int | None, int]]
+
+
+def folder_numbers(folder: pathlib.Path) -> FolderNumbers | None:
+    """`folder_track_numbers` of the audio files the scan sees; None if the folder cannot be listed now."""
     try:
         with os.scandir(folder) as entries:
-            return [
+            return folder_track_numbers(
                 entry.name
                 for entry in entries
                 if entry.name.lower().endswith(SUPPORTED_FILES) and not is_hidden_path(entry.name) and entry.is_file()
-            ]
+            )
     except OSError:
         return None
 
 
 def number_from_name(
-    tags: TinyTag, filepath: pathlib.Path, names_in: Callable[[pathlib.Path], list[str] | None] = music_files_in
+    tags: TinyTag,
+    filepath: pathlib.Path,
+    numbers_in: Callable[[pathlib.Path], FolderNumbers | None] = folder_numbers,
 ) -> dict[str, int] | None:
     """
     The `track`, and the `disc` if there is one, that a file without a number tag
@@ -459,14 +468,15 @@ def number_from_name(
 
     Lists the folder only for a name that starts with a number, and each time
     anew: the tag editor reads in the server's own process, where a remembered
-    listing would outlive the files.
+    listing would outlive the files. Who reads a whole folder in one go passes a
+    `cache(folder_numbers)` that ends with it.
     """
     if tags.track is not None or leading_number(filepath.name) is None:
         return {}
-    names = names_in(filepath.parent)
-    if names is None:
+    numbers = numbers_in(filepath.parent)
+    if numbers is None:
         return None
-    number = folder_track_numbers(names).get(filepath.name)
+    number = numbers.get(filepath.name)
     if number is None:
         return {}
     disc, track = number
@@ -478,13 +488,18 @@ def number_mark(from_name: dict[str, int], track: int, disc: int) -> dict[str, d
     return {TRACK_NUMBER_RULE_KEY: {"track": track, "disc": disc} if from_name else {}}
 
 
-def get_tags(filepath: str, config: UserConfig) -> dict:
+def get_tags(
+    filepath: str,
+    config: UserConfig,
+    numbers_in: Callable[[pathlib.Path], FolderNumbers | None] = folder_numbers,
+) -> dict:
     """
     Parse tags from an audio file.
     If tag entries are missing, try getting them from the file name
 
     :param filepath: Path to file.
     :param config: UserConfig for ``split`` and ``splitignore`` config
+    :param numbers_in: See ``number_from_name``
     :return: Metadata dict
     :raise FileNotFoundError: If filepath is invalid
     """
@@ -599,7 +614,7 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
 
     # Without a number tag every track was number 1, and an album of `01.mp3`,
     # `02.mp3`, ... played in random order.
-    from_name = number_from_name(tags, filepath)
+    from_name = number_from_name(tags, filepath, numbers_in)
     mark = {} if from_name is None else number_mark(from_name, metadata["track"], metadata["disc"])
     metadata.update(from_name or {})
 

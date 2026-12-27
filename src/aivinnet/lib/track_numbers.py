@@ -67,11 +67,11 @@ def backfill() -> int:
     """
     from aivinnet.db.libdata import TrackTable
     from aivinnet.lib import library_lock
-    from aivinnet.lib.taglib import TinyTag, music_files_in, number_from_name, number_mark
+    from aivinnet.lib.taglib import TinyTag, folder_numbers, number_from_name, number_mark
     from aivinnet.store.tracks import TrackStore
     from aivinnet.utils.shutdown import WRITERS
 
-    names_in = cache(music_files_in)
+    numbers_in = cache(folder_numbers)
     numbered = 0
 
     with library_lock.hold():
@@ -88,7 +88,7 @@ def backfill() -> int:
                     tags = TinyTag.get(track.filepath)
                 except Exception:
                     continue  # gone, unreadable or not audio
-                number = number_from_name(tags, Path(track.filepath), names_in)
+                number = number_from_name(tags, Path(track.filepath), numbers_in)
                 if number is not None:
                     found.append((track, number, number_mark(number, track.track, track.disc)))
 
