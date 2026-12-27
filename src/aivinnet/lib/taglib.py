@@ -16,7 +16,7 @@ from tinytag import TinyTag
 from aivinnet.config import UserConfig
 from aivinnet.lib import replaygain
 from aivinnet.lib.albumhash import album_hash, album_title
-from aivinnet.lib.filename_meta import folder_track_numbers, leading_number, told_apart_by_number
+from aivinnet.lib.filename_meta import folder_track_numbers, is_named_like, leading_number, told_apart_by_number
 from aivinnet.settings import Defaults, Paths
 from aivinnet.utils.filesystem import SUPPORTED_FILES, is_hidden_path
 from aivinnet.utils.hashing import create_hash
@@ -618,6 +618,9 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
         disc, metadata["track"], number_is_name = number
         if disc is not None and tags.disc is None:
             metadata["disc"] = disc
+        # The names were compared, so it holds for a title that is the name. Next
+        # to "08.mp3" the file "07.mp3" may well have the title tag "07 Intro".
+        number_is_name = number_is_name and (not tags.title or is_named_like(tags.title, filepath.name))
 
     # generate hash
     #

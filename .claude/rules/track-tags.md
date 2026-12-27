@@ -373,7 +373,8 @@ zusammen mit der Nummer aus dem Namen. Die Disc ist **eine** Ziffer: Mit zweien 
 Titel für alle, also **ein** trackhash: Im Probelauf an der echten Bibliothek verschwanden so 193
 von 238 Stücken eines Albums aus der Liste. Heißt eine andere Datei des Ordners hinter der Nummer
 genauso (`filename_meta.told_apart_by_number`), trägt die Zeile `extra["number_is_name"]`, und die
-Nummer bleibt im Titel. Woran man so etwas erkennt: die Zahl **verschiedener** Hashes vor und nach
+Nummer bleibt im Titel. Das gilt nur, wenn der Titel der Dateiname **ist** (`is_named_like`): „07.mp3“
+neben „08.mp3“ mit dem Titel-Tag „07 Intro“ heißt weiter „Intro“. Woran man so etwas erkennt: die Zahl **verschiedener** Hashes vor und nach
 einer Titel-Regel vergleichen, nicht nur die verwaisten Referenzen (die stimmten).
 ⚠️ Grenze: Entschieden wird beim Lesen der Datei. Scannt jemand, während ein Album noch kopiert
 wird, bleiben die schon gelesenen Dateien auf Track 1, bis sich die Datei ändert.

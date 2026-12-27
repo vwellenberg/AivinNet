@@ -168,6 +168,11 @@ def told_apart_by_number(filename: str, filenames: Iterable[str]) -> bool:
     return any(other != stem and _words_behind_number(other) == words for other in map(_stem, filenames))
 
 
+def is_named_like(title: str, filename: str) -> bool:
+    """Whether a title and a file name say the same words, each without its number."""
+    return _words_behind_number(title.strip()) == _words_behind_number(_stem(filename))
+
+
 def _words_behind_number(stem: str) -> str:
     """The name without its number, as the trackhash compares it: letters and digits only."""
     match = _FILE_NUMBER.match(stem)

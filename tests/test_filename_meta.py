@@ -11,6 +11,7 @@ import pytest
 
 from aivinnet.lib.filename_meta import (
     folder_track_numbers,
+    is_named_like,
     leading_number,
     looks_like_placeholder,
     parse,
@@ -190,3 +191,16 @@ class TestToldApartByNumber:
 
     def test_a_name_in_another_script_counts_as_words(self):
         assert not told_apart_by_number("01 夜明け.mp3", ["01 夜明け.mp3", "02 夕暮れ.mp3"])
+
+
+@pytest.mark.parametrize(
+    ("title", "filename", "same"),
+    [
+        ("4-08. Music Bank", "4-08. Music Bank.mp3", True),
+        ("08 music_bank", "4-08. Music Bank.mp3", True),
+        ("07 Intro", "07.mp3", False),
+        ("07", "07.mp3", True),
+    ],
+)
+def test_is_named_like(title, filename, same):
+    assert is_named_like(title, filename) is same

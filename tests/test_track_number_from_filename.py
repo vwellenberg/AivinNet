@@ -26,6 +26,7 @@ from aivinnet.lib.taglib import (  # noqa: E402
     read_before_track_number_rule,
     read_by_an_old_rule,
 )
+from aivinnet.utils.parsers import NUMBER_IS_NAME_KEY  # noqa: E402
 
 CONFIG = SimpleNamespace(artistSeparators=[",", ";", "/", "&"], artistSplitIgnoreList=[])
 MPEG_FRAME = b"\xff\xfb\x90\x00" + b"\x00" * 413  # one silent MPEG-1 Layer III frame
@@ -100,6 +101,22 @@ class TestWithoutANumberTag:
         monkeypatch.setattr(taglib.os, "scandir", refuse)
 
         assert [_position(p) for p in paths] == [(1, 1)] * 3
+
+
+class TestTheNumberAsPartOfTheName:
+    def test_a_title_tag_with_words_of_its_own_can_lose_its_number(self, tmp_path):
+        # "07.mp3" and "08.mp3" differ by nothing but the number; their titles do.
+        titles = {7: "07 Intro", 8: "08 Dusk", 9: "09 Dawn"}
+        paths = [_file(tmp_path, f"{n:02}.mp3", TIT2=title) for n, title in titles.items()]
+
+        assert [NUMBER_IS_NAME_KEY in get_tags(p, CONFIG)["extra"] for p in paths] == [False] * 3
+
+    @pytest.mark.parametrize("tagged", [True, False])
+    def test_a_title_that_is_the_file_name_keeps_it(self, tmp_path, tagged):
+        names = [f"4-{n:02}. Music Bank" for n in (7, 8, 9)]
+        paths = [_file(tmp_path, f"{name}.mp3", **({"TIT2": name} if tagged else {})) for name in names]
+
+        assert all(NUMBER_IS_NAME_KEY in get_tags(p, CONFIG)["extra"] for p in paths)
 
 
 class TestTheTagsWin:
