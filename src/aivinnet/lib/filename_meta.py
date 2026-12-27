@@ -153,27 +153,3 @@ def folder_track_numbers(filenames: Iterable[str]) -> dict[str, tuple[int | None
         return {}
 
     return {name: numbers[stem] for name, stem in stems.items() if stem in numbers}
-
-
-def told_apart_by_number(filename: str, filenames: Iterable[str]) -> bool:
-    """
-    Whether another audio file of the folder has the same name behind another
-    number: "4-08. Music Bank" and "4-09. Music Bank" (or "01" and "02").
-
-    There the number is part of the name. Taken off, dozens of songs would share
-    one title, and with it one trackhash (`utils/parsers.strip_track_number`).
-    """
-    stem = _stem(filename)
-    words = _words_behind_number(stem)
-    return any(other != stem and _words_behind_number(other) == words for other in map(_stem, filenames))
-
-
-def is_named_like(title: str, filename: str) -> bool:
-    """Whether a title and a file name say the same words, each without its number."""
-    return _words_behind_number(title.strip()) == _words_behind_number(_stem(filename))
-
-
-def _words_behind_number(stem: str) -> str:
-    """The name without its number, as the trackhash compares it: letters and digits only."""
-    match = _FILE_NUMBER.match(stem)
-    return re.sub(r"[\W_]+", "", stem[match.end() if match else 0 :].casefold())

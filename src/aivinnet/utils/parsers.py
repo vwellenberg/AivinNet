@@ -136,9 +136,9 @@ _TITLE_NUMBER = re.compile(r"(?:(?P<disc>\d{1,2})-)?(?P<num>\d{1,4})(?P<sep>\s*[
 _LEADING_NUMBER = re.compile(r"(?:\d{1,2}-)?\d{1,4}(?!\d)")
 
 
-# In a track's `extra` when its title would be the title of other files of the
-# folder without the number in front (`lib/filename_meta.told_apart_by_number`).
-NUMBER_IS_NAME_KEY = "number_is_name"
+# In a track's `extra` when its file has no number tag and the scan took the number
+# from the file name (`lib/taglib.get_tags`): which of "track" and "disc" it took.
+NUMBER_FROM_NAME_KEY = "number_from_name"
 
 
 def strip_track_number(
@@ -167,13 +167,17 @@ def strip_track_number(
     contain a letter, and a separator without a space only counts after a
     padded number and before a letter — "1-Up", "24-7" and "1.5 Degrees" stay.
 
-    ⚠️ And never where it is all that tells songs apart (`NUMBER_IS_NAME_KEY` in
-    `extra`): the trackhash is made of title, album and artists, so a game's dozens
-    of files called "4-NN. Swamplands Music Bank" would be one song with one row,
-    and share every play and favourite.
+    ⚠️ A number the scan took from the file name (`NUMBER_FROM_NAME_KEY` in `extra`)
+    is no witness: it puts the album in order and leaves the title alone, as if
+    there were none. The trackhash is made of title, album and artists. With the
+    name as its own witness, a game's dozens of files called "4-NN. Swamplands
+    Music Bank" became one song, and shared every play and favourite.
     """
-    if extra and NUMBER_IS_NAME_KEY in extra:
-        return title
+    from_name = (extra or {}).get(NUMBER_FROM_NAME_KEY, ())
+    if "track" in from_name:
+        track = 1  # what a file without a number tag reads as
+    if "disc" in from_name:
+        disc = 1
 
     match = _TITLE_NUMBER.fullmatch(title)
     if not match:

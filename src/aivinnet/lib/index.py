@@ -155,7 +155,11 @@ def index_if_read_by_an_old_rule() -> bool:
     file that is not there (an offline share) is not counted: the scan would
     keep its row as it is, and every start would scan again. One that is there
     but cannot be read keeps its row too, and the next start tries it again.
+    Without a music folder a scan reads nothing, so there is none.
     """
+    if not UserConfig().rootDirs:
+        return False
+
     stale = sum(
         1 for track in TrackStore.get_flat_list() if read_by_an_old_rule(track) and os.path.exists(track.filepath)
     )

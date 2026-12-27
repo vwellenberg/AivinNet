@@ -66,8 +66,8 @@ def new_findings() -> list[Finding]:
     """
     The remembered findings that still are findings, most tracks first.
 
-    The client asks at every start and every few seconds during a scan, so this
-    looks at the remembered albums alone, and at nothing when there are none.
+    The client asks at every start and after a scan, so this looks at the
+    remembered albums alone, and at nothing when there are none.
     """
     keys = set(UserConfig().libraryAuditNew)
     if not keys:

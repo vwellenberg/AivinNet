@@ -123,13 +123,13 @@ def backfill(tracks: Iterable[Any] | None = None) -> int:
             log.info("ReplayGain reading stopped for the shutdown; the rest follows on the next start")
             break
 
-        updates: dict[int, dict[str, Any]] = {}
+        updates: dict[int, tuple[int, str, dict[str, Any]]] = {}
         for track in todo[start : start + BATCH]:
             found = _read(track.filepath)
             if found is None:
                 continue
             tagged += bool(found)
-            updates[track.id] = with_replaygain(track.extra, found)
+            updates[track.id] = (track.id, track.filepath, with_replaygain({}, found))
 
         if not updates:
             continue
@@ -141,12 +141,12 @@ def backfill(tracks: Iterable[Any] | None = None) -> int:
             if WRITERS.stopping():
                 log.info("ReplayGain reading stopped for the shutdown; the rest follows on the next start")
                 break
-            TrackTable.set_extras(updates)
+            TrackTable.add_replaygain(list(updates.values()))
 
         # The store answers the client; the database only the next start.
         for track in todo[start : start + BATCH]:
             if track.id in updates:
-                track.extra = updates[track.id]
+                track.extra = {**(track.extra or {}), **updates[track.id][2]}
 
     log.info("ReplayGain tags read: %d files carry a gain", tagged)
     return tagged

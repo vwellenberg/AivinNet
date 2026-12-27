@@ -16,11 +16,11 @@ from tinytag import TinyTag
 from aivinnet.config import UserConfig
 from aivinnet.lib import replaygain
 from aivinnet.lib.albumhash import album_hash, album_title
-from aivinnet.lib.filename_meta import folder_track_numbers, is_named_like, leading_number, told_apart_by_number
+from aivinnet.lib.filename_meta import folder_track_numbers, leading_number
 from aivinnet.settings import Defaults, Paths
 from aivinnet.utils.filesystem import SUPPORTED_FILES, is_hidden_path
 from aivinnet.utils.hashing import create_hash
-from aivinnet.utils.parsers import NUMBER_IS_NAME_KEY, split_artists
+from aivinnet.utils.parsers import NUMBER_FROM_NAME_KEY, split_artists
 from aivinnet.utils.thumbs import crop_box, thumb_size
 
 log = logging.getLogger(__name__)
@@ -365,10 +365,11 @@ def clean_filename(filename: str):
 
 
 _AUDIO_SUFFIX = re.compile(r"\.(mp3|flac|ogg|m4a|wav|wma|opus|aac|aiff?)$", re.IGNORECASE)
-# An optional disc in front: "1-04. Home - a place to enjoy" (Kenshi). From track
-# 10 on there is no zero left ("1-13. The Plains - ..."): one digit, a dash and
-# exactly two digits are a disc and a track as well. "24-7 Spyz" is neither.
-_ZERO_PADDED_TRACK = re.compile(r"(?:(?:\d+-)?0\d+|\d-\d{2})[\s._)]+(\S.*)$")
+# An optional disc in front: "1-04. Home - a place to enjoy" (Kenshi).
+_ZERO_PADDED_TRACK = re.compile(r"(?:\d+-)?0\d+[\s._)]+(\S.*)$")
+# From track 10 on there is no zero left ("1-13. The Plains - Night"): one digit, a
+# dash and exactly two digits are a disc and a track as well. "24-7 Spyz" is neither.
+_DISC_AND_TRACK = re.compile(r"\d-\d{2}[\s._)]+\S")
 
 
 @dataclass
@@ -430,6 +431,12 @@ def extract_artist_title(filename: str, config: UserConfig):
     if numbered:
         return ParseData("", " - ".join([numbered.group(1), *split_result[1:]]), config)
 
+    # "1-13. The Plains - Night" is no artist either. The number stays in the title:
+    # it was part of what told "1-10. Music Bank - Night" from "1-11. Music Bank -
+    # Night", and without it they were one song (utils/parsers.strip_track_number).
+    if _DISC_AND_TRACK.match(split_result[0]):
+        return ParseData("", " - ".join(split_result), config)
+
     artist = split_result[0]
     title = split_result[1]
     return ParseData(artist, title, config)
@@ -466,11 +473,10 @@ def read_genres(filepath: str) -> list[str]:
     return split_genres(raw or "", UserConfig().genreSeparators, original=True)
 
 
-def _number_from_folder(filepath: pathlib.Path) -> tuple[int | None, int, bool] | None:
+def _number_from_folder(filepath: pathlib.Path) -> tuple[int | None, int] | None:
     """
     The (disc, track) number a file without a number tag has in its folder
-    (`filename_meta.folder_track_numbers`), and whether the number is all that
-    tells it from another file there (`told_apart_by_number`). Or None.
+    (`filename_meta.folder_track_numbers`), or None.
 
     Lists the folder only for a name that starts with a number, and each time
     anew: the tag editor reads in the server's own process, where a remembered
@@ -487,8 +493,7 @@ def _number_from_folder(filepath: pathlib.Path) -> tuple[int | None, int, bool] 
             ]
     except OSError:
         return None
-    number = folder_track_numbers(names).get(filepath.name)
-    return None if number is None else (*number, told_apart_by_number(filepath.name, names))
+    return folder_track_numbers(names).get(filepath.name)
 
 
 def get_tags(filepath: str, config: UserConfig) -> dict:
@@ -613,14 +618,13 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
     # Without a number tag every track was number 1, and an album of `01.mp3`,
     # `02.mp3`, ... played in random order. The tags always win, and the disc in
     # a name belongs to the number in it: it is only taken together with that one.
-    number_is_name = False
+    from_name = []
     if tags.track is None and (number := _number_from_folder(filepath)):
-        disc, metadata["track"], number_is_name = number
+        disc, metadata["track"] = number
+        from_name.append("track")
         if disc is not None and tags.disc is None:
             metadata["disc"] = disc
-        # The names were compared, so it holds for a title that is the name. Next
-        # to "08.mp3" the file "07.mp3" may well have the title tag "07 Intro".
-        number_is_name = number_is_name and (not tags.title or is_named_like(tags.title, filepath.name))
+            from_name.append("disc")
 
     # generate hash
     #
@@ -667,8 +671,9 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
     # Read with the artist tag before ARTISTS: the scan need not read it again.
     extra[ARTIST_RULE_KEY] = ["tpe1"]
     extra[TRACK_NUMBER_RULE_KEY] = ["filename"]
-    if number_is_name:
-        extra[NUMBER_IS_NAME_KEY] = ["1"]
+    if from_name:
+        # For the title rule: this number does not come from a tag.
+        extra[NUMBER_FROM_NAME_KEY] = from_name
 
     metadata["extra"] = extra
     return metadata

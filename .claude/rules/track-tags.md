@@ -368,14 +368,19 @@ mit Nummer, das mindestens 80 % aller Namen, und mindestens 80 % der Nummern ver
 `X.mp3` neben `X.wav` ist ein Name. Tags gewinnen immer, die Disc aus dem Namen gilt nur
 zusammen mit der Nummer aus dem Namen. Die Disc ist **eine** Ziffer: Mit zweien wäre
 `01-50_cent-in_da_club` Track 50 von Disc 1. Boxen ab Disc 10 liest die Regel deshalb nicht.
-⚠️ **Die Nummer ist manchmal der Name.** Sobald ein Track seine Nummer kennt, nimmt
-`strip_track_number` sie vom Titel ab. Bei „4-08. Music Bank“, „4-09. Music Bank“ … blieb dann ein
-Titel für alle, also **ein** trackhash: Im Probelauf an der echten Bibliothek verschwanden so 193
-von 238 Stücken eines Albums aus der Liste. Heißt eine andere Datei des Ordners hinter der Nummer
-genauso (`filename_meta.told_apart_by_number`), trägt die Zeile `extra["number_is_name"]`, und die
-Nummer bleibt im Titel. Das gilt nur, wenn der Titel der Dateiname **ist** (`is_named_like`): „07.mp3“
-neben „08.mp3“ mit dem Titel-Tag „07 Intro“ heißt weiter „Intro“. Woran man so etwas erkennt: die Zahl **verschiedener** Hashes vor und nach
-einer Titel-Regel vergleichen, nicht nur die verwaisten Referenzen (die stimmten).
+⚠️ **Die Nummer aus dem Dateinamen ordnet nur, sie ändert keinen Titel.** `strip_track_number` nimmt
+eine Nummer vom Titel, wenn das Tag sie bestätigt. Bestätigte der Dateiname sich selbst, blieb bei
+„4-08. Music Bank“, „4-09. Music Bank“ … ein Titel für alle, also **ein** trackhash: Im Probelauf an der
+echten Bibliothek verschwanden so 193 von 238 Stücken eines Albums. Ausnahmen („nur wenn der Rest
+eindeutig ist“) ließen jeweils einen Weg offen, Songs zu verschmelzen oder einen geteilten Hash
+aufzuteilen, dem dann nichts folgen kann. Deshalb trägt die Zeile `extra["number_from_name"]`
+(`track`, `disc`), und die Titel-Regel rechnet damit, als gäbe es keine Nummer: Kein Titel und kein
+trackhash ändert sich. Aus demselben Grund behält „1-13. The Plains - Night“ ohne Interpret-Tag die
+Nummer im Titel. Woran man so etwas erkennt: die Zahl **verschiedener** Hashes vor und nach einer
+Titel-Regel vergleichen, nicht nur die verwaisten Referenzen (die stimmten).
+⚠️ **Wer `extra` nachträgt, ergänzt die Zeile, statt sie zu ersetzen** (`TrackTable.add_replaygain`): Der
+ReplayGain-Nachzug hielt alte Werte samt Zeilen-ID, ein Scan tauschte die Zeilen inzwischen aus, SQLite
+vergab dieselben IDs neu, und die Markierungen des Scans waren weg.
 ⚠️ Grenze: Entschieden wird beim Lesen der Datei. Scannt jemand, während ein Album noch kopiert
 wird, bleiben die schon gelesenen Dateien auf Track 1, bis sich die Datei ändert.
 

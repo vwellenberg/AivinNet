@@ -597,12 +597,13 @@ _NEW_TITLES = 3
 def audit_new():
     """
     How many new albums need a look, the names of the first three, and whether a
-    scan still runs. Cheap: the client asks at every start and polls it during a scan.
+    scan still runs. While one does, only that: the client polls it every few
+    seconds, and looking for the albums goes through every track.
     """
     # Before the list, never after it: a scan that ends in between would answer
     # "done, nothing new", and the client stops asking there.
     scanning = is_scanning()
-    findings = library_check.new_findings()
+    findings = [] if scanning else library_check.new_findings()
     return {
         "count": len(findings),
         "titles": [f.name for f in findings[:_NEW_TITLES]],

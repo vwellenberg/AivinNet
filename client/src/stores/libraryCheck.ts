@@ -38,8 +38,16 @@ export default defineStore('libraryCheck', () => {
         const asked = epoch
         askedAt = Date.now()
         const answer = await getNewAuditFindings()
-        if (answer.data && asked === epoch) apply(answer.data)
+        // During a scan the server does not look, so what is known stays.
+        if (answer.data && !answer.data.scanning && asked === epoch) apply(answer.data)
         return answer
+    }
+
+    /** Ask once, and stay with a scan that runs already (after a reload, or started elsewhere). */
+    async function askAndFollow() {
+        const mine = run
+        const { data } = await ask()
+        if (data?.scanning && mine === run) watchScan()
     }
 
     function apply(data: NewFindings) {
@@ -49,14 +57,14 @@ export default defineStore('libraryCheck', () => {
 
     function onVisible() {
         if (document.visibilityState !== 'visible' || watching) return
-        if (Date.now() - askedAt >= RETURN_THROTTLE_MS) ask()
+        if (Date.now() - askedAt >= RETURN_THROTTLE_MS) askAndFollow()
     }
 
     function start() {
         if (!useAuth().is_admin || listening) return
         listening = true
         document.addEventListener('visibilitychange', onVisible)
-        ask()
+        askAndFollow()
     }
 
     function watchScan() {

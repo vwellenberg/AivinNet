@@ -1,13 +1,15 @@
+import json
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from sqlalchemy import JSON, Integer, String, bindparam, delete, insert, select, update
+from sqlalchemy import JSON, Integer, String, bindparam, delete, insert, select, text, update
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from aivinnet.config import UserConfig
 from aivinnet.db import Base
 from aivinnet.db.engine import DbEngine
 from aivinnet.db.utils import loose_track_folders, track_to_dataclass
+from aivinnet.lib.replaygain import CHECKED_KEY
 
 # Well below SQLite's 32 766 bound variables per statement.
 _PATHS_PER_STATEMENT = 900
@@ -66,15 +68,28 @@ class TrackTable(Base):
             session.execute(update(cls).where(cls.added.is_(None)).values(added=cls.last_mod))
 
     @classmethod
-    def set_extras(cls, values: dict[int, dict[str, Any]]) -> None:
-        """Replace `extra` by row id, in one transaction. A row deleted meanwhile is skipped."""
+    def add_replaygain(cls, values: Sequence[tuple[int, str, dict[str, Any]]]) -> None:
+        """
+        Add these keys to `extra`, by (row id, file path), in one transaction.
+
+        For the backfill (`lib/replaygain.py`), which read the rows a while ago. A
+        scan may have replaced them since, and SQLite gives their ids out again:
+        writing the old `extra` back took the marks off the new row. So the keys
+        go INTO what is there now, and only into a row of the same file that has
+        not been read for ReplayGain by the scan itself.
+        """
         if not values:
             return
         with DbEngine.manager(commit=True) as session:
-            table = cls.__table__
             session.connection().execute(
-                update(table).where(table.c.id == bindparam("rowid")).values(extra=bindparam("value")),
-                [{"rowid": rowid, "value": extra} for rowid, extra in values.items()],
+                text(
+                    "UPDATE track SET extra = json_patch(coalesce(extra, '{}'), :found) "
+                    "WHERE id = :rowid AND filepath = :path AND json_extract(extra, :mark) IS NULL"
+                ),
+                [
+                    {"rowid": rowid, "path": path, "found": json.dumps(found), "mark": f"$.{CHECKED_KEY}"}
+                    for rowid, path, found in values
+                ],
             )
 
     @classmethod

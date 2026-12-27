@@ -59,6 +59,33 @@ describe('library check: who asks', () => {
         expect(useToast().notifs).toHaveLength(0)
     })
 
+    it('stays with a scan that runs already, and keeps what it knows meanwhile', async () => {
+        getNew.mockResolvedValueOnce(answer(1, ['Old']))
+        store.start()
+        await vi.advanceTimersByTimeAsync(RETURN_THROTTLE_MS)
+        expect(store.count).toBe(1)
+
+        // Started on another device, or before a reload.
+        getNew.mockResolvedValueOnce(answer(0, [], true)).mockResolvedValueOnce(answer(0, [], true))
+        setVisibility('visible')
+        await vi.advanceTimersByTimeAsync(POLL_MS)
+        expect(store.count).toBe(1)
+
+        getNew.mockResolvedValue(answer(2, ['New', 'Old']))
+        await vi.advanceTimersByTimeAsync(POLL_MS)
+        expect(store.count).toBe(2)
+        expect(useToast().notifs).toHaveLength(1)
+    })
+
+    it('does not follow a running scan after logging out', async () => {
+        getNew.mockResolvedValue(answer(0, [], true))
+        store.start()
+        store.stop()
+        await vi.advanceTimersByTimeAsync(POLL_MS * 3)
+
+        expect(getNew).toHaveBeenCalledTimes(1)
+    })
+
     it('asks again on return to the app at most every five minutes', async () => {
         store.start()
         await vi.advanceTimersByTimeAsync(RETURN_THROTTLE_MS - 1000)

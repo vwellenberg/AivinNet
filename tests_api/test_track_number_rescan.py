@@ -3,8 +3,9 @@
 A file without a number tag was stored as track 1, so `01.mp3`, `02.mp3`, ...
 played in random order. The scan reads the number from the name now, if the
 folder counts through its files. A parser change does not reach the rows it was
-too late for (their files are unchanged), so the start reads those again, once,
-and a title that loses its number takes its favourites and plays along.
+too late for (their files are unchanged), so the start reads those again, once.
+The number orders the album and nothing else: title and trackhash stay, so no
+favourite, play, rating or playlist entry has to move.
 
 Real files, the real scanner and the temporary database from `api_client`.
 """
@@ -88,7 +89,7 @@ def test_a_scan_of_bare_numbers_gives_the_album_its_order(root):
     assert {name: t.track for name, t in _tracks().items()} == {f"{n:02}.mp3": n for n in range(1, 13)}
 
 
-def test_the_start_reads_old_rows_again_once_and_their_references_follow(root, scans, monkeypatch):
+def test_the_start_reads_old_rows_again_once_and_their_references_stay(root, scans, monkeypatch):
     from aivinnet.db.engine import DbEngine
     from aivinnet.db.userdata import FavoritesTable, PlaylistTable, ScrobbleTable
     from aivinnet.lib import index, tagger
@@ -130,8 +131,7 @@ def test_the_start_reads_old_rows_again_once_and_their_references_follow(root, s
     tracks = _tracks()
     assert {name: t.track for name, t in tracks.items()} == {"6. Dawn.mp3": 6, "7. Intro.mp3": 7, "8. Dusk.mp3": 8}
     new = tracks["7. Intro.mp3"]
-    assert new.title == "Intro"
-    assert new.trackhash != old.trackhash
+    assert (new.title, new.trackhash) == (old.title, old.trackhash)
     assert new.added == LONG_AGO - 5, "a file read again is not new music"
     assert os.stat(root / "Rip" / "7. Intro.mp3").st_mtime == LONG_AGO, "the file itself is not touched"
     assert covers == [], "an unchanged file keeps its cover; one picked online lives in the thumbnails alone"
@@ -204,29 +204,82 @@ def test_an_old_row_whose_file_is_away_does_not_scan_every_start(root, scans):
     assert scans == []
 
 
-def test_tracks_only_their_number_tells_apart_stay_apart(root, scans):
+@pytest.mark.parametrize(
+    "names",
+    [
+        ["4-08. Music Bank", "4-09. Music Bank", "4-10. Music Bank", "4-12. Home"],
+        # The artist rule cuts the name at the dash; the number must survive that.
+        ["1-10. Music Bank - Night", "1-11. Music Bank - Night", "1-12. Music Bank - Night"],
+        # Two that shared one title before share it still: apart, neither could keep the plays.
+        ["01. Dawn", "02. Music Bank", "03. Music Bank"],
+    ],
+)
+def test_no_song_merges_with_another_and_none_splits(root, scans, names):
     """
     A game's music banks: dozens of files with one name and a number. Once the
-    number was known it came off the title, and all of them were ONE song: the
-    album showed a single row for them, with every play and favourite on it.
+    number was known it came off the title, and all of them were ONE song, with
+    every play and favourite on it.
     """
     from aivinnet.lib import index
-    from aivinnet.store.albums import AlbumStore
 
-    names = ["4-08. Music Bank.mp3", "4-09. Music Bank.mp3", "4-10. Music Bank.mp3", "4-11. Music Bank.mp3"]
-    names += ["4-12. Home.mp3"]
-    for name in names:
+    files = [f"{name}.mp3" for name in names]
+    for name in files:
         _untagged(root / "Game" / name)
     index._index_everything()
-    _as_stored_before(*names)
+    _as_stored_before(*files)
+    before = {name: t.trackhash for name, t in _tracks().items()}
 
     assert index.index_if_read_by_an_old_rule() is True
 
     tracks = _tracks()
-    assert [(tracks[name].disc, tracks[name].track) for name in names] == [(4, 8), (4, 9), (4, 10), (4, 11), (4, 12)]
-    assert len({t.trackhash for t in tracks.values()}) == len(names)
-    assert [tracks[name].title for name in names[:4]] == [name[:-4] for name in names[:4]]
-    assert tracks["4-12. Home.mp3"].title == "Home", "one of a kind: here the number is no part of the name"
+    assert {name: t.trackhash for name, t in tracks.items()} == before
+    assert [tracks[name].track for name in files] == [int(n.split(".")[0].split("-")[-1]) for n in names]
 
-    (entry,) = AlbumStore.albummap.values()
-    assert len(AlbumStore.get_album_tracks(entry.album.albumhash)) == len(names)
+
+def test_no_start_scan_without_a_music_folder(root, scans, monkeypatch):
+    """It would read nothing, mark nothing, and come back at every start."""
+    from aivinnet.config import UserConfig
+    from aivinnet.lib import index
+
+    _untagged(root / "Rip" / "02 B.mp3")
+    index._index_everything()
+    _as_stored_before("02 B.mp3")
+    monkeypatch.setattr(UserConfig(), "rootDirs", [])
+
+    assert index.index_if_read_by_an_old_rule() is False
+    assert scans == []
+
+
+def test_a_late_replaygain_write_leaves_the_scans_marks(root, scans, monkeypatch):
+    """
+    The backfill reads its rows, a scan replaces them (SQLite gives the same ids
+    out again), and then the backfill writes. It used to put the old `extra` back.
+    """
+    from aivinnet.lib import index, replaygain
+    from aivinnet.lib.taglib import TRACK_NUMBER_RULE_KEY
+    from aivinnet.store.tracks import TrackStore
+    from aivinnet.utils.parsers import NUMBER_FROM_NAME_KEY
+
+    names = [f"4-{n}. Music Bank.mp3" for n in (10, 11, 12)]
+    for name in names:
+        _untagged(root / "Game" / name)
+    index._index_everything()
+    _as_stored_before(*names)
+    stale = TrackStore.get_flat_list()
+    for track in stale:
+        track.extra = {k: v for k, v in track.extra.items() if k != replaygain.CHECKED_KEY}
+    hashes = {t.trackhash for t in stale}
+
+    def read_while_a_scan_runs(filepath):
+        if not scans:
+            assert index.index_if_read_by_an_old_rule() is True
+        return {"replaygain_track_gain": ["-6 dB"]}
+
+    monkeypatch.setattr(replaygain, "_read", read_while_a_scan_runs)
+    replaygain.backfill(stale)
+    TrackStore.load_all_tracks("restart")
+
+    tracks = _tracks()
+    assert all(TRACK_NUMBER_RULE_KEY in t.extra and NUMBER_FROM_NAME_KEY in t.extra for t in tracks.values())
+    assert {t.trackhash for t in tracks.values()} == hashes
+    assert len(hashes) == len(names)

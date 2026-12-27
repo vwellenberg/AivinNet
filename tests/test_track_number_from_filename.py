@@ -26,7 +26,7 @@ from aivinnet.lib.taglib import (  # noqa: E402
     read_before_track_number_rule,
     read_by_an_old_rule,
 )
-from aivinnet.utils.parsers import NUMBER_IS_NAME_KEY  # noqa: E402
+from aivinnet.utils.parsers import NUMBER_FROM_NAME_KEY, strip_track_number  # noqa: E402
 
 CONFIG = SimpleNamespace(artistSeparators=[",", ";", "/", "&"], artistSplitIgnoreList=[])
 MPEG_FRAME = b"\xff\xfb\x90\x00" + b"\x00" * 413  # one silent MPEG-1 Layer III frame
@@ -103,20 +103,51 @@ class TestWithoutANumberTag:
         assert [_position(p) for p in paths] == [(1, 1)] * 3
 
 
-class TestTheNumberAsPartOfTheName:
-    def test_a_title_tag_with_words_of_its_own_can_lose_its_number(self, tmp_path):
-        # "07.mp3" and "08.mp3" differ by nothing but the number; their titles do.
-        titles = {7: "07 Intro", 8: "08 Dusk", 9: "09 Dawn"}
-        paths = [_file(tmp_path, f"{n:02}.mp3", TIT2=title) for n, title in titles.items()]
+class TestTheTitleStaysAsItWas:
+    """The number from the name orders the album. The title, and with it the trackhash, does not hear of it."""
 
-        assert [NUMBER_IS_NAME_KEY in get_tags(p, CONFIG)["extra"] for p in paths] == [False] * 3
+    @staticmethod
+    def _title(path: str, **as_before) -> str:
+        """The title as the library shows it (`models/track.py`)."""
+        tags = {**get_tags(path, CONFIG), **as_before}
+        return strip_track_number(tags["title"], tags["track"], tags["disc"], tags["filepath"], tags["extra"])
 
+    @pytest.mark.parametrize(
+        "names",
+        [
+            ["7. Dawn", "8. Intro", "9. Dusk"],
+            ["07. Dawn", "08. Intro", "09. Dusk"],
+            ["4-08. Music Bank", "4-09. Music Bank", "4-10. Music Bank"],
+            ["01. Dawn", "02. Music Bank", "03. Music Bank"],
+            ["07", "08", "09"],
+        ],
+    )
     @pytest.mark.parametrize("tagged", [True, False])
-    def test_a_title_that_is_the_file_name_keeps_it(self, tmp_path, tagged):
-        names = [f"4-{n:02}. Music Bank" for n in (7, 8, 9)]
+    def test_as_without_a_number(self, tmp_path, names, tagged):
         paths = [_file(tmp_path, f"{name}.mp3", **({"TIT2": name} if tagged else {})) for name in names]
+        unknown = {"track": 1, "disc": 1, "extra": {}}
 
-        assert all(NUMBER_IS_NAME_KEY in get_tags(p, CONFIG)["extra"] for p in paths)
+        assert [self._title(p) for p in paths] == [self._title(p, **unknown) for p in paths]
+        assert _position(paths[1])[1] == int(names[1].split(".")[0].split("-")[-1])
+
+    def test_titles_told_apart_by_their_number_only_stay_apart(self, tmp_path):
+        # The file names say nothing of it: "07.mp3", "08.mp3", "09.mp3".
+        paths = [_file(tmp_path, f"{n:02}.mp3", TIT2=f"{n}. Intro") for n in (7, 8, 9)]
+
+        assert [self._title(p) for p in paths] == ["7. Intro", "8. Intro", "9. Intro"]
+
+    def test_a_number_tag_is_still_a_witness(self, tmp_path):
+        path = _file(tmp_path, "7. Intro.mp3", TRCK="7")
+
+        assert NUMBER_FROM_NAME_KEY not in get_tags(path, CONFIG)["extra"]
+        assert self._title(path) == "Intro"
+
+    def test_the_row_says_what_came_from_the_name(self, tmp_path):
+        paths = [
+            _file(tmp_path, f"4-{n:02}. A{n}.mp3", **frames) for n, frames in ((7, {}), (8, {"TPOS": "2"}), (9, {}))
+        ]
+
+        assert [get_tags(p, CONFIG)["extra"][NUMBER_FROM_NAME_KEY] for p in paths[:2]] == [["track", "disc"], ["track"]]
 
 
 class TestTheTagsWin:
