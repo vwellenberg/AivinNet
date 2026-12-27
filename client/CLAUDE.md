@@ -274,10 +274,11 @@ Kurzfassung: Vue 3 + Pinia + Vite, **Hash-Routing** (Deeplinks brauchen `#`), Wi
 
 - **Profilmenü und Zurück:** Beim Öffnen legt `AvatarWithDropdown.vue` einen Eintrag unter
   der aktuellen URL an. Auch bei derselben URL ruft Vue Router die Navigations-Hooks auf,
-  die in `App.vue` den Scrollzustand zurücksetzen. Für diesen `popstate` pausiert das
-  Profilmenü die Router-Navigation. Menüaktionen wie Stats und Settings erst nach dem
-  Pop ausführen, sonst kann er den Verlaufseintrag der nächsten Route oder des nächsten
-  Dialogs erfassen.
+  die in `App.vue` den Scrollzustand zurücksetzen. `router/history.ts` hält den Menüschritt
+  deshalb direkt im History-Listener zurück. Ein Capture-Listener auf `window` kam in Chromium
+  nach dem Router an, obwohl jsdom den Test bestehen ließ. Menüaktionen wie Stats und Settings
+  erst nach dem Pop ausführen, sonst kann er den Verlaufseintrag der nächsten Route oder des
+  nächsten Dialogs erfassen.
 
 - **Wiederkehrendes UI-Element? → geteilte Komponente oder Rolle, nicht pro View kopieren.**
   **Verhalten + Markup** gehören in `src/components/shared/` (`PinButton.vue`, `HeartSvg.vue` =
