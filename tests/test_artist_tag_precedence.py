@@ -212,7 +212,31 @@ def test_all_genre_fields_are_read_and_replaced_together(tmp_path, monkeypatch, 
 
     monkeypatch.setattr("aivinnet.config.UserConfig", lambda: config)
     path = _write_flac(tmp_path / "song.flac", [("GENRE", "Rock"), ("GENRE", "Alternative Rock")])
-    assert get_tags(path, CONFIG)["genres"] == "Rock; Alternative Rock"
+    assert get_tags(path, CONFIG)["genres"] == "Rock, Alternative Rock"
     write_tags(path, {"genres": ["Jazz", "Soul"]})
     assert FLAC(path)["genre"] == ["Jazz; Soul"]
     assert get_tags(path, CONFIG)["genres"] == "Jazz; Soul"
+
+
+def test_several_genre_fields_stay_apart_without_a_semicolon_separator(tmp_path):
+    from aivinnet.lib.genres import split_genres
+
+    path = _write_flac(tmp_path / "song.flac", [("GENRE", "Rock"), ("GENRE", "Pop")])
+    assert split_genres(get_tags(path, CONFIG)["genres"], {"/"}) == ["rock", "pop"]
+
+
+def test_genres_only_mutagen_can_read_are_not_an_empty_list(tmp_path, monkeypatch, config):
+    """An ID3v2.3 header over three-letter v2.2 frames, as an old iTunes wrote it."""
+    from aivinnet.lib import taglib
+
+    monkeypatch.setattr(taglib, "UserConfig", lambda: config)
+
+    def frame(name: bytes, text: bytes) -> bytes:
+        return name + b"\0" + (len(text) + 1).to_bytes(4, "big") + b"\0\0" + b"\0" + text
+
+    body = frame(b"TT2", b"Rock And Roll") + frame(b"TCO", b"Rock")
+    size = bytes((len(body) >> shift) & 0x7F for shift in (21, 14, 7, 0))
+    path = tmp_path / "old.mp3"
+    path.write_bytes(b"ID3\x03\0\0" + size + body + (b"\xff\xfb\x90\x00" + bytes(413)) * 80)
+    assert taglib.TinyTag.get(path).genre is None, "the parser learned to read it: the fallback can go"
+    assert taglib.read_genres(path.as_posix()) == ["Rock"]

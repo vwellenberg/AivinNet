@@ -125,7 +125,8 @@ function withPlace(list: Track[], start: number): Track[] {
     return list.map((track, i) => ({ ...track, master_index: start + i }))
 }
 
-async function load(genrehash: string, revision: number) {
+async function load(genrehash: string) {
+    const revision = genreRevision.value
     loaded.value = false
     notFound.value = false
     detail.value = null
@@ -148,6 +149,35 @@ async function load(genrehash: string, revision: number) {
     total.value = first?.total ?? 0
     loaded.value = true
     updatePageTitle(`${genreTitle(info.genre.name)} · Genre`)
+}
+
+/**
+ * A tag edit changed the genres. The rows on screen are fetched again and
+ * swapped in one go: the reader is usually in the middle of the list, fixing
+ * one song after another, and a full `load()` sent them back to the top.
+ */
+async function refresh() {
+    if (!loaded.value || notFound.value) return load(hash.value)
+
+    const genrehash = hash.value
+    const revision = genreRevision.value
+    everything = null
+
+    const [info, shown] = await Promise.all([
+        getGenre(genrehash),
+        getGenreTracks(genrehash, 0, Math.max(PAGE, tracks.value.length)),
+    ])
+    if (genrehash !== hash.value || revision !== genreRevision.value) return
+
+    // The edit took the genre's last song.
+    if (!info) {
+        notFound.value = true
+        return
+    }
+    detail.value = info
+    if (!shown) return
+    tracks.value = withPlace(shown.tracks, 0)
+    total.value = shown.total
 }
 
 /** The next page, when the track list's sentinel comes into view. */
@@ -233,7 +263,8 @@ async function handlePlay(index: number) {
     }
 }
 
-watch([hash, genreRevision], ([next, revision]) => load(next, revision), { immediate: true })
+watch(hash, next => load(next), { immediate: true })
+watch(genreRevision, refresh)
 </script>
 
 <style lang="scss">

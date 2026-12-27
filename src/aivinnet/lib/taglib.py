@@ -389,7 +389,8 @@ def _genre_text(tags: TinyTag) -> str | None:
     more = getattr(tags, "other", {}).get("genre", [])
     if not more:
         return tags.genre
-    return "; ".join(filter(None, [tags.genre, *more]))
+    # A comma, not ";": it separates genres whatever `genreSeparators` says.
+    return ", ".join(filter(None, [tags.genre, *more]))
 
 
 def read_genres(filepath: str) -> list[str]:
@@ -399,12 +400,18 @@ def read_genres(filepath: str) -> list[str]:
     tags = TinyTag.get(filepath, duration=False, image=False)
     raw = _genre_text(tags)
     if not raw and not (tags.title or tags.album or tags.artist):
-        # With duration disabled TinyTag accepts arbitrary bytes named .mp3 as
-        # an untagged file. Check the container before reporting an empty list.
+        # Nothing at all: untagged, no audio file (with duration disabled
+        # TinyTag accepts any bytes named .mp3), or tags only mutagen can read
+        # (an ID3v2.3 header over v2.2 frames). An empty list here would let the
+        # editor clear genres it never showed.
         import mutagen
 
-        if mutagen.File(filepath) is None:
+        audio = mutagen.File(filepath, easy=True)
+        if audio is None:
             raise ValueError("Unreadable audio file")
+        found = audio.tags or {}
+        # WAV and AIFF have plain ID3 frames even with easy=True.
+        raw = ", ".join(map(str, found.get("genre") or found.get("TCON") or []))
     return split_genres(raw or "", UserConfig().genreSeparators, original=True)
 
 
