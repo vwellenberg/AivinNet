@@ -42,7 +42,7 @@ export const fetchMissingCoversRow: Setting = {
 // Shown under Library → Albums: its findings are albums, and none is about covers.
 export const checkLibrary: Setting = {
     title: 'Check library for broken tags',
-    desc: 'Lists albums that fell apart into several, have a track number as their artist, or placeholder titles. Nothing is changed until you choose to.',
+    desc: 'Lists albums that fell apart into several, have no track numbers, have a track number as their artist, or placeholder titles. Nothing is changed until you choose to.',
     type: SettingType.button,
     state: null,
     button_text: () => 'Check',

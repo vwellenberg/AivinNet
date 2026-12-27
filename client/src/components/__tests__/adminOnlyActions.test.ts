@@ -45,6 +45,9 @@ const ADMIN_ONLY_REQUESTS = [
     'fetchRecordingCandidates',
     'fetchPreview',
     'applyChanges',
+    // the library check's new findings
+    'getNewAuditFindings',
+    'markAuditSeen',
     // server configuration
     'addRootDirs',
     'getFolders',
@@ -98,6 +101,7 @@ const CALLERS: Record<string, Gate> = {
     // context menu; the header now offers no admin-only control at all, so
     // listing it would fail the staleness check rather than protect anything.
     '/src/context_menus/album.ts': 'self',
+    '/src/stores/libraryCheck.ts': 'self',
 
     // Settings modules, all inside the admin-gated `library` category.
     '/src/settings/general/root-dirs.ts': { category: '/src/settings/general/index.ts', exportName: 'library' },

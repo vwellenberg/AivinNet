@@ -277,8 +277,12 @@ function getSvg(notif: NotifType) {
         color: $candy-text;
     }
 
+    // Album titles are file-tag text: an unbroken one has to wrap, not widen
+    // the grid track past the toast.
     .notif-text {
         width: 100%;
+        min-width: 0;
+        overflow-wrap: anywhere;
     }
 
     // Under the finger it follows exactly — a transition would make it lag.

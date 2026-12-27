@@ -1,4 +1,5 @@
 import { User } from '@/interfaces'
+import useLibraryCheck from '@/stores/libraryCheck'
 import useModal from '@/stores/modal'
 import { defineStore } from 'pinia'
 
@@ -67,6 +68,7 @@ export default defineStore('authStore', {
             }
         },
         async logout() {
+            useLibraryCheck().stop()
             await logoutUser()
             window.location.reload()
         },

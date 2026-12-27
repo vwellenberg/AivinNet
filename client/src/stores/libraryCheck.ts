@@ -1,0 +1,134 @@
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+
+import { getNewAuditFindings, markAuditSeen, NewFindings } from '@/requests/metadata'
+import useAuth from '@/stores/auth'
+import useModal from '@/stores/modal'
+import { NotifType, useToast } from '@/stores/notification'
+
+/** Coming back to the app asks again at most this often. */
+export const RETURN_THROTTLE_MS = 5 * 60_000
+export const POLL_MS = 4000
+/** A scan still running after this is left alone. */
+export const SCAN_CEILING_MS = 30 * 60_000
+/** One failed poll is a busy server; this many in a row is not. */
+const MAX_MISSES = 3
+
+/** Albums a scan brought in with broken tags, not yet looked at. Admins only. */
+export default defineStore('libraryCheck', () => {
+    const count = ref(0)
+    const titles = ref<string[]>([])
+
+    let askedAt = -Infinity
+    /** Moves when the count is cleared: an answer asked before must not restore it. */
+    let epoch = 0
+    /** The running poll loop; stop() and a new loop move it on. */
+    let run = 0
+    let watching = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let deadline = 0
+    let misses = 0
+    /** Scans started here: "not scanning" only counts if asked after the last one. */
+    let scans = 0
+    let listening = false
+
+    async function ask() {
+        const asked = epoch
+        askedAt = Date.now()
+        const answer = await getNewAuditFindings()
+        if (answer.data && asked === epoch) apply(answer.data)
+        return answer
+    }
+
+    function apply(data: NewFindings) {
+        count.value = data.count
+        titles.value = data.titles
+    }
+
+    function onVisible() {
+        if (document.visibilityState !== 'visible' || watching) return
+        if (Date.now() - askedAt >= RETURN_THROTTLE_MS) ask()
+    }
+
+    function start() {
+        if (!useAuth().is_admin || listening) return
+        listening = true
+        document.addEventListener('visibilitychange', onVisible)
+        ask()
+    }
+
+    function watchScan() {
+        if (!useAuth().is_admin) return
+        scans += 1
+        deadline = Date.now() + SCAN_CEILING_MS
+        if (watching) return
+        watching = true
+        misses = 0
+        schedule(++run)
+    }
+
+    function schedule(mine: number) {
+        timer = setTimeout(() => poll(mine), POLL_MS)
+    }
+
+    async function poll(mine: number) {
+        const askedFor = scans
+        const { data, gone } = await ask()
+        if (mine !== run) return
+
+        if (data) {
+            misses = 0
+            if (!data.scanning && askedFor === scans) {
+                watching = false
+                announce()
+                return
+            }
+        } else {
+            misses = gone ? MAX_MISSES : misses + 1
+        }
+
+        if (misses >= MAX_MISSES || Date.now() >= deadline) {
+            watching = false
+            return
+        }
+        schedule(mine)
+    }
+
+    function announce() {
+        if (!count.value) return
+        const text =
+            count.value === 1 && titles.value[0]
+                ? `"${titles.value[0]}" has tag problems`
+                : `${count.value} new albums have tag problems`
+        useToast().showNotification(text, NotifType.Info, {
+            label: 'Check',
+            handler: () => useModal().showLibraryAuditModal(),
+        })
+    }
+
+    function clear() {
+        epoch += 1
+        count.value = 0
+        titles.value = []
+    }
+
+    /** The dialog has shown them. */
+    async function markSeen() {
+        if (!useAuth().is_admin) return
+        clear()
+        await markAuditSeen()
+    }
+
+    /** Logout: a poll answered 401 would put the login box up. */
+    function stop() {
+        run += 1
+        watching = false
+        clearTimeout(timer)
+        document.removeEventListener('visibilitychange', onVisible)
+        listening = false
+        askedAt = -Infinity
+        clear()
+    }
+
+    return { count, titles, start, watchScan, markSeen, stop }
+})

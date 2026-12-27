@@ -1,5 +1,6 @@
 import { paths } from '@/config'
 import { Folder } from '@/interfaces'
+import useLibraryCheck from '@/stores/libraryCheck'
 import { NotifType, useToast } from '@/stores/notification'
 import useAxios from '../useAxios'
 
@@ -33,6 +34,7 @@ export async function addRootDirs(new_dirs: string[], removed: string[]) {
         'Root directories configured',
         NotifType.Success
     )
+    useLibraryCheck().watchScan()
 
     return data.root_dirs as string[]
 }
@@ -63,4 +65,5 @@ export async function triggerScan() {
     }
 
     useToast().showNotification('Rescan started', NotifType.Success)
+    useLibraryCheck().watchScan()
 }

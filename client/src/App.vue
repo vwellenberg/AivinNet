@@ -69,6 +69,7 @@ import { useRouter } from "vue-router";
 import useAuth from "@/stores/auth";
 import useDeviceSync from "@/stores/devicesync";
 import useHome from "@/stores/home";
+import useLibraryCheck from "@/stores/libraryCheck";
 import { content_height, content_width, isMobile, resizer_width } from "@/stores/content-width";
 import useLyrics from "@/stores/lyrics";
 import useModal from "@/stores/modal";
@@ -345,6 +346,9 @@ onMounted(async () => {
         .catch(() => null);
 
     handleRootDirsPrompt();
+
+    // New albums with broken tags: asks now and on return to the app (admins).
+    useLibraryCheck().start();
 
     getAllSettings()
         .then(({ settings: data }) => {

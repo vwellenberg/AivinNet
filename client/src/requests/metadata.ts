@@ -207,7 +207,13 @@ export function applyChanges(changes: TrackChange[]) {
 }
 
 // The library check (`GET /metadata/audit`): albums whose tags look broken.
-export type AuditReason = 'split' | 'number_artist' | 'placeholder_title' | 'placeholder_artist' | 'unknown_artist'
+export type AuditReason =
+    | 'split'
+    | 'number_artist'
+    | 'placeholder_title'
+    | 'placeholder_artist'
+    | 'unknown_artist'
+    | 'no_track_numbers'
 
 export interface AuditAlbum {
     key: string
@@ -221,9 +227,41 @@ export interface AuditAlbum {
     merge_candidates: string[]
 }
 
-export async function getAuditAlbums(): Promise<{ albums: AuditAlbum[]; ignored: number } | null> {
+/** `new` holds the keys of the findings not yet seen; an older server sends none. */
+export interface AuditList {
+    albums: AuditAlbum[]
+    ignored: number
+    new?: string[]
+}
+
+export async function getAuditAlbums(): Promise<AuditList | null> {
     const { data, status } = await useAxios({ url: '/metadata/audit', method: 'GET' })
-    return status === 200 ? (data as { albums: AuditAlbum[]; ignored: number }) : null
+    return status === 200 ? (data as AuditList) : null
+}
+
+export interface NewFindings {
+    count: number
+    /** At most three, for naming them. */
+    titles: string[]
+    scanning: boolean
+}
+
+/** `gone`: asking again is pointless (older server, no session, no rights). */
+export async function getNewAuditFindings(): Promise<{ data: NewFindings | null; gone: boolean }> {
+    // A timeout, or one request that never answers would hold the poll loop for ever.
+    const { data, status } = await useAxios({
+        url: '/metadata/audit/new',
+        method: 'GET',
+        silent: true,
+        timeout: 30_000,
+    })
+    if (status === 200 && typeof data?.count === 'number') return { data: data as NewFindings, gone: false }
+    return { data: null, gone: [200, 401, 403, 404].includes(status as number) }
+}
+
+export async function markAuditSeen(): Promise<boolean> {
+    const { status } = await useAxios({ url: '/metadata/audit/seen', silent: true })
+    return status === 200
 }
 
 export interface SongDuplicateGroup {

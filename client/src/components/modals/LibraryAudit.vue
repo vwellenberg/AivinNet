@@ -16,7 +16,10 @@
         <ul v-else class="findings">
             <li v-for="(album, index) in albums" :key="album.key" class="finding rounded-sm">
                 <div class="head">
-                    <div class="title ellip">{{ album.title }}</div>
+                    <div class="title-line">
+                        <div class="title ellip">{{ album.title }}</div>
+                        <span v-if="newKeys.has(album.key)" class="new-tag">New</span>
+                    </div>
                     <div class="meta ellip">
                         {{ album.trackcount }} tracks · {{ shortFolder(album.folder) }}
                     </div>
@@ -68,6 +71,7 @@
 import { onMounted, ref } from 'vue'
 
 import { AuditAlbum, AuditReason, getAuditAlbums, ignoreAuditAlbum, mergeAuditAlbum } from '@/requests/metadata'
+import useLibraryCheck from '@/stores/libraryCheck'
 import useModal from '@/stores/modal'
 import { Notification, NotifType } from '@/stores/notification'
 
@@ -81,6 +85,7 @@ const emit = defineEmits<{
 emit('setTitle', 'Check library')
 
 const modal = useModal()
+const libraryCheck = useLibraryCheck()
 
 const albums = ref<AuditAlbum[]>([])
 const ignored = ref(0)
@@ -89,6 +94,9 @@ const error = ref('')
 /** The key of the finding being written, so the whole list waits for it. */
 const busy = ref<string | null>(null)
 const mergeArtist = ref<Record<string, string>>({})
+// Kept for as long as the dialog is open: the server forgets them once seen,
+// and a reload after a merge must not take the tags away.
+const newKeys = ref(new Set<string>())
 
 async function load() {
     loading.value = true
@@ -105,6 +113,10 @@ async function load() {
     for (const album of data.albums) {
         mergeArtist.value[album.key] ??= album.merge_candidates[0]
     }
+    if (data.new) {
+        for (const key of data.new) newKeys.value.add(key)
+        libraryCheck.markSeen()
+    }
 }
 
 const LABELS: Record<AuditReason, string> = {
@@ -113,6 +125,7 @@ const LABELS: Record<AuditReason, string> = {
     placeholder_title: 'Placeholder titles',
     placeholder_artist: 'Placeholder artist',
     unknown_artist: 'No artist',
+    no_track_numbers: 'No track numbers',
 }
 
 function reasonLabel(reason: AuditReason, album: AuditAlbum) {
@@ -134,6 +147,8 @@ function reasonHelp(reason: AuditReason, album: AuditAlbum) {
             return 'The artist is a placeholder like "Unknown Artist". Open the album and fix it with "Edit tags" in a track\'s menu.'
         case 'unknown_artist':
             return 'No track has an artist tag. Open the album and add one with "Edit tags" in a track\'s menu, or ignore it if the album really has none.'
+        case 'no_track_numbers':
+            return 'Every track carries the same number, so their order is random. Open the album and use "Titles & file names" in its menu, or "Edit tags" in a track\'s menu.'
     }
 }
 
@@ -227,8 +242,22 @@ onMounted(load)
         @include candy-box($mem-panel, $candy-radius-sm);
     }
 
+    // The title gives way, never the tag.
+    .title-line {
+        display: flex;
+        align-items: center;
+        gap: $smaller;
+    }
+
     .title {
+        min-width: 0;
         font-weight: 600;
+    }
+
+    .new-tag {
+        @include mem-tag;
+        flex-shrink: 0;
+        margin-block: -0.2rem;
     }
 
     .meta {

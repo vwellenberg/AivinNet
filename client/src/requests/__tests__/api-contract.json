@@ -401,6 +401,7 @@
     }
   },
   "GET /metadata/audit": {},
+  "GET /metadata/audit/new": {},
   "GET /metadata/job/{job_id}": {},
   "GET /metadata/song-duplicates": {
     "query": {
@@ -1108,6 +1109,7 @@
       "type": "json"
     }
   },
+  "POST /metadata/audit/seen": {},
   "POST /metadata/track/candidates": {
     "body": {
       "allowed": [
