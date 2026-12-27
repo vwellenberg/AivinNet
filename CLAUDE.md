@@ -107,8 +107,10 @@ Pro Aufgabe/Issue:
 - Kein `dev`-Branch. (Policy-Memory: `feedback-workflow-pr-worktree`.)
 - **Umsetzung und Gegenprüfung** (Wunsch des Users, steht hier statt im Memory, damit jede Session
   es sieht): **Codex** baut, die Hauptsession prüft, und was sie selbst baut, prüft Codex vor dem PR.
-  Je Aufgabe ein Lauf im eigenen Worktree, Modell im Zweifel stärker statt schwächer
-  (`gpt-6.3-astra`), Tests darf es selbst fahren. **Das geht auch in Cloud-Sessions:** einmal pro
+  Je Aufgabe ein Lauf im eigenen Worktree, Tests darf es selbst fahren. **Modell nach Aufgabe:**
+  `gpt-6.2-sol` medium für normale Features, Bugfixes und Design; `gpt-6.3-astra` high für Kniffliges
+  (Geräte-Sync, Playlists, Datenbank, Sicherheit, Datenverlust-Risiko) und für die Gegenprüfung. Im
+  Zweifel stärker statt schwächer. **Das geht auch in Cloud-Sessions:** einmal pro
   Session Login per Code, im Container oder in Codex' eigener Cloud (`codex exec --cloud`). Befehle, nötige
   Freigaben und Fallen: [docs/codex.md](docs/codex.md), **vor dem ersten Lauf lesen**.
   **Ohne Codex** (kein Login, Limit zu): Subagenten, je einer pro Aufgabe im eigenen Worktree,

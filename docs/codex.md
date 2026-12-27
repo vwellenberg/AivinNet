@@ -29,8 +29,25 @@ Erst ein echter Lauf zeigt, ob Modell und Limit reichen.
 | Gut für | Gegenprüfung, kleine Umsetzung | abgeschlossene Aufgaben |
 | Ergebnis | steht im Worktree | nur als Text, Patch anfordern |
 
-Die Limit-Abfrage unten kennt nur ein gemeinsames Limit für beide Wege. Modell bei Umsetzung und Review: `gpt-6.3-astra`, `--effort medium`
-aufwärts. Prompt über stdin (`- < datei`), die Schlussantwort landet mit `-o <datei>` in einer Datei.
+Die Limit-Abfrage unten kennt nur ein gemeinsames Limit für beide Wege. Prompt über stdin
+(`- < datei`), die Schlussantwort landet mit `-o <datei>` in einer Datei.
+
+## Welches Modell
+
+| Aufgabe | Aufruf |
+|---|---|
+| Normales Feature, Bugfix, Design und Optik | `-m gpt-6.2-sol --effort medium` |
+| Kniffliges: Geräte-Sync, Playlists, Datenbank, Sicherheit, Datenverlust-Risiko, hartnäckiger Bug | `-m gpt-6.3-astra --effort high` |
+| Gegenprüfung eines Diffs | `-m gpt-6.3-astra --effort high` |
+| Stellen suchen, Texte, Kleinkram | `-m gpt-6.2-sol --effort low` |
+
+Im Zweifel das stärkere. Mehr als `high` nur nach Rückfrage beim User. Die Beispiele unten zeigen den
+Normalfall; für Kniffliges Modell und Stufe tauschen.
+
+⚠️ **In der Cloud ungeprüft:** gemessen ist dort nur `gpt-6.3-astra` mit `medium`. `gpt-6.2-sol` und die Stufe
+`high` sind im Modellkatalog gelistet, ein erfolgreicher Lauf steht noch aus (Limit war zu).
+
+## Aufruf
 
 **Codex liest `CLAUDE.md` nicht von selbst** (es sucht `AGENTS.md`, die gibt es hier nicht). Der
 Auftrag nennt deshalb die Regeln, die gelten: „Lies zuerst `CLAUDE.md` und `.claude/INDEX.md`“
@@ -40,11 +57,11 @@ plus die passende Bereichsregel.
 
 ```bash
 # Gegenprüfung, nur lesend
-codex exec -m gpt-6.3-astra --effort medium -s read-only \
+codex exec -m gpt-6.3-astra --effort high -s read-only \
   -c 'approval_policy="never"' --ephemeral --color never -o review.out - < review.txt
 
 # Umsetzung, im eigenen Worktree gestartet
-codex exec -m gpt-6.3-astra --effort medium -s workspace-write \
+codex exec -m gpt-6.2-sol --effort medium -s workspace-write \
   --add-dir ~/.cache/uv --add-dir ~/.local/share/uv \
   -c 'sandbox_workspace_write.network_access=true' \
   -c 'approval_policy="never"' --ephemeral --color never -o impl.out - < impl.txt
@@ -57,7 +74,7 @@ aus und ist ungetestet.
 ### In Codex' eigener Cloud
 
 ```bash
-codex exec --cloud -m gpt-6.3-astra --effort medium --color never -o impl.out - < impl.txt
+codex exec --cloud -m gpt-6.2-sol --effort medium --color never -o impl.out - < impl.txt
 ```
 
 - Der User muss GitHub in Codex verbunden haben. Sonst scheitert der Start mit
