@@ -28,8 +28,9 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { profileMenuOpen as isOpen } from '@/router/history'
 
 import useAuth from '@/stores/auth';
 const auth = useAuth()
@@ -37,12 +38,9 @@ const auth = useAuth()
 import Avatar from '../shared/Avatar.vue';
 import ProfileDropdown from './ProfileDropdown.vue';
 
-const isOpen = ref(false)
-const router = useRouter()
-const navigation = router.options.history
+const navigation = useRouter().options.history
 let closing = false
 let afterClose: (() => void) | undefined
-let wasListening: boolean | undefined
 
 function toggle() {
     if (isOpen.value) {
@@ -69,23 +67,7 @@ function onEscape(event: KeyboardEvent) {
     close()
 }
 
-function beforePopState(event: PopStateEvent) {
-    if (!isOpen.value && event.state?.aivinnetProfileMenu !== true) return
-    const previousUrl = new URL(navigation.createHref(navigation.location), location.href)
-    if (previousUrl.href !== location.href) return
-
-    // Vue Router runs navigation hooks even on a same-URL pop. Pause its
-    // router listener for this event so the view keeps its scroll and UI state.
-    // The underlying history listener still updates the router's position.
-    wasListening = router.listening
-    router.listening = false
-}
-
 function onPopState(event: PopStateEvent) {
-    if (wasListening !== undefined) {
-        router.listening = wasListening
-        wasListening = undefined
-    }
     isOpen.value = event.state?.aivinnetProfileMenu === true
     closing = false
     const action = afterClose
@@ -96,13 +78,13 @@ function onPopState(event: PopStateEvent) {
 }
 
 onMounted(() => {
-    window.addEventListener('popstate', beforePopState, true)
+    isOpen.value = history.state?.aivinnetProfileMenu === true
     window.addEventListener('popstate', onPopState)
 })
 onBeforeUnmount(() => {
-    window.removeEventListener('popstate', beforePopState, true)
     window.removeEventListener('popstate', onPopState)
     if (isOpen.value && !closing && history.state?.aivinnetProfileMenu) navigation.go(-1, false)
+    isOpen.value = false
 })
 </script>
 

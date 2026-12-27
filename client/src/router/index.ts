@@ -1,5 +1,6 @@
 import { nextTick } from 'vue'
-import { createRouter, createWebHashHistory, RouterOptions } from 'vue-router'
+import { createRouter, RouterOptions } from 'vue-router'
+import { createAppHistory } from './history'
 
 import state from '@/composables/state'
 import useAlbumPageStore from '@/stores/pages/album'
@@ -358,7 +359,7 @@ const Routes = {
 
 const router = createRouter({
     mode: 'hash',
-    history: createWebHashHistory(import.meta.env.BASE_URL),
+    history: createAppHistory(import.meta.env.BASE_URL),
     routes,
 } as RouterOptions)
 

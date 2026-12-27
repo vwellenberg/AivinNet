@@ -1,6 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter } from 'vue-router'
+import { createAppHistory } from '@/router/history'
 
 import AvatarWithDropdown from '../AvatarWithDropdown.vue'
 
@@ -18,7 +19,7 @@ const back = () => {
 }
 
 const Page = { template: '<div />' }
-const webHistory = createWebHashHistory()
+const webHistory = createAppHistory()
 const router = createRouter({
     history: webHistory,
     routes: [
@@ -48,14 +49,35 @@ async function openMenu() {
 it('closes the account menu on the first Back and leaves the view on the second', async () => {
     const wrapper = await openMenu()
     const currentView = router.currentRoute.value
-    await back()
-    await flushPromises()
-    expect(wrapper.find('.profiledrop').exists()).toBe(false)
-    expect(router.currentRoute.value).toBe(currentView)
-    expect(location.hash).toBe('#/albums')
+    const position = webHistory.state.position
+    const navigation = vi.fn()
+    const stop = webHistory.listen(navigation)
+    try {
+        await back()
+        await flushPromises()
+        expect(wrapper.find('.profiledrop').exists()).toBe(false)
+        expect(navigation).not.toHaveBeenCalled()
+        expect(router.currentRoute.value).toBe(currentView)
+        expect(location.hash).toBe('#/albums')
+        expect(webHistory.state.position).toBe(Number(position) - 1)
 
+        await back()
+        await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/'))
+        expect(navigation).toHaveBeenCalledOnce()
+    } finally {
+        stop()
+    }
+})
+
+it('reopens the menu on Forward without telling the router the view changed', async () => {
+    const wrapper = await openMenu()
+    const view = router.currentRoute.value
     await back()
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/'))
+    history.forward()
+    await vi.waitFor(() => expect(wrapper.find('.profiledrop').exists()).toBe(true))
+    await flushPromises()
+    expect(router.currentRoute.value).toBe(view)
+    await back()
 })
 
 it('can dismiss the menu from the avatar without adding an extra Back step', async () => {
