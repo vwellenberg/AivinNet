@@ -4,6 +4,16 @@ import { describe, expect, it } from 'vitest'
 import ChipInput from '@/components/modals/ChipInput.vue'
 
 describe('ChipInput', () => {
+    it('links each suggestions list to its own input and leaves ordinary inputs alone', () => {
+        const w = mount({
+            components: { ChipInput },
+            template: '<div><ChipInput /><ChipInput :suggestions="[]" /><ChipInput :suggestions="[]" /></div>',
+        })
+        const ids = w.findAll('datalist').map(el => el.attributes('id'))
+        expect(new Set(ids).size).toBe(2)
+        expect(w.findAll('input').map(el => el.attributes('list'))).toEqual([undefined, ...ids])
+    })
+
     it('renders the existing chips', () => {
         const w = mount(ChipInput, { props: { modelValue: ['Alpha', 'Beta'] } })
         expect(w.findAll('.chip').length).toBe(2)

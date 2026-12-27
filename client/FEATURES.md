@@ -152,7 +152,9 @@ with upstream.
   Each genre's tile shows its leading albums' covers (a 2×2 collage, as a playlist
   tile does), and the Home crate fans them out under TOP GENRES. The search page
   has a genre menu ("Genre: All") that narrows songs, albums and artists to one
-  genre.
+  genre. Admins can use **Edit tags** to add or remove genres on a song or
+  apply the list to its whole album. The editor reads the file directly,
+  suggests genres already in the library and reports any files it couldn't write.
 - 🆕 **Quality badge** in Now Playing — LQ (lossy below 256 kbps), HQ (lossy from
   256 kbps), Lossless or Hi-Res (above 48 kHz or 16 bit), with the numbers in its tooltip.
   Nothing is shown when the file's data does not say.

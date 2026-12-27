@@ -557,6 +557,14 @@
       "required": []
     }
   },
+  "GET /track/{trackhash}/tags": {
+    "query": {
+      "allowed": [
+        "filepath"
+      ],
+      "required": []
+    }
+  },
   "POST /album": {
     "body": {
       "allowed": [
@@ -1721,6 +1729,8 @@
         "albumartists",
         "artists",
         "filepath",
+        "genres",
+        "genres_for_album",
         "rename_file",
         "title",
         "track"

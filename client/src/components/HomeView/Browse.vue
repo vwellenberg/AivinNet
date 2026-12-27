@@ -56,9 +56,9 @@
 <script lang="ts">
 import { reactive } from "vue";
 
-type CrateEntity = "album" | "artist" | "genre";
+type CrateEntity = "album" | "artist";
 // The radio crate loads nothing here: its stations are in the radio store.
-type CardEntity = CrateEntity | "radio";
+type CardEntity = CrateEntity | "genre" | "radio";
 // How the shown pictures were chosen. Albums are the newest, or the
 // most-played while fewer than NEW_IN_MIN of the newest have a cover; artists
 // are the most-played, or the newest while no played artist has a picture yet.
@@ -70,7 +70,7 @@ interface CrateData {
   order: Order;
 }
 
-const FIRST_ORDER: Record<CrateEntity, Order> = { album: "newest", artist: "most-played", genre: "top" };
+const FIRST_ORDER: Record<CrateEntity, Order> = { album: "newest", artist: "most-played" };
 
 // How far back the newest albums are read for covers, in ONE request: the most
 // the list endpoint answers `artwork` for (`ARTWORK_LIMIT_MAX` in
@@ -90,7 +90,6 @@ export const NEW_IN_MIN = 3;
 const data = reactive<Record<CrateEntity, CrateData>>({
   album: { total: null, images: [], order: FIRST_ORDER.album },
   artist: { total: null, images: [], order: FIRST_ORDER.artist },
-  genre: { total: null, images: [], order: FIRST_ORDER.genre },
 });
 
 /** Tests only: forget what was loaded. */
@@ -111,7 +110,7 @@ import { paths } from "@/config";
 import StationTile from "@/components/Radio/StationTile.vue";
 import CoverImage from "@/components/shared/CoverImage.vue";
 import { getAllItems } from "@/requests/getall";
-import { getGenres } from "@/requests/genres";
+import { useGenreList } from "@/composables/useGenreList";
 import { Routes } from "@/router";
 import useRadio from "@/stores/radio";
 import { crateFan } from "@/utils/crateFan";
@@ -132,6 +131,17 @@ const radio = useRadio();
 const NO_STATIONS = ["Morning", "Noon", "Evening", "Night", "Weekend"];
 const posters = computed(() =>
   radio.stations.length ? radio.stations.slice(0, SHOWN_MAX).map((station) => station.name) : NO_STATIONS
+);
+
+// Read the count and lead sleeves from the same session list as the search menu.
+const genres = useGenreList();
+const genreImages = computed(() =>
+  genres.value
+    .filter((g) => g.images?.length)
+    .map((g) => imageName(g.images![0]))
+    .filter(Boolean)
+    .slice(0, SHOWN_MAX)
+    .map((image) => paths.images.thumb.medium + image)
 );
 
 const crates = computed(() => [
@@ -157,10 +167,11 @@ const crates = computed(() => [
     entity: "genre" as const,
     title: "Genres",
     route: Routes.genres,
-    ...data.genre,
-    countLabel: countLabel(data.genre.total, "genre"),
-    tag: tagFor(data.genre.order),
-    fan: crateFan(data.genre.images.length, widths.value.genre, cardHeight.value),
+    images: genreImages.value,
+    total: genres.value.length || null,
+    countLabel: countLabel(genres.value.length || null, "genre"),
+    tag: tagFor("top"),
+    fan: crateFan(genreImages.value.length, widths.value.genre, cardHeight.value),
   },
   {
     entity: "radio" as const,
@@ -228,20 +239,6 @@ const withArtwork = (it: Item) => !!it.image && it.has_artwork !== false;
 type Page = NonNullable<Awaited<ReturnType<typeof fetchShown>>>;
 type Shown = { page: Page | null; order: Order };
 
-// The genres crate: one sleeve per genre, its tile's lead cover, the genres
-// with the most songs first ("TOP GENRES": the list's own order). A genre
-// without a cover sends no image and stands out of the fan. An empty answer
-// (or a failed one, which reads the same) leaves the card name-only.
-async function fetchGenres(): Promise<Shown> {
-  const genres = await getGenres();
-  if (!genres?.length) return { page: null, order: "top" };
-  const items = genres
-    .filter((g) => g.images?.length)
-    .map((g) => ({ image: imageName(g.images![0]) }))
-    .slice(0, FETCH_LIMIT);
-  return { page: { total: genres.length, items }, order: "top" };
-}
-
 // The albums crate reads two lists, and asks for both AT ONCE: the newest
 // NEWEST_ALBUMS albums, and the most-played ones, which stand in while fewer
 // than NEW_IN_MIN of the newest have a cover. Sixteen newest were not
@@ -294,18 +291,14 @@ async function fetchArtists(): Promise<Shown> {
 // card as name only: still a working link, nothing half-drawn.
 async function load(entity: CrateEntity) {
   try {
-    const { page, order } = await (entity === "album"
-      ? fetchAlbums()
-      : entity === "artist"
-        ? fetchArtists()
-        : fetchGenres());
+    const { page, order } = await (entity === "album" ? fetchAlbums() : fetchArtists());
     if (!page) return;
 
     // The count and the pictures come from the same answer.
     data[entity].total = typeof page.total === "number" ? page.total : null;
     data[entity].order = order;
 
-    // Albums and genres show album sleeves; artists their portraits.
+    // Albums show sleeves, artists their portraits.
     const base = entity === "artist" ? paths.images.artist.medium : paths.images.thumb.medium;
     data[entity].images = page.items
       .filter(withArtwork)
@@ -320,7 +313,6 @@ onMounted(() => {
   measure();
   if (data.album.total === null) load("album");
   if (data.artist.total === null) load("artist");
-  if (data.genre.total === null) load("genre");
   if (!radio.loaded) radio.load();
 });
 </script>

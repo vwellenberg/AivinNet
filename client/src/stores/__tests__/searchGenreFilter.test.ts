@@ -39,6 +39,7 @@ vi.mock('@vueuse/core', async () => {
     return { ...actual, refDebounced: (value: unknown) => value }
 })
 
+import { invalidateGenreList } from '@/composables/useGenreList'
 import useSearchStore from '@/stores/search'
 
 const ROCK = { genrehash: 'a1b2c3d4e5f6a7b8', name: 'rock' }
@@ -53,6 +54,16 @@ describe('search store: genre filter', () => {
         for (const fn of [searchTopResults, searchTracks, searchAlbums, searchArtists, searchFolders]) fn.mockReset()
         searchTopResults.mockResolvedValue(top('any'))
         for (const fn of [searchTracks, searchAlbums, searchArtists, searchFolders]) fn.mockResolvedValue(page('any'))
+    })
+
+    it('refreshes the same query after the genres on disk change', async () => {
+        const search = useSearchStore()
+        search.query = 'love'
+        await flushPromises()
+        searchTopResults.mockResolvedValue(top('new hit'))
+        invalidateGenreList()
+        await flushPromises()
+        expect(search.top_results.tracks[0].title).toBe('new hit')
     })
 
     it('sends no genre until one is chosen, then the chosen one', async () => {

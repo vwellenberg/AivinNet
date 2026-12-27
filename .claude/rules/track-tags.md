@@ -194,6 +194,14 @@ skaliert dort einen Teiltreffer für lange Titel auf 0,6 herunter, so verlor „
 „ab" gegen jeden kurzen „kebab"-Titel — und der volle WRatio-Lauf war pro Tastendruck der teure
 Teil.
 
+## Genres im Tag-Editor
+
+`taglib.get_tags` liest **alle** Werte (auch `tags.other["genre"]`), der Editor direkt aus der Datei
+in Originalschreibweise. `lib/genres.py` teilt wie das Track-Modell und schreibt pro Datei einen
+Wert mit „; “ (sonst „, “). Ist „&“ ein Trenner, wird es im Namen zu „and“, sonst zerfiele
+„Drum & Bass“ beim nächsten Lesen in zwei Genres. „RnB“ wird „R&B“, „Rock & Roll“ immer
+„Rock and Roll“, weil das Modell „Rock & Roll“ zu „rock“ kürzt.
+
 ## ⚠️ Ein Hash, mehrere Dateien — nie per Hash *eine* Datei adressieren
 
 Gleiche Tags ⇒ gleicher Hash, egal welches Format: `X.mp3` neben `X.wav` (100-Musicians/

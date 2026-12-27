@@ -38,6 +38,24 @@
         <label>Album artists</label>
         <ChipInput v-model="albumartists" placeholder="Add an album artist, press Enter" />
 
+        <label for="et-genres">Genres</label>
+        <p v-if="loadingGenres" role="status">Loading genres…</p>
+        <p v-else-if="!originalGenres" role="status">Could not load genres. They will stay unchanged.</p>
+        <template v-else>
+            <ChipInput
+                ref="genreInput"
+                v-model="genres"
+                class="et-genres"
+                input-id="et-genres"
+                placeholder="Add a genre, press Enter"
+                :suggestions="suggestions"
+            />
+            <label v-if="albumFiles > 1" class="et-rename">
+                <input v-model="forAlbum" type="checkbox" />
+                <span>{{ genres.length ? 'Set these genres for' : 'Remove all genres from' }} the whole album ({{ albumFiles }} songs)</span>
+            </label>
+        </template>
+
         <label for="et-track">Track number</label>
         <input id="et-track" v-model.number="trackNo" type="number" min="0" class="et-input et-number rounded-sm" />
 
@@ -63,9 +81,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
+import { useGenreList } from '@/composables/useGenreList'
 import { Track } from '@/interfaces'
 import { fetchRecordingCandidates, RecordingCandidate } from '@/requests/metadata'
-import { editTrackTags, EditTrackTagsPayload } from '@/requests/track'
+import { editTrackTags, EditTrackTagsPayload, fetchTrackTags } from '@/requests/track'
+import { genreTitle } from '@/utils/genreTitle'
 import formatSeconds from '@/utils/useFormatSeconds'
 import { NotifType, Notification } from '@/stores/notification'
 import useTracklist from '@/stores/queue/tracklist'
@@ -92,6 +112,30 @@ const albumartists = ref<string[]>([...origAlbumArtists])
 const trackNo = ref<number | undefined>(props.track.track)
 
 const saving = ref(false)
+const genreInput = ref<InstanceType<typeof ChipInput> | null>(null)
+const libraryGenres = useGenreList()
+// Spelled the way files spell them: a picked suggestion goes into the tag as it
+// stands here, and the index's own names are lowercase, with "RnB" for "R&B".
+const suggestions = computed(() => libraryGenres.value.map(g => genreTitle(g.name).replace(/\brnb\b/i, 'R&B')))
+const loadingGenres = ref(true)
+const originalGenres = ref<string[] | null>(null)
+const genres = ref<string[]>([])
+const albumFiles = ref(0)
+const forAlbum = ref(false)
+
+onMounted(async () => {
+    try {
+        const tags = await fetchTrackTags(props.track.trackhash, props.track.filepath)
+        if (!tags) return
+        originalGenres.value = tags.genres
+        genres.value = [...tags.genres]
+        albumFiles.value = tags.album_files
+    } catch {
+        // A failed read must never turn a save into a request to clear the tag.
+    } finally {
+        loadingGenres.value = false
+    }
+})
 
 // Online suggestions change tags only unless the user opts into renaming.
 const renameFile = ref(!props.findMetadata)
@@ -190,6 +234,12 @@ function save() {
     if (al !== props.track.album) payload.album = al
     if (!sameArray(ar, origArtists)) payload.artists = ar
     if (!sameArray(aa, origAlbumArtists)) payload.albumartists = aa
+    // A keyboard submit need not blur the field before the form is submitted.
+    genreInput.value?.commitDraft()
+    if (originalGenres.value && (forAlbum.value || !sameArray(genres.value, originalGenres.value))) {
+        payload.genres = genres.value
+        if (forAlbum.value) payload.genres_for_album = true
+    }
     if (numberChanged()) payload.track = trackNo.value
 
     // The server names the file after the tags it just wrote, with the album's
@@ -296,11 +346,19 @@ function save() {
         height: 2.75rem;
     }
 
+    .et-genres :deep(.chip) {
+        max-width: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
     .et-number {
         width: 8rem;
     }
 
     .et-rename {
+        min-height: 2.75rem;
+        flex-shrink: 0;
         display: flex;
         gap: $small;
         align-items: baseline;

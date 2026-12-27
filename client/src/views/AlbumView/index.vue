@@ -31,9 +31,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick } from 'vue'
+import { computed, nextTick, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
 
+import { genreRevision } from '@/composables/useGenreList'
+import { getAlbum } from '@/requests/album'
 import { Track } from '@/interfaces'
 
 import { pageTint } from '@/utils/colortools/pageGradient'
@@ -62,6 +64,14 @@ const album = useAlbumStore()
 const queue = useQueueStore()
 const tracklist = useTracklist()
 const route = useRoute()
+
+// Only update the chips. Keep the track objects, find and scroll position.
+watch(genreRevision, async revision => {
+    const current = album.info
+    if (!current.albumhash) return
+    const result = await getAlbum(current.albumhash, 0)
+    if (result?.info && album.info === current && genreRevision.value === revision) current.genres = result.info.genres
+})
 
 interface ScrollerItem {
     id: string | undefined

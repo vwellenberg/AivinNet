@@ -11,7 +11,8 @@ const { search, save, open, admin } = vi.hoisted(() => ({
     admin: vi.fn(),
 }))
 vi.mock('@/requests/metadata', () => ({ fetchRecordingCandidates: search }))
-vi.mock('@/requests/track', () => ({ editTrackTags: save }))
+vi.mock('@/requests/genres', () => ({ getGenres: async () => [] }))
+vi.mock('@/requests/track', () => ({ fetchTrackTags: async () => ({ genres: ['Jazz'], album_files: 1 }), editTrackTags: save }))
 vi.mock('@/stores/modal', () => ({ default: () => ({ showEditTrackTagsModal: open }) }))
 vi.mock('@/stores/notification', () => ({ Notification: vi.fn(), NotifType: {} }))
 vi.mock('@/stores/queue/tracklist', () => ({ default: vi.fn() }))
@@ -62,6 +63,7 @@ it('searches by title alone and writes only the reviewed tags to this file on Sa
     expect(w.get('.match').text()).toContain('03:04')
     await w.get('.match').trigger('click')
     expect(save).not.toHaveBeenCalled()
+    expect(w.get('#edit-track-modal').text()).toContain('Jazz')
     expect(w.get('.original').text()).toContain('Unknown song')
     await w.get('#et-title').setValue('Song (edit)')
     await w.get('form').trigger('submit')

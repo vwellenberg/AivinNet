@@ -5,8 +5,10 @@
             <button type="button" class="chip-x" :title="`Remove ${chip}`" @click.stop="removeChip(i)">×</button>
         </span>
         <input
+            :id="inputId"
             ref="inputEl"
             v-model="draft"
+            :list="suggestions ? listId : undefined"
             type="text"
             class="chip-text"
             :placeholder="modelValue.length ? '' : placeholder"
@@ -14,24 +16,30 @@
             @keydown="onKeydown"
             @blur="commitDraft"
         />
+        <datalist v-if="suggestions" :id="listId">
+            <option v-for="name in suggestions" :key="name" :value="name" />
+        </datalist>
     </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 
 const props = withDefaults(
     defineProps<{
         modelValue?: string[]
         placeholder?: string
+        suggestions?: string[]
+        inputId?: string
     }>(),
-    { modelValue: () => [] }
+    { modelValue: () => [], placeholder: undefined, suggestions: undefined, inputId: undefined }
 )
 
 const emit = defineEmits<{
     (e: 'update:modelValue', value: string[]): void
 }>()
 
+const listId = useId()
 const draft = ref('')
 const inputEl = ref<HTMLInputElement | null>(null)
 
@@ -45,6 +53,8 @@ function commitDraft() {
     if (!name || props.modelValue.includes(name)) return
     emit('update:modelValue', [...props.modelValue, name])
 }
+
+defineExpose({ commitDraft })
 
 function removeChip(index: number) {
     emit(

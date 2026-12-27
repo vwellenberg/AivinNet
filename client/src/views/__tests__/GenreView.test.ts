@@ -37,6 +37,7 @@ vi.mock('@/components/shared/PlayBtnRect.vue', () => ({
     default: { props: ['source', 'action'], template: '<button class="stub-play" @click="action()">Play</button>' },
 }))
 
+import { invalidateGenreList } from '@/composables/useGenreList'
 import GenreView from '@/views/GenreView.vue'
 import GenericTrackPagination from '@/components/shared/GenericTrackPagination.vue'
 
@@ -69,6 +70,39 @@ describe('GenreView', () => {
         playSource.mockReset()
         getGenre.mockResolvedValue(DETAIL)
         getGenreTracks.mockResolvedValue({ tracks: trackPage(0, 50), total: 120 })
+    })
+
+    it('refreshes the open genre when a tag edit removes one of its songs', async () => {
+        const view = mountView()
+        await flushPromises()
+        getGenreTracks.mockResolvedValue({ tracks: trackPage(0, 50), total: 119 })
+        invalidateGenreList()
+        await flushPromises()
+        expect(view.get('.loaded').text()).toBe('50/119')
+        view.unmount()
+    })
+
+    // Fixing one song after another from the middle of the list: the rows stay
+    // up while the new ones are fetched, and as many come back as were loaded.
+    it('keeps every loaded row in place while it refreshes after an edit', async () => {
+        const view = mountView()
+        await flushPromises()
+        getGenreTracks.mockResolvedValue({ tracks: trackPage(50, 50), total: 120 })
+        await (view.findComponent(GenericTrackPagination) as any).props('moreItemsLoader')()
+        await flushPromises()
+        expect(view.get('.loaded').text()).toBe('100/120')
+
+        let answer!: (value: unknown) => void
+        getGenreTracks.mockReturnValueOnce(new Promise(resolve => { answer = resolve }))
+        invalidateGenreList()
+        await flushPromises()
+        expect(getGenreTracks).toHaveBeenLastCalledWith('g1', 0, 100)
+        expect(view.get('.loaded').text()).toBe('100/120')
+
+        answer({ tracks: trackPage(0, 99), total: 119 })
+        await flushPromises()
+        expect(view.get('.loaded').text()).toBe('99/119')
+        view.unmount()
     })
 
     it('shows the header counts: songs, albums and artists', async () => {

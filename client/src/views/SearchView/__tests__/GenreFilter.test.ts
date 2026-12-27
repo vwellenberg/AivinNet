@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The genre menu of the search page: "Genre: All", then the library's genres
 // most songs first; a pick narrows the search (the store sends it along).
@@ -18,8 +18,10 @@ vi.mock('@/stores/search', async () => {
 })
 
 import useSearchStore from '@/stores/search'
-import GenreFilter, { __resetGenreFilter } from '@/views/SearchView/GenreFilter.vue'
+import { invalidateGenreList } from '@/composables/useGenreList'
+import GenreFilter from '@/views/SearchView/GenreFilter.vue'
 
+enableAutoUnmount(afterEach)
 const store = useSearchStore()
 
 const GENRES = [
@@ -37,7 +39,7 @@ async function open() {
 describe('GenreFilter', () => {
     beforeEach(() => {
         setActivePinia(createPinia())
-        __resetGenreFilter()
+        invalidateGenreList()
         getGenres.mockReset()
         store.genre = null
     })
@@ -64,12 +66,25 @@ describe('GenreFilter', () => {
 
     it('is not shown without genres, or when the list could not be loaded', async () => {
         for (const answer of [[], null]) {
-            __resetGenreFilter()
+            invalidateGenreList()
             getGenres.mockResolvedValue(answer)
             const menu = mount(GenreFilter)
             await flushPromises()
             expect(menu.find('.smdropdown').exists()).toBe(false)
         }
+    })
+
+    it('drops the old list and ignores a late answer from before the edit', async () => {
+        let finish!: (value: typeof GENRES) => void
+        getGenres.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+        const menu = mount(GenreFilter)
+        getGenres.mockResolvedValueOnce([{ ...GENRES[0], name: 'new genre' }])
+        invalidateGenreList()
+        await flushPromises()
+        finish(GENRES)
+        await flushPromises()
+        await menu.get('.selected').trigger('click')
+        expect(menu.findAll('.option').map(o => o.text())).toEqual(['All', 'new genre'])
     })
 
     it('asks for the genres once per session', async () => {

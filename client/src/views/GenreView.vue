@@ -80,8 +80,10 @@ import useTracklist from '@/stores/queue/tracklist'
 
 import { playSources } from '@/enums'
 import { GenreDetail, Track } from '@/interfaces'
+import { genreRevision } from '@/composables/useGenreList'
 import { getGenre, getGenreTracks } from '@/requests/genres'
 import { Routes } from '@/router'
+import { genreTitle } from '@/utils/genreTitle'
 import { shuffledCopy } from '@/utils/shuffleCopy'
 import updatePageTitle from '@/utils/updatePageTitle'
 
@@ -95,15 +97,6 @@ import ShuffleIcon from '@/assets/icons/shuffle.svg?raw'
 
 /** Tracks per request while the list is paged in. */
 const PAGE = 50
-
-/**
- * The name as the page shows it. Genre names arrive lowercase and CSS
- * capitalises them on the page; the queue's "playing from" label and the tab
- * title are plain text, so they get the same words capitalised here.
- */
-function titled(name: string): string {
-    return name.replace(/(^|\s)\S/g, (c) => c.toUpperCase())
-}
 
 const route = useRoute()
 const queue = useQueue()
@@ -133,6 +126,7 @@ function withPlace(list: Track[], start: number): Track[] {
 }
 
 async function load(genrehash: string) {
+    const revision = genreRevision.value
     loaded.value = false
     notFound.value = false
     detail.value = null
@@ -142,7 +136,7 @@ async function load(genrehash: string) {
 
     const [info, first] = await Promise.all([getGenre(genrehash), getGenreTracks(genrehash, 0, PAGE)])
     // The route moved on while this was in flight: that genre's answer is stale.
-    if (genrehash !== hash.value) return
+    if (genrehash !== hash.value || revision !== genreRevision.value) return
 
     if (!info) {
         notFound.value = true
@@ -154,7 +148,36 @@ async function load(genrehash: string) {
     tracks.value = withPlace(first?.tracks ?? [], 0)
     total.value = first?.total ?? 0
     loaded.value = true
-    updatePageTitle(`${titled(info.genre.name)} · Genre`)
+    updatePageTitle(`${genreTitle(info.genre.name)} · Genre`)
+}
+
+/**
+ * A tag edit changed the genres. The rows on screen are fetched again and
+ * swapped in one go: the reader is usually in the middle of the list, fixing
+ * one song after another, and a full `load()` sent them back to the top.
+ */
+async function refresh() {
+    if (!loaded.value || notFound.value) return load(hash.value)
+
+    const genrehash = hash.value
+    const revision = genreRevision.value
+    everything = null
+
+    const [info, shown] = await Promise.all([
+        getGenre(genrehash),
+        getGenreTracks(genrehash, 0, Math.max(PAGE, tracks.value.length)),
+    ])
+    if (genrehash !== hash.value || revision !== genreRevision.value) return
+
+    // The edit took the genre's last song.
+    if (!info) {
+        notFound.value = true
+        return
+    }
+    detail.value = info
+    if (!shown) return
+    tracks.value = withPlace(shown.tracks, 0)
+    total.value = shown.total
 }
 
 /** The next page, when the track list's sentinel comes into view. */
@@ -164,10 +187,11 @@ async function loadMore() {
 
     loadingMore = true
     const genrehash = hash.value
+    const revision = genreRevision.value
     const start = tracks.value.length
     try {
         const page = await getGenreTracks(genrehash, start, PAGE)
-        if (!page || genrehash !== hash.value) return
+        if (!page || genrehash !== hash.value || revision !== genreRevision.value) return
         total.value = page.total
         tracks.value = [...tracks.value, ...withPlace(page.tracks, start)]
     } finally {
@@ -184,7 +208,9 @@ let everything: { genrehash: string; tracks: Track[] } | null = null
 
 async function allTracks(genrehash: string): Promise<Track[]> {
     if (everything?.genrehash === genrehash) return everything.tracks
+    const revision = genreRevision.value
     const res = await getGenreTracks(genrehash, 0, -1)
+    if (revision !== genreRevision.value) return []
     const list = res?.tracks ?? []
     if (list.length) everything = { genrehash, tracks: list }
     return list
@@ -196,7 +222,7 @@ async function allTracks(genrehash: string): Promise<Track[]> {
  * `load()` then resets the page for the next genre.
  */
 function playTarget() {
-    return { genrehash: hash.value, name: titled(detail.value?.genre.name ?? '') }
+    return { genrehash: hash.value, name: genreTitle(detail.value?.genre.name ?? '') }
 }
 
 async function playAll(shuffle: boolean) {
@@ -238,6 +264,7 @@ async function handlePlay(index: number) {
 }
 
 watch(hash, next => load(next), { immediate: true })
+watch(genreRevision, refresh)
 </script>
 
 <style lang="scss">

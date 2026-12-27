@@ -9,13 +9,60 @@ from aivinnet.lib.genres import (
     GenreFile,
     TrackRow,
     build_index,
+    join_genres,
     ordered_trackhashes,
     ranked_albums,
     ranked_artists,
     related_genres,
     sorted_genres,
+    split_genres,
     window,
 )
+from aivinnet.utils.hashing import create_hash
+
+
+def test_file_spelling_and_the_index_split_the_same_genres(config):
+    for raw, original, indexed in [
+        ("R&B/Soul", ["R&B", "Soul"], ["RnB", "soul"]),
+        ("Rock & Roll", ["Rock & Roll"], ["rock"]),
+        ("rock; ;pop;", ["rock", "pop"], ["rock", "pop"]),
+        (
+            " RnB, Contemporary r&b / Drum & Bass",
+            ["RnB", "Contemporary r&b", "Drum", "Bass"],
+            ["rnb", "contemporary RnB", "drum", "bass"],
+        ),
+        ("Hip Hop;Hip-Hop", ["Hip Hop", "Hip-Hop"], ["hip hop", "hip-hop"]),
+        ("", [], []),
+    ]:
+        assert split_genres(raw, config.genreSeparators, original=True) == original
+        assert split_genres(raw, config.genreSeparators) == indexed
+
+
+def test_genres_write_one_value_but_keep_their_index_hashes(config):
+    names = [
+        "  Hip  Hop ",
+        "hip-hop",
+        "Contemporary RnB",
+        "R&B",
+        "RnB",
+        "Drum&Bass",
+        "Rock & Roll",
+        "Jazz/Soul;Pop,Blues",
+    ]
+    expected = ["Hip Hop", "Contemporary RnB", "RnB", "Drum and Bass", "Rock and Roll", "Jazz", "Soul", "Pop", "Blues"]
+    written = join_genres(names, config.genreSeparators)
+    assert written == "Hip Hop; Contemporary R&B; R&B; Drum and Bass; Rock and Roll; Jazz; Soul; Pop; Blues"
+    assert list(map(create_hash, split_genres(written, config.genreSeparators))) == list(map(create_hash, expected))
+
+
+def test_configured_separators_also_work_as_a_list_from_json():
+    assert (
+        join_genres(["Drum & Bass", "Rock & Roll", "Folk|Jazz", "Pop"], ["|"])
+        == "Drum & Bass, Rock and Roll, Folk, Jazz, Pop"
+    )
+    assert join_genres(["Guitar&Bass", "Contemporary R&B"], ["&"]) == "Guitar and Bass, Contemporary R&B"
+    assert join_genres([], []) == ""
+
 
 ROCK = ("rock", "Rock")
 POP = ("pop", "Pop")

@@ -47,8 +47,9 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 
+import { genreRevision } from '@/composables/useGenreList'
 import { getGenres } from '@/requests/genres'
 import { GenreSummary } from '@/interfaces'
 import { Routes } from '@/router'
@@ -64,13 +65,14 @@ const loaded = ref(false)
 // The request failed: not the same as a library without genre tags.
 const failed = ref(false)
 
-onMounted(async () => {
+watch(genreRevision, async revision => {
     updatePageTitle('Genres')
     const answer = await getGenres()
+    if (revision !== genreRevision.value) return
     genres.value = answer ?? []
     failed.value = answer === null
     loaded.value = true
-})
+}, { immediate: true })
 </script>
 
 <style lang="scss">

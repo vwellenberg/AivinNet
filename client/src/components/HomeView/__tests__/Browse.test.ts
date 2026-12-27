@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs'
-import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 // Home's Browse Library block: the way to Albums and Artists, which have no
 // navigation entry since 2026-11-14. Each card is a record crate: a count, a
@@ -23,8 +23,10 @@ vi.mock('@/config', () => ({
     paths: { images: { thumb: { medium: '/img/thumbnail/medium/' }, artist: { medium: '/img/artist/medium/' } } },
 }))
 
+import { invalidateGenreList } from '@/composables/useGenreList'
 import Browse, { __resetBrowseCrates, NEW_IN_MIN, NEWEST_ALBUMS } from '@/components/HomeView/Browse.vue'
 
+enableAutoUnmount(afterEach)
 const RouterLink = { props: ['to'], template: '<a :data-to="to.name"><slot /></a>' }
 
 // Shaped like GET /getall/<type>: album images carry the ?pathhash= suffix.
@@ -58,6 +60,7 @@ function srcsOf(card: { findAll: (s: string) => { attributes: (n: string) => str
 describe('Browse Library', () => {
     beforeEach(() => {
         __resetBrowseCrates()
+        invalidateGenreList()
         getAllItems.mockReset()
         radio.load.mockReset()
         getAllItems.mockImplementation((type: string) => Promise.resolve(type === 'albums' ? ALBUMS : ARTISTS))
@@ -521,6 +524,19 @@ describe('Browse Library', () => {
         expect(albums.find('.covers').exists()).toBe(false)
         expect(albums.find('.board').exists()).toBe(false)
         expect(artists.find('.board').exists()).toBe(false)
+    })
+
+    it('refreshes only the genre crate after an edit, even while Home is mounted', async () => {
+        getGenres.mockResolvedValueOnce([{ name: 'jazz' }])
+        const browse = mountBrowse()
+        await flushPromises()
+        expect(browse.text()).toContain('1 genre')
+        getAllItems.mockClear()
+        getGenres.mockResolvedValueOnce([{ name: 'jazz' }, { name: 'rock' }])
+        invalidateGenreList()
+        await flushPromises()
+        expect(browse.text()).toContain('2 genres')
+        expect(getAllItems).not.toHaveBeenCalled()
     })
 
     it('loads once per session: a return to Home reuses what it has', async () => {

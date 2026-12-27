@@ -356,7 +356,8 @@ const CALLS: Record<string, unknown[]> = {
     'rewindShare/createShareLink': [2025],
     'rewindShare/listShareLinks': [],
     'rewindShare/revokeShareLink': ['tok_abc-123'],
-    'track/editTrackTags': ['t1', { title: 'B' }],
+    'track/fetchTrackTags': ['t1', '/music/A & B.mp3'],
+    'track/editTrackTags': ['t1', { title: 'B', genres: ['Soul'], genres_for_album: true, filepath: '/music/A & B.mp3' }],
 }
 
 /** Exported functions that send nothing themselves. */
