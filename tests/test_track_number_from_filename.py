@@ -142,6 +142,16 @@ class TestTheTitleStaysAsItWas:
         assert NUMBER_FROM_NAME_KEY not in get_tags(path, CONFIG)["extra"]
         assert self._title(path) == "Intro"
 
+    def test_a_field_of_the_file_by_that_name_is_no_mark(self, tmp_path):
+        from mutagen import id3
+
+        path = _file(tmp_path, "7. Intro.mp3", TRCK="7")
+        tags = id3.ID3(path)
+        tags.add(id3.TXXX(encoding=3, desc=NUMBER_FROM_NAME_KEY, text="track"))
+        tags.save(path)
+
+        assert self._title(path) == "Intro"
+
     def test_the_row_says_what_came_from_the_name(self, tmp_path):
         paths = [
             _file(tmp_path, f"4-{n:02}. A{n}.mp3", **frames) for n, frames in ((7, {}), (8, {"TPOS": "2"}), (9, {}))

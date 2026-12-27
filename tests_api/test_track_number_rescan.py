@@ -208,7 +208,7 @@ def test_an_old_row_whose_file_is_away_does_not_scan_every_start(root, scans):
     "names",
     [
         ["4-08. Music Bank", "4-09. Music Bank", "4-10. Music Bank", "4-12. Home"],
-        # The artist rule cuts the name at the dash; the number must survive that.
+        # The dash makes it an artist and a title; the artists are all that differs.
         ["1-10. Music Bank - Night", "1-11. Music Bank - Night", "1-12. Music Bank - Night"],
         # Two that shared one title before share it still: apart, neither could keep the plays.
         ["01. Dawn", "02. Music Bank", "03. Music Bank"],

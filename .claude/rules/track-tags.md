@@ -375,8 +375,9 @@ echten Bibliothek verschwanden so 193 von 238 Stücken eines Albums. Ausnahmen (
 eindeutig ist“) ließen jeweils einen Weg offen, Songs zu verschmelzen oder einen geteilten Hash
 aufzuteilen, dem dann nichts folgen kann. Deshalb trägt die Zeile `extra["number_from_name"]`
 (`track`, `disc`), und die Titel-Regel rechnet damit, als gäbe es keine Nummer: Kein Titel und kein
-trackhash ändert sich. Aus demselben Grund behält „1-13. The Plains - Night“ ohne Interpret-Tag die
-Nummer im Titel. Woran man so etwas erkennt: die Zahl **verschiedener** Hashes vor und nach einer
+trackhash ändert sich. Aus demselben Grund bleibt „1-13. The Plains - Night“ ohne Interpret-Tag beim
+Interpreten „1-13. The Plains“ (die Prüfliste meldet ihn): Ihn wegzunehmen hat je nach vorhandenen
+Tags Songs verschmolzen oder einen Hash geteilt. Woran man so etwas erkennt: die Zahl **verschiedener** Hashes vor und nach einer
 Titel-Regel vergleichen, nicht nur die verwaisten Referenzen (die stimmten).
 ⚠️ **Wer `extra` nachträgt, ergänzt die Zeile, statt sie zu ersetzen** (`TrackTable.add_replaygain`): Der
 ReplayGain-Nachzug hielt alte Werte samt Zeilen-ID, ein Scan tauschte die Zeilen inzwischen aus, SQLite

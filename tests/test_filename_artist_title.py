@@ -51,9 +51,6 @@ class TestAZeroPaddedNumberInFrontOfText:
             ("01. Intro - Reprise", "Intro - Reprise"),
             # Disc and track (Kenshi): artist "1-04. Home" before.
             ("1-04. Home - a place to enjoy", "Home - a place to enjoy"),
-            # From track 10 on nothing is padded: artist "1-13. The Plains" before. The
-            # number stays, it may be all that tells "1-13" from "1-14" (one trackhash).
-            ("1-13. The Plains - Night", "1-13. The Plains - Night"),
         ],
     )
     def test_it_is_a_track_number_and_the_dash_is_part_of_the_title(self, stem, title):

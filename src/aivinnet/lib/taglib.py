@@ -367,9 +367,6 @@ def clean_filename(filename: str):
 _AUDIO_SUFFIX = re.compile(r"\.(mp3|flac|ogg|m4a|wav|wma|opus|aac|aiff?)$", re.IGNORECASE)
 # An optional disc in front: "1-04. Home - a place to enjoy" (Kenshi).
 _ZERO_PADDED_TRACK = re.compile(r"(?:\d+-)?0\d+[\s._)]+(\S.*)$")
-# From track 10 on there is no zero left ("1-13. The Plains - Night"): one digit, a
-# dash and exactly two digits are a disc and a track as well. "24-7 Spyz" is neither.
-_DISC_AND_TRACK = re.compile(r"\d-\d{2}[\s._)]+\S")
 
 
 @dataclass
@@ -430,12 +427,6 @@ def extract_artist_title(filename: str, config: UserConfig):
     numbered = _ZERO_PADDED_TRACK.match(split_result[0])
     if numbered:
         return ParseData("", " - ".join([numbered.group(1), *split_result[1:]]), config)
-
-    # "1-13. The Plains - Night" is no artist either. The number stays in the title:
-    # it was part of what told "1-10. Music Bank - Night" from "1-11. Music Bank -
-    # Night", and without it they were one song (utils/parsers.strip_track_number).
-    if _DISC_AND_TRACK.match(split_result[0]):
-        return ParseData("", " - ".join(split_result), config)
 
     artist = split_result[0]
     title = split_result[1]
@@ -671,8 +662,10 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
     # Read with the artist tag before ARTISTS: the scan need not read it again.
     extra[ARTIST_RULE_KEY] = ["tpe1"]
     extra[TRACK_NUMBER_RULE_KEY] = ["filename"]
+    # For the title rule: this number does not come from a tag. Popped first, a file
+    # may carry a field of its own by that name.
+    extra.pop(NUMBER_FROM_NAME_KEY, None)
     if from_name:
-        # For the title rule: this number does not come from a tag.
         extra[NUMBER_FROM_NAME_KEY] = from_name
 
     metadata["extra"] = extra
