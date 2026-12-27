@@ -712,8 +712,10 @@ def _run_merge(filepaths: list[str], title: str, albumartist: str) -> dict:
 
 def _merge(filepaths: list[str], title: str, albumartist: str) -> dict:
     with library_lock.hold():
-        applied, failed = [], []
-        for edit in plan_album_merge(filepaths, title, albumartist):
+        plan = plan_album_merge(filepaths, title, albumartist)
+        applied = []
+        failed = [{"filepath": filepath, "error": "The file is not there any more"} for filepath in plan.missing]
+        for edit in plan.edits:
             if WRITERS.stopping():
                 failed.append({"filepath": edit.filepath, "error": "The server stopped before this file"})
                 continue

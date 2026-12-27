@@ -290,7 +290,9 @@ def test_loose_cover_uses_the_track_image(library, monkeypatch, changed):
     from aivinnet.settings import Paths
     from aivinnet.store.tracks import TrackStore
 
-    monkeypatch.setattr(tagger, "ProcessPoolExecutor", lambda max_workers: ThreadPoolExecutor(1))
+    monkeypatch.setattr(
+        tagger, "ProcessPoolExecutor", lambda max_workers, initializer: ThreadPoolExecutor(1, initializer=initializer)
+    )
     monkeypatch.setattr(populate, "ProcessPoolExecutor", lambda max_workers: ThreadPoolExecutor(1))
     monkeypatch.setattr(index, "CordinateMedia", lambda instance_key: populate.ProcessTrackThumbnails())
     file = library / "Single.mp3"
@@ -326,7 +328,9 @@ def test_a_new_cover_reaches_an_album_with_a_shared_album_artist(library, monkey
     from aivinnet.settings import Paths
     from aivinnet.store.tracks import TrackStore
 
-    monkeypatch.setattr(tagger, "ProcessPoolExecutor", lambda max_workers: ThreadPoolExecutor(1))
+    monkeypatch.setattr(
+        tagger, "ProcessPoolExecutor", lambda max_workers, initializer: ThreadPoolExecutor(1, initializer=initializer)
+    )
     monkeypatch.setattr(populate, "ProcessPoolExecutor", lambda max_workers: ThreadPoolExecutor(1))
     monkeypatch.setattr(index, "CordinateMedia", lambda instance_key: populate.ProcessTrackThumbnails())
     files = [library / f"{name}.mp3" for name in ("One", "Two", "Three", "Four")]
@@ -366,7 +370,9 @@ def test_the_favourite_of_a_compilation_stays_when_its_files_are_retagged(librar
     from aivinnet.lib import tagger
     from aivinnet.store.tracks import TrackStore
 
-    monkeypatch.setattr(tagger, "ProcessPoolExecutor", lambda max_workers: ThreadPoolExecutor(1))
+    monkeypatch.setattr(
+        tagger, "ProcessPoolExecutor", lambda max_workers, initializer: ThreadPoolExecutor(1, initializer=initializer)
+    )
     _write(library / "Queen" / "01.mp3", "Innuendo", "Queen", "Greatest Hits")
     files = [library / "Compilation" / f"{n}.mp3" for n in range(4)]
     for file, artist in zip(files, ("Queen", "Queen", "Seal", "Primus"), strict=True):

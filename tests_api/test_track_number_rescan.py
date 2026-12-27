@@ -383,3 +383,25 @@ def test_a_late_replaygain_write_leaves_the_scans_marks(root, monkeypatch):
     assert all(track_number_rule(t.extra) == {"track": 1, "disc": 1} for t in tracks.values())
     assert {t.trackhash for t in tracks.values()} == hashes
     assert len(hashes) == len(names)
+
+
+def test_a_scan_lists_a_folder_once_and_the_next_scan_again(root, monkeypatch):
+    """Once per file, the time to read a folder of loose songs grew with the square of their number."""
+    from aivinnet.lib import index, tagger
+
+    listed = []
+    real = tagger.folder_numbers
+    monkeypatch.setattr(tagger.os, "cpu_count", lambda: 1)  # one worker
+    monkeypatch.setattr(tagger, "folder_numbers", lambda folder: listed.append(folder.name) or real(folder))
+    names = [f"{n:02}.mp3" for n in range(1, 13)]
+    for name in names[:10]:
+        _untagged(root / "Rip" / name)
+    index._index_everything()
+    assert listed == ["Rip"]
+
+    for name in names[10:]:
+        _untagged(root / "Rip" / name)
+    index._index_everything()
+
+    assert listed == ["Rip", "Rip"]
+    assert [_tracks()[name].track for name in names] == list(range(1, 13))

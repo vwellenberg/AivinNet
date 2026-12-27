@@ -492,6 +492,7 @@ def get_tags(
     filepath: str,
     config: UserConfig,
     numbers_in: Callable[[pathlib.Path], FolderNumbers | None] = folder_numbers,
+    use_album_artist: bool = True,
 ) -> dict:
     """
     Parse tags from an audio file.
@@ -500,6 +501,7 @@ def get_tags(
     :param filepath: Path to file.
     :param config: UserConfig for ``split`` and ``splitignore`` config
     :param numbers_in: See ``number_from_name``
+    :param use_album_artist: False reads the file as if it had no album artist tag
     :return: Metadata dict
     :raise FileNotFoundError: If filepath is invalid
     """
@@ -512,6 +514,8 @@ def get_tags(
 
     last_mod = round(filepath.stat().st_mtime)
     tags = TinyTag.get(filepath)
+    if not use_album_artist:
+        tags.albumartist = None
 
     if hasattr(tags, "other"):
         other = tags.other

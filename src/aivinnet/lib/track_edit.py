@@ -40,6 +40,7 @@ from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistMapEntry, ArtistStore
 from aivinnet.store.folder import FolderStore
 from aivinnet.store.tracks import TrackStore
+from aivinnet.utils.shutdown import WRITERS
 
 # NOTE: do not use `from aivinnet.logger import log` — that global is None until
 # setup_logger() runs and the imported name never picks up the reassignment.
@@ -189,12 +190,13 @@ def _reconcile_artist(artisthash: str) -> None:
         ArtistStore.artistmap.pop(artisthash, None)
 
 
-def _read_tags(filepath: str) -> dict:
+def _read_tags(filepath: str, share_album_artist: bool = True) -> dict:
     """The file's tags as the indexer reads them, or an error if it has no audio."""
     tags = get_tags(filepath, UserConfig())
     if tags is None or tags["bitrate"] == 0 or tags["duration"] == 0:
         raise TrackEditError("Reindexed file has no readable audio stream")
-    adopt_shared_album_artist(tags)
+    if share_album_artist:
+        adopt_shared_album_artist(tags)
     return tags
 
 
@@ -301,7 +303,30 @@ class AlbumMergeEdit:
     trackhash: str
 
 
-def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> list[AlbumMergeEdit]:
+@dataclass(frozen=True)
+class AlbumMergePlan:
+    edits: list[AlbumMergeEdit]
+    missing: list[str]
+    """Files that are gone since the scan. They are never written, even if they come back meanwhile."""
+
+
+def _song_of(track: Track, tags: dict | None, numbers_in) -> str:
+    """
+    Which song a file of the library is: the trackhash it has without its album
+    artist standing in for the artist it does not name.
+
+    Two copies of "1-11. The Plains - Night" are one song also when only one of
+    them has been merged yet. "1-12. The Plains - Night" is another one, although
+    a merge would give it the same hash. ``tags`` are those in the file, None if
+    it cannot be read. Where they do not say what the library says, the library
+    counts: that is the song the plays and favourites were given to.
+    """
+    if tags is None or _as_track(tags, 0).trackhash != track.trackhash:
+        return track.trackhash
+    return _as_track(get_tags(track.filepath, UserConfig(), numbers_in, use_album_artist=False), 0).trackhash
+
+
+def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> AlbumMergePlan:
     """
     How to file these tracks as one album without a song losing its identity.
     Reads the files, writes nothing, and raises if it cannot be done.
@@ -311,8 +336,8 @@ def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> list
     The Plains - Night", ... had an artist each, from their names, and one title:
     with one artist they are one song, and plays, favourites and playlist entries
     cannot be told apart again. So a changed hash must be one that no other song
-    has, before the merge or after it: a hash that is given up later in the same
-    merge is still taken when the first file arrives there.
+    has (`_song_of`), before the merge or after it: a hash that is given up later
+    in the same merge is still taken when the first file arrives there.
 
     A file without an album tag gets the tag of the others as well: its album is
     the FOLDER (lib/albumhash.py), and no album artist joins the two. The tag as
@@ -321,29 +346,44 @@ def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> list
     keeps none.
     """
     numbers_in = cache(folder_numbers)
-    read: list[tuple[Track, bool, str]] = []
+    found: dict[str, dict] = {}  # the tags in the files
+    planned: list[tuple[Track, bool, str]] = []
+    missing: list[str] = []
     album_tags: dict[str, str] = {}
     for track in TrackStore.get_tracks_by_filepaths(filepaths):
+        if WRITERS.stopping():
+            raise TrackEditError("Nothing was changed: the server is stopping.")
         try:
             tags = get_tags(track.filepath, UserConfig(), numbers_in)
             has_artist, has_album = has_own_names(track.filepath)
+        except FileNotFoundError:
+            missing.append(track.filepath)
+            continue
         except Exception as exc:
             name = os.path.basename(track.filepath)
             raise TrackEditError(f'Nothing was changed: "{name}" cannot be read ({exc}).') from exc
-        if not has_artist:
-            tags["artists"] = albumartist
-        planned = _as_track(tags, 0)
-        read.append((track, has_album, planned.trackhash))
-        if has_album and title and planned.album == title:
+        found[track.filepath] = tags
+        after = _as_track(tags if has_artist else {**tags, "artists": albumartist}, 0)
+        planned.append((track, has_album, after.trackhash))
+        if has_album and title and after.album == title:
             album_tags.setdefault(album_hash(tags["album"], "", ""), tags["album"])
 
-    songs: dict[str, set[str]] = {}
+    # Whose hash is whose: every file on a hash that some file would arrive at.
+    songs: dict[str, set[str]] = {after: set() for track, _, after in planned if after != track.trackhash}
     for track in TrackStore.get_flat_list():
-        songs.setdefault(track.trackhash, set()).add(track.trackhash)
-    for track, _, trackhash in read:
-        songs.setdefault(trackhash, set()).add(track.trackhash)
+        if track.trackhash in songs:
+            tags = found.get(track.filepath)
+            if tags is None and track.filepath not in filepaths:
+                try:
+                    tags = get_tags(track.filepath, UserConfig(), numbers_in)
+                except Exception:
+                    tags = None
+            songs[track.trackhash].add(_song_of(track, tags, numbers_in))
+    for track, _, after in planned:
+        if after in songs:
+            songs[after].add(_song_of(track, found[track.filepath], numbers_in))
 
-    joined = [track for track, _, trackhash in read if trackhash != track.trackhash and len(songs[trackhash]) > 1]
+    joined = [track for track, _, after in planned if after != track.trackhash and len(songs[after]) > 1]
     if joined:
         raise TrackEditError(
             f"Nothing was changed. With one album artist, {len(joined)} tracks would become the same song as another "
@@ -351,14 +391,11 @@ def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> list
         )
 
     shared_tag = {"album": next(iter(album_tags.values()))} if len(album_tags) == 1 else {}
-    return [
-        AlbumMergeEdit(
-            track.filepath,
-            {"albumartists": [albumartist], **({} if has_album else shared_tag)},
-            trackhash,
-        )
-        for track, has_album, trackhash in read
+    edits = [
+        AlbumMergeEdit(track.filepath, {"albumartists": [albumartist], **({} if has_album else shared_tag)}, after)
+        for track, has_album, after in planned
     ]
+    return AlbumMergePlan(edits, missing)
 
 
 class ReferenceBatch:
@@ -405,7 +442,9 @@ def edit_track_tags_by_filepath(
     it: addressing the rows by trackhash means several of them can name the same
     group, and then ``get_best()`` decides which file receives which title.
     A batch passes its ``ReferenceBatch`` so chained renames move together.
-    With ``trackhash`` the edit is undone unless the file has that one afterwards.
+    With ``trackhash`` (a merge, see ``plan_album_merge``) the edit is undone
+    unless the file has that one afterwards, and the album artist it is given
+    stands, whatever the rest of the album has so far.
     """
     tracks = TrackStore.get_tracks_by_filepaths([filepath])
     if not tracks:
@@ -455,7 +494,9 @@ def _edit(
     # never re-inserted, and five tracks vanished from the library.
     try:
         tag_writer.write_tags(filepath, fields)
-        tags = _read_tags(filepath)
+        # In a merge every file of the album gets this album artist, so what the
+        # files that are not written yet decided on no longer counts.
+        tags = _read_tags(filepath, share_album_artist=expected_trackhash is None)
         # The write moved the mtime; the file is no newer to the library for it.
         tags["added"] = old_track.added
         new_track = _as_track(tags, 0)

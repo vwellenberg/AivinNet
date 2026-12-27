@@ -78,6 +78,12 @@ def _scan() -> None:
     index._index_everything()
 
 
+def _all() -> list:
+    from aivinnet.store.tracks import TrackStore
+
+    return TrackStore.get_flat_list()
+
+
 def _bytes(folder) -> dict[str, bytes]:
     return {path.name: path.read_bytes() for path in folder.iterdir()}
 
@@ -264,3 +270,141 @@ def test_the_same_song_twice_still_merges(root, api):
 
     assert (job["state"], job["result"]["failed"]) == ("done", [])
     assert len({t.trackhash for t in _tracks().values()}) == 2
+
+
+def test_a_second_copy_of_an_album_merges_like_the_first(root, api):
+    """After the first one their songs have two hashes, but they are the same songs."""
+    from sqlalchemy import insert, select
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.userdata import FavoritesTable
+
+    copies = [root / "MP3" / "Game", root / "Backup" / "Game"]
+    for copy in copies:
+        for n, title in ((11, "Dawn"), (12, "Noon")):
+            _song(copy / f"1-{n}. The Plains - {title}.mp3")
+    _scan()
+    [old] = {t.trackhash for t in _all() if t.title == "Dawn"}
+    with DbEngine.manager(commit=True) as session:
+        session.execute(
+            insert(FavoritesTable).values(hash=f"track_{old}", type="track", timestamp=1, userid=1, extra={})
+        )
+
+    for copy in copies:
+        job = _merge(api, copy, "Game")
+        assert (job["state"], (job["result"] or {}).get("failed")) == ("done", []), job
+
+    [new] = {t.trackhash for t in _all() if t.title == "Dawn"}
+    assert new != old
+    assert len({t.trackhash for t in _all()}) == 2
+    with DbEngine.manager() as session:
+        assert session.scalars(select(FavoritesTable.hash)).all() == [f"track_{new}"]
+
+
+def test_a_merge_that_failed_for_one_file_can_be_repeated(root, api):
+    """Two files of one song, and only one of them could be written: the other is no other song."""
+    for name in ("1-11. The Plains - a.mp3", "1-11. The Plains - b.mp3"):
+        _song(root / "Game" / name, TIT2="Dawn")
+    _song(root / "Game" / "1-12. The Plains - Noon.mp3")
+    _scan()
+    assert len({t.trackhash for t in _all()}) == 2, "the premise"
+    left = root / "Game" / "1-11. The Plains - b.mp3.bak"
+    left.write_bytes(b"x")
+    first = _merge(api, root / "Game", "Game")
+    assert [os.path.basename(f["filepath"]) for f in first["result"]["failed"]] == ["1-11. The Plains - b.mp3"]
+    left.unlink()
+
+    again = _merge(api, root / "Game", "Game")
+
+    assert (again["state"], (again["result"] or {}).get("failed")) == ("done", []), again
+    assert len({t.trackhash for t in _all()}) == 2
+    assert len({t.albumhash for t in _all()}) == 1
+
+
+def test_another_song_is_refused_also_after_a_partial_merge(root, api):
+    """Dawn is on the new hash already; a second Dawn with another number is another song."""
+    _song(root / "Game" / "1-11. The Plains - Dawn.mp3", TPE2="Various Artists")
+    _song(root / "Game" / "1-12. The Plains - Dawn.mp3")
+    _scan()
+
+    _refused(root, api)
+
+
+def test_a_real_song_of_the_album_artist_is_another_one(root, api):
+    """Its hash is the one the file would get, but its artist is its own."""
+    _song(root / "Game" / "1-11. The Plains - Night.mp3", TALB="Game")
+    _song(root / "Game" / "x.mp3", TALB="Game", TIT2="Night", TPE1="Various Artists")
+    _scan()
+
+    _refused(root, api)
+
+
+def test_a_song_whose_file_lost_its_tags_since_the_scan_is_still_that_song(root, api):
+    """Its plays are those of the real "Night", though its file now looks like the one in the album."""
+    name = "1-11. The Plains - Night.mp3"
+    _song(root / "Game" / name)
+    other = root / "Other" / "Game" / name
+    _song(other, TIT2="Night", TPE1="Various Artists")
+    _scan()
+    assert len({t.trackhash for t in _all()}) == 2, "the premise"
+    _untagged(other)
+
+    before = {t.filepath: t.trackhash for t in _all()}
+    job = _merge(api, root / "Game", "Game")
+
+    assert job["state"] == "error"
+    assert {t.filepath: t.trackhash for t in _all()} == before
+
+
+def test_a_file_that_is_gone_does_not_keep_the_others(root, api):
+    for n, title in ((11, "Dawn"), (12, "Noon"), (13, "Night")):
+        _song(root / "Game" / f"1-{n}. The Plains - {title}.mp3")
+    _scan()
+    gone = root / "Game" / "1-12. The Plains - Noon.mp3"
+    identity = _identity()[gone.name]
+    gone.unlink()
+
+    job = _merge(api, root / "Game", "Game")
+
+    assert [os.path.basename(f["filepath"]) for f in job["result"]["failed"]] == [gone.name]
+    assert len(job["result"]["applied"]) == 2
+    assert _identity()[gone.name] == identity
+
+
+def test_a_stop_does_not_wait_until_every_file_is_read(root, api, monkeypatch):
+    from aivinnet.lib import track_edit
+
+    for n in range(11, 17):
+        _song(root / "Game" / f"1-{n}. The Plains - Part {n}.mp3")
+    _scan()
+    real, reads = track_edit.get_tags, []
+
+    def counting(filepath, *args, **kwargs):
+        reads.append(filepath)
+        return real(filepath, *args, **kwargs)
+
+    monkeypatch.setattr(track_edit, "get_tags", counting)
+    monkeypatch.setattr(track_edit.WRITERS, "stopping", lambda: len(reads) >= 2)
+
+    assert "stopping" in _refused(root, api)
+    assert len(reads) == 2
+
+
+def test_the_album_artist_of_a_merge_stands_for_every_file(root, api):
+    """
+    The others had agreed on "Various Artists", and a file that names no other
+    album artist than its own artist follows them: so the first file written
+    stayed behind, and the album in two, until the next scan.
+    """
+    for n, artist in enumerate(("Ada", "Bob", "Cleo", "Dan"), start=1):
+        _song(root / "Rip" / f"{n}.mp3", TIT2=f"Song {n}", TPE1=artist, TALB="Rip")
+    _scan()
+    assert {t.albumartists[0]["name"] for t in _all()} == {"Various Artists"}, "the premise"
+
+    job = _merge(api, root / "Rip", "Rip", "Ada")
+
+    assert (job["state"], job["result"]["failed"]) == ("done", [])
+    assert {t.albumartists[0]["name"] for t in _all()} == {"Ada"}
+    hashes = {t.filepath: (t.trackhash, t.albumhash) for t in _all()}
+    _scan()
+    assert {t.filepath: (t.trackhash, t.albumhash) for t in _all()} == hashes

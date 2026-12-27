@@ -417,8 +417,11 @@ Album-Interpreten (nicht im trackhash), per Dateipfad.
 ⚠️ Eine Datei **ohne Interpret-Tag** nimmt den Album-Interpreten als Interpreten, und der steht im
 trackhash: „1-11. The Plains - Night“, „1-12. The Plains - Night“ … wurden so ein Song. „Merge“ rechnet
 deshalb vor dem ersten Schreiben alle neuen Hashes aus (`track_edit.plan_album_merge`) und lehnt ab,
-sobald einer schon vergeben ist, auch an eine Datei, die ihn im selben Merge erst später abgibt, oder
-sobald sich eine Datei nicht lesen lässt. Jeder Schreibvorgang prüft seinen Hash dann noch einmal und
+sobald einer schon einem **anderen Song** gehört, auch einer Datei, die ihn im selben Merge erst später
+abgibt, oder sobald sich eine Datei nicht lesen lässt. „Anderer Song“ entscheidet nicht der Hash allein
+(`_song_of`): Eine zweite Kopie des Albums oder der Rest eines halb gescheiterten Merges hat vorher einen
+anderen und ist trotzdem derselbe Song. Eine seit dem Scan gelöschte Datei hält die übrigen nicht auf,
+wird aber auch nicht mehr geschrieben. Jeder Schreibvorgang prüft seinen Hash dann noch einmal und
 nimmt sich sonst zurück. Dateien ohne Album-Tag bekommen das Album-Tag der anderen dazu: Ihr Album ist
 der Ordner, und kein Album-Interpret führt die beiden zusammen. ⚠️ Das Tag, wie es in den Dateien steht,
 nie den **angezeigten** Titel: „Rip (Deluxe Edition)“ heißt auf dem Schirm „Rip“, und das ist ein anderes

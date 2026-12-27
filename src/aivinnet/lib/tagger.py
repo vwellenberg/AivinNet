@@ -1,6 +1,6 @@
 import os
 from concurrent.futures import ProcessPoolExecutor
-from functools import partial
+from functools import cache, partial
 from logging import getLogger
 from types import SimpleNamespace
 
@@ -10,7 +10,7 @@ from aivinnet.db.libdata import TrackTable
 from aivinnet.lib.reference_migration import migrate_identity_references, migrate_track_references_many
 from aivinnet.lib.rescan_remap import hashes_by_path, remap_albums_by_path, remap_by_path
 from aivinnet.lib.shared_album_artist import shared_album_changes
-from aivinnet.lib.taglib import extract_thumb, get_tags, read_before_artist_rule
+from aivinnet.lib.taglib import extract_thumb, folder_numbers, get_tags, read_before_artist_rule
 from aivinnet.models.album import Album
 from aivinnet.models.artist import Artist
 from aivinnet.models.track import Track
@@ -38,10 +38,24 @@ def _require_storable(tags: dict) -> None:
             raise OverflowError(f"{value} does not fit a database column")
 
 
+_folder_numbers = folder_numbers
+
+
+def _remember_folders() -> None:
+    """
+    Let a scan's worker list each folder once, not once per file in it.
+
+    Runs when a worker of the pool starts, and the pool ends with the scan, so
+    no listing outlives it: the next scan looks at the folders again.
+    """
+    global _folder_numbers
+    _folder_numbers = cache(folder_numbers)
+
+
 def parse_file_tags(file: str, config: UserConfig) -> dict | None:
     """Worker function to process individual files"""
     try:
-        tags = get_tags(file, config=config)
+        tags = get_tags(file, config, _folder_numbers)
         _require_storable(tags)
         return tags
     except Exception as e:
@@ -239,7 +253,8 @@ class IndexTracks:
 
         # Not multiprocessing.Pool: when a worker dies, that one waits for its
         # result for ever. This one raises BrokenProcessPool.
-        with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 1) // 2)) as pool:
+        workers = max(1, (os.cpu_count() or 1) // 2)
+        with ProcessPoolExecutor(max_workers=workers, initializer=_remember_folders) as pool:
             worker = partial(parse_file_tags, config=config)
 
             # Process files and track progress
