@@ -83,6 +83,7 @@ import { GenreDetail, Track } from '@/interfaces'
 import { genreRevision } from '@/composables/useGenreList'
 import { getGenre, getGenreTracks } from '@/requests/genres'
 import { Routes } from '@/router'
+import { genreTitle } from '@/utils/genreTitle'
 import { shuffledCopy } from '@/utils/shuffleCopy'
 import updatePageTitle from '@/utils/updatePageTitle'
 
@@ -96,15 +97,6 @@ import ShuffleIcon from '@/assets/icons/shuffle.svg?raw'
 
 /** Tracks per request while the list is paged in. */
 const PAGE = 50
-
-/**
- * The name as the page shows it. Genre names arrive lowercase and CSS
- * capitalises them on the page; the queue's "playing from" label and the tab
- * title are plain text, so they get the same words capitalised here.
- */
-function titled(name: string): string {
-    return name.replace(/(^|\s)\S/g, (c) => c.toUpperCase())
-}
 
 const route = useRoute()
 const queue = useQueue()
@@ -155,7 +147,7 @@ async function load(genrehash: string, revision: number) {
     tracks.value = withPlace(first?.tracks ?? [], 0)
     total.value = first?.total ?? 0
     loaded.value = true
-    updatePageTitle(`${titled(info.genre.name)} · Genre`)
+    updatePageTitle(`${genreTitle(info.genre.name)} · Genre`)
 }
 
 /** The next page, when the track list's sentinel comes into view. */
@@ -200,7 +192,7 @@ async function allTracks(genrehash: string): Promise<Track[]> {
  * `load()` then resets the page for the next genre.
  */
 function playTarget() {
-    return { genrehash: hash.value, name: titled(detail.value?.genre.name ?? '') }
+    return { genrehash: hash.value, name: genreTitle(detail.value?.genre.name ?? '') }
 }
 
 async function playAll(shuffle: boolean) {

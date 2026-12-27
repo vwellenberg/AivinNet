@@ -112,7 +112,7 @@ def test_changes_only_genres_on_original_album_skips_matching_and_continues_afte
     # Matching twin must not even try to write (its backup would refuse it).
     Path(paths[2] + ".bak").write_bytes(b"keep")
     result = finish_job(api.put(urls[0], json={"genres": ["Jazz"], "genres_for_album": True, "album": "New"}))["result"]
-    assert result["album"]["changed"] == 1
+    assert (result["album"]["changed"], result["album"]["unchanged"]) == (1, 1)
     (failure,) = result["album"]["failed"]
     assert failure["filepath"] == paths[1] and "backup" in failure["error"]
     assert [TinyTag.get(p).genre for p in paths] == ["Jazz", "Rock", "Jazz", "Jazz", "Rock"]
@@ -122,9 +122,9 @@ def test_changes_only_genres_on_original_album_skips_matching_and_continues_afte
 def test_unchanged_source_can_apply_and_empty_list_can_clear_album(album, finish_job):
     api, urls, paths = album
     before = Path(paths[0]).stat().st_mtime_ns
-    for names, changed in [(["Rock"], 1), ([], 3)]:
+    for names, changed, unchanged in [(["Rock"], 1, 2), ([], 3, 0)]:
         result = finish_job(api.put(urls[0], json={"genres": names, "genres_for_album": True}))["result"]
-        assert result["album"] == {"changed": changed, "failed": []}
+        assert result["album"] == {"changed": changed, "unchanged": unchanged, "failed": []}
         if names:
             assert Path(paths[0]).stat().st_mtime_ns == before
         assert all(TinyTag.get(p).genre == (names or [None])[0] for p in paths[:4])

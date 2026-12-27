@@ -85,6 +85,7 @@ import { useGenreList } from '@/composables/useGenreList'
 import { Track } from '@/interfaces'
 import { fetchRecordingCandidates, RecordingCandidate } from '@/requests/metadata'
 import { editTrackTags, EditTrackTagsPayload, fetchTrackTags } from '@/requests/track'
+import { genreTitle } from '@/utils/genreTitle'
 import formatSeconds from '@/utils/useFormatSeconds'
 import { NotifType, Notification } from '@/stores/notification'
 import useTracklist from '@/stores/queue/tracklist'
@@ -113,7 +114,9 @@ const trackNo = ref<number | undefined>(props.track.track)
 const saving = ref(false)
 const genreInput = ref<InstanceType<typeof ChipInput> | null>(null)
 const libraryGenres = useGenreList()
-const suggestions = computed(() => libraryGenres.value.map(g => g.name))
+// Spelled the way files spell them: a picked suggestion goes into the tag as it
+// stands here, and the index's own names are lowercase, with "RnB" for "R&B".
+const suggestions = computed(() => libraryGenres.value.map(g => genreTitle(g.name).replace(/\brnb\b/i, 'R&B')))
 const loadingGenres = ref(true)
 const originalGenres = ref<string[] | null>(null)
 const genres = ref<string[]>([])

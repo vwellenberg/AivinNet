@@ -7,7 +7,7 @@ import type { Track } from '@/interfaces'
 
 const { fetchTrackTags, editTrackTags } = vi.hoisted(() => ({ fetchTrackTags: vi.fn(), editTrackTags: vi.fn() }))
 vi.mock('@/requests/track', () => ({ fetchTrackTags, editTrackTags }))
-vi.mock('@/requests/genres', () => ({ getGenres: async () => [{ name: 'Hip Hop' }] }))
+vi.mock('@/requests/genres', () => ({ getGenres: async () => [{ name: 'hip hop' }, { name: 'contemporary RnB' }, { name: 'j-pop' }] }))
 vi.mock('@/requests/metadata', () => ({}))
 vi.mock('@/stores/notification', () => ({ Notification: vi.fn(), NotifType: {} }))
 vi.mock('@/stores/queue/tracklist', () => ({ default: vi.fn() }))
@@ -34,7 +34,8 @@ it('loads the selected file and offers existing genres without sending unchanged
     expect(fetchTrackTags).toHaveBeenCalledWith('H', track.filepath)
     expect(w.get(field).text()).toContain('R&B')
     expect(w.get(field).text()).toContain('Soul')
-    expect(w.get('datalist option').attributes('value')).toBe('Hip Hop')
+    // The index sends lowercase names; a picked one is written as files spell it.
+    expect(w.findAll('datalist option').map(o => o.attributes('value'))).toEqual(['Hip Hop', 'Contemporary R&B', 'J-Pop'])
     expect(w.find(checkbox).exists()).toBe(false)
     await w.get('#et-album').setValue('Two')
     await w.get('form').trigger('submit')

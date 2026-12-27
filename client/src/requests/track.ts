@@ -46,12 +46,14 @@ interface RenameOutcome {
 
 interface AlbumOutcome {
     changed: number
+    /** Files that had these genres already: not written, but they carry them. */
+    unchanged: number
     failed: { filepath: string; error: string }[]
 }
 
 /** One notification for all outcomes. The album counts only the other files. */
 function savedMessage(rename?: RenameOutcome, album?: AlbumOutcome): { text: string; type: NotifType } {
-    const count = (album?.changed ?? 0) + 1
+    const count = (album?.changed ?? 0) + (album?.unchanged ?? 0) + 1
     const failed = album?.failed.length ?? 0
     let text = album ? `Genres set for ${count} ${count === 1 ? 'song' : 'songs'}` : 'Track tags updated'
     if (failed) text += `, ${failed} could not be written`

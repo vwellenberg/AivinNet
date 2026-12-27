@@ -163,7 +163,8 @@ def edit_tags(path: TrackHashPath, body: EditTagsBody):
 
 
 def _apply_genres(paths: list[str], names: list[str]) -> dict:
-    changed = 0
+    """Give every path these genres. A file that has them already is counted, not written."""
+    changed = unchanged = 0
     failed = []
     for i, path in enumerate(paths):
         if WRITERS.stopping():
@@ -174,12 +175,13 @@ def _apply_genres(paths: list[str], names: list[str]) -> dict:
         try:
             with WRITERS.active():
                 if read_genres(path) == names:
+                    unchanged += 1
                     continue
                 edit_track_tags_by_filepath(path, {"genres": names})
                 changed += 1
         except Exception as e:
             failed.append({"filepath": path, "error": str(e)})
-    return {"changed": changed, "failed": failed}
+    return {"changed": changed, "unchanged": unchanged, "failed": failed}
 
 
 def _run_edit(filepath: str, fields: dict, rename: bool, userid: int, albumhash: str | None = None) -> dict:
