@@ -180,6 +180,19 @@ describe('arrival animations', () => {
         expect(slap).not.toContain(settle)
     })
 
+    it('and so does everything else that is slapped down', () => {
+        // The cover in the player bar replays the keyframes on its own: on the settle
+        // curve it only dropped in, the tilt was over before anyone could see it.
+        const slaps = [...SHEETS].flatMap(([file, sheet]) =>
+            sheet.rules
+                .filter(rule => /\bmem-sticker-slap\b/.test(rule.declarations.animation ?? ''))
+                .map(rule => ({ where: `${file}: ${rule.selector}`, animation: rule.declarations.animation })),
+        )
+
+        expect(slaps.map(slap => slap.where).join('\n')).toContain('BottomBar/Left.vue')
+        expect(slaps.filter(slap => !/ ease-out( backwards)?$/.test(slap.animation))).toEqual([])
+    })
+
     it('lets the row fill stay a cut', () => {
         // styling.md: paint cuts, it does not fade. The texture wipes ACROSS
         // (translateX) and the teeth drop (scaleY) — neither fades a colour in.
