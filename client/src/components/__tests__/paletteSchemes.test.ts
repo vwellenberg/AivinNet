@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import brandColors from '@/brand-colors.json'
 import { kebab, sassPalettes } from '@/utils/colortools/sassPalettes'
 import { PALETTES } from '@/utils/theme'
+import { cssOf } from './compiledCss'
 // @ts-expect-error — a plain node script, no type declarations
 import { recolorDoodle } from '../../../scripts/palette-doodles.mjs'
 
@@ -235,7 +236,9 @@ describe('dark mode: darker tones, ink still legible', () => {
         expect(CANDY).toMatch(/color-mix\(in srgb, #\{\$color\} \$amount, var\(--mem-pastel-base, #\{\$mem-paper\}\)\)/)
         expect(INDEX).toMatch(/body\.theme-dark:not\(\.theme-stream\) \{[^}]*--mem-pastel-base: #\{color-mix\(in srgb, \$mem-paper \$mem-dark-pastel-paper, var\(--mem-ground\)\)\}/)
         expect(readFileSync('src/assets/scss/Global/_palettes.scss', 'utf-8')).toMatch(/--mem-pastel-base: #\{color-mix\(in srgb, var\(--mem-paper\) map-get\(\$dark, "pastel-paper"\), var\(--mem-ground\)\)\}/)
-        expect(readFileSync('vite.config.ts', 'utf-8')).toContain('$mem-dark-pastel-paper: ${brandColors.memphisDark.pastelPaper}')
+        // Compiled with the header of the build: the share is the one from brand-colors.json.
+        const dusk = cssOf('src/assets/scss/index.scss').of('body.theme-dark:not(.theme-stream)')['--mem-pastel-base']
+        expect(dusk).toBe(`color-mix(in srgb, var(--mem-paper) ${brandColors.memphisDark.pastelPaper}, var(--mem-ground))`)
         expect(readFileSync('src/components/Stats/StatItem.vue', 'utf-8')).toContain('var(--mem-tile-depth, 100%), var(--mem-pastel-base, var(--mem-paper))')
     })
 

@@ -23,7 +23,7 @@ import KNOWN from './testsWithoutAppCode.json'
 
 const READS_SOURCE = /readFileSync|\?raw|import\.meta\.glob/
 const REASON = /^\s*\/\/ source-only: (.{20,})$/m
-const COMPILERS = ['sass', 'postcss', '@vue/compiler-sfc']
+const COMPILERS = ['sass-embedded', '@vue/compiler-sfc', './compiledCss', '../../__tests__/compiledCss']
 
 /** Every module a test file loads, but for types. */
 function loads(source: string): string[] {
@@ -51,7 +51,7 @@ describe('the check itself', () => {
         ['takes the text of a module', "import text from '@/App.vue?raw'\n", true],
         ['reads and mounts', `import App from '@/App.vue'\n${read}`, false],
         ['reads and loads later', `${read}const store = await import('@/stores/queue')\n`, false],
-        ['reads and compiles', `import { compileString } from 'sass'\n${read}`, false],
+        ['reads and compiles', `import { cssOf } from './compiledCss'\n${read}`, false],
         ['a list over several lines', `import {\n    a,\n    b,\n} from '../queue'\n${read}`, false],
         ['reads nothing', "import { a } from 'vue'\n", false],
     ])('%s', (_name, source, expected) => {

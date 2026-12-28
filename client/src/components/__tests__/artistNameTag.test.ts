@@ -1,6 +1,13 @@
-import { readFileSync } from "node:fs";
+import { mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
+import { ref } from "vue";
 
-import { describe, expect, it } from "vitest";
+vi.mock("@/helpers/useCardGridColumns", () => ({ default: () => ref(3) }));
+vi.mock("@/helpers/contextMenuHandler", () => ({ showArtistContextMenu: () => {} }));
+
+import ArtistCard from "@/components/shared/ArtistCard.vue";
+import CardScroller from "@/components/shared/CardScroller.vue";
+import { cssOf } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // An artist's name stands on a tag on the portrait's lower rim (user,
@@ -8,109 +15,139 @@ import { describe, expect, it } from "vitest";
 // break without a trace in the DOM: the row's plate floor stretching the tag,
 // the play disc ending up on it, and the hover swap resizing it.
 // ---------------------------------------------------------------------------
-const anatomy = readFileSync("src/assets/scss/Global/cards.scss", "utf8").replace(/\/\/.*$/gm, "");
-const mixins = readFileSync("src/assets/scss/_mixins.scss", "utf8");
-const scroller = readFileSync("src/components/shared/CardScroller.vue", "utf8").replace(/\/\/.*$/gm, "");
+const DESK = "not all and (max-width: 900px)";
+const REM = 16;
 
-/** The body of the rule opened by `head` (braces balanced), or "". */
-function body(source: string, head: RegExp): string {
-  const found = source.match(head);
-  if (!found) return "";
-  // The rule's own brace ends the match; an interpolated selector has others.
-  const open = found.index! + found[0].length - 1;
-  for (let i = open, depth = 0; i < source.length; i++) {
-    if (source[i] === "{") depth++;
-    if (source[i] === "}" && --depth === 0) return source.slice(open + 1, i);
-  }
-  return "";
+const global = cssOf("src/assets/scss/index.scss");
+const scroller = cssOf("src/components/shared/CardScroller.vue");
+
+const tile = global.of(".artist-card");
+const tag = global.of(".artist-card .card-plate");
+const DISC = ".artist-card .card-art.is-round > .play-btn";
+
+/** A length in rem: `calc`, `min`, `max`, rem and % (of `whole`), and the variables handed over. */
+function length(expression: string, whole = 0, vars: Record<string, number> = {}): number {
+  const script = expression
+    .replace(/var\((--[\w-]+)[^)]*\)/g, (_, name) => `(${vars[name]})`)
+    .replace(/([\d.]+)%/g, (_, share) => `(${(share / 100) * whole})`)
+    .replace(/([\d.]+)rem/g, "$1")
+    .replace(/\b(min|max)\(/g, "Math.$1(")
+    .replace(/\bcalc\(/g, "(");
+  return Function(`return ${script}`)();
 }
 
-const card = body(anatomy, /^\.artist-card \{/m);
-const tag = body(card, /\.card-plate \{/);
-const disc = body(card, /\.card-art\.is-round > \.play-btn \{/);
-const rem = (source: string, name: string) => Number(source.match(new RegExp(`\\$${name}:\\s*([\\d.]+)rem;`))?.[1]);
-const overlap = rem(mixins, "artist-tag-overlap");
-const row = body(anatomy, /^\.cardscroller \{/m);
+const overlap = -length(tag["margin-top"]) - length(tile.gap);
+// From the smallest tile of a phone row to the largest of the size slider.
+const COVERS = [128, 160, 172, 200, 240, 320].map(px => px / REM);
+
+const artist = (over: object = {}) => ({ artisthash: "ar", name: "Chic", image: "ar.webp", ...over });
+
+const row = (types: string[]) =>
+  mount(CardScroller, {
+    props: {
+      title: "Row",
+      scroll: true,
+      items: types.map((type, i) => ({
+        type,
+        item: type === "artist" ? artist({ artisthash: `ar${i}` }) : { albumhash: `al${i}`, title: "Album", artists: [], versions: [] },
+      })) as never,
+    },
+    global: { stubs: { AlbumCard: true, ArtistCard: true, RouterLink: true, SeeAll: true } },
+  });
 
 describe("artist name tag", () => {
-  it("finds the rules", () => {
-    for (const rule of [card, tag, disc]) expect(rule).not.toBe("");
-    expect(overlap).toBeGreaterThan(0);
-  });
-
   it("is as wide as its words, centred, and never wider than the tile", () => {
-    expect(tag).toMatch(/width:\s*fit-content/);
-    expect(tag).toMatch(/max-width:\s*100%/);
-    expect(tag).toMatch(/justify-self:\s*center/);
-    // Stretched, the negative margin of a mixed row made it 118px tall.
-    expect(tag).toMatch(/align-self:\s*start/);
-    expect(tag).toMatch(/align-items:\s*center/);
+    expect(tag).toMatchObject({
+      width: "fit-content",
+      "max-width": "100%",
+      "justify-self": "center",
+      // Stretched, the negative margin of a mixed row made it 118px tall.
+      "align-self": "start",
+      "align-items": "center",
+    });
     // Without its own column a long name widens the whole tile in WebKit.
-    expect(card).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\)/);
+    expect(tile["grid-template-columns"]).toBe("minmax(0, 1fr)");
   });
 
-  it("stands on the portrait: the margin takes back the tile's gap and the overlap", () => {
-    const gap = body(anatomy, /^#\{\$card-types\} \{/m).match(/\n\s*gap:\s*([\d.]+rem);/)?.[1];
-    expect(gap).toBeTruthy();
-    expect(tag).toContain(`margin-top: calc(-${gap} - #{$artist-tag-overlap})`);
-    expect(tag).toMatch(/position:\s*relative/);
+  it("stands on the portrait: the margin takes back the tile's gap and a bit more", () => {
+    expect(overlap).toBeGreaterThan(0.5);
+    expect(overlap).toBeLessThan(1.5);
+    // Above the portrait it stands on.
+    expect(tag.position).toBe("relative");
   });
 
   it("is not stretched to the row's plate floor", () => {
-    const floor = row.indexOf("min-height: $card-plate-floor");
-    expect(floor).toBeGreaterThan(-1);
-    // Same specificity as the floor, so it has to come after it.
-    expect(row.search(/\.artist-card \.card-plate \{\s*min-height:\s*0;/)).toBeGreaterThan(floor);
+    expect(length(global.of(".cardscroller .album-card .card-plate")["min-height"])).toBeGreaterThan(3);
+    expect(global.of(".cardscroller .artist-card .card-plate")["min-height"]).toBe("0");
   });
 
-  it("keeps the play disc clear of the tag on every tile size", () => {
-    const desk = body(disc, /@include desktopPage \{/);
-    const phone = disc.replace(desk, "");
-    for (const rule of [phone, desk]) {
-      expect(rule).toMatch(/bottom:\s*max\(25% - .+, #\{\$artist-disc-floor\}\);/);
-    }
-    const spare = Number(mixins.match(/\$artist-disc-floor:\s*\$artist-tag-overlap \+ ([\d.]+)rem;/)?.[1]);
-    expect(spare).toBeGreaterThan(0);
+  it.each([
+    ["phone", global.of(DISC)],
+    ["desktop", global.of(DISC, DESK)],
+  ])("keeps the play disc clear of the tag on every tile size (%s)", (_name, disc) => {
+    for (const cover of COVERS) expect(length(disc.bottom, cover), `${cover}rem`).toBeGreaterThan(overlap);
   });
 
   it("does not let the disc reach the next card of a swipe row", () => {
-    // 30° below the middle: (1 - cos 30°) / 2 of the cover, less this many rem.
-    const out = Number(disc.match(/right:\s*calc\(6\.7% - ([\d.]+)rem\)/)?.[1]);
-    const smallestCover = 128 / 16;
-    expect(out - 0.067 * smallestCover).toBeLessThan(0.75);
+    expect(length(global.of(DISC).right, COVERS[0])).toBeGreaterThan(-0.75);
   });
 
   // A scroll row renders its first cards alone. Were they all artists, and
   // shorter than the album that joins later, the page would jump.
   it("keeps the neighbours' height in a mixed row", () => {
-    const mixed = body(row, /&:not\(\.row-is-artist\) \.artist-card \{/);
-    expect(mixed).toMatch(/\.card-art \{\s*margin-bottom:\s*\$card-plate-floor;/);
-    expect(mixed).toContain("margin-top: calc(-1rem - #{$card-plate-floor + $artist-tag-overlap})");
-    expect(scroller).toContain("uniformType ? `row-is-${uniformType}` : ``");
+    expect(row(["artist", "artist"]).classes()).toContain("row-is-artist");
+    expect(row(["artist", "album"]).classes()).not.toContain("row-is-artist");
+
+    const floor = global.of(".cardscroller .album-card .card-plate")["min-height"];
+    const mixed = ".cardscroller:not(.row-is-artist) .artist-card";
+    expect(global.of(`${mixed} .card-art`)["margin-bottom"]).toBe(floor);
+    // The tag goes back up by what was added, so it stands where it stood.
+    expect(length(global.of(`${mixed} .card-plate`)["margin-top"]) + length(floor)).toBeCloseTo(
+      length(tag["margin-top"])
+    );
   });
 
   it("keeps a scroll row's arrows off the higher disc", () => {
-    expect(scroller).toContain("'has-artists': hasArtists");
-    const arrow = body(scroller, /&\.has-artists \.rownav \{/);
-    expect(arrow).toMatch(/max\(.+ \/ 2 - 1\.5rem, #\{\$artist-disc-floor\}\)/);
-    expect(arrow).toContain("#{$card-play-desk}");
+    expect(row(["album", "artist"]).find(".recentwrap").classes()).toContain("has-artists");
+    expect(row(["album", "album"]).find(".recentwrap").classes()).not.toContain("has-artists");
+
+    const { top } = scroller.of(".cardscroller .recentwrap.is-scrolling.has-artists .rownav");
+    const disc = global.of(DISC, DESK);
+    const size = length(global.of(".artist-card .play-btn", DESK).width);
+    // Below that the row is `is-tight` and the arrow leaves the cover's middle to nobody.
+    for (const cover of COVERS.filter(cover => cover * REM >= 184)) {
+      const centre = length(top, 0, { "--arrow-mid": cover / 2, "--arrow-bottom": cover });
+      const discTop = cover - length(disc.bottom, cover) - size;
+      expect(centre + 1.375, `${cover}rem`).toBeLessThan(discTop);
+    }
   });
 
   // An empty `.time` still takes its padding: off centre in the tag, and in a
   // row it would lie over the help text on hover.
   it("renders no empty time", () => {
-    const source = readFileSync("src/components/shared/ArtistCard.vue", "utf8");
-    expect(source).toContain('<span v-if="artist.time" class="time">');
+    const card = (over: object) =>
+      mount(ArtistCard, {
+        props: { artist: artist(over) as never },
+        global: {
+          stubs: { RouterLink: { template: "<a><slot /></a>" }, PlayBtn: true, CardTypeLabel: true },
+          directives: { contextMenu: {} },
+        },
+      });
+
+    expect(card({ help_text: "12 plays" }).find(".help").classes()).toContain("keep");
+    expect(card({ help_text: "12 plays" }).find(".time").exists()).toBe(false);
+    expect(card({ help_text: "12 plays", time: "3h ago" }).find(".time").text()).toBe("3h ago");
   });
 
   it("swaps help text and time without changing its width", () => {
-    const rest = body(scroller, /&\.artist-card \.rhelp \{/);
-    const hover = body(scroller, /&\.artist-card:hover \.rhelp \{/);
-    expect(rest).toMatch(/display:\s*grid/);
-    expect(rest).toMatch(/grid-area:\s*1 \/ 1/);
-    expect(rest).toMatch(/\.time \{\s*visibility:\s*hidden/);
-    expect(hover).toMatch(/\.help:not\(\.keep\) \{\s*visibility:\s*hidden/);
-    expect(hover).toMatch(/\.time \{\s*visibility:\s*visible/);
-    expect(rest + hover).not.toMatch(/display:\s*none/);
+    const line = ".cardscroller .hlistitem.artist-card";
+    const [help, time] = [".help", ".time"].map(name => scroller.of(`${line} .rhelp ${name}`));
+
+    // Both lie in the same cell, so the wider one always sets the width.
+    expect(scroller.of(`${line} .rhelp`).display).toBe("grid");
+    expect([help["grid-area"], time["grid-area"]]).toEqual(["1 / 1", "1 / 1"]);
+    expect([help.visibility, time.visibility]).toEqual([undefined, "hidden"]);
+    expect(scroller.of(`${line}:hover .rhelp .help:not(.keep)`)).toEqual({ visibility: "hidden" });
+    expect(scroller.of(`${line}:hover .rhelp .time`)).toEqual({ visibility: "visible" });
   });
 });

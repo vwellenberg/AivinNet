@@ -1,23 +1,15 @@
 import { readFileSync, readdirSync } from 'node:fs'
-import * as sass from 'sass-embedded'
-import colors from '@/brand-colors.json'
 import { ref } from 'vue'
 import { expect, it, vi } from 'vitest'
+
+import { compileScss } from './compiledCss'
 
 const width = ref(0)
 const height = ref(0)
 vi.mock('@vueuse/core', () => ({ useWindowSize: () => ({ width, height }) }))
 const { isMobile, isShort, isPhoneStack } = await import('@/stores/content-width')
 
-// Use Vite's imports in order. The colour tokens have !default fallbacks.
-const imports = readFileSync('vite.config.ts', 'utf8').match(/@import "@\/assets\/scss\/_variables.scss"[^;]+;/)
-if (!imports) throw new Error('Missing Vite SCSS imports')
-const { css } = sass.compileString(
-    `$brand-green: ${colors.green}; $brand-red: ${colors.red}; ` +
-        imports[0].replaceAll('@/', '') +
-        '@import "assets/scss/Global/app-grid.scss"; .reserve { @include player-bar-reserve; }',
-    { loadPaths: ['src'], logger: sass.Logger.silent }
-)
+const { css } = compileScss('@import "assets/scss/Global/app-grid.scss"; .reserve { @include player-bar-reserve; }')
 const sheet = document.createElement('style')
 sheet.textContent = css
 document.head.append(sheet)
