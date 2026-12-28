@@ -37,7 +37,8 @@ from typing import Any
 # merged by hand:
 # - github_actions: they run with write access in the release jobs, and come
 #   without the week of waiting that keeps a hijacked release out.
-# - pip (mcp_server/): no check installs it, so green would mean nothing.
+# - pip (mcp_server/): no check installs it, so green would mean nothing. Nor is a pull
+#   request of another branch merged that changes something in there.
 TESTED_BY = {
     "dependabot/uv/": ("ci.yml",),
     "dependabot/npm_and_yarn/": ("ci.yml",),
@@ -47,7 +48,7 @@ TESTED_BY = {
 # Seconds between two looks at the tests, and how many. They take about five minutes.
 LOOK_EVERY, LOOKS = 30, 60
 
-FIELDS = "number,title,state,author,isDraft,isCrossRepository,baseRefName,headRefName,headRefOid,mergeStateStatus"
+FIELDS = "number,title,state,author,isDraft,isCrossRepository,baseRefName,headRefName,headRefOid,mergeStateStatus,files"
 
 _LISTED = re.compile(r"^- dependency-name: \"?([^\"\s]+)\"?\s*$", re.MULTILINE)
 _MOVED = re.compile(r"^(?:Updates `([^`]+)`|Bumps \[([^\]]+)\]\(\S*\)) from (\S+) to (\S+?)\.?\s*$", re.MULTILINE)
@@ -114,6 +115,9 @@ def why_not(pull: dict[str, Any], commits: list[dict[str, Any]], passed: Callabl
     tests = _tested_by(pull)
     if not tests:
         return "this kind is merged by hand"
+    # Dependabot's uv job once reached into it (#1194), and a setting can change without a word.
+    if any(file["path"].startswith("mcp_server/") for file in pull["files"]):
+        return "it changes mcp_server/, which no check installs"
 
     # One commit, written by Dependabot and signed by GitHub itself (`web-flow`): nobody
     # pushed anything. "Verified" alone may be the signature of anybody, for any author.

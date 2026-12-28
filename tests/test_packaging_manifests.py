@@ -739,6 +739,18 @@ class TestPinnedBuildInputs:
         uv_entry = config.split("- package-ecosystem: uv", 1)[1].split("- package-ecosystem:", 1)[0]
         assert "versioning-strategy: increase" in uv_entry
 
+    def test_dependabot_reads_the_mcp_server_once(self):
+        """Only the pip entry may see mcp_server/.
+
+        The uv job at / also reads requirements.txt one folder down: #1191 and
+        #1194 were the same update twice. Inside the python group such a change
+        would merge at night (scripts/merge_updates.py takes dependabot/uv/),
+        and no check installs mcp_server.
+        """
+        config = (REPO_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+        uv_entry = config.split("- package-ecosystem: uv", 1)[1].split("- package-ecosystem:", 1)[0]
+        assert re.search(r'^    exclude-paths:\n      - "mcp_server/\*\*"$', uv_entry, re.MULTILINE)
+
 
 class TestFrozenLauncher:
     """The single-file binary opens the client.zip that the spec bundles (v2026.10.5+).
