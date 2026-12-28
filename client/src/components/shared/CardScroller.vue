@@ -580,6 +580,37 @@ $row-caption-pad-y: 0.5rem;
                 display: block;
             }
         }
+
+        // An artist's name tag is as wide as its words (Global/cards.scss), so
+        // a swap by `display` would resize it under the pointer. Here the two
+        // share one cell and take turns by `visibility`: the tag always has the
+        // width of the longer one.
+        &.artist-card .rhelp {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            justify-items: center;
+
+            .help,
+            .time {
+                grid-area: 1 / 1;
+                display: block;
+                max-width: 100%;
+            }
+
+            .time {
+                visibility: hidden;
+            }
+        }
+
+        &.artist-card:hover .rhelp {
+            .help:not(.keep) {
+                visibility: hidden;
+            }
+
+            .time {
+                visibility: visible;
+            }
+        }
     }
 
     // Scroll rows (every Home row, above the phone breakpoint). Every card is a

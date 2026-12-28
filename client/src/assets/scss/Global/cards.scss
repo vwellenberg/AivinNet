@@ -6,6 +6,7 @@
 //   1. the TYPE LABEL  (CardTypeLabel.vue)  — glyph cell + rule + "ALBUM"
 //   2. the ARTWORK     (.card-art)          — framed, raised, square
 //   3. the NAME PLATE  (.card-plate)        — name + one line of meta
+//      (an artist's is a tag on the portrait's rim, see THE ARTIST'S NAME TAG)
 //
 // It is the Now-Playing anatomy (`NowPlaying/PlayingFrom.vue` above the cover,
 // `NowPlayingInfo.vue` below it) at tile scale: white plates against the grid
@@ -433,6 +434,66 @@ img.landing-cover[data-cover-failed] {
 }
 
 // ---------------------------------------------------------------------------
+// THE ARTIST'S NAME TAG (user, 2026-12-28). A portrait is a disc, and a plate
+// as wide as the tile put the name in a corner where the circle has no edge,
+// alone in a box built for three lines. The artist's plate is a tag instead:
+// as wide as its words, centred, standing on the portrait's lower rim.
+//
+// The same everywhere an artist tile appears, mixed rows included: the tile is
+// shorter than its neighbours there, but it is one shape in the whole app.
+// ---------------------------------------------------------------------------
+$artist-tag-overlap: 0.875rem;
+
+.artist-card {
+    .card-plate {
+        // Positioned, so it paints over the portrait (itself positioned, and
+        // earlier in the tile). The play disc's z-index keeps it on top of both.
+        position: relative;
+        justify-self: center;
+        align-items: center;
+        width: fit-content;
+        max-width: 100%;
+        // Takes back the tile's gap, then the overlap.
+        margin-top: calc(-1rem - #{$artist-tag-overlap});
+        // Narrow at the sides: every line brings 6px of its own ($card-cover-pad),
+        // and "Red Hot Chili Peppers" has to fit a 192px tile.
+        padding: 0.35rem 0.45rem;
+
+        // Centred lines have no left edge to keep: without this the covers'
+        // negative margin shifts every line by half of it.
+        > *:not(.rhelp) {
+            max-width: 100%;
+            margin-left: 0;
+        }
+
+        .rhelp {
+            max-width: 100%;
+        }
+
+        .rhelp .help,
+        .rhelp .time {
+            margin-left: 0;
+        }
+    }
+
+    // The disc stays on the rim but climbs from 45° to 30° below the middle,
+    // clear of the tag: a finger must not have to choose between the two. At
+    // 30° the rim is 6.7% in from the right edge ((1 - cos 30°) / 2) and 25% up
+    // from the bottom ((1 - sin 30°) / 2); the rem part is half the disc, less
+    // the bit it sits inside the rim (0.5rem, on the desktop 1rem). `max()`
+    // holds the distance on the smallest tile size, where 25% is not enough.
+    .card-art.is-round > .play-btn {
+        right: calc(6.7% - 1.19rem);
+        bottom: max(25% - 1.375rem, #{$artist-tag-overlap + 0.25rem});
+
+        @include desktopPage {
+            right: calc(6.7% - #{$card-play-desk * 0.5 - 0.866rem});
+            bottom: max(25% - #{$card-play-desk * 0.5 - 0.5rem}, #{$artist-tag-overlap + 0.25rem});
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Row geometry. A `.cardscroller` row mixes playlist, track, album and artist
 // tiles side by side, so their totals have to match exactly: the plate is
 // pinned to one height instead of sizing to whichever card happens to carry a
@@ -467,6 +528,12 @@ img.landing-cover[data-cover-failed] {
         .card-plate {
             min-height: 5.5rem;
         }
+    }
+
+    // The artist's tag is as tall as its words: it hangs on the portrait, so
+    // there is no plate edge to line up with the neighbours'.
+    .artist-card .card-plate {
+        min-height: 0;
     }
 
     // Version tags vary per album and would rock the fixed plate; they stay on
