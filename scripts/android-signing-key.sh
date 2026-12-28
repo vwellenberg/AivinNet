@@ -25,7 +25,7 @@ say() { printf '\n==> %s\n' "$*"; }
 
 if [ -e "$KEYSTORE" ]; then
     echo "There already is a key at $KEYSTORE. Not overwriting it." >&2
-    echo "If its secrets are missing on GitHub, set them from that file (see android/README.md)." >&2
+    echo "If its secrets are missing on GitHub, set them from that file (see android/DEVELOPMENT.md)." >&2
     exit 1
 fi
 

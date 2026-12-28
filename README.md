@@ -124,10 +124,10 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
 - **Backup and restore** of the whole instance in one file.
 
 **Android Auto (prototype)**
-- A small Android app (`aivinnet-auto.apk` in the release, text in German) puts
-  your mixes, playlists and favourites into the car, downloads them for dead
-  spots and sends the plays back later. [How to install](android/README.md)
-  (in German).
+- A small Android app puts your mixes, playlists and favourites into the car,
+  with voice search, downloads them for dead spots and sends the plays back
+  later. The app's own text is German for now.
+  [How to install](android/README.md).
 
 **Looks**
 - Memphis in light and dark, with five colour schemes (Memphis, Lagune,

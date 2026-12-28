@@ -96,7 +96,7 @@ jobs:
           AIVINNET_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::notice::No signing key in the secrets (ANDROID_KEYSTORE_BASE64): no signed APK. See android/README.md."
+            echo "::notice::No signing key in the secrets (ANDROID_KEYSTORE_BASE64): no signed APK. See android/DEVELOPMENT.md."
             exit 0
           fi
           export AIVINNET_KEYSTORE_FILE="$RUNNER_TEMP/aivinnet-release.jks"
@@ -163,8 +163,8 @@ jobs:
           cp apk/app-release.apk aivinnet-auto.apk
           if ! gh release view android-latest --repo "$REPO" >/dev/null 2>&1; then
             gh release create android-latest --repo "$REPO" --target "$GITHUB_SHA" \
-              --prerelease --latest=false --title "Android-App (neuester Build)" \
-              --notes "Die Android-Auto-App, signiert, immer der neueste Build von master. Installieren: aivinnet-auto.apk herunterladen und öffnen (siehe android/README.md). Aktuell ist nur diese Datei; der Tag und die Quellcode-Archive bleiben auf dem ersten Build stehen."
+              --prerelease --latest=false --title "Android app (latest build)" \
+              --notes "The Android Auto app, signed, always the latest build of master. Download aivinnet-auto.apk on the phone and open it. How to install: https://github.com/$REPO/blob/master/android/README.md. Only this file is current; the tag and the source archives stay at the first build."
           fi
           gh release upload android-latest aivinnet-auto.apk --repo "$REPO" --clobber
           echo "APK: https://github.com/$REPO/releases/download/android-latest/aivinnet-auto.apk" >> "$GITHUB_STEP_SUMMARY"
