@@ -123,6 +123,24 @@ class TestSearch:
         assert done["parts"]["songs"]["items"][0]["title"] == "Kerala"
         assert network.paths().count("recording-search/json") == 3
 
+    def test_listenbrainz_is_not_asked_again_after_its_time(self, engine, network, monkeypatch):
+        """It said "busy" at once, but slow requests to MusicBrainz went before the repetition."""
+        now = [1.0]
+        engine.clock = lambda: now[0]
+
+        def slow(call, headers):
+            if call.service == MUSICBRAINZ:
+                now[0] += 6
+            return network(call, headers)
+
+        engine.transport = slow
+        monkeypatch.setattr(online_engine.catalog, "retry_delay", lambda *a: 0.0 if a[0] == 503 else None)
+        network.down[LISTENBRAINZ] = Response(503, None, "1")
+        done = finish(engine, engine.search(1, "bonobo kerala"))
+        assert done["parts"]["songs"]["state"] == "ready"
+        assert done["failed"] == [{"source": "listenbrainz", "reason": "busy"}]
+        assert network.paths().count("recording-search/json") == 1
+
     def test_a_slow_listenbrainz_is_not_waited_for_again(self, engine, network, monkeypatch):
         now = [0.0]
         engine.clock = lambda: now[0]
@@ -520,6 +538,12 @@ class TestStop:
         assert written == []
 
 
+def test_a_request_within_its_limits_is_not_called_stuck():
+    """One sent right before the deadline may still take this long, and then succeed."""
+    longest = 2 * online_engine.CONNECT_TIMEOUT + online_engine.READ_TIMEOUT + online_engine.RESPONSE_SECONDS
+    assert longest <= online_engine.STUCK_GRACE_SECONDS
+
+
 class FakeAnswer:
     def __init__(self, body=b"{}", status=200, chunks=None):
         self.status_code, self.headers, self.chunks = status, {"Retry-After": "3"}, chunks or [body]
@@ -617,6 +641,8 @@ class TestConnection:
         httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         httpd.daemon_threads = True
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        # A proxy of this machine must not be asked for the way to this machine.
+        monkeypatch.setattr(online_engine._session, "trust_env", False)
         monkeypatch.setitem(online_engine.BASE_URLS, MUSICBRAINZ, f"http://127.0.0.1:{httpd.server_port}/")
         yield seen
         online_engine._session.close()

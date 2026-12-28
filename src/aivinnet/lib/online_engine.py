@@ -80,7 +80,10 @@ LISTENBRAINZ_SECONDS = 8.0
 
 JOB_SECONDS = 30.0
 BACKGROUND_SECONDS = 180.0
-STUCK_GRACE_SECONDS = 15.0
+# As long as a request may take that was sent right before the deadline: reaching the
+# server, the handshake, the wait for the answer, its body. Less would report a
+# failure that turns into a result a moment later.
+STUCK_GRACE_SECONDS = 2 * CONNECT_TIMEOUT + READ_TIMEOUT + RESPONSE_SECONDS
 MAX_JOBS = 200
 MAX_BACKGROUND_PER_USER = 20
 
@@ -502,7 +505,7 @@ class OnlineEngine:
     def _take(self, step: Step) -> None:
         """One request for one step: repeat it later, or hand its flow the answer."""
         job, call = step.job, step.call
-        if self.clock() >= job.deadline:
+        if self.clock() >= job.deadline or self._too_late(step):
             answer = Answer(error=step.error)
         else:
             if step.started is None:
@@ -524,6 +527,12 @@ class OnlineEngine:
         if answer.error and not call.optional:
             job.failed = {**job.failed, call.service: answer.error}
         self._advance(job, step.flow, answer)
+
+    def _too_late(self, step: Step) -> bool:
+        """ListenBrainz' time is over: slow requests of others went before this repetition."""
+        if step.call.service != LISTENBRAINZ or step.started is None:
+            return False
+        return self.clock() >= step.started + LISTENBRAINZ_SECONDS
 
     def _send(self, call: Call) -> Response:
         headers = {"User-Agent": self.user_agent, "Accept": "application/json"}
