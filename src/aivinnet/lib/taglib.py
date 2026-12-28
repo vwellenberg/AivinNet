@@ -501,10 +501,10 @@ def number_from_name(
     return {"track": track} if disc is None or tags.disc is not None else {"track": track, "disc": disc}
 
 
-def number_tags(filepath: str) -> tuple[int | None, int | None]:
-    """The (track, disc) the file's own tags give; None for a tag it does not have."""
+def own_numbers(filepath: str) -> tuple[int | None, int | None, str | None]:
+    """The (track, disc, title) the file's own tags give; None for a tag it does not have."""
     tags = TinyTag.get(filepath)
-    return tags.track, tags.disc
+    return tags.track, tags.disc, tags.title
 
 
 def number_mark(from_name: dict[str, int], track: int, disc: int) -> dict[str, dict[str, int]]:

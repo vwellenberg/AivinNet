@@ -59,6 +59,7 @@ def _song(path, **frames: str) -> None:
         for name, text in frames.items():
             tags.add(getattr(id3, name)(encoding=3, text=text))
         tags.save(path)
+        os.utime(path, (LONG_AGO, LONG_AGO))
 
 
 @pytest.fixture()
@@ -82,6 +83,43 @@ def _all() -> list:
     from aivinnet.store.tracks import TrackStore
 
     return TrackStore.get_flat_list()
+
+
+def _favourite(kind: str, item: str) -> None:
+    from sqlalchemy import insert
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.userdata import FavoritesTable
+
+    with DbEngine.manager(commit=True) as session:
+        session.execute(
+            insert(FavoritesTable).values(hash=f"{kind}_{item}", type=kind, timestamp=1, userid=1, extra={})
+        )
+
+
+def _favourites() -> list[str]:
+    from sqlalchemy import select
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.userdata import FavoritesTable
+
+    with DbEngine.manager() as session:
+        return list(session.scalars(select(FavoritesTable.hash)))
+
+
+def _retag(path, *drop: str, keep_time: bool = False, **frames) -> None:
+    """Another program changes the tags. `keep_time`: one that puts the old date back, so no scan sees it."""
+    from mutagen import id3
+
+    before = os.path.getmtime(path)
+    tags = id3.ID3(path)
+    for name in drop:
+        tags.delall(name)
+    for name, text in frames.items():
+        tags.setall(name, [getattr(id3, name)(encoding=3, text=text)])
+    tags.save(path)
+    changed = before if keep_time else before - 60
+    os.utime(path, (changed, changed))
 
 
 def _bytes(folder) -> dict[str, bytes]:
@@ -356,19 +394,223 @@ def test_a_song_whose_file_lost_its_tags_since_the_scan_is_still_that_song(root,
     assert {t.filepath: t.trackhash for t in _all()} == before
 
 
-def test_a_file_that_is_gone_does_not_keep_the_others(root, api):
-    for n, title in ((11, "Dawn"), (12, "Noon"), (13, "Night")):
-        _song(root / "Game" / f"1-{n}. The Plains - {title}.mp3")
+def _flac(path, **tags: str) -> None:
+    """Silence of ten seconds. Broken, it is one of the files the scan cannot read; a broken MP3 it can."""
+    from mutagen.flac import FLAC
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rate, samples = 44100, 441000
+    stream = (4096).to_bytes(2, "big") * 2 + bytes(6)
+    stream += ((rate << 44) | (1 << 41) | (15 << 36) | samples).to_bytes(8, "big") + bytes(16)
+    path.write_bytes(b"fLaC" + b"\x80" + len(stream).to_bytes(3, "big") + stream + bytes(4000))
+    file = FLAC(path)
+    file.update(tags)
+    file.save()
+    os.utime(path, (LONG_AGO, LONG_AGO))
+
+
+def _outside(folder, what: str) -> str:
+    """What somebody does to an album of 1, 2 and 3 between the scan and the merge; the file it is about."""
+    two = folder / "2.mp3"
+    if what == "gone":
+        two.unlink()
+    elif what == "renamed":
+        two.rename(folder / "2 new.mp3")
+    elif what == "changed":
+        _retag(two, "TALB", TIT2="Another")
+    elif what == "new":
+        _song(folder / "4.mp3", TIT2="Song 4", TPE1="Ada")
+        return "4.mp3"
+    elif what == "neighbour":
+        _retag(folder / "other.mp3", TALB="Game")
+        return "other.mp3"
+    return two.name
+
+
+@pytest.mark.parametrize("what", ["gone", "renamed", "changed", "new", "neighbour"])
+def test_a_merge_waits_for_the_scan_when_the_files_are_not_what_it_saw(root, api, what):
+    """Its favourites and plays move by what the library knows: a renamed file looks deleted until then."""
+    folder = root / "Game"
+    for n in (1, 2, 3):
+        _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Game")
+    _song(folder / "other.mp3", TIT2="Other", TPE1="Ada", TALB="Another")
     _scan()
-    gone = root / "Game" / "1-12. The Plains - Noon.mp3"
-    identity = _identity()[gone.name]
-    gone.unlink()
+    name = _outside(folder, what)
 
-    job = _merge(api, root / "Game", "Game")
+    assert f'"{name}" is new, changed or gone since the last scan' in _refused(root, api)
 
-    assert [os.path.basename(f["filepath"]) for f in job["result"]["failed"]] == [gone.name]
-    assert len(job["result"]["applied"]) == 2
-    assert _identity()[gone.name] == identity
+    _scan()
+    job = _merge(api, folder, "Game")
+    assert (job["state"], (job["result"] or {}).get("failed")) == ("done", []), job
+    assert {t.albumartists[0]["name"] for t in _all() if t.album == "Game"} == {"Various Artists"}
+
+
+def test_what_the_scan_skips_does_not_stop_a_merge(root, api):
+    """Broken, hidden or no audio: none of it gets into the library, so no scan would ever change that."""
+    folder = root / "Game"
+    for n in (1, 2, 3):
+        _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Game")
+    (folder / "broken.flac").write_bytes(b"no audio")
+    (folder / "._1.mp3").write_bytes(b"x")
+    (folder / "cover.jpg").write_bytes(b"x")
+    _song(folder / "Extras" / "4.mp3", TIT2="Song 4", TPE1="Ada", TALB="Extras")
+    _scan()
+    (folder / "broken 2.flac").write_bytes(b"no audio")
+    assert "broken.flac" not in _tracks(), "the premise"
+
+    assert _merge(api, folder, "Game")["state"] == "done"
+
+
+@pytest.mark.parametrize("album", ["Another", "Game"])
+def test_a_file_that_broke_stops_only_the_merge_of_its_own_album(root, api, album):
+    """The scan cannot read it and keeps its row as it was, so it would be "changed" for ever."""
+    folder = root / "Game"
+    for n in (1, 2, 3):
+        _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Game")
+    _flac(folder / "bonus.flac", title="Bonus", artist="Ada", album=album)
+    _scan()
+    (folder / "bonus.flac").write_bytes(bytes(4000))
+    _scan()
+    assert _tracks()["bonus.flac"].title == "Bonus", "the premise"
+
+    if album == "Game":
+        assert '"bonus.flac" cannot be read' in _refused(root, api)
+    else:
+        assert _merge(api, folder, "Game")["result"]["failed"] == []
+
+
+@pytest.mark.parametrize("left", ["the folder", "the mount point"])
+def test_a_copy_below_a_root_without_music_does_not_stop_a_merge(root, api, monkeypatch, tmp_path, left):
+    """The scan keeps its row, because the drive may be offline. Asking for another scan would never end."""
+    from aivinnet.config import UserConfig
+
+    inbox = tmp_path.resolve() / "inbox"
+    monkeypatch.setattr(UserConfig(), "rootDirs", [root.as_posix(), inbox.as_posix()])
+    copy = (inbox / "Game" if left == "the folder" else inbox) / "copy.mp3"
+    for path in (root / "Game" / "1.mp3", copy):
+        _song(path, TIT2="Song 1", TPE1="Ada", TALB="Game")
+    _song(root / "Game" / "2.mp3", TIT2="Song 2", TPE1="Ada", TALB="Game")
+    _scan()
+    copy.unlink()
+    _scan()
+    assert "copy.mp3" in _tracks(), "the premise"
+
+    assert _merge(api, root / "Game", "Game")["result"]["failed"] == []
+
+
+@pytest.mark.parametrize("then", ["new music", "root removed"])
+def test_a_song_moved_out_of_a_root_that_is_empty_now_keeps_what_it_has(root, api, monkeypatch, tmp_path, then):
+    """The scan keeps the rows of an empty root. The favourite stayed on them and was gone once they were."""
+    from aivinnet.config import UserConfig
+
+    inbox = tmp_path.resolve() / "inbox"
+    monkeypatch.setattr(UserConfig(), "rootDirs", [root.as_posix(), inbox.as_posix()])
+    for n in (1, 2):
+        _song(inbox / "Game" / f"{n}.mp3", TIT2=f"Song {n}", TPE2="Ada", TALB="Game")
+    _song(root / "Rip" / "stays.mp3")
+    _scan()
+    _favourite("track", _tracks()["1.mp3"].trackhash)
+    (root / "Game").mkdir()
+    for n in (1, 2):
+        (inbox / "Game" / f"{n}.mp3").rename(root / "Game" / f"{n}.mp3")
+    _scan()
+    assert len([t for t in _all() if t.title == "Song 1"]) == 2, "the premise"
+
+    assert _merge(api, root / "Game", "Game")["result"]["failed"] == []
+    if then == "new music":
+        _song(inbox / "new.mp3", TIT2="New", TPE1="Bob", TALB="Other")
+    else:
+        monkeypatch.setattr(UserConfig(), "rootDirs", [root.as_posix()])
+    _scan()
+
+    [song] = [t.trackhash for t in _all() if t.title == "Song 1"]
+    assert _favourites() == [f"track_{song}"]
+
+
+def test_nor_does_a_copy_outside_every_root(root, api, monkeypatch, tmp_path):
+    """While one of the roots has no music, the scan keeps the rows that belong to none: it may be that one."""
+    from aivinnet.config import UserConfig
+
+    place = tmp_path.resolve()
+    folders = [root, place / "inbox", place / "old"]
+    monkeypatch.setattr(UserConfig(), "rootDirs", [folder.as_posix() for folder in folders])
+    (place / "inbox").mkdir()
+    for folder in (root, place / "old"):
+        for n in (1, 2):
+            _song(folder / "Game" / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Game")
+    _scan()
+    for path in (place / "old" / "Game").iterdir():
+        path.unlink()
+    monkeypatch.setattr(UserConfig(), "rootDirs", [folder.as_posix() for folder in folders[:2]])
+    _scan()
+    assert len(_all()) == 4, "the premise"
+
+    assert _merge(api, root / "Game", "Game")["result"]["failed"] == []
+
+
+def test_a_copy_that_made_room_for_new_music_does(root, api, monkeypatch, tmp_path):
+    """The library knows no music in that root, but the scan will find some and drop the row of the copy."""
+    from aivinnet.config import UserConfig
+
+    inbox = tmp_path.resolve() / "inbox"
+    monkeypatch.setattr(UserConfig(), "rootDirs", [root.as_posix(), inbox.as_posix()])
+    for path in (root / "Game" / "1.mp3", inbox / "copy.mp3"):
+        _song(path, TIT2="Song 1", TPE2="Ada", TALB="Game")
+    _scan()
+    [song] = {t.trackhash for t in _all()}
+    _favourite("track", song)
+    (inbox / "copy.mp3").unlink()
+    _song(inbox / "new.mp3", TIT2="New", TPE1="Bob", TALB="Other")
+
+    assert '"copy.mp3"' in _refused(root, api)
+    _scan()
+    assert _merge(api, root / "Game", "Game")["result"]["failed"] == []
+    _scan()
+
+    assert _favourites() == [f"track_{_tracks()['1.mp3'].trackhash}"] != [f"track_{song}"]
+
+
+def test_a_new_file_where_the_scan_does_not_look_does_not_stop_a_merge(root, api, monkeypatch):
+    """The folder was a root of its own once. From the one above it the scan never gets there."""
+    from aivinnet.config import UserConfig
+
+    folder = root / "src" / "Game"
+    monkeypatch.setattr(UserConfig(), "rootDirs", [root.as_posix(), folder.as_posix()])
+    _song(root / "Rip" / "1.mp3")
+    for n in (1, 2, 3):
+        _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Game")
+    _scan()
+    monkeypatch.setattr(UserConfig(), "rootDirs", [root.as_posix()])
+    _song(folder / "4.mp3", TIT2="Song 4", TPE1="Ada", TALB="Game")
+    _retag(folder / "3.mp3", TIT2="Song three")
+    _scan()
+    assert "3.mp3" in _tracks() and "4.mp3" not in _tracks(), "the premise"
+
+    assert _merge(api, folder, "Game")["result"]["failed"] == []
+
+
+def test_an_album_that_a_scan_moved_meanwhile_is_not_reported_as_merged(root, api, monkeypatch):
+    """The merge waits for the library. With all files renamed by then it wrote nothing, and nothing had failed."""
+    from aivinnet.lib import library_lock
+
+    folder = root / "Game"
+    for n in (1, 2):
+        _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Game")
+    _scan()
+    real = library_lock.hold
+
+    def hold():
+        monkeypatch.setattr(library_lock, "hold", real)
+        for n in (1, 2):
+            (folder / f"{n}.mp3").rename(folder / f"0{n}.mp3")
+        _scan()
+        return real()
+
+    monkeypatch.setattr(library_lock, "hold", hold)
+
+    job = _merge(api, folder, "Game")
+
+    assert (job["state"], "not the one on the list" in (job["error"] or "")) == ("error", True), job
 
 
 def test_a_stop_does_not_wait_until_every_file_is_read(root, api, monkeypatch):
@@ -444,7 +686,7 @@ def test_nor_when_the_other_one_was_merged_before(root, api):
     _refused(root, api)
 
 
-def test_a_file_that_lost_its_album_tag_since_the_scan_gets_it_back(root, api):
+def test_a_file_that_lost_its_album_tag_unseen_gets_it_back(root, api):
     """The library still has it in the album; what is checked is the file as the merge writes it."""
     from mutagen import id3
 
@@ -453,9 +695,7 @@ def test_a_file_that_lost_its_album_tag_since_the_scan_gets_it_back(root, api):
         _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Rip")
     _scan()
     hashes = {t.filepath: t.trackhash for t in _all()}
-    tags = id3.ID3(folder / "4.mp3")
-    tags.delall("TALB")
-    tags.save(folder / "4.mp3")
+    _retag(folder / "4.mp3", "TALB", keep_time=True)
 
     job = _merge(api, folder, "Rip", "Bob")
 
@@ -464,32 +704,119 @@ def test_a_file_that_lost_its_album_tag_since_the_scan_gets_it_back(root, api):
     assert {t.filepath: t.trackhash for t in _all()} == hashes
 
 
-def test_a_deleted_copy_does_not_take_the_favourites_with_it(root, api):
+@pytest.mark.parametrize("folder", ["Game", "Backup"])
+def test_a_deleted_copy_does_not_take_the_favourites_with_it(root, api, folder):
     """Its row stands until the next scan. What stayed on its trackhash was gone after that."""
-    from sqlalchemy import insert, select
-
-    from aivinnet.db.engine import DbEngine
-    from aivinnet.db.userdata import FavoritesTable
-
-    for name in ("1-11. The Plains - a.mp3", "1-11. The Plains - b.mp3"):
-        _song(root / "Game" / name, TIT2="Dawn", TPE2="Ada")
-    _song(root / "Game" / "1-12. The Plains - Noon.mp3", TPE2="Ada")
+    copy = root / folder / "1-11. The Plains - b.mp3"
+    for path in (root / "Game" / "1-11. The Plains - a.mp3", copy):
+        _song(path, TIT2="Dawn", TPE2="Ada", TALB="Game")
+    _song(root / "Game" / "1-12. The Plains - Noon.mp3", TPE2="Ada", TALB="Game")
+    _song(root / "Backup" / "Other.mp3")
     _scan()
     [song] = {t.trackhash for t in _all() if t.title == "Dawn"}
-    with DbEngine.manager(commit=True) as session:
-        session.execute(
-            insert(FavoritesTable).values(hash=f"track_{song}", type="track", timestamp=1, userid=1, extra={})
-        )
-    (root / "Game" / "1-11. The Plains - b.mp3").unlink()
+    _favourite("track", song)
+    copy.unlink()
 
-    job = _merge(api, root / "Game", "Game")
-    assert len(job["result"]["applied"]) == 2
+    assert copy.name in _refused(root, api)
+    _scan()
+    assert len(_merge(api, root / "Game", "Game")["result"]["applied"]) == 2
     _scan()
 
     [new_song] = {t.trackhash for t in _all() if t.title == "Dawn"}
     assert new_song != song
-    with DbEngine.manager() as session:
-        assert session.scalars(select(FavoritesTable.hash)).all() == [f"track_{new_song}"]
+    assert _favourites() == [f"track_{new_song}"]
+
+
+@pytest.mark.parametrize("same", ["song", "album"])
+def test_a_missing_file_elsewhere_counts_for_its_song_and_for_its_album(root, api, same):
+    for n in (1, 2):
+        _song(root / "Game" / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TPE2="Ada", TALB="Game")
+    other = {"TIT2": "Song 1", "TPE2": "Bob"} if same == "song" else {"TIT2": "Song 3", "TPE2": "Ada"}
+    _song(root / "Backup" / "other.mp3", TPE1="Ada", TALB="Game", **other)
+    _song(root / "Backup" / "stays.mp3")
+    _scan()
+    one, there = _tracks()["1.mp3"], _tracks()["other.mp3"]
+    assert (one.trackhash == there.trackhash, one.albumhash == there.albumhash) == (same == "song", same == "album")
+    (root / "Backup" / "other.mp3").unlink()
+
+    assert '"other.mp3"' in _refused(root, api)
+
+
+def test_a_copy_renamed_outside_the_app_keeps_what_the_song_has(root, api):
+    """Until the scan it looks deleted, and the edit of the other copy took the favourite to another recording."""
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    long, short = root / "Live" / "Intro.mp3", root / "Game" / "Intro.mp3"
+    for path in (long, short):
+        _song(path, TIT2="Intro", TPE1="Ada", TALB="Game")
+    _song(root / "Game" / "Dawn.mp3", TIT2="Dawn", TPE1="Ada", TALB="Game")
+    _scan()
+    [song] = {t.trackhash for t in _all() if t.title == "Intro"}
+    _favourite("track", song)
+    long.rename(long.with_name("Intro (long).mp3"))
+
+    edit_track_tags_by_filepath(short.as_posix(), {"title": "Dawn"})
+    _scan()
+
+    assert _favourites() == [f"track_{song}"]
+    assert _tracks()["Intro (long).mp3"].trackhash == song
+
+
+def test_an_edit_does_not_leave_the_favourites_with_a_deleted_copy(root, api):
+    """Its row stands until the next scan. What stayed on its trackhash was gone after that."""
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    for folder in ("Game", "Backup"):
+        _song(root / folder / "1.mp3", TIT2="Dwan", TPE1="Ada", TALB="Game")
+    _scan()
+    _favourite("track", _all()[0].trackhash)
+    (root / "Backup" / "1.mp3").unlink()
+    # One more file that nobody has read yet: it is another song.
+    _song(root / "Backup" / "2.mp3", TIT2="Noon", TPE1="Ada", TALB="Game")
+
+    edit_track_tags_by_filepath((root / "Game" / "1.mp3").as_posix(), {"title": "Dawn"})
+    _scan()
+
+    assert _favourites() == [f"track_{_tracks()['1.mp3'].trackhash}"]
+
+
+def test_an_edit_leaves_the_favourites_with_a_copy_that_is_there(root, api):
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    for folder in ("Game", "Backup"):
+        _song(root / folder / f"{folder}.mp3", TIT2="Dwan", TPE1="Ada", TALB="Game")
+    _scan()
+    [song] = {t.trackhash for t in _all()}
+    _favourite("track", song)
+
+    edit_track_tags_by_filepath((root / "Game" / "Game.mp3").as_posix(), {"title": "Dawn"})
+    _scan()
+
+    assert _tracks()["Backup.mp3"].trackhash == song != _tracks()["Game.mp3"].trackhash
+    assert _favourites() == [f"track_{song}"]
+
+
+def test_the_files_nobody_has_read_are_read_once_for_a_whole_album(root, monkeypatch):
+    """Retitling an album whose second copy was deleted read every new file again for every song."""
+    from aivinnet.lib import track_edit
+
+    for folder in ("Game", "Backup"):
+        for n in (1, 2, 3):
+            _song(root / folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Game")
+    _scan()
+    for path in (root / "Backup").iterdir():
+        path.unlink()
+    _song(root / "Backup" / "new.mp3", TIT2="New", TPE1="Ada", TALB="Other")
+    read = []
+    real = track_edit.parse_file_tags
+    monkeypatch.setattr(track_edit, "parse_file_tags", lambda path, config: read.append(path) or real(path, config))
+    paths = [(root / "Game" / f"{n}.mp3").as_posix() for n in (1, 2, 3)]
+    batch = track_edit.ReferenceBatch(paths)
+
+    for path in paths:
+        track_edit.edit_track_tags_by_filepath(path, {"album": "Rip"}, batch)
+
+    assert read == [(root / "Backup" / "new.mp3").as_posix()]
 
 
 def test_files_moved_outside_the_app_keep_their_album_and_artist(root, api):
@@ -563,3 +890,144 @@ def test_a_stop_ends_the_check_of_the_songs_too(root, api, monkeypatch):
 
     assert "stopping" in _refused(root, api)
     assert len(asked) == 1
+
+
+@pytest.mark.parametrize(
+    ("other", "frames", "tags"),
+    [
+        ("07 - Intro.mp3", 39, {}),
+        ("Intro.mp3", 39, {}),
+        ("1 - Intro.mp3", 350, {}),
+        ("2-01 - Intro.mp3", 39, {}),
+        ("1 - Intro.mp3", 39, {"TRCK": "7"}),
+        ("1 - Intro.mp3", 39, {"TPOS": "2"}),
+    ],
+    ids=["another number", "no number", "another length", "another disc", "number in a tag", "disc in a tag"],
+)
+def test_two_recordings_of_one_title_are_two_songs(root, api, other, frames, tags):
+    """The one without an album artist would arrive at the song of the one that has it."""
+    from mutagen import id3
+
+    for name in ("01 - Intro.mp3", "02 - Evening.mp3", "03 - Ballad.mp3", "04 - Dawn.mp3"):
+        own = {"TPOS": "1"} if name.startswith("01") else {}
+        _song(root / "Game" / name, TPE2="Queen", **own)
+    path = root / "Game" / other
+    path.write_bytes(FRAME * frames)
+    if tags:
+        id3.ID3().save(path)
+        _retag(path, **tags)
+    _scan()
+    before = _identity()
+    assert len({trackhash for trackhash, *_ in before.values()}) == 5
+
+    job = _merge(api, root / "Game", "Game", "Queen")
+
+    assert (job["state"], '"Intro"' in (job["error"] or "")) == ("error", True), job
+    assert _identity() == before
+
+
+def test_a_copy_of_a_song_that_was_merged_follows_it(root, api):
+    """The same number and length: one song, and a merge that stopped between the two can go on."""
+    _song(root / "Game" / "01 - Intro.mp3", TPE2="Queen", TPOS="1")  # and nobody says the copy is of another disc
+    for name in ("02 - Evening.mp3", "03 - Ballad.mp3"):
+        _song(root / "Game" / name, TPE2="Queen")
+    # Another format of it is a little longer.
+    (root / "Game" / "1 - Intro.mp3").write_bytes(FRAME * 80)
+    _scan()
+    assert _tracks()["1 - Intro.mp3"].duration == _tracks()["01 - Intro.mp3"].duration + 1, "the premise"
+    assert len({t.trackhash for t in _all()}) == 4
+
+    assert _merge(api, root / "Game", "Game", "Queen")["state"] == "done"
+
+    assert len({t.trackhash for t in _all()}) == 3
+
+
+def test_an_artist_in_the_file_name_is_proof_enough(root, api):
+    """Title, album and artist are what a song is to the library: a copy follows, whatever its number and length."""
+    for name in ("01 - Ada - Intro.mp3", "02 - Ada - Dawn.mp3", "03 - Ada - Noon.mp3"):
+        _song(root / "Game" / name, TPE2="Bob")
+    (root / "Game" / "7 - Ada - Intro.mp3").write_bytes(FRAME * 350)
+    _scan()
+    assert len({t.trackhash for t in _all()}) == 4, "the premise"
+
+    assert _merge(api, root / "Game", "Game", "Bob")["state"] == "done"
+
+    assert len({t.trackhash for t in _all()}) == 3
+
+
+@pytest.mark.parametrize("what", ["gone", "renamed", "tagged"])
+def test_the_favourite_of_a_folder_follows_its_files_into_the_album(root, api, what):
+    """Files without an album tag are an album of their own, the folder, until a merge gives them one."""
+    folder = root / "Rip"
+    for n in (1, 2):
+        _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada")
+    for n in (3, 4, 5):
+        _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Rip")
+    _scan()
+    assert _tracks()["1.mp3"].albumhash != _tracks()["3.mp3"].albumhash
+    _favourite("album", _tracks()["1.mp3"].albumhash)
+    if what == "tagged":
+        _retag(folder / "2.mp3", TALB="Rip")
+    else:
+        _outside(folder, what)
+
+    assert _merge(api, folder, "Rip", "Ada")["state"] == "error"
+    _scan()
+    assert _favourites() == [f"album_{_tracks()['1.mp3'].albumhash}"]
+    assert _merge(api, folder, "Rip", "Ada")["state"] == "done"
+    _scan()
+
+    [album] = {t.albumhash for t in _all()}
+    assert _favourites() == [f"album_{album}"]
+
+
+@pytest.mark.parametrize("lost", ["never there", "seen", "unseen"])
+def test_the_favourite_of_an_edition_does_not_move_to_another_one(root, api, lost):
+    """One file names no album, the other the standard edition. That one has files in another folder."""
+    deluxe = root / "Rip (Deluxe Edition)"
+    tag = {} if lost == "never there" else {"TALB": deluxe.name}
+    _song(deluxe / "1.mp3", TIT2="Bonus", TPE1="Ada", **tag)
+    _song(deluxe / "2.mp3", TIT2="Song", TPE1="Ada", TALB=["Rip", deluxe.name] if not tag else "Rip")
+    _song(root / "Standard" / "3.mp3", TIT2="Other", TPE1="Ada", TALB="Rip")
+    _scan()
+    standard = _tracks()["3.mp3"].albumhash
+    assert _tracks()["1.mp3"].albumhash != standard
+    _favourite("album", _tracks()["1.mp3"].albumhash)
+    if tag:
+        _retag(deluxe / "1.mp3", "TALB", keep_time=lost == "unseen")
+    if lost == "seen":
+        _scan()
+
+    assert _merge(api, deluxe, "Rip", "Ada")["state"] == "done"
+    _scan()
+
+    assert _favourites() == [f"album_{_tracks()['1.mp3'].albumhash}"]
+    assert _tracks()["1.mp3"].albumhash != standard
+
+
+def test_a_tag_that_is_not_the_name_of_the_folder_joins_when_no_other_folder_has_it(root, api):
+    folder = root / "Rip (Deluxe Edition)"
+    for n in range(1, 4):
+        _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Rip")
+    _song(folder / "4.mp3", TIT2="Song 4", TPE1="Ada")
+    _scan()
+    _favourite("album", _tracks()["4.mp3"].albumhash)
+
+    assert _merge(api, folder, "Rip", "Ada")["state"] == "done"
+
+    [album] = {t.albumhash for t in _all()}
+    assert _favourites() == [f"album_{album}"]
+
+
+def test_a_backup_of_the_album_does_not_keep_a_file_out_of_it(root, api):
+    """The folder has the name of the album, so its files belong there, however many folders have a copy."""
+    for folder in (root / "Rip", root / "Backup" / "Rip"):
+        for n in range(1, 4):
+            _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Rip")
+        _song(folder / "4.mp3", TIT2="Song 4", TPE1="Ada")
+    _scan()
+
+    for folder in (root / "Rip", root / "Backup" / "Rip"):
+        assert _merge(api, folder, "Rip", "Ada")["state"] == "done"
+
+    assert len({t.albumhash for t in _all()}) == 1

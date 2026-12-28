@@ -123,6 +123,25 @@ def _apply_scan(
     return mapping
 
 
+def scan_scope() -> ScanScope | None:
+    """
+    List the music folders, the first thing a scan does: what it finds there, and
+    which rows it may judge by that. None if no music folder is configured.
+    """
+    dirs_to_scan = UserConfig().rootDirs
+    if len(dirs_to_scan) == 0:
+        return None
+    if dirs_to_scan[0] == "$home":
+        dirs_to_scan = [settings.Paths().USER_HOME_DIR.as_posix()]
+
+    exclude = UserConfig().excludeDirs
+    unreadable: set[str] = set()
+    found = {
+        _dir: run_fast_scandir(_dir, full=True, exclude=exclude, unreadable=unreadable)[1] for _dir in dirs_to_scan
+    }
+    return ScanScope.from_scan(found, exclude, unreadable)
+
+
 class IndexTracks:
     def __init__(self) -> None:
         self.remapped: dict[str, str] = {}
@@ -134,28 +153,13 @@ class IndexTracks:
         # the first scan everything is there for the first time and nothing is
         # new, and neither is a file that only moved (lib/library_check.py).
         self.new_files: set[str] = set()
-        dirs_to_scan = UserConfig().rootDirs
-
-        if len(dirs_to_scan) == 0:
+        scope = scan_scope()
+        if scope is None:
             log.warning("The root directory is not configured. " + "Open the app in your webbrowser to configure.")
             return
 
-        try:
-            if dirs_to_scan[0] == "$home":
-                dirs_to_scan = [settings.Paths().USER_HOME_DIR.as_posix()]
-        except IndexError:
-            pass
-
-        exclude = UserConfig().excludeDirs
-        unreadable: set[str] = set()
-        found = {
-            _dir: run_fast_scandir(_dir, full=True, exclude=exclude, unreadable=unreadable)[1] for _dir in dirs_to_scan
-        }
-        files = set().union(*found.values())
-
-        scope = ScanScope.from_scan(found, exclude, unreadable)
         tracks, albums, modified, changed_files, removed = self.filter_modded(scope)
-        untagged = {path for path in files if path not in tracks or path in modified}
+        untagged = {path for path in scope.found if path not in tracks or path in modified}
         results = self.tag_untagged(untagged, added=modified)
         if tracks or removed:
             # The store still holds the library from before this scan. What moved

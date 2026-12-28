@@ -374,7 +374,7 @@ nicht von „50 Cent" zu unterscheiden, in einem durchnummerierten Ordner schon:
 mit Nummer, das mindestens 80 % aller Namen, und mindestens 80 % der Nummern verschieden.
 `X.mp3` neben `X.wav` ist ein Name. Tags gewinnen immer, die Disc aus dem Namen gilt nur
 zusammen mit der Nummer aus dem Namen. ⚠️ Beide gelten also nur, solange die Datei **kein** Nummern-Tag
-hat. Wer eines schreibt, schreibt die CD mit (`track_edit._edit`), sonst landet der Song auf CD 1. Nur nicht, wo der Titel selbst CD und Nummer nennt: Das Tag bestätigt ihn, sofort oder beim nächsten Edit, und „2-10. Music Bank“, „2-11. Music Bank“ … wären ein Song. Dort behält nur die Zeile die CD (`_keep_numbers_from_name`). Die Disc ist **eine** Ziffer: Mit zweien wäre
+hat. Wer eines schreibt, schreibt die CD mit (`track_edit._has_to_write_disc`), aber nie über ein CD-Tag, das seit dem Scan von außen dazukam, sonst landet der Song auf CD 1. Nur nicht, wo der Titel selbst CD und Nummer nennt: Das Tag bestätigt ihn, sofort oder beim nächsten Edit, und „2-10. Music Bank“, „2-11. Music Bank“ … wären ein Song. Dort behält nur die Zeile die CD (`_keep_numbers_from_name`). Die Disc ist **eine** Ziffer: Mit zweien wäre
 `01-50_cent-in_da_club` Track 50 von Disc 1. Boxen ab Disc 10 liest die Regel deshalb nicht.
 ⚠️ **Die Nummer aus dem Dateinamen ordnet nur, sie ändert keinen Titel.** `strip_track_number` nimmt
 eine Nummer vom Titel, wenn das Tag sie bestätigt. Bestätigte der Dateiname sich selbst, blieb bei
@@ -432,12 +432,29 @@ deshalb vor dem ersten Schreiben alle neuen Hashes aus (`track_edit.plan_album_m
 sobald einer schon einem **anderen Song** gehört, auch einer Datei, die ihn im selben Merge erst später
 abgibt, oder sobald sich eine Datei nicht lesen lässt. „Anderer Song“ entscheidet nicht der Hash allein
 (`_song_of`): Eine zweite Kopie des Albums oder der Rest eines halb gescheiterten Merges hat vorher einen
-anderen und ist trotzdem derselbe Song. Eine seit dem Scan gelöschte Datei hält die übrigen nicht auf,
-wird aber auch nicht mehr geschrieben. Jeder Schreibvorgang prüft seinen Hash dann noch einmal und
+anderen und ist trotzdem derselbe Song. ⚠️ Nennt der Dateiname keinen Interpreten, beweist der gleiche
+Titel nichts: „01 - Intro“ (Album-Interpret Queen) und „07 - Intro“ sind zwei Songs. Dann müssen auch
+Nummer und Länge stimmen (`_is_same_song`). Jeder Schreibvorgang prüft seinen Hash dann noch einmal und
 nimmt sich sonst zurück. Dateien ohne Album-Tag bekommen das Album-Tag der anderen dazu: Ihr Album ist
 der Ordner, und kein Album-Interpret führt die beiden zusammen. ⚠️ Das Tag, wie es in den Dateien steht,
 nie den **angezeigten** Titel: „Rip (Deluxe Edition)“ heißt auf dem Schirm „Rip“, und das ist ein anderes
-Album. Sind sich die anderen nicht einig, bleibt die Datei ohne.
+Album. Sind sich die anderen nicht einig, bleibt die Datei ohne, ebenso, wenn das Tag anders heißt als der
+Ordner und dieses Album auch woanders Dateien hat: Sonst zöge der Favorit der einen Ausgabe zur anderen. Das
+Album bleibt dann geteilt, und der Dialog sagt das, statt Erfolg zu melden.
+⚠️ **„Merge“ verlangt einen Scan, der die Dateien so gesehen hat, wie sie jetzt sind** (`_changed_since_scan`).
+Favoriten und Plays ziehen nach dem um, was die Bibliothek weiß. Eine außerhalb umbenannte Datei sieht für sie
+gelöscht aus, eine ohne ihr Album-Tag wie ein Teil des Albums, und beides ist aus Zeile und Datei allein nicht
+zu unterscheiden. Drei Runden mit je einer Regel pro Fall ließen jedes Mal einen anderen durch. Also nicht
+raten, ob eine Datei gelöscht oder umbenannt wurde, sondern ablehnen und auf „Quick scan“ verweisen.
+⚠️ **Zählen darf nur, was ein Scan auch erledigt**, sonst ist das Album für immer gesperrt. Er überspringt
+Dateien, die er nicht lesen kann (und lässt ihre Zeile samt alter mtime stehen), schaut nicht in jeden Ordner
+und behält die Zeilen eines Musikordners ohne Musik (vielleicht offline). Nachgebaut war das zweimal falsch.
+Deshalb fragt der Merge den Scan selbst: `parse_file_tags` und `tagger.scan_scope`, dieselbe Stelle, mit der
+jeder Scan beginnt.
+Der Einzel-Edit verlangt keinen Scan. Er muss nur wissen, ob der alte Hash noch eine Datei hat, sonst zieht
+alles, was daran hängt, mit (`_keep_the_song`). ⚠️ Eine Zeile ist dafür kein Beleg: Die einer gelöschten Kopie
+steht bis zum nächsten Scan (unter einem leeren Musikordner noch länger), und was an ihr hängt, ist danach weg.
+Eine umbenannte Kopie sieht genauso aus, deshalb werden dann auch die noch ungelesenen Dateien gefragt.
 
 - **Ob etwas ein Album ist, sagt das Cover.** „Alle Tracks haben dieselbe Nummer" traf in 13.171
   Tracks 88 Ordner, fast alles Geräusche und eigene Aufnahmen. Mit Cover bleiben 12, alle echt
