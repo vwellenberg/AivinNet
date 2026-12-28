@@ -67,8 +67,10 @@ def library(api_client, monkeypatch, tmp_path):
     monkeypatch.setattr(TrackStore, "trackhashmap", {})
 
     monkeypatch.setattr(name_cleanup, "_current", {})
-    monkeypatch.setattr(tagger, "ProcessPoolExecutor", lambda max_workers: ThreadPoolExecutor(1))
-    monkeypatch.setattr(index, "CordinateMedia", lambda instance_key: None)
+    monkeypatch.setattr(
+        tagger, "ProcessPoolExecutor", lambda max_workers, initializer: ThreadPoolExecutor(1, initializer=initializer)
+    )
+    monkeypatch.setattr(index, "CordinateMedia", lambda **kwargs: None)
 
     thumbs: list[list[str]] = []
     monkeypatch.setattr(
@@ -267,7 +269,9 @@ def test_interrupted_scan_keeps_the_old_row_and_references(old_song, stage, monk
                 super().__exit__(*args)
                 raise RuntimeError("interrupted")
 
-        monkeypatch.setattr(tagger, "ProcessPoolExecutor", lambda max_workers: StopAfterParsing(1))
+        monkeypatch.setattr(
+            tagger, "ProcessPoolExecutor", lambda max_workers, initializer: StopAfterParsing(1, initializer=initializer)
+        )
     else:
         event.listen(DbEngine.engine, "after_cursor_execute", interrupt)
     try:
@@ -396,7 +400,7 @@ def test_a_file_the_database_cannot_store_does_not_block_the_others(library, mon
     _write_artists_first(odd)
     read = tagger.get_tags
     monkeypatch.setattr(
-        tagger, "get_tags", lambda path, config: read(path, config=config) | (bad if path.endswith("Odd.mp3") else {})
+        tagger, "get_tags", lambda path, *args: read(path, *args) | (bad if path.endswith("Odd.mp3") else {})
     )
 
     index._index_everything()

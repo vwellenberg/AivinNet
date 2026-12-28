@@ -9,7 +9,12 @@ not invented.
 
 import pytest
 
-from aivinnet.lib.filename_meta import looks_like_placeholder, parse
+from aivinnet.lib.filename_meta import (
+    folder_track_numbers,
+    leading_number,
+    looks_like_placeholder,
+    parse,
+)
 
 
 class TestRealLibraryNames:
@@ -67,3 +72,99 @@ class TestPlaceholders:
         # "Soundtrack" and "Backtrack" contain the word and are perfectly good
         # titles — a substring check would have eaten both.
         assert looks_like_placeholder(value) is False
+
+
+class TestTheNumberInFront:
+    """`leading_number`: what one name says, before its folder has a say."""
+
+    @pytest.mark.parametrize(
+        "name,expected",
+        [
+            ("01.mp3", (None, 1)),
+            ("10 New camp.mp3", (None, 10)),
+            ("7. Intro.flac", (None, 7)),
+            ("03_Closing.ogg", (None, 3)),
+            ("7) Encore.m4a", (None, 7)),
+            ("12] Bonus.mp3", (None, 12)),
+            ("05-Middle.mp3", (None, 5)),
+            ("  04 Leading space.mp3", (None, 4)),
+            ("100 Hundred.mp3", (None, 100)),
+            ("1-04. Home - a place to enjoy.mp3", (1, 4)),
+            ("2-113 Late.mp3", (2, 113)),
+            # Alone these say a number as well; the folder is what tells them apart.
+            ("50 Cent - In da Club.mp3", (None, 50)),
+            ("24-7 Spyz - Song.mp3", (None, 24)),
+            # Scene names: the artist starts with a number, the disc is one digit only.
+            ("01-50_cent-in_da_club.mp3", (None, 1)),
+        ],
+    )
+    def test_read(self, name, expected):
+        assert leading_number(name) == expected
+
+    @pytest.mark.parametrize(
+        "name", ["1984 Suite.mp3", "2020-05-03 Memo.wav", "10cc - Dreadlock Holiday.mp3", "Home.mp3"]
+    )
+    def test_not_a_track_number(self, name):
+        assert leading_number(name) is None
+
+
+def _names(*stems, ext=".mp3"):
+    return [stem + ext for stem in stems]
+
+
+class TestTheFolderDecides:
+    """
+    "10 New camp" alone reads like "50 Cent": only a folder that counts through
+    its files says that the number in front is the track's.
+    """
+
+    def test_bare_numbers(self):
+        names = _names("01", "02", "03", "04")
+
+        assert folder_track_numbers(names) == {
+            "01.mp3": (None, 1),
+            "02.mp3": (None, 2),
+            "03.mp3": (None, 3),
+            "04.mp3": (None, 4),
+        }
+
+    def test_an_unpadded_folder_with_a_stray_file(self):
+        # Four of five names carry a number: exactly 80 %.
+        names = _names("8 Dawn", "9 Noon", "10 New camp", "11 Dusk", "Outro")
+
+        numbers = folder_track_numbers(names)
+
+        assert numbers["10 New camp.mp3"] == (None, 10)
+        assert "Outro.mp3" not in numbers
+
+    def test_two_discs_in_one_folder(self):
+        names = _names("1-01. Arrival", "1-02. Home", "2-01. Desert", "2-02. Leaving")
+
+        assert folder_track_numbers(names)["2-01. Desert.mp3"] == (2, 1)
+
+    def test_one_song_in_two_formats_is_one_name(self):
+        # Counted per file, the pairs would halve the share of different numbers.
+        names = [*_names("01 A", "02 B", "03 C"), *_names("01 A", "02 B", "03 C", ext=".wav")]
+
+        numbers = folder_track_numbers(names)
+
+        assert numbers["02 B.mp3"] == numbers["02 B.wav"] == (None, 2)
+        assert len(numbers) == 6
+
+    @pytest.mark.parametrize(
+        "stems",
+        [
+            # One artist whose name starts with a number: every "number" is the same.
+            ("50 Cent - In da Club", "50 Cent - Candy Shop", "50 Cent - P.I.M.P.", "50 Cent - Just a Lil Bit"),
+            # Loose songs of several such artists between ordinary ones.
+            ("50 Cent - In da Club", "3 Doors Down - Kryptonite", "24-7 Spyz - Song", "U2 - One", "Seal - Crazy"),
+            ("10 New camp", "Home", "Closing"),
+            # Two numbers prove nothing yet.
+            ("01 A", "02 B"),
+            # Years.
+            ("1984 Suite", "1985 Suite", "1986 Suite"),
+            (),
+        ],
+    )
+    def test_not_a_numbered_folder(self, stems):
+        assert folder_track_numbers(_names(*stems)) == {}

@@ -1,7 +1,8 @@
+import json
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from sqlalchemy import JSON, Integer, String, bindparam, delete, insert, select, update
+from sqlalchemy import JSON, Integer, String, bindparam, delete, insert, select, text, update
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from aivinnet.config import UserConfig
@@ -66,15 +67,32 @@ class TrackTable(Base):
             session.execute(update(cls).where(cls.added.is_(None)).values(added=cls.last_mod))
 
     @classmethod
-    def set_extras(cls, values: dict[int, dict[str, Any]]) -> None:
-        """Replace `extra` by row id, in one transaction. A row deleted meanwhile is skipped."""
+    def add_to_rows(cls, values: Sequence[dict[str, Any]], mark: str) -> None:
+        """
+        Add what a backfill found in the files to their rows, in one transaction.
+        Each value has `rowid`, `path`, the keys to add to `extra`, and optionally
+        a `track` and a `disc` number. Nothing else in the row changes.
+
+        The backfill read its rows a while ago. A scan may have replaced them
+        since, and SQLite gives their ids out again: writing the old `extra` back
+        took the marks off the new row. So the keys go INTO what is there now, and
+        only into a row of the same file that does not have `mark` yet. A field of
+        the file by that name is no mark: it is of another JSON type.
+        """
         if not values:
             return
         with DbEngine.manager(commit=True) as session:
-            table = cls.__table__
             session.connection().execute(
-                update(table).where(table.c.id == bindparam("rowid")).values(extra=bindparam("value")),
-                [{"rowid": rowid, "value": extra} for rowid, extra in values.items()],
+                text(
+                    "UPDATE track SET extra = json_patch(coalesce(extra, '{}'), :extra), "
+                    "track = coalesce(:track, track), disc = coalesce(:disc, disc) "
+                    "WHERE id = :rowid AND filepath = :path "
+                    "AND json_type(extra, :mark) IS NOT json_type(:extra, :mark)"
+                ),
+                [
+                    {"track": None, "disc": None, **value, "extra": json.dumps(value["extra"]), "mark": f"$.{mark}"}
+                    for value in values
+                ],
             )
 
     @classmethod

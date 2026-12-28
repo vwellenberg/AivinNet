@@ -10,6 +10,10 @@ paths:
   - "src/aivinnet/lib/track_edit.py"
   - "src/aivinnet/lib/reference_migration.py"
   - "src/aivinnet/lib/name_cleanup.py"
+  - "src/aivinnet/lib/filename_meta.py"
+  - "src/aivinnet/lib/library_audit.py"
+  - "src/aivinnet/lib/library_check.py"
+  - "src/aivinnet/lib/track_numbers.py"
   - "src/aivinnet/api/track.py"
   - "mcp_server/server.py"
   - "src/aivinnet/utils/stats.py"
@@ -358,6 +362,49 @@ ebenfalls Tracknummer, der Bindestrich gehört zum Titel. Ohne führende Null bl
 (`50 Cent`, `3 Doors Down`). Zweite Falle in derselben Funktion: Sie bekommt schon den **Stem**
 und schnitt trotzdem noch eine „Endung" ab — `01. Intro` wurde zu `01`.
 
+⚠️ **`2-02 - Titel` (CD und Nummer) bleibt beim Interpreten „2-02“**, so falsch das aussieht: Ohne
+Interpret-Tag unterscheidet nur er „1-01 - Intro“ von „2-01 - Intro“, sonst sind beide nach dem nächsten
+Lesen ein Song. Die App schreibt solche Namen deshalb nicht selbst: Ist der Interpret unbekannt, heißt die
+Datei `2-02. Titel` (`target_name(unknown_artist=…)`). Was die App schreibt, muss sie gleich wieder lesen.
+
+**Fehlt die Tracknummer, kommt sie aus dem Dateinamen, und der ORDNER entscheidet, nicht die Datei**
+(`filename_meta.folder_track_numbers`, seit 2026-12-27). Vorher stand jede solche Datei als Track 1 da,
+und ein Album aus `01.mp3`, `02.mp3` … spielte in zufälliger Reihenfolge. „10 New camp" ist allein
+nicht von „50 Cent" zu unterscheiden, in einem durchnummerierten Ordner schon: mindestens 3 Namen
+mit Nummer, das mindestens 80 % aller Namen, und mindestens 80 % der Nummern verschieden.
+`X.mp3` neben `X.wav` ist ein Name. Tags gewinnen immer, die Disc aus dem Namen gilt nur
+zusammen mit der Nummer aus dem Namen. ⚠️ Beide gelten also nur, solange die Datei **kein** Nummern-Tag
+hat. Wer eines schreibt, schreibt die CD mit (`track_edit._edit`), sonst landet der Song auf CD 1. Nur nicht, wo der Titel selbst CD und Nummer nennt: Das Tag bestätigt ihn, sofort oder beim nächsten Edit, und „2-10. Music Bank“, „2-11. Music Bank“ … wären ein Song. Dort behält nur die Zeile die CD (`_keep_numbers_from_name`). Die Disc ist **eine** Ziffer: Mit zweien wäre
+`01-50_cent-in_da_club` Track 50 von Disc 1. Boxen ab Disc 10 liest die Regel deshalb nicht.
+⚠️ **Die Nummer aus dem Dateinamen ordnet nur, sie ändert keinen Titel.** `strip_track_number` nimmt
+eine Nummer vom Titel, wenn das Tag sie bestätigt. Bestätigte der Dateiname sich selbst, blieb bei
+„4-08. Music Bank“, „4-09. Music Bank“ … ein Titel für alle, also **ein** trackhash: Im Probelauf an der
+echten Bibliothek verschwanden so 193 von 238 Stücken eines Albums. Ausnahmen („nur wenn der Rest
+eindeutig ist“) ließen jeweils einen Weg offen, Songs zu verschmelzen oder einen geteilten Hash
+aufzuteilen, dem dann nichts folgen kann. Deshalb trägt die Zeile in `extra["track_number_rule"]` die
+Nummern, die sie **ohne** den Dateinamen hatte (`{"track": 1, "disc": 2}`, oder `{}`, wenn der Name
+keine gab), und die Titel-Regel rechnet genau mit denen: Kein Titel und kein trackhash ändert sich. Aus demselben Grund bleibt „1-13. The Plains - Night“ ohne Interpret-Tag beim
+Interpreten „1-13. The Plains“ (die Prüfliste meldet ihn): Ihn wegzunehmen hat je nach vorhandenen
+Tags Songs verschmolzen oder einen Hash geteilt. Woran man so etwas erkennt: die Zahl **verschiedener** Hashes vor und nach einer
+Titel-Regel vergleichen, nicht nur die verwaisten Referenzen (die stimmten).
+⚠️ **Der Bestand bekommt die Nummer nachgetragen (`lib/track_numbers.py`), er wird dafür nicht neu
+eingelesen.** Eine neu gelesene Datei ergibt eine ganz neue Zeile: Interpret aus einem inzwischen
+geänderten Dateinamen, Album-Interpret nach dem Stand der Geschwister. Beides steckt in Hashes, und
+in der Gegenprüfung verschmolzen so Songs und Alben samt Favoriten und Playlists. Wer nur **ein Feld**
+braucht, das in keinem Hash steckt, ergänzt genau dieses Feld (`TrackTable.add_to_rows`).
+Und was die Titel-Regel dafür braucht, kommt aus der **Zeile**, nie aus einer Annahme („ohne Tag ist die
+Disc 1“): Die Datei kann seit dem Einlesen andere Tags haben, dann passt die Annahme nicht zum Titel.
+⚠️ Diese Markierung ist ein **Objekt**: Dateien bringen Felder mit beliebigem Namen mit, aber nie ein
+Objekt. Ein Ordner, der sich gerade nicht auflisten lässt, bekommt keine, sonst wäre er für immer erledigt.
+⚠️ **Nach diesem Stand kein Rollback ohne die Datenbank von vorher.** Älterer Code hält die nachgetragenen
+Nummern für Tags und kürzt damit Titel („12. Ll“ → „Ll“): Songs verschmelzen, und beim nächsten Update
+zeigen Favoriten und Playlists ins Leere.
+⚠️ **Wer `extra` nachträgt, ergänzt die Zeile, statt sie zu ersetzen** (`add_to_rows`): Der
+ReplayGain-Nachzug hielt alte Werte samt Zeilen-ID, ein Scan tauschte die Zeilen inzwischen aus, SQLite
+vergab dieselben IDs neu, und die Markierungen des Scans waren weg.
+⚠️ Grenze: Entschieden wird beim Lesen der Datei. Scannt jemand, während ein Album noch kopiert
+wird, bleiben die schon gelesenen Dateien auf Track 1, bis sich die Datei ändert.
+
 ⚠️ **Eine Parser-Änderung erreicht den Bestand nicht** (anders als eine Bereinigung im Modell,
 siehe oben — die greift bei jedem Start). Der Scan liest eine Datei nur neu, wenn
 sich ihr `last_mod` ändert — die 455 Titel, die der Doppel-Schnitt verstümmelt hatte („090",
@@ -368,17 +415,49 @@ Ohne Handarbeit geht es, wenn der Parser jede Zeile, die er liest, **markiert** 
 Zeile erkennen lässt, wo die alte Regel anders entschieden haben kann. Dann liest `filter_modded`
 genau diese Zeilen neu, und ein einmaliger Scan beim Start zieht über `_apply_scan` die
 Referenzen mit. Vorbild ist die Interpret-Regel unten (`read_before_artist_rule`,
-`index_if_read_before_artist_rule`).
+`index_if_read_before_artist_rule`). Das lohnt nur, wenn die Regel etwas ändert, das
+im Hash steckt. Sonst das eine Feld nachtragen, wie bei der Tracknummer oben.
 
 ⚠️ `CD - Album - 01 Titel` ist **kein** Lesefehler: Bei Dream.Corp heißt der Künstler wirklich
 „CD" (Bandcamp-Tag). Vor einer Massenkorrektur die Rohtags der Datei ansehen (`ffprobe`), nicht
 nur, was die Bibliothek anzeigt.
 
 **Prüfliste** (`lib/library_audit.py`, Einstellungen → MusicBrainz → *Check library*): findet
-zerfallene Alben, Nummern als Interpret, Platzhalter. Live aus dem RAM-Store, also nach jedem Scan
-aktuell. Schreibt nur auf Klick, und „Merge" ändert nur den Album-Interpreten (nicht im
-trackhash), per Dateipfad. Ein Album-Titel, der nur der Ordnername ist, zählt **nicht** als
-zerfallen — sonst steht jeder Sammelordner loser Singles auf der Liste.
+zerfallene Alben, Nummern als Interpret, Platzhalter, Alben ohne Tracknummern. Live aus dem
+RAM-Store, also nach jedem Scan aktuell. Schreibt nur auf Klick, und „Merge" ändert nur den
+Album-Interpreten (nicht im trackhash), per Dateipfad.
+⚠️ Eine Datei **ohne Interpret-Tag** nimmt den Album-Interpreten als Interpreten, und der steht im
+trackhash: „1-11. The Plains - Night“, „1-12. The Plains - Night“ … wurden so ein Song. „Merge“ rechnet
+deshalb vor dem ersten Schreiben alle neuen Hashes aus (`track_edit.plan_album_merge`) und lehnt ab,
+sobald einer schon einem **anderen Song** gehört, auch einer Datei, die ihn im selben Merge erst später
+abgibt, oder sobald sich eine Datei nicht lesen lässt. „Anderer Song“ entscheidet nicht der Hash allein
+(`_song_of`): Eine zweite Kopie des Albums oder der Rest eines halb gescheiterten Merges hat vorher einen
+anderen und ist trotzdem derselbe Song. Eine seit dem Scan gelöschte Datei hält die übrigen nicht auf,
+wird aber auch nicht mehr geschrieben. Jeder Schreibvorgang prüft seinen Hash dann noch einmal und
+nimmt sich sonst zurück. Dateien ohne Album-Tag bekommen das Album-Tag der anderen dazu: Ihr Album ist
+der Ordner, und kein Album-Interpret führt die beiden zusammen. ⚠️ Das Tag, wie es in den Dateien steht,
+nie den **angezeigten** Titel: „Rip (Deluxe Edition)“ heißt auf dem Schirm „Rip“, und das ist ein anderes
+Album. Sind sich die anderen nicht einig, bleibt die Datei ohne.
+
+- **Ob etwas ein Album ist, sagt das Cover.** „Alle Tracks haben dieselbe Nummer" traf in 13.171
+  Tracks 88 Ordner, fast alles Geräusche und eigene Aufnahmen. Mit Cover bleiben 12, alle echt
+  (`no_track_numbers`, ab 5 Tracks).
+- **Ein Album-Titel, der nur der Ordnername ist, zählt nicht als zerfallen**, sonst steht jeder
+  Sammelordner loser Singles auf der Liste. Ausnahmen: eine Nummer als Interpret, oder ab 5 Tracks
+  ein Bruchstück mit Cover, das **mehr** als zwei Drittel hält. Für `no_track_numbers` gilt
+  dasselbe: Heruntergeladene Singles haben oft je ein Bild und keine Nummer.
+- Die Regeln bleiben rein, das Cover kommt als Funktion herein. Stores, Dateien und Config hängen
+  in `lib/library_check.py`.
+
+**Neue Befunde nennt die App von selbst** (`library_check.remember_new`, in jedem Scan, sobald die
+Thumbnails da sind): Ein Befund mit mindestens einer **neuen** Datei, der **vor dem Scan noch keiner war**
+(`keys_before_scan`), kommt in `libraryAuditNew`, bis jemand die Liste ansieht
+(`POST /metadata/audit/seen`) oder das Album in Ordnung ist. ⚠️ Die neue Datei allein reicht nicht: Ein
+Sammelordner mit einem alten „Track 03“ oder eine Hörspielreihe ohne Nummern wurde sonst bei jeder weiteren
+Folge wieder gemeldet. Eine nur verschobene Datei ist nicht neu (`IndexTracks.new_files`). Der erste Scan
+einer leeren Bibliothek meldet nichts. ⚠️ `scanning` in `GET /metadata/audit/new` zählt schon im
+aufrufenden Thread hoch (`index.index_everything`), nicht erst im Scan-Thread: Der Client fragt
+direkt nach der Antwort, und ein Scan, der noch auf `library_lock` wartet, sah sonst „fertig" aus.
 
 Beim Nachziehen per Skript auf den **Schaden** filtern (beide Tags leer), nicht auf die
 Namensform `NN - Titel` — sonst überschreibt man Nachbardateien, die schon richtig getaggt waren.

@@ -31,11 +31,18 @@ from pydantic import BaseModel, ConfigDict, Field
 from aivinnet.api.apischemas import AlbumHashSchema
 from aivinnet.api.auth import admin_required
 from aivinnet.config import UserConfig
-from aivinnet.lib import filename_meta, filename_pattern, library_audit, library_lock, mbjobs, song_duplicates
+from aivinnet.lib import filename_meta, filename_pattern, library_check, library_lock, mbjobs, song_duplicates
+from aivinnet.lib.index import is_scanning
 from aivinnet.lib.mbrelease import fetch_release_tracks, search_recordings, search_releases
-from aivinnet.lib.track_edit import ReferenceBatch, TrackEditError, TrackNotFoundError, edit_track_tags_by_filepath
+from aivinnet.lib.track_edit import (
+    ReferenceBatch,
+    TrackEditError,
+    TrackNotFoundError,
+    edit_track_tags_by_filepath,
+    plan_album_merge,
+)
 from aivinnet.lib.track_match import LocalTrack, align, order_local, track_numbers_are_useless
-from aivinnet.lib.track_rename import rename_files
+from aivinnet.lib.track_rename import has_unknown_artist, rename_files
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.tracks import TrackStore
 from aivinnet.utils.shutdown import WRITERS
@@ -276,6 +283,9 @@ def _with_filenames(result: dict, *, every_file: bool) -> dict:
     width = filename_pattern.number_width([final["track"] or 0 for final in finals])
     multi_disc = len({final["disc"] for final in finals if final["disc"] and final["disc"] > 0}) > 1
 
+    files = TrackStore.get_tracks_by_filepaths([row["current"]["filepath"] for row in rows])
+    unknown_artist = {track.filepath for track in files if has_unknown_artist(track)}
+
     wanted = []
     for row, final in zip(rows, finals, strict=True):
         filepath = row["current"]["filepath"]
@@ -287,6 +297,7 @@ def _with_filenames(result: dict, *, every_file: bool) -> dict:
                 os.path.splitext(filepath)[1],
                 width=width,
                 multi_disc=multi_disc,
+                unknown_artist=filepath in unknown_artist,
             )
         else:
             name = os.path.basename(filepath)
@@ -571,11 +582,55 @@ def job_status(path: JobPath):
 def audit_albums():
     """
     Albums whose tags look broken: split into fragments, a track number for an
-    artist, placeholder titles. Reads only.
+    artist, placeholder titles, no track numbers. Reads only.
+
+    `new` holds the keys of those that came in with a scan and that nobody has
+    looked at yet; they come first.
     """
-    ignored = UserConfig().libraryAuditIgnored
-    findings = library_audit.find_suspicious_albums(TrackStore.get_flat_list(), ignored)
-    return {"albums": [f.todict() for f in findings], "ignored": len(ignored)}
+    config = UserConfig()
+    unseen = set(config.libraryAuditNew)
+    # A stable sort: within the new ones and the others, most tracks first as before.
+    findings = sorted(library_check.current_findings(), key=lambda f: f.key not in unseen)
+    return {
+        "albums": [f.todict() for f in findings],
+        "new": [f.key for f in findings if f.key in unseen],
+        "ignored": len(config.libraryAuditIgnored),
+    }
+
+
+# Enough for a sentence; the dialog has the list.
+_NEW_TITLES = 3
+
+
+@api.get("/audit/new")
+@admin_required()
+def audit_new():
+    """
+    How many new albums need a look, the names of the first three, and whether a
+    scan still runs. While one does, only that: the client polls it every few
+    seconds, and looking for the albums goes through every track.
+    """
+    # Before the list, never after it: a scan that ends in between would answer
+    # "done, nothing new", and the client stops asking there.
+    scanning = is_scanning()
+    findings = [] if scanning else library_check.new_findings()
+    return {
+        "count": len(findings),
+        "titles": [f.name for f in findings[:_NEW_TITLES]],
+        "scanning": scanning,
+    }
+
+
+class AuditSeenBody(BaseModel):
+    keys: list[str] = Field(..., description="The keys of the new findings that were shown")
+
+
+@api.post("/audit/seen")
+@admin_required()
+def audit_seen(body: AuditSeenBody):
+    """These have been looked at and are not new any more. They stay in the check."""
+    library_check.mark_seen(body.keys)
+    return {"count": len(UserConfig().libraryAuditNew)}
 
 
 class SongDuplicateQuery(BaseModel):
@@ -623,10 +678,13 @@ def audit_merge(body: AuditMergeBody):
     """
     Join a split album: give every track of it the same album artist.
 
-    Only the album artist changes, and that is not part of the trackhash — so
-    playlists, favourites and history keep pointing at the same tracks. Written
-    by file path, because two files of one album can share a trackhash (an MP3
-    next to its WAV), and a lookup by hash would edit one of them twice.
+    Only the album artist changes (and the album tag in files that have none),
+    and that is not part of the trackhash — so playlists, favourites and history
+    keep pointing at the same tracks. Files without an artist tag take their
+    artist from it, though: if that would make one song of several, the job fails
+    before it writes anything (`track_edit.plan_album_merge`). Written by
+    file path, because two files of one album can share a trackhash (an MP3 next
+    to its WAV), and a lookup by hash would edit one of them twice.
 
     Returns a job id; poll `/metadata/job/<job_id>`.
     """
@@ -641,33 +699,34 @@ def audit_merge(body: AuditMergeBody):
             return {"error": "An apply is already running"}, 409
         _applying = True
 
-    changes = [{"filepath": fp, "albumartists": [body.albumartist]} for fp in filepaths]
     job_id = mbjobs.create()
-    mbjobs.spawn(job_id, lambda: _run_merge(changes), writes=True)
+    mbjobs.spawn(job_id, lambda: _run_merge(filepaths, body.title, body.albumartist), writes=True)
     return {"job": job_id}
 
 
-def _run_merge(changes: list[dict]) -> dict:
+def _run_merge(filepaths: list[str], title: str, albumartist: str) -> dict:
     global _applying
 
     try:
-        return _merge(changes)
+        return _merge(filepaths, title, albumartist)
     finally:
         with _apply_lock:
             _applying = False
 
 
-def _merge(changes: list[dict]) -> dict:
+def _merge(filepaths: list[str], title: str, albumartist: str) -> dict:
     with library_lock.hold():
-        applied, failed = [], []
-        for change in changes:
+        plan = plan_album_merge(filepaths, title, albumartist)
+        applied = []
+        failed = [{"filepath": filepath, "error": "The file is not there any more"} for filepath in plan.missing]
+        for edit in plan.edits:
             if WRITERS.stopping():
-                failed.append({"filepath": change["filepath"], "error": "The server stopped before this file"})
+                failed.append({"filepath": edit.filepath, "error": "The server stopped before this file"})
                 continue
             try:
                 with WRITERS.active():
-                    edit_track_tags_by_filepath(change["filepath"], {"albumartists": change["albumartists"]})
-                applied.append(change["filepath"])
+                    edit_track_tags_by_filepath(edit.filepath, edit.fields, trackhash=edit.trackhash)
+                applied.append(edit.filepath)
             except TrackEditError as e:
-                failed.append({"filepath": change["filepath"], "error": str(e)})
+                failed.append({"filepath": edit.filepath, "error": str(e)})
         return {"applied": applied, "failed": failed}

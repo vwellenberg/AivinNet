@@ -86,24 +86,35 @@ def target_name(
     *,
     width: int = 2,
     multi_disc: bool = False,
+    unknown_artist: bool = False,
 ) -> str | None:
     """
     The file name for one track, or None when its tags cannot name it.
 
     `suffix` is kept exactly as it is on disk (".mp3", ".FLAC"): this renames a
     file, it does not change what the file is.
+
+    `unknown_artist`: nothing names the artist, neither a tag nor the name the
+    file has now. The scan reads "2-02 - Night Falls" as a song by "2-02", so
+    such a file becomes "2-02. Night Falls". Reading "2-02" as a number instead
+    is no way out: "1-01 - Intro" and "2-01 - Intro" would be one song.
     """
     cleaned = clean_title(title or "")
     if not cleaned:
         return None
 
-    prefix = ""
+    prefix, separator = "", " - "
     if track and track > 0:
         prefix = f"{track:0{width}d}"
         if multi_disc and disc and disc > 0:
             prefix = f"{disc}-{prefix}"
+            if unknown_artist:
+                separator, cleaned = ". ", cleaned.replace(" - ", " ")
+                # Without a title tag the title IS the name, number and all, and
+                # every rename would put one more in front.
+                cleaned = re.sub(rf"^{prefix}[\s._)-]+(?=\S)", "", cleaned)
 
-    budget = MAX_NAME_BYTES - len(suffix.encode("utf-8")) - len((prefix + " - ").encode("utf-8"))
+    budget = MAX_NAME_BYTES - len(suffix.encode("utf-8")) - len((prefix + separator).encode("utf-8"))
     cleaned = _truncate_utf8(cleaned, budget)
     if not cleaned:
         return None
@@ -111,7 +122,7 @@ def target_name(
     if not prefix and cleaned.lower() in _RESERVED:
         cleaned += "_"
 
-    return f"{prefix} - {cleaned}{suffix}" if prefix else f"{cleaned}{suffix}"
+    return f"{prefix}{separator}{cleaned}{suffix}" if prefix else f"{cleaned}{suffix}"
 
 
 # ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@ import logging
 import os
 import pathlib
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -16,9 +16,11 @@ from tinytag import TinyTag
 from aivinnet.config import UserConfig
 from aivinnet.lib import replaygain
 from aivinnet.lib.albumhash import album_hash, album_title
+from aivinnet.lib.filename_meta import folder_track_numbers, leading_number
 from aivinnet.settings import Defaults, Paths
+from aivinnet.utils.filesystem import SUPPORTED_FILES, is_hidden_path
 from aivinnet.utils.hashing import create_hash
-from aivinnet.utils.parsers import split_artists
+from aivinnet.utils.parsers import TRACK_NUMBER_RULE_KEY, split_artists
 from aivinnet.utils.thumbs import crop_box, thumb_size
 
 log = logging.getLogger(__name__)
@@ -366,7 +368,6 @@ def extract_artist_title(filename: str, config: UserConfig):
     if len(split_result) > 2:
         try:
             int(split_result[0])
-
             return ParseData(
                 split_result[1],
                 " - ".join(split_result[2:]),
@@ -403,6 +404,15 @@ def _genre_text(tags: TinyTag) -> str | None:
     return ", ".join(filter(None, [tags.genre, *more]))
 
 
+def has_own_names(filepath: str) -> tuple[bool, bool]:
+    """
+    Whether the file itself names its (artist, album). Where it does not,
+    `get_tags` takes the album artist or the file name, and the folder's name.
+    """
+    tags = TinyTag.get(filepath)
+    return bool(tags.artist or next(iter(tags.other.get(ARTISTS_KEY, [])), None)), bool(tags.album)
+
+
 def read_genres(filepath: str) -> list[str]:
     """Read the actual file for the editor, without decoding images or timing the stream."""
     from aivinnet.lib.genres import split_genres
@@ -425,13 +435,97 @@ def read_genres(filepath: str) -> list[str]:
     return split_genres(raw or "", UserConfig().genreSeparators, original=True)
 
 
-def get_tags(filepath: str, config: UserConfig) -> dict:
+# (disc, track) by file name, for the files of one folder that its names number.
+FolderNumbers = dict[str, tuple[int | None, int]]
+
+
+def folder_numbers(folder: pathlib.Path) -> FolderNumbers | None:
+    """`folder_track_numbers` of the audio files the scan sees; None if the folder cannot be listed now."""
+    try:
+        with os.scandir(folder) as entries:
+            return folder_track_numbers(
+                entry.name
+                for entry in entries
+                if entry.name.lower().endswith(SUPPORTED_FILES) and not is_hidden_path(entry.name) and entry.is_file()
+            )
+    except OSError:
+        return None
+
+
+def folder_numbers_once() -> Callable[[pathlib.Path], FolderNumbers | None]:
+    """
+    `folder_numbers` for reading many files in one go: each folder is listed once.
+    A listing that failed is not kept, or one hiccup of a network share would
+    leave every other file of the folder without its number.
+    """
+    known: dict[pathlib.Path, FolderNumbers] = {}
+
+    def numbers_in(folder: pathlib.Path) -> FolderNumbers | None:
+        numbers = known.get(folder)
+        if numbers is None:
+            numbers = folder_numbers(folder)
+            if numbers is not None:
+                known[folder] = numbers
+        return numbers
+
+    return numbers_in
+
+
+def number_from_name(
+    tags: TinyTag,
+    filepath: pathlib.Path,
+    numbers_in: Callable[[pathlib.Path], FolderNumbers | None] = folder_numbers,
+) -> dict[str, int] | None:
+    """
+    The `track`, and the `disc` if there is one, that a file without a number tag
+    has in its folder (`filename_meta.folder_track_numbers`). Empty if none. None
+    if the folder cannot be listed: then nobody knows, and the row gets no mark.
+
+    The tags always win, and the disc in a name belongs to the number in it: it
+    is only taken together with that one.
+
+    Lists the folder only for a name that starts with a number, and each time
+    anew: the tag editor reads in the server's own process, where a remembered
+    listing would outlive the files. Who reads a whole folder in one go passes a
+    `folder_numbers_once()` that ends with it.
+    """
+    if tags.track is not None or leading_number(filepath.name) is None:
+        return {}
+    numbers = numbers_in(filepath.parent)
+    if numbers is None:
+        return None
+    number = numbers.get(filepath.name)
+    if number is None:
+        return {}
+    disc, track = number
+    return {"track": track} if disc is None or tags.disc is not None else {"track": track, "disc": disc}
+
+
+def number_tags(filepath: str) -> tuple[int | None, int | None]:
+    """The (track, disc) the file's own tags give; None for a tag it does not have."""
+    tags = TinyTag.get(filepath)
+    return tags.track, tags.disc
+
+
+def number_mark(from_name: dict[str, int], track: int, disc: int) -> dict[str, dict[str, int]]:
+    """For a row's `extra`: that the name was looked at, and the row's numbers without what it gave."""
+    return {TRACK_NUMBER_RULE_KEY: {"track": track, "disc": disc} if from_name else {}}
+
+
+def get_tags(
+    filepath: str,
+    config: UserConfig,
+    numbers_in: Callable[[pathlib.Path], FolderNumbers | None] = folder_numbers,
+    use_album_artist: bool = True,
+) -> dict:
     """
     Parse tags from an audio file.
     If tag entries are missing, try getting them from the file name
 
     :param filepath: Path to file.
     :param config: UserConfig for ``split`` and ``splitignore`` config
+    :param numbers_in: See ``number_from_name``
+    :param use_album_artist: False reads the file as if it had no album artist tag
     :return: Metadata dict
     :raise FileNotFoundError: If filepath is invalid
     """
@@ -444,6 +538,8 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
 
     last_mod = round(filepath.stat().st_mtime)
     tags = TinyTag.get(filepath)
+    if not use_album_artist:
+        tags.albumartist = None
 
     if hasattr(tags, "other"):
         other = tags.other
@@ -544,6 +640,12 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
         except (ValueError, TypeError):
             metadata[prop] = 1
 
+    # Without a number tag every track was number 1, and an album of `01.mp3`,
+    # `02.mp3`, ... played in random order.
+    from_name = number_from_name(tags, filepath, numbers_in)
+    mark = {} if from_name is None else number_mark(from_name, metadata["track"], metadata["disc"])
+    metadata.update(from_name or {})
+
     # generate hash
     #
     # The rule lives in lib/albumhash.py, not here: the repair migration has to
@@ -588,6 +690,7 @@ def get_tags(filepath: str, config: UserConfig) -> dict:
     extra[replaygain.CHECKED_KEY] = ["1"]
     # Read with the artist tag before ARTISTS: the scan need not read it again.
     extra[ARTIST_RULE_KEY] = ["tpe1"]
+    extra.update(mark)
 
     metadata["extra"] = extra
     return metadata

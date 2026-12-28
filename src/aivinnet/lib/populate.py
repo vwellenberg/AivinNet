@@ -1,6 +1,7 @@
 import functools
 import logging
 import os
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import asdict
 from itertools import chain
@@ -46,8 +47,16 @@ class CordinateMedia:
     Cordinates the extracting of thumbnails
     """
 
-    def __init__(self, instance_key: str):
-        ProcessTrackThumbnails()
+    def __init__(self, instance_key: str, on_covers: Callable[[], None] | None = None):
+        """
+        `on_covers` runs as soon as the covers are there, or failed: the online
+        part behind them takes minutes, and a restart meanwhile would lose it.
+        """
+        try:
+            ProcessTrackThumbnails()
+        finally:
+            if on_covers is not None:
+                on_covers()
         ProcessAlbumColors()
         ProcessArtistColors()
 
@@ -87,7 +96,13 @@ def get_image(tracks: list[Track], paths=None):
         # By keyword: positionally it landed in `overwrite`, so every call
         # overwrote and built its own Paths() (#391).
         name = track.albumhash + ".webp" if track.albumhash else track.image.partition("?")[0]
-        extracted = extract_thumb(track.filepath, name, paths=paths)
+        try:
+            extracted = extract_thumb(track.filepath, name, paths=paths)
+        except OSError as exc:
+            # Deleted, or a share that does not answer: no reason to leave every
+            # other album without its cover.
+            log.warning("No cover read from %s: %s", track.filepath, exc)
+            continue
 
         if extracted:
             return

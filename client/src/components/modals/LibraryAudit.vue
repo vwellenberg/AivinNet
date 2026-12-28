@@ -16,9 +16,14 @@
         <ul v-else class="findings">
             <li v-for="(album, index) in albums" :key="album.key" class="finding rounded-sm">
                 <div class="head">
-                    <div class="title ellip">{{ album.title }}</div>
+                    <div class="title-line">
+                        <!-- Loose songs have no album, only the folder in the line below. -->
+                        <div class="title ellip">{{ album.title || 'Songs without an album' }}</div>
+                        <span v-if="newKeys.has(album.key)" class="new-tag">New</span>
+                    </div>
                     <div class="meta ellip">
-                        {{ album.trackcount }} tracks · {{ shortFolder(album.folder) }}
+                        {{ album.trackcount }} {{ album.trackcount === 1 ? 'track' : 'tracks' }} ·
+                        {{ shortFolder(album.folder) }}
                     </div>
                 </div>
                 <ul class="reasons">
@@ -42,12 +47,13 @@
                             <span class="text">{{ busy === album.key ? 'Merging…' : 'Merge' }}</span>
                         </button>
                     </div>
+                    <p v-if="failures[album.key]" class="failure" role="alert">{{ failures[album.key] }}</p>
                 </div>
                 <!-- Same two buttons in the same place on every card; the one that
                      writes (Merge) sits with its picker above, teal, on its own. -->
                 <div class="actions">
                     <button type="button" class="btn-pill" :disabled="busy !== null" @click="open(album)">
-                        Open album
+                        {{ album.albumhash ? 'Open album' : 'Open folder' }}
                     </button>
                     <button
                         type="button"
@@ -65,9 +71,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { AuditAlbum, AuditReason, getAuditAlbums, ignoreAuditAlbum, mergeAuditAlbum } from '@/requests/metadata'
+import useLibraryCheck from '@/stores/libraryCheck'
 import useModal from '@/stores/modal'
 import { Notification, NotifType } from '@/stores/notification'
 
@@ -81,6 +88,7 @@ const emit = defineEmits<{
 emit('setTitle', 'Check library')
 
 const modal = useModal()
+const libraryCheck = useLibraryCheck()
 
 const albums = ref<AuditAlbum[]>([])
 const ignored = ref(0)
@@ -89,10 +97,22 @@ const error = ref('')
 /** The key of the finding being written, so the whole list waits for it. */
 const busy = ref<string | null>(null)
 const mergeArtist = ref<Record<string, string>>({})
+/** Why the last merge of a card did not go through. On the card: a toast is gone before it is read. */
+const failures = ref<Record<string, string>>({})
+// Kept for as long as the dialog is open: the server forgets them once seen,
+// and a reload after a merge must not take the tags away.
+const newKeys = ref(new Set<string>())
+let closed = false
+/** A scan has found something while a card was being written. */
+let missed = false
 
 async function load() {
+    missed = false
+    error.value = ''
     loading.value = true
     const data = await getAuditAlbums()
+    // Closed while loading: nobody has seen these.
+    if (closed) return
     loading.value = false
 
     if (!data) {
@@ -105,6 +125,10 @@ async function load() {
     for (const album of data.albums) {
         mergeArtist.value[album.key] ??= album.merge_candidates[0]
     }
+    if (data.new) {
+        for (const key of data.new) newKeys.value.add(key)
+        libraryCheck.markSeen(data.new)
+    }
 }
 
 const LABELS: Record<AuditReason, string> = {
@@ -113,6 +137,7 @@ const LABELS: Record<AuditReason, string> = {
     placeholder_title: 'Placeholder titles',
     placeholder_artist: 'Placeholder artist',
     unknown_artist: 'No artist',
+    no_track_numbers: 'No track numbers',
 }
 
 function reasonLabel(reason: AuditReason, album: AuditAlbum) {
@@ -123,17 +148,25 @@ function reasonLabel(reason: AuditReason, album: AuditAlbum) {
 // a symptom and left the reader guessing what the buttons do (reported so).
 // The menu names are the labels of the album and track menus.
 function reasonHelp(reason: AuditReason, album: AuditAlbum) {
+    // Loose songs have no album page, so none of its menu either.
+    const open = album.albumhash ? 'Open the album' : 'Open the folder'
     switch (reason) {
         case 'split':
-            return `Its tracks name different album artists, so the library shows it as ${album.fragments} albums. Pick the album artist below and press Merge. Only that tag changes; playlists and favorites keep working.`
+            return `Its tracks name different album artists, so the library shows it as ${album.fragments} albums. Pick the album artist below and press Merge. Only the album tags change; playlists and favorites keep working.`
         case 'number_artist':
-            return 'A track number was read as the artist (like "01"). Open the album and fix the artist with "Edit tags" in a track\'s menu.'
+            return `A track number was read as the artist (like "01"). ${open} and fix the artist with "Edit tags" in a track's menu.`
         case 'placeholder_title':
-            return 'Some titles are placeholders like "Track 03". Open the album and use "Titles & file names" in its menu to fetch the real ones.'
+            return album.albumhash
+                ? 'Some titles are placeholders like "Track 03". Open the album and use "Titles & file names" in its menu to fetch the real ones.'
+                : 'Some titles are placeholders like "Track 03". Open the folder and fix them with "Edit tags" in a track\'s menu.'
         case 'placeholder_artist':
-            return 'The artist is a placeholder like "Unknown Artist". Open the album and fix it with "Edit tags" in a track\'s menu.'
+            return `The artist is a placeholder like "Unknown Artist". ${open} and fix it with "Edit tags" in a track's menu.`
         case 'unknown_artist':
-            return 'No track has an artist tag. Open the album and add one with "Edit tags" in a track\'s menu, or ignore it if the album really has none.'
+            return album.albumhash
+                ? 'No track has an artist tag. Open the album and add one with "Edit tags" in a track\'s menu, or ignore it if the album really has none.'
+                : 'No song has an artist tag. Open the folder and add one with "Edit tags" in a track\'s menu, or ignore them if they really have none.'
+        case 'no_track_numbers':
+            return 'Every track carries the same number, so their order is random. Open the album and use "Titles & file names" in its menu, or "Edit tags" in a track\'s menu.'
     }
 }
 
@@ -144,13 +177,22 @@ function shortFolder(folder: string) {
 // Through the store: closing pops a history entry, and a push of our own was
 // cancelled by it ("Open" closed the dialog and stayed on the page).
 function open(album: AuditAlbum) {
-    modal.closeAndNavigate({ name: 'AlbumView', params: { albumhash: album.albumhash } })
+    modal.closeAndNavigate(
+        album.albumhash
+            ? { name: 'AlbumView', params: { albumhash: album.albumhash } }
+            : { name: 'FolderView', params: { path: album.folder.replace(/\/$/, '') } }
+    )
+}
+
+function done() {
+    busy.value = null
+    if (missed) load()
 }
 
 async function ignore(album: AuditAlbum) {
     busy.value = album.key
     const ok = await ignoreAuditAlbum(album.key)
-    busy.value = null
+    done()
 
     if (!ok) {
         new Notification('Could not ignore this album', NotifType.Error)
@@ -165,24 +207,42 @@ async function merge(album: AuditAlbum) {
     if (!artist) return
 
     busy.value = album.key
+    delete failures.value[album.key]
     modal.setLocked(true)
     const { result, error: failure } = await mergeAuditAlbum(album.folder, album.title, artist)
     modal.setLocked(false)
-    busy.value = null
 
     if (failure || !result) {
-        new Notification(failure || 'The merge failed', NotifType.Error)
+        failures.value[album.key] = failure || 'The merge failed.'
+        new Notification('The merge failed', NotifType.Error)
+        done()
         return
     }
+    busy.value = null
     if (result.failed.length) {
-        new Notification(`${result.failed.length} of ${album.trackcount} files could not be written`, NotifType.Error)
+        const [first] = result.failed
+        const summary = `${result.failed.length} of ${album.trackcount} files could not be written`
+        failures.value[album.key] = `${summary}. ${first.filepath.split('/').pop()}: ${first.error}`
+        new Notification(summary, NotifType.Error)
     } else {
         new Notification(`"${album.title}" is one album now`, NotifType.Success)
     }
     await load()
 }
 
+// A scan that ends while the dialog is open: "Check" in its toast opens nothing
+// that is not there already, so the list follows by itself.
+watch(
+    () => libraryCheck.count,
+    count => {
+        if (!count || loading.value) return
+        if (busy.value === null) load()
+        else missed = true
+    }
+)
+
 onMounted(load)
+onBeforeUnmount(() => (closed = true))
 </script>
 
 <style lang="scss">
@@ -227,8 +287,22 @@ onMounted(load)
         @include candy-box($mem-panel, $candy-radius-sm);
     }
 
+    // The title gives way, never the tag.
+    .title-line {
+        display: flex;
+        align-items: center;
+        gap: $smaller;
+    }
+
     .title {
+        min-width: 0;
         font-weight: 600;
+    }
+
+    .new-tag {
+        @include mem-tag;
+        flex-shrink: 0;
+        margin-block: -0.2rem;
     }
 
     .meta {
@@ -254,6 +328,8 @@ onMounted(load)
         padding: 0 $smaller;
         font-size: $medium;
         @include candy-box($mem-yellow, $candy-radius-sm);
+        // The fill is the same in both themes, so the ink is too.
+        color: $mem-ink;
     }
 
     .why {
@@ -271,6 +347,14 @@ onMounted(load)
             font-size: $medium;
             font-weight: 600;
         }
+    }
+
+    .failure {
+        margin: 0;
+        font-size: $medium;
+        font-weight: 600;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
     }
 
     .fix-row {

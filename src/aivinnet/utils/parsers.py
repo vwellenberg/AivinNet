@@ -1,4 +1,6 @@
 import re
+from collections.abc import Mapping
+from typing import Any
 
 from aivinnet.config import UserConfig
 from aivinnet.enums.album_versions import AlbumVersionEnum, get_all_keywords
@@ -134,7 +136,28 @@ _TITLE_NUMBER = re.compile(r"(?:(?P<disc>\d{1,2})-)?(?P<num>\d{1,4})(?P<sep>\s*[
 _LEADING_NUMBER = re.compile(r"(?:\d{1,2}-)?\d{1,4}(?!\d)")
 
 
-def strip_track_number(title: str, track: int, disc: int, filepath: str = "") -> str:
+# In a track's `extra` once a missing track number was looked for in the file name
+# (`lib/taglib.number_from_name`). If the name gave one: the numbers the row had
+# without it, {"track": 1, "disc": 2}. If not: {}. An object either way, because no
+# tag is one, and files bring fields of any name into `extra`.
+TRACK_NUMBER_RULE_KEY = "track_number_rule"
+
+
+def track_number_rule(extra: Mapping[str, Any] | None) -> dict[str, int] | None:
+    """The mark above, or None for a row that does not have it."""
+    mark = (extra or {}).get(TRACK_NUMBER_RULE_KEY)
+    return mark if isinstance(mark, dict) else None
+
+
+def title_names_disc(title: str) -> bool:
+    """Whether a title starts with a disc and a track number: "2-10. Music Bank"."""
+    match = _TITLE_NUMBER.fullmatch(title)
+    return match is not None and match["disc"] is not None
+
+
+def strip_track_number(
+    title: str, track: int, disc: int, filepath: str = "", extra: Mapping[str, Any] | None = None
+) -> str:
     """
     `title` without a track number in front of it, when the number is one.
 
@@ -157,7 +180,17 @@ def strip_track_number(title: str, track: int, disc: int, filepath: str = "") ->
     And it must be a number in FRONT of words, not part of one: the rest has to
     contain a letter, and a separator without a space only counts after a
     padded number and before a letter — "1-Up", "24-7" and "1.5 Degrees" stay.
+
+    ⚠️ A number the scan took from the file name is no witness: it puts the album
+    in order and leaves the title alone. The rule goes by the numbers the row had
+    without it (`TRACK_NUMBER_RULE_KEY` in `extra`), so it decides as it always
+    did. The trackhash is made of title, album and artists. With the name as its
+    own witness, a game's dozens of files called "4-NN. Swamplands Music Bank"
+    became one song, and shared every play and favourite.
     """
+    without_name = track_number_rule(extra) or {}
+    track, disc = without_name.get("track", track), without_name.get("disc", disc)
+
     match = _TITLE_NUMBER.fullmatch(title)
     if not match:
         return title

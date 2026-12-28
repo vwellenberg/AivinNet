@@ -18,10 +18,23 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Iterable
 
 # A leading track number: "68. ", "01 - ", "1_", "03.". The separator is
 # required — without it "1984 Suite.mp3" would lose its year to the number.
 _LEADING_NUMBER = re.compile(r"^\s*(\d{1,3})\s*[.\-_)\]]\s*")
+
+# The number a whole folder can confirm (`folder_track_numbers`), so it may stand
+# in front of a bare space: "10 New camp", "01", "1-04. Home". The disc is ONE
+# digit with a number of two or three behind it: with two, a scene rip's
+# "01-50_cent-in_da_club" was track 50 of disc 1, and so was the whole album.
+_FILE_NUMBER = re.compile(r"(?:(?P<disc>\d)-(?=\d{2,3}(?!\d)))?(?P<num>\d{1,3})(?=[\s._)\]-]|\Z)")
+
+# When a folder counts through its files. Three numbers at least, on almost
+# every file, almost all of them different.
+_MIN_NUMBERED_FILES = 3
+_MIN_NUMBERED_SHARE = 0.8
+_MIN_DIFFERENT_SHARE = 0.8
 
 # "Artist - 01 - Title": the number is in the middle, and everything before it
 # is the artist rather than part of the title. The dash may be a hyphen, an en
@@ -86,8 +99,57 @@ def parse(filepath: str) -> tuple[int | None, str | None]:
             number = int(leading.group(1))
             rest = stem[leading.end() :]
 
-    title = _clean(rest)
+    title: str | None = _clean(rest)
     if not title or looks_like_placeholder(title):
         title = None
 
     return number, title
+
+
+def _stem(filename: str) -> str:
+    return os.path.splitext(filename)[0].strip()
+
+
+def _number_of(stem: str) -> tuple[int | None, int] | None:
+    match = _FILE_NUMBER.match(stem)
+    if not match:
+        return None
+    return int(match["disc"]) if match["disc"] else None, int(match["num"])
+
+
+def leading_number(filename: str) -> tuple[int | None, int] | None:
+    """
+    The (disc, track) number in front of a file name, or None. No disc: None.
+
+    ⚠️ What the name SAYS, not what it means: "50 Cent - In da Club" says 50.
+    Only the folder can tell the two apart (`folder_track_numbers`).
+    """
+    return _number_of(_stem(filename))
+
+
+def folder_track_numbers(filenames: Iterable[str]) -> dict[str, tuple[int | None, int]]:
+    """
+    The (disc, track) number of each audio file of ONE folder, by file name.
+
+    The folder decides, not the file: "10 New camp" alone cannot be told from
+    "50 Cent", in a folder that counts through its files it can. A folder does
+    if at least three names carry a number, at least 80 % of all names do, and at
+    least 80 % of those numbers differ. That leaves out an artist's songs
+    ("50 Cent - A", "50 Cent - B": one number) and a folder of loose songs. If it
+    does not, the answer is empty; a name without a number is never in it.
+
+    `X.mp3` next to `X.wav` is one name: the same song twice is not two songs
+    with the same number.
+    """
+    stems = {name: _stem(name) for name in filenames}
+    different_stems = set(stems.values())
+    numbers = {stem: number for stem in different_stems if (number := _number_of(stem))}
+
+    if (
+        len(numbers) < _MIN_NUMBERED_FILES
+        or len(numbers) < _MIN_NUMBERED_SHARE * len(different_stems)
+        or len(set(numbers.values())) < _MIN_DIFFERENT_SHARE * len(numbers)
+    ):
+        return {}
+
+    return {name: numbers[stem] for name, stem in stems.items() if stem in numbers}

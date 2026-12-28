@@ -10,6 +10,7 @@ Docker restarts on every upgrade. Found by running the published image.
 """
 
 import json
+import threading
 
 import pytest
 
@@ -75,3 +76,37 @@ def test_a_retired_option_in_an_old_file_is_dropped(settings_file):
     saved = json.loads(settings_file.read_text())
     assert "enablePeriodicScans" not in saved
     assert "enablePlugins" not in saved
+
+
+def test_two_threads_never_write_the_file_at_once(settings_file, monkeypatch):
+    """
+    A scan writes the config on its own thread while a request may change a
+    setting. Both went through one temporary file: the second write could end up
+    in the file the first had already swapped in, and a torn settings.json keeps
+    the server from starting.
+    """
+    config = _start()
+    writing, go_on = threading.Event(), threading.Event()
+    writes = []
+
+    def slow_disk(fd):
+        writes.append(fd)
+        writing.set()
+        go_on.wait(10)
+
+    monkeypatch.setattr(config_module.os, "fsync", slow_disk)
+    scan = threading.Thread(target=setattr, args=(config, "libraryAuditNew", ["/m/Rip/\x00Rip"]), daemon=True)
+    request = threading.Thread(target=setattr, args=(config, "rootDirs", ["/music"]), daemon=True)
+
+    scan.start()
+    assert writing.wait(5)
+    request.start()
+    request.join(0.2)
+    assert len(writes) == 1, "the second write began while the first was in the file"
+
+    go_on.set()
+    scan.join(5)
+    request.join(5)
+    saved = json.loads(settings_file.read_text())
+    assert saved["libraryAuditNew"] == ["/m/Rip/\x00Rip"]
+    assert saved["rootDirs"] == ["/music"]

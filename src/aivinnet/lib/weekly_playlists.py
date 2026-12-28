@@ -399,7 +399,7 @@ def _possible_keys(title: str) -> tuple[str, ...]:
 
 
 def _tagged_title(track: LibraryTrack) -> str:
-    return strip_track_number(track.og_title, track.track, track.disc, track.filepath)
+    return strip_track_number(track.og_title, track.track, track.disc, track.filepath, track.extra)
 
 
 def other_versions(title: str, album: str, credited: Sequence[str]) -> frozenset[str]:

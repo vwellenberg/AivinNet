@@ -12,6 +12,11 @@
             <div class="label">Your stats</div>
             <ChartSvg />
         </button>
+        <!-- Only while a scan has turned up something not yet looked at. -->
+        <button v-if="auth.is_admin && libraryCheck.count > 0" type="button" class="item audit" @click="onCheck">
+            <div class="label">Check library</div>
+            <span class="count">{{ libraryCheck.count }}</span>
+        </button>
         <!-- A scan walks the root dirs and can drop tracks from the library, so
              the backend refuses it for non-admins (AivinNet#105). -->
         <button v-if="auth.is_admin" type="button" class="item scan" @click="onScan">
@@ -36,6 +41,7 @@ import { useRouter } from 'vue-router'
 import { Routes } from '@/router'
 import useAuth from '@/stores/auth'
 import { isMobile } from '@/stores/content-width'
+import useLibraryCheck from '@/stores/libraryCheck'
 import useModal from '@/stores/modal'
 
 import ChartSvg from '@/assets/icons/chart.svg'
@@ -46,6 +52,7 @@ import { triggerScan } from '@/requests/settings/rootdirs'
 
 const auth = useAuth()
 const modal = useModal()
+const libraryCheck = useLibraryCheck()
 const router = useRouter()
 
 const emit = defineEmits<{
@@ -54,6 +61,10 @@ const emit = defineEmits<{
 
 function onStats() {
     emit('select', () => router.push({ name: Routes.Stats }))
+}
+
+function onCheck() {
+    emit('select', () => modal.showLibraryAuditModal())
 }
 
 function onScan() {
@@ -76,7 +87,7 @@ function onLogout() {
     z-index: 9999;
     top: 2.25rem;
     right: 0;
-    width: 10.25rem;
+    width: 11.25rem;
     font-size: 0.95rem;
     font-weight: 400;
     display: flex;
@@ -129,6 +140,11 @@ function onLogout() {
             display: block;
             height: 1.5rem;
         }
+    }
+
+    // In the icon's place. A sticker, not a control: the whole entry is the button.
+    .item .count {
+        @include mem-tag;
     }
 
     .item.scan {

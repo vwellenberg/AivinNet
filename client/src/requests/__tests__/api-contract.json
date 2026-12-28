@@ -401,6 +401,7 @@
     }
   },
   "GET /metadata/audit": {},
+  "GET /metadata/audit/new": {},
   "GET /metadata/job/{job_id}": {},
   "GET /metadata/song-duplicates": {
     "query": {
@@ -1104,6 +1105,17 @@
         "albumartist",
         "folder",
         "title"
+      ],
+      "type": "json"
+    }
+  },
+  "POST /metadata/audit/seen": {
+    "body": {
+      "allowed": [
+        "keys"
+      ],
+      "required": [
+        "keys"
       ],
       "type": "json"
     }

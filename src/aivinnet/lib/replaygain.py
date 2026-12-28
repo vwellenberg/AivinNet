@@ -8,7 +8,7 @@ in their tags (`client/src/utils/replayGain.ts`). It reads them from
 and Opus' R128 gain.
 
 A file is only read again when it changes, though, so the rows indexed before
-tinytag 2 lack these tags even where the files have them. `start_backfill`
+tinytag 2 lack these tags even where the files have them. `backfill`
 reads them once, in the background after the library is loaded, and marks
 every row it has read (`CHECKED_KEY`), with or without a gain, so the next
 start reads nothing. New rows carry the mark from the indexer.
@@ -20,7 +20,6 @@ imported where they are used.
 from __future__ import annotations
 
 import logging
-import threading
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -129,7 +128,7 @@ def backfill(tracks: Iterable[Any] | None = None) -> int:
             if found is None:
                 continue
             tagged += bool(found)
-            updates[track.id] = with_replaygain(track.extra, found)
+            updates[track.id] = {"rowid": track.id, "path": track.filepath, "extra": with_replaygain({}, found)}
 
         if not updates:
             continue
@@ -141,24 +140,12 @@ def backfill(tracks: Iterable[Any] | None = None) -> int:
             if WRITERS.stopping():
                 log.info("ReplayGain reading stopped for the shutdown; the rest follows on the next start")
                 break
-            TrackTable.set_extras(updates)
+            TrackTable.add_to_rows(list(updates.values()), CHECKED_KEY)
 
         # The store answers the client; the database only the next start.
         for track in todo[start : start + BATCH]:
             if track.id in updates:
-                track.extra = updates[track.id]
+                track.extra = {**(track.extra or {}), **updates[track.id]["extra"]}
 
     log.info("ReplayGain tags read: %d files carry a gain", tagged)
     return tagged
-
-
-def start_backfill() -> None:
-    """Run `backfill` in a daemon thread; it must never fail a start."""
-
-    def run() -> None:
-        try:
-            backfill()
-        except Exception:
-            log.exception("Could not read the ReplayGain tags; will retry on the next start")
-
-    threading.Thread(target=run, name="replaygain", daemon=True).start()

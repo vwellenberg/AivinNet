@@ -258,6 +258,10 @@ if dawn:
         failures.append(f"/autoplay/next: {[t.get('title') for t in similar]}, expected more by Northern Lights")
     call("PUT", "/autoplay/settings", {"enabled": False})
 
+# The library check, and the hint about new albums that an admin's client asks for at every start.
+call("GET", "/metadata/audit")
+call("GET", "/metadata/audit/new")
+
 # The online search (#1138) is off, so none of this leaves the server.
 online = call("GET", "/onlinesearch/settings") or {}
 if online.get("enabled") is not False or online.get("youtube") is not False:

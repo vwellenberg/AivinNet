@@ -270,6 +270,8 @@ const CALLS: Record<string, unknown[]> = {
     'metadata/fetchPreview': ['alb1', 'musicbrainz', 'mb1'],
     'metadata/applyChanges': [[{ filepath: '/music/a.flac', changes: { title: 'B' } }]],
     'metadata/getAuditAlbums': [],
+    'metadata/getNewAuditFindings': [],
+    'metadata/markAuditSeen': [['/music/Album/|Album']],
     'metadata/getSongDuplicates': [2],
     'metadata/ignoreAuditAlbum': ['/music/Album/|Album'],
     'metadata/mergeAuditAlbum': ['/music/Album/', 'Album', 'Various Artists'],

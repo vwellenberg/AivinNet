@@ -207,8 +207,8 @@ def scan(tracks_db, tmp_path, monkeypatch):
             return getattr(real, name)
 
     class InlinePool:
-        def __init__(self, max_workers):
-            pass
+        def __init__(self, max_workers, initializer):
+            initializer()
 
         def __enter__(self):
             return self

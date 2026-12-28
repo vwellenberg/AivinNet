@@ -1,10 +1,11 @@
 import gc
 import logging
 import os
+import threading
 from time import time
 
 from aivinnet.config import UserConfig
-from aivinnet.lib import genres, library_lock
+from aivinnet.lib import genres, library_check, library_lock
 from aivinnet.lib.mapstuff import (
     map_album_colors,
     map_artist_colors,
@@ -27,18 +28,73 @@ from aivinnet.utils.threading import background
 log = logging.getLogger(__name__)
 
 
-@background
+# Scans that run or wait for the library. A count, not a flag: two may overlap
+# (a folder added while a scan runs), and the first one's end is not the end.
+_scans = 0
+_scans_lock = threading.Lock()
+
+
+def is_scanning() -> bool:
+    """Whether a scan runs or waits for its turn. RAM only, so it is cheap to poll."""
+    return _scans > 0
+
+
+def _count_scans(change: int) -> None:
+    global _scans
+    with _scans_lock:
+        _scans += change
+
+
 def index_everything():
-    # After an apply or edit in progress, never alongside it (lib/library_lock.py).
-    with library_lock.hold():
-        _index_everything()
-    # The scan changed the library: the genre index and covers are rebuilt
-    # here, on this thread, not by the next request (lib/genres.py::warm).
-    # Outside the lock: it only reads, and an edit need not wait ~1 s for it.
-    genres.warm()
+    """
+    Scan the library in the background.
+
+    Counted here, on the caller's thread: the client asks "still scanning?" right
+    after the answer to the request that started the scan, when the thread may
+    not have run a line yet, and would take that for "done".
+    """
+    _count_scans(+1)
+    try:
+        _scan_in_background()
+    except BaseException:  # no thread, so nobody else counts it down
+        _count_scans(-1)
+        raise
+
+
+@background
+def _scan_in_background():
+    try:
+        # After an apply or edit in progress, never alongside it (lib/library_lock.py).
+        with library_lock.hold():
+            _index_everything()
+        # The scan changed the library: the genre index and covers are rebuilt
+        # here, on this thread, not by the next request (lib/genres.py::warm).
+        # Outside the lock: it only reads, and an edit need not wait ~1 s for it.
+        genres.warm()
+    finally:
+        _count_scans(-1)
+
+
+def _known_findings() -> set[str] | None:
+    try:
+        return library_check.keys_before_scan()
+    except Exception:
+        log.exception("Could not check the library before the scan")
+        return None
+
+
+def _remember_new_findings(new_files: set[str], before: set[str] | None) -> None:
+    """A hint, not part of the scan: the library is complete without it."""
+    if before is None:
+        return
+    try:
+        library_check.remember_new(new_files, before)
+    except Exception:
+        log.exception("Could not check the new files for missing tags")
 
 
 def _index_everything():
+    known = _known_findings()
     scan = IndexTracks()
 
     key = str(time())
@@ -71,7 +127,7 @@ def _index_everything():
     map_ratings()
 
     scan.extract_thumb_with_overwrite(scan.covers)
-    CordinateMedia(instance_key=str(time()))
+    CordinateMedia(instance_key=str(time()), on_covers=lambda: _remember_new_findings(scan.new_files, known))
     gc.collect()
     log.info("Indexing completed")
 

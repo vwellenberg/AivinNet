@@ -7,10 +7,17 @@ from types import SimpleNamespace
 from aivinnet import settings
 from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
+from aivinnet.lib.library_audit import finding_key
 from aivinnet.lib.reference_migration import migrate_identity_references, migrate_track_references_many
 from aivinnet.lib.rescan_remap import hashes_by_path, remap_albums_by_path, remap_by_path
 from aivinnet.lib.shared_album_artist import shared_album_changes
-from aivinnet.lib.taglib import extract_thumb, get_tags, read_before_artist_rule
+from aivinnet.lib.taglib import (
+    extract_thumb,
+    folder_numbers,
+    folder_numbers_once,
+    get_tags,
+    read_before_artist_rule,
+)
 from aivinnet.models.album import Album
 from aivinnet.models.artist import Artist
 from aivinnet.models.track import Track
@@ -38,10 +45,24 @@ def _require_storable(tags: dict) -> None:
             raise OverflowError(f"{value} does not fit a database column")
 
 
+_folder_numbers = folder_numbers
+
+
+def _remember_folders() -> None:
+    """
+    Let a scan's worker list each folder once, not once per file in it.
+
+    Runs when a worker of the pool starts, and the pool ends with the scan, so
+    no listing outlives it: the next scan looks at the folders again.
+    """
+    global _folder_numbers
+    _folder_numbers = folder_numbers_once()
+
+
 def parse_file_tags(file: str, config: UserConfig) -> dict | None:
     """Worker function to process individual files"""
     try:
-        tags = get_tags(file, config=config)
+        tags = get_tags(file, config, _folder_numbers)
         _require_storable(tags)
         return tags
     except Exception as e:
@@ -109,6 +130,10 @@ class IndexTracks:
         # the stores are loaded: it takes minutes after a big retag, and until
         # the load the server knows none of the hashes the references now hold.
         self.covers: list[tuple[str, str]] = []
+        # The files this scan brought into a library that had tracks before. On
+        # the first scan everything is there for the first time and nothing is
+        # new, and neither is a file that only moved (lib/library_check.py).
+        self.new_files: set[str] = set()
         dirs_to_scan = UserConfig().rootDirs
 
         if len(dirs_to_scan) == 0:
@@ -132,6 +157,21 @@ class IndexTracks:
         tracks, albums, modified, changed_files, removed = self.filter_modded(scope)
         untagged = {path for path in files if path not in tracks or path in modified}
         results = self.tag_untagged(untagged, added=modified)
+        if tracks or removed:
+            # The store still holds the library from before this scan. What moved
+            # before anybody saw it in the check is still news, under its new key.
+            unseen = set(UserConfig().libraryAuditNew)
+            moved = {
+                (os.path.basename(t.filepath), t.duration, t.bitrate)
+                for t in (TrackStore.get_tracks_by_filepaths(removed) if removed else ())
+                if finding_key(t.folder, t.album) not in unseen
+            }
+            self.new_files = {
+                tags["filepath"]
+                for tags in results
+                if tags["filepath"] not in tracks
+                and (os.path.basename(tags["filepath"]), tags["duration"], tags["bitrate"]) not in moved
+            }
 
         # A failed read leaves the old row (including its mtime) for the next scan.
         removed |= modified.keys() & {tags["filepath"] for tags in results}
@@ -233,7 +273,8 @@ class IndexTracks:
 
         # Not multiprocessing.Pool: when a worker dies, that one waits for its
         # result for ever. This one raises BrokenProcessPool.
-        with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 1) // 2)) as pool:
+        workers = max(1, (os.cpu_count() or 1) // 2)
+        with ProcessPoolExecutor(max_workers=workers, initializer=_remember_folders) as pool:
             worker = partial(parse_file_tags, config=config)
 
             # Process files and track progress

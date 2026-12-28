@@ -9,6 +9,8 @@ would drop it), and an album that is only renumbered must still be renameable.
 import ntpath
 from types import SimpleNamespace
 
+import pytest
+
 from aivinnet.lib import filename_pattern as fp
 
 
@@ -54,6 +56,32 @@ class TestTargetName:
     def test_only_a_multi_disc_album_carries_the_disc(self):
         assert fp.target_name("Song", 3, 2, ".mp3", multi_disc=True) == "2-03 - Song.mp3"
         assert fp.target_name("Song", 3, 2, ".mp3", multi_disc=False) == "03 - Song.mp3"
+
+    @pytest.mark.parametrize("title", ["Night Falls", "Act I: Night - Falls", "Night-Falls", "50 Cent - In da Club"])
+    @pytest.mark.parametrize("disc, track", [(1, 1), (2, 2), (12, 101)])
+    def test_a_name_for_an_unknown_artist_names_none(self, title, disc, track):
+        """The scan reads the artist of a file without an artist tag from its name: "2-02 - x" is by "2-02"."""
+        from aivinnet.lib.taglib import extract_artist_title
+
+        name = fp.target_name(title, track, disc, ".mp3", multi_disc=True, unknown_artist=True)
+
+        assert name.startswith(f"{disc}-{track:02d}. ")
+        config = SimpleNamespace(artistSeparators=set(), artistSplitIgnoreList=set())
+        assert extract_artist_title(name.removesuffix(".mp3"), config).artist == []
+
+    @pytest.mark.parametrize("title", ["1-12. Forest Bank", "1-12 Forest Bank", "Forest Bank", "3-04. Forest Bank"])
+    def test_the_number_does_not_pile_up_in_a_name_that_is_the_title(self, title):
+        def named(title):
+            return fp.target_name(title, 12, 1, ".mp3", multi_disc=True, unknown_artist=True).removesuffix(".mp3")
+
+        assert named(title).startswith("1-12. ")
+        assert named(named(title)) == named(title)
+
+    def test_a_title_that_is_only_the_number_keeps_it(self):
+        assert fp.target_name("1-12", 12, 1, ".mp3", multi_disc=True, unknown_artist=True) == "1-12. 1-12.mp3"
+
+    def test_an_unknown_artist_changes_nothing_on_a_single_disc(self):
+        assert fp.target_name("A - B", 3, 1, ".mp3", unknown_artist=True) == "03 - A - B.mp3"
 
     def test_no_number_means_just_the_title(self):
         assert fp.target_name("Song", 0, 1, ".mp3") == "Song.mp3"
