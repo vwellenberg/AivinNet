@@ -21,6 +21,7 @@ import os
 import shutil
 from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import cached_property
 from itertools import combinations
 from typing import NamedTuple
 
@@ -335,6 +336,37 @@ def _raise_if_stopping() -> None:
         raise TrackEditError("Nothing was changed: the server is stopping.")
 
 
+def _unread_songs() -> set[str]:
+    """The trackhashes of the files in the music folders that the library has not read yet."""
+    scope = scan_scope()
+    files = scope.found if scope is not None else frozenset()
+    songs = set()
+    for path in files - {t.filepath for t in TrackStore.get_tracks_by_filepaths(files)}:
+        _raise_if_stopping()
+        tags = parse_file_tags(path, UserConfig())
+        if tags is not None:
+            songs.add(_as_track(tags, 0).trackhash)
+    return songs
+
+
+def _keep_the_song(track: Track, others: list[Track], batch: ReferenceBatch | None) -> bool:
+    """
+    Whether one of the others still has the song of this track, so that favourites,
+    playlists and plays stay with it when this one becomes another song.
+
+    ⚠️ Their rows do not say so. A copy that was deleted has one until the next
+    scan, or for as long as its music folder is empty, and what stayed with it is
+    gone after that. One that was renamed or moved looks the same, but the song is
+    in a file then that the library has not read yet. And a folder that does not
+    answer may be a drive that is offline, which has deleted nothing.
+    """
+    if any(os.path.exists(t.filepath) or not os.path.isdir(os.path.dirname(t.filepath)) for t in others):
+        return True
+    if not others:
+        return False
+    return track.trackhash in (_unread_songs() if batch is None else batch.unread_songs)
+
+
 def _unseen_files(tracks: list[Track]) -> Iterator[str]:
     """
     The files that are not what the library has read, in the folder of these
@@ -580,6 +612,10 @@ class ReferenceBatch:
         # A lands on B's hash before B is edited (see `_edit`).
         self.arrived: dict[str, set[str]] = {}
 
+    @cached_property
+    def unread_songs(self) -> set[str]:
+        return _unread_songs()
+
     def must_wait(self, filepath: str, new_trackhash: str) -> bool:
         return any(h == new_trackhash for p, h in self._old_hashes.items() if p != filepath)
 
@@ -694,10 +730,8 @@ def _edit(
         # stays valid and its references must not be moved to the edited file.
         group = TrackStore.trackhashmap.get(old_trackhash)
         newcomers = batch.arrived.get(old_trackhash, set()) if batch is not None else set()
-        others_keep_old_hash = group is not None and any(
-            t.filepath != filepath and t.filepath not in newcomers for t in group.tracks
-        )
-        repoint = new_trackhash != old_trackhash and not others_keep_old_hash
+        others = [t for t in group.tracks if t.filepath not in {filepath, *newcomers}] if group is not None else []
+        repoint = new_trackhash != old_trackhash and not _keep_the_song(old_track, others, batch)
         # A rename onto another batch file's current hash waits for the batch
         # (ReferenceBatch); everything else moves with its row, right here.
         wait = repoint and batch is not None and batch.must_wait(filepath, new_trackhash)

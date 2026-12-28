@@ -451,8 +451,10 @@ Dateien, die er nicht lesen kann (und lässt ihre Zeile samt alter mtime stehen)
 und behält die Zeilen eines Musikordners ohne Musik (vielleicht offline). Nachgebaut war das zweimal falsch.
 Deshalb fragt der Merge den Scan selbst: `parse_file_tags` und `tagger.scan_scope`, dieselbe Stelle, mit der
 jeder Scan beginnt.
-Der Einzel-Edit verlangt keinen Scan: Er rührt nur eine Datei an, und eine verschwundene Kopie behält dort
-alles, was am Hash hängt.
+Der Einzel-Edit verlangt keinen Scan. Er muss nur wissen, ob der alte Hash noch eine Datei hat, sonst zieht
+alles, was daran hängt, mit (`_keep_the_song`). ⚠️ Eine Zeile ist dafür kein Beleg: Die einer gelöschten Kopie
+steht bis zum nächsten Scan (unter einem leeren Musikordner noch länger), und was an ihr hängt, ist danach weg.
+Eine umbenannte Kopie sieht genauso aus, deshalb werden dann auch die noch ungelesenen Dateien gefragt.
 
 - **Ob etwas ein Album ist, sagt das Cover.** „Alle Tracks haben dieselbe Nummer" traf in 13.171
   Tracks 88 Ordner, fast alles Geräusche und eigene Aufnahmen. Mit Cover bleiben 12, alle echt

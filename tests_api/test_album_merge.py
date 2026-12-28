@@ -498,6 +498,35 @@ def test_a_copy_below_a_root_without_music_does_not_stop_a_merge(root, api, monk
     assert _merge(api, root / "Game", "Game")["result"]["failed"] == []
 
 
+@pytest.mark.parametrize("then", ["new music", "root removed"])
+def test_a_song_moved_out_of_a_root_that_is_empty_now_keeps_what_it_has(root, api, monkeypatch, tmp_path, then):
+    """The scan keeps the rows of an empty root. The favourite stayed on them and was gone once they were."""
+    from aivinnet.config import UserConfig
+
+    inbox = tmp_path.resolve() / "inbox"
+    monkeypatch.setattr(UserConfig(), "rootDirs", [root.as_posix(), inbox.as_posix()])
+    for n in (1, 2):
+        _song(inbox / "Game" / f"{n}.mp3", TIT2=f"Song {n}", TPE2="Ada", TALB="Game")
+    _song(root / "Rip" / "stays.mp3")
+    _scan()
+    _favourite("track", _tracks()["1.mp3"].trackhash)
+    (root / "Game").mkdir()
+    for n in (1, 2):
+        (inbox / "Game" / f"{n}.mp3").rename(root / "Game" / f"{n}.mp3")
+    _scan()
+    assert len([t for t in _all() if t.title == "Song 1"]) == 2, "the premise"
+
+    assert _merge(api, root / "Game", "Game")["result"]["failed"] == []
+    if then == "new music":
+        _song(inbox / "new.mp3", TIT2="New", TPE1="Bob", TALB="Other")
+    else:
+        monkeypatch.setattr(UserConfig(), "rootDirs", [root.as_posix()])
+    _scan()
+
+    [song] = [t.trackhash for t in _all() if t.title == "Song 1"]
+    assert _favourites() == [f"track_{song}"]
+
+
 def test_nor_does_a_copy_outside_every_root(root, api, monkeypatch, tmp_path):
     """While one of the roots has no music, the scan keeps the rows that belong to none: it may be that one."""
     from aivinnet.config import UserConfig
@@ -731,6 +760,63 @@ def test_a_copy_renamed_outside_the_app_keeps_what_the_song_has(root, api):
 
     assert _favourites() == [f"track_{song}"]
     assert _tracks()["Intro (long).mp3"].trackhash == song
+
+
+def test_an_edit_does_not_leave_the_favourites_with_a_deleted_copy(root, api):
+    """Its row stands until the next scan. What stayed on its trackhash was gone after that."""
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    for folder in ("Game", "Backup"):
+        _song(root / folder / "1.mp3", TIT2="Dwan", TPE1="Ada", TALB="Game")
+    _scan()
+    _favourite("track", _all()[0].trackhash)
+    (root / "Backup" / "1.mp3").unlink()
+    # One more file that nobody has read yet: it is another song.
+    _song(root / "Backup" / "2.mp3", TIT2="Noon", TPE1="Ada", TALB="Game")
+
+    edit_track_tags_by_filepath((root / "Game" / "1.mp3").as_posix(), {"title": "Dawn"})
+    _scan()
+
+    assert _favourites() == [f"track_{_tracks()['1.mp3'].trackhash}"]
+
+
+def test_an_edit_leaves_the_favourites_with_a_copy_that_is_there(root, api):
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    for folder in ("Game", "Backup"):
+        _song(root / folder / f"{folder}.mp3", TIT2="Dwan", TPE1="Ada", TALB="Game")
+    _scan()
+    [song] = {t.trackhash for t in _all()}
+    _favourite("track", song)
+
+    edit_track_tags_by_filepath((root / "Game" / "Game.mp3").as_posix(), {"title": "Dawn"})
+    _scan()
+
+    assert _tracks()["Backup.mp3"].trackhash == song != _tracks()["Game.mp3"].trackhash
+    assert _favourites() == [f"track_{song}"]
+
+
+def test_the_files_nobody_has_read_are_read_once_for_a_whole_album(root, monkeypatch):
+    """Retitling an album whose second copy was deleted read every new file again for every song."""
+    from aivinnet.lib import track_edit
+
+    for folder in ("Game", "Backup"):
+        for n in (1, 2, 3):
+            _song(root / folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Game")
+    _scan()
+    for path in (root / "Backup").iterdir():
+        path.unlink()
+    _song(root / "Backup" / "new.mp3", TIT2="New", TPE1="Ada", TALB="Other")
+    read = []
+    real = track_edit.parse_file_tags
+    monkeypatch.setattr(track_edit, "parse_file_tags", lambda path, config: read.append(path) or real(path, config))
+    paths = [(root / "Game" / f"{n}.mp3").as_posix() for n in (1, 2, 3)]
+    batch = track_edit.ReferenceBatch(paths)
+
+    for path in paths:
+        track_edit.edit_track_tags_by_filepath(path, {"album": "Rip"}, batch)
+
+    assert read == [(root / "Backup" / "new.mp3").as_posix()]
 
 
 def test_files_moved_outside_the_app_keep_their_album_and_artist(root, api):
