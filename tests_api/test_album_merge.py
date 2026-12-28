@@ -408,3 +408,131 @@ def test_the_album_artist_of_a_merge_stands_for_every_file(root, api):
     hashes = {t.filepath: (t.trackhash, t.albumhash) for t in _all()}
     _scan()
     assert {t.filepath: (t.trackhash, t.albumhash) for t in _all()} == hashes
+
+
+def test_files_that_share_a_hash_already_move_on_together(root, api):
+    """Merged by an older version they are one song; that is no reason to refuse another album artist."""
+    for n in (11, 12, 13):
+        _song(root / "Game" / f"1-{n}. The Plains - Night.mp3", TPE2="Various Artists")
+    _song(root / "Game" / "1-14. The Plains - Dawn.mp3", TPE2="Ada")
+    _scan()
+    assert len({t.trackhash for t in _all()}) == 2, "the premise"
+
+    job = _merge(api, root / "Game", "Game", "Ada")
+
+    assert (job["state"], (job["result"] or {}).get("failed")) == ("done", []), job
+    assert len({t.trackhash for t in _all()}) == 2
+    assert len({t.albumhash for t in _all()}) == 1
+
+
+def test_songs_that_only_the_album_artist_tells_apart_are_left_alone(root, api):
+    """No artist tag and none in the name: the "Intro" of Queen and the one of ABBA."""
+    _song(root / "Game" / "01 - Intro.mp3", TPE2="Queen", TALB="Game")
+    _song(root / "Game" / "07 - Intro.mp3", TPE2="ABBA", TALB="Game")
+    _scan()
+
+    assert '"Intro"' in _refused(root, api)
+
+
+def test_nor_when_the_other_one_was_merged_before(root, api):
+    _song(root / "Queen" / "01 - Intro.mp3", TPE2="Queen", TALB="Game")
+    _song(root / "Game" / "01 - Intro.mp3", TPE2="ABBA", TALB="Game")
+    _scan()
+    assert _merge(api, root / "Queen", "Game")["result"]["failed"] == []
+    assert len({t.trackhash for t in _all()}) == 2
+
+    _refused(root, api)
+
+
+def test_a_file_that_lost_its_album_tag_since_the_scan_gets_it_back(root, api):
+    """The library still has it in the album; what is checked is the file as the merge writes it."""
+    from mutagen import id3
+
+    folder = root / "Rip CD1"
+    for n in range(1, 5):
+        _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Rip")
+    _scan()
+    hashes = {t.filepath: t.trackhash for t in _all()}
+    tags = id3.ID3(folder / "4.mp3")
+    tags.delall("TALB")
+    tags.save(folder / "4.mp3")
+
+    job = _merge(api, folder, "Rip", "Bob")
+
+    assert (job["state"], (job["result"] or {}).get("failed")) == ("done", []), job
+    assert str(id3.ID3(folder / "4.mp3")["TALB"]) == "Rip"
+    assert {t.filepath: t.trackhash for t in _all()} == hashes
+
+
+def test_a_deleted_copy_does_not_take_the_favourites_with_it(root, api):
+    """Its row stands until the next scan. What stayed on its hashes was gone after that."""
+    from sqlalchemy import insert, select
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.userdata import FavoritesTable
+
+    for name in ("1-11. The Plains - a.mp3", "1-11. The Plains - b.mp3"):
+        _song(root / "Game" / name, TIT2="Dawn", TPE2="Ada")
+    _song(root / "Game" / "1-12. The Plains - Noon.mp3", TPE2="Ada")
+    _scan()
+    [song] = {t.trackhash for t in _all() if t.title == "Dawn"}
+    [album] = {t.albumhash for t in _all()}
+    with DbEngine.manager(commit=True) as session:
+        for kind, item in (("track", song), ("album", album)):
+            session.execute(
+                insert(FavoritesTable).values(hash=f"{kind}_{item}", type=kind, timestamp=1, userid=1, extra={})
+            )
+    (root / "Game" / "1-11. The Plains - b.mp3").unlink()
+
+    job = _merge(api, root / "Game", "Game")
+    assert len(job["result"]["applied"]) == 2
+    _scan()
+
+    [new_song] = {t.trackhash for t in _all() if t.title == "Dawn"}
+    [new_album] = {t.albumhash for t in _all()}
+    assert new_song != song
+    with DbEngine.manager() as session:
+        assert set(session.scalars(select(FavoritesTable.hash))) == {f"track_{new_song}", f"album_{new_album}"}
+
+
+def test_a_copy_on_a_drive_that_is_offline_keeps_what_it_has(root, api):
+    """Nobody deleted it. It has to be the album it was when the drive is back."""
+    from sqlalchemy import insert, select
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.userdata import FavoritesTable
+
+    for folder in ("Game", "Drive"):
+        _song(root / folder / "1-11. The Plains - a.mp3", TIT2="Dawn", TPE2="Ada", TALB="Game")
+    _scan()
+    [song] = {t.trackhash for t in _all()}
+    with DbEngine.manager(commit=True) as session:
+        session.execute(
+            insert(FavoritesTable).values(hash=f"track_{song}", type="track", timestamp=1, userid=1, extra={})
+        )
+    (root / "Drive").rename(root.parent / "unplugged")
+
+    assert _merge(api, root / "Game", "Game")["result"]["failed"] == []
+
+    with DbEngine.manager() as session:
+        assert session.scalars(select(FavoritesTable.hash)).all() == [f"track_{song}"]
+
+
+def test_a_stop_ends_the_check_of_the_songs_too(root, api, monkeypatch):
+    from aivinnet.lib import track_edit
+
+    for n in range(11, 19):
+        _song(root / "Game" / f"1-{n}. The Plains - Song {n}x.mp3")
+    _scan()
+    real, asked = track_edit.get_tags, []
+
+    def get_tags(*args, **kwargs):
+        if kwargs.get("use_album_artist") is False:
+            asked.append(args[0])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(track_edit, "get_tags", get_tags)
+    monkeypatch.setattr(track_edit.WRITERS, "stopping", lambda: bool(asked))
+
+    assert "stopping" in _refused(root, api)
+    assert len(asked) == 1

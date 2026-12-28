@@ -355,7 +355,9 @@ numerische erste Hälfte gilt seitdem als Tracknummer. Fehlt nur **einer** der b
 nichts zu tun: der andere springt ein.
 
 Seit 2026-10-02 zusätzlich: Eine **null-gepolsterte** Nummer vor Text (`05 Dark - Light`) ist
-ebenfalls Tracknummer, der Bindestrich gehört zum Titel. Ohne führende Null bleibt es Interpret
+ebenfalls Tracknummer, der Bindestrich gehört zum Titel. Auch `2-02 - Titel` (CD und Nummer) ist keine
+Künstlerangabe: So benennt die App selbst Dateien eines Albums mit mehreren CDs (`target_name`), und was
+sie schreibt, muss sie auch wieder lesen können. Ohne führende Null bleibt es Interpret
 (`50 Cent`, `3 Doors Down`). Zweite Falle in derselben Funktion: Sie bekommt schon den **Stem**
 und schnitt trotzdem noch eine „Endung" ab — `01. Intro` wurde zu `01`.
 
@@ -365,7 +367,8 @@ und ein Album aus `01.mp3`, `02.mp3` … spielte in zufälliger Reihenfolge. „
 nicht von „50 Cent" zu unterscheiden, in einem durchnummerierten Ordner schon: mindestens 3 Namen
 mit Nummer, das mindestens 80 % aller Namen, und mindestens 80 % der Nummern verschieden.
 `X.mp3` neben `X.wav` ist ein Name. Tags gewinnen immer, die Disc aus dem Namen gilt nur
-zusammen mit der Nummer aus dem Namen. Die Disc ist **eine** Ziffer: Mit zweien wäre
+zusammen mit der Nummer aus dem Namen. ⚠️ Beide gelten also nur, solange die Datei **kein** Nummern-Tag
+hat. Wer eines schreibt, schreibt die CD mit (`track_edit._edit`), sonst landet der Song auf CD 1. Die Disc ist **eine** Ziffer: Mit zweien wäre
 `01-50_cent-in_da_club` Track 50 von Disc 1. Boxen ab Disc 10 liest die Regel deshalb nicht.
 ⚠️ **Die Nummer aus dem Dateinamen ordnet nur, sie ändert keinen Titel.** `strip_track_number` nimmt
 eine Nummer vom Titel, wenn das Tag sie bestätigt. Bestätigte der Dateiname sich selbst, blieb bei
@@ -387,6 +390,9 @@ Und was die Titel-Regel dafür braucht, kommt aus der **Zeile**, nie aus einer A
 Disc 1“): Die Datei kann seit dem Einlesen andere Tags haben, dann passt die Annahme nicht zum Titel.
 ⚠️ Diese Markierung ist ein **Objekt**: Dateien bringen Felder mit beliebigem Namen mit, aber nie ein
 Objekt. Ein Ordner, der sich gerade nicht auflisten lässt, bekommt keine, sonst wäre er für immer erledigt.
+⚠️ **Nach diesem Stand kein Rollback ohne die Datenbank von vorher.** Älterer Code hält die nachgetragenen
+Nummern für Tags und kürzt damit Titel („12. Ll“ → „Ll“): Songs verschmelzen, und beim nächsten Update
+zeigen Favoriten und Playlists ins Leere.
 ⚠️ **Wer `extra` nachträgt, ergänzt die Zeile, statt sie zu ersetzen** (`add_to_rows`): Der
 ReplayGain-Nachzug hielt alte Werte samt Zeilen-ID, ein Scan tauschte die Zeilen inzwischen aus, SQLite
 vergab dieselben IDs neu, und die Markierungen des Scans waren weg.

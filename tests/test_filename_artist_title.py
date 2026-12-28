@@ -31,6 +31,9 @@ class TestALeadingNumberIsATrackNumber:
             ("10 - Hymn to the Fallen (Reprise)", "Hymn to the Fallen (Reprise)"),
             # Three digits: the Zelda soundtracks number across both discs.
             ("147 - Get Orb", "Get Orb"),
+            # What the app names a file of an album with several discs.
+            ("2-02 - Night Falls", "Night Falls"),
+            ("10-101 - Night Falls", "Night Falls"),
         ],
     )
     def test_it_is_not_an_artist(self, stem, title):
@@ -79,10 +82,15 @@ class TestWhatStillReadsAsArtistAndTitle:
         assert parsed.title == "One Tree Hill"
 
     def test_number_artist_title(self):
-        parsed = extract_artist_title("09 - U2 - One Tree Hill", CONFIG)
+        for number in ("09", "2-09"):
+            parsed = extract_artist_title(f"{number} - U2 - One Tree Hill", CONFIG)
 
-        assert parsed.artist == ["U2"]
-        assert parsed.title == "One Tree Hill"
+            assert parsed.artist == ["U2"]
+            assert parsed.title == "One Tree Hill"
+
+    @pytest.mark.parametrize("artist", ["24-7", "0-10", "112-20", "2-02a", "1-01-01"])
+    def test_an_artist_of_other_numbers_is_still_one(self, artist):
+        assert extract_artist_title(f"{artist} - Song", CONFIG).artist == [artist]
 
     def test_a_name_that_only_starts_with_digits_is_still_an_artist(self):
         # "10cc", "50 Cent": digits, but not only digits.

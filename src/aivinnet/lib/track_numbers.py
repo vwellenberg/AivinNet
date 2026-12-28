@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Mapping
-from functools import cache
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -62,49 +61,51 @@ def backfill() -> int:
     Returns how many got a number. Once: every row read is marked. A file or a
     folder that cannot be read now is tried again at the next start.
 
-    Holds the library, so no scan replaces the rows and no edit writes the files
-    meanwhile. Stops between batches when the server shuts down.
+    Reads without holding the library, or an edit would be refused for as long as
+    that takes, on a slow share for minutes. What came in between counts: a row
+    that a scan or an edit has written since, or that was renamed, is not touched.
+    Stops between batches when the server shuts down.
     """
     from aivinnet.db.libdata import TrackTable
     from aivinnet.lib import library_lock
-    from aivinnet.lib.taglib import TinyTag, folder_numbers, number_from_name, number_mark
+    from aivinnet.lib.taglib import TinyTag, folder_numbers_once, number_from_name, number_mark
     from aivinnet.store.tracks import TrackStore
     from aivinnet.utils.shutdown import WRITERS
 
-    numbers_in = cache(folder_numbers)
+    numbers_in = folder_numbers_once()
     numbered = 0
 
     with library_lock.hold():
-        todo = pending(TrackStore.get_flat_list())
-        if todo:
-            log.info("Looking for the track numbers of %d files in their names", len(todo))
+        todo = [t.filepath for t in pending(TrackStore.get_flat_list())]
+    if todo:
+        log.info("Looking for the track numbers of %d files in their names", len(todo))
 
-        for start in range(0, len(todo), BATCH):
-            found: list[tuple[_Row, dict[str, int], dict[str, Any]]] = []
-            for track in todo[start : start + BATCH]:
-                if WRITERS.stopping():
-                    break
-                try:
-                    tags = TinyTag.get(track.filepath)
-                except Exception:
-                    continue  # gone, unreadable or not audio
-                number = number_from_name(tags, Path(track.filepath), numbers_in)
-                if number is not None:
-                    found.append((track, number, number_mark(number, track.track, track.disc)))
+    for start in range(0, len(todo), BATCH):
+        numbers: dict[str, dict[str, int]] = {}
+        for path in todo[start : start + BATCH]:
+            if WRITERS.stopping():
+                break
+            try:
+                tags = TinyTag.get(path)
+            except Exception:
+                continue  # gone, unreadable or not audio
+            number = number_from_name(tags, Path(path), numbers_in)
+            if number is not None:
+                numbers[path] = number
 
-            # The check sits inside `active()`, see lib/replaygain.py.
-            with WRITERS.active():
-                if WRITERS.stopping():
-                    log.info("Track numbering stopped for the shutdown; the rest follows on the next start")
-                    break
-                TrackTable.add_to_rows(
-                    [
-                        {"rowid": track.id, "path": track.filepath, "extra": mark, **number}
-                        for track, number, mark in found
-                    ],
-                    TRACK_NUMBER_RULE_KEY,
-                )
-
+        # The check sits inside `active()`, see lib/replaygain.py.
+        with library_lock.hold(), WRITERS.active():
+            if WRITERS.stopping():
+                log.info("Track numbering stopped for the shutdown; the rest follows on the next start")
+                break
+            found = [
+                (track, numbers[track.filepath], number_mark(numbers[track.filepath], track.track, track.disc))
+                for track in pending(TrackStore.get_tracks_by_filepaths(numbers))
+            ]
+            TrackTable.add_to_rows(
+                [{"rowid": track.id, "path": track.filepath, "extra": mark, **number} for track, number, mark in found],
+                TRACK_NUMBER_RULE_KEY,
+            )
             for track, number, mark in found:
                 track.extra = {**(track.extra or {}), **mark}
                 track.track = number.get("track", track.track)

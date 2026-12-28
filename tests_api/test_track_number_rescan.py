@@ -387,12 +387,12 @@ def test_a_late_replaygain_write_leaves_the_scans_marks(root, monkeypatch):
 
 def test_a_scan_lists_a_folder_once_and_the_next_scan_again(root, monkeypatch):
     """Once per file, the time to read a folder of loose songs grew with the square of their number."""
-    from aivinnet.lib import index, tagger
+    from aivinnet.lib import index, tagger, taglib
 
     listed = []
-    real = tagger.folder_numbers
+    real = taglib.folder_numbers
     monkeypatch.setattr(tagger.os, "cpu_count", lambda: 1)  # one worker
-    monkeypatch.setattr(tagger, "folder_numbers", lambda folder: listed.append(folder.name) or real(folder))
+    monkeypatch.setattr(taglib, "folder_numbers", lambda folder: listed.append(folder.name) or real(folder))
     names = [f"{n:02}.mp3" for n in range(1, 13)]
     for name in names[:10]:
         _untagged(root / "Rip" / name)
@@ -405,3 +405,169 @@ def test_a_scan_lists_a_folder_once_and_the_next_scan_again(root, monkeypatch):
 
     assert listed == ["Rip", "Rip"]
     assert [_tracks()[name].track for name in names] == list(range(1, 13))
+
+
+def test_a_folder_that_did_not_answer_once_is_asked_again(root, monkeypatch):
+    """Remembered, one hiccup of a network share left the whole folder at track 1 until the next start."""
+    from aivinnet.lib import index, tagger, taglib
+
+    answers = [None]
+    real = taglib.folder_numbers
+    monkeypatch.setattr(tagger.os, "cpu_count", lambda: 1)  # one worker
+    monkeypatch.setattr(taglib, "folder_numbers", lambda folder: answers.pop() if answers else real(folder))
+    for n in range(1, 13):
+        _untagged(root / "Rip" / f"{n:02}.mp3")
+
+    index._index_everything()
+
+    assert len({t.track for t in _tracks().values()}) >= 11
+
+
+DISCS = ["1-01. Arrival.mp3", "1-02. Home.mp3", "2-01. Desert.mp3", "2-02. Dusk.mp3", "2-03. Rain.mp3"]
+
+
+def _position(name: str) -> tuple[int, int]:
+    return _tracks()[name].disc, _tracks()[name].track
+
+
+@pytest.mark.parametrize("stored_before", [False, True])
+def test_another_number_leaves_a_song_on_its_disc(root, stored_before):
+    """The dialogs send what differs. The disc is right already, but only the name of the file says so."""
+    from aivinnet.lib import index, track_numbers
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    for name in DISCS:
+        _untagged(root / "Game" / name)
+    index._index_everything()
+    if stored_before:
+        _as_stored_before(*DISCS)
+        track_numbers.backfill()
+    assert _position("2-01. Desert.mp3") == (2, 1), "the premise"
+
+    for name, number in (("2-01. Desert.mp3", 2), ("2-02. Dusk.mp3", 3), ("2-03. Rain.mp3", 4), ("1-02. Home.mp3", 3)):
+        edit_track_tags_by_filepath((root / "Game" / name).as_posix(), {"track": number})
+    os.utime(root / "Game" / "2-01. Desert.mp3")
+    index._index_everything()
+
+    assert [_position(name) for name in DISCS] == [(1, 1), (1, 3), (2, 2), (2, 3), (2, 4)]
+
+
+def test_a_disc_that_is_a_tag_or_that_nobody_knows_is_not_written(root):
+    from mutagen import id3
+
+    from aivinnet.lib import index
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    for n in range(1, 5):
+        _untagged(root / "Rip" / f"{n:02}.mp3")
+    index._index_everything()
+
+    edit_track_tags_by_filepath((root / "Rip" / "02.mp3").as_posix(), {"track": 9})
+    edit_track_tags_by_filepath((root / "Rip" / "03.mp3").as_posix(), {"title": "Dawn"})
+
+    assert "TPOS" not in id3.ID3(root / "Rip" / "02.mp3")
+    assert not {"TPOS", "TRCK"} & set(id3.ID3(root / "Rip" / "03.mp3"))
+
+
+def test_the_name_the_app_gives_a_file_does_not_become_its_artist(root):
+    """Retitled with "Rename the file too", the song was by "2-02" after the next edit, on an album of its own."""
+    from aivinnet.api.track import _run_edit
+    from aivinnet.lib import index
+    from aivinnet.store.tracks import TrackStore
+
+    for name in DISCS:
+        _untagged(root / "Game" / name)
+    index._index_everything()
+    path = (root / "Game" / "2-02. Dusk.mp3").as_posix()
+
+    renamed = _run_edit(path, {"title": "Night Falls"}, True, 1)["track"]["filepath"]
+    assert renamed.endswith("/2-02 - Night Falls.mp3"), "the premise"
+    [before] = TrackStore.get_tracks_by_filepaths([renamed])
+    before = (before.trackhash, before.albumhash, before.title, before.disc, before.track)
+    _run_edit(renamed, {"genres": "Ambient"}, False, 1)
+    os.utime(renamed)
+    index._index_everything()
+
+    [after] = TrackStore.get_tracks_by_filepaths([renamed])
+    assert (after.trackhash, after.albumhash, after.title, after.disc, after.track) == before
+    assert len({t.albumhash for t in _tracks().values()}) == 1
+
+
+class TestTheLibraryIsFreeWhileTheBackfillReads:
+    """An edit is refused while somebody holds the library, and a slow share takes minutes to read."""
+
+    NAMES = [f"4-{n}. Music Bank.mp3" for n in (10, 11, 12, 13)]
+
+    @pytest.fixture()
+    def between(self, root, monkeypatch):
+        """Runs what it is given on another thread, while the backfill has read its first file."""
+        import threading
+
+        from aivinnet.lib import index, taglib, track_numbers
+
+        for name in self.NAMES:
+            _untagged(root / "Game" / name)
+        index._index_everything()
+        _as_stored_before(*self.NAMES)
+
+        def run(action) -> int:
+            real, left = taglib.TinyTag, [action]
+
+            class Slow:
+                @staticmethod
+                def get(path):
+                    tags = real.get(path)
+                    if left:
+                        other = threading.Thread(target=left.pop(), daemon=True)
+                        other.start()
+                        other.join(10)
+                        assert not other.is_alive(), "the backfill holds the library"
+                    return tags
+
+            with monkeypatch.context() as patch:
+                patch.setattr(taglib, "TinyTag", Slow)
+                return track_numbers.backfill()
+
+        return run
+
+    def test_an_edit_goes_through_and_stands(self, root, between):
+        from aivinnet.lib import library_lock
+        from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+        def edit():
+            with library_lock.try_hold():
+                edit_track_tags_by_filepath((root / "Game" / self.NAMES[0]).as_posix(), {"track": 7})
+
+        assert between(edit) == 3
+        _restart()
+
+        assert [_tracks()[name].track for name in self.NAMES] == [7, 11, 12, 13]
+
+    def test_a_renamed_file_keeps_its_row(self, root, between):
+        from aivinnet.lib import library_lock, track_numbers
+        from aivinnet.lib.track_rename import rename_files
+
+        def rename():
+            with library_lock.try_hold():
+                rename_files([((root / "Game" / self.NAMES[0]).as_posix(), "4-20. Music Bank.mp3")])
+
+        assert between(rename) == 3
+        assert track_numbers.backfill() == 1
+
+        _restart()
+        assert sorted(t.track for t in _tracks().values()) == [11, 12, 13, 20]
+
+    def test_a_scan_may_replace_the_rows(self, root, between):
+        from aivinnet.lib import index, library_lock
+
+        def scan():
+            for name in self.NAMES:
+                os.utime(root / "Game" / name)
+            with library_lock.try_hold():
+                index._index_everything()
+
+        identity = _identity()
+        assert between(scan) == 0
+
+        assert [_tracks()[name].track for name in self.NAMES] == [10, 11, 12, 13]
+        assert _identity() == identity

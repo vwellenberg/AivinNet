@@ -1,6 +1,6 @@
 import os
 from concurrent.futures import ProcessPoolExecutor
-from functools import cache, partial
+from functools import partial
 from logging import getLogger
 from types import SimpleNamespace
 
@@ -10,7 +10,13 @@ from aivinnet.db.libdata import TrackTable
 from aivinnet.lib.reference_migration import migrate_identity_references, migrate_track_references_many
 from aivinnet.lib.rescan_remap import hashes_by_path, remap_albums_by_path, remap_by_path
 from aivinnet.lib.shared_album_artist import shared_album_changes
-from aivinnet.lib.taglib import extract_thumb, folder_numbers, get_tags, read_before_artist_rule
+from aivinnet.lib.taglib import (
+    extract_thumb,
+    folder_numbers,
+    folder_numbers_once,
+    get_tags,
+    read_before_artist_rule,
+)
 from aivinnet.models.album import Album
 from aivinnet.models.artist import Artist
 from aivinnet.models.track import Track
@@ -49,7 +55,7 @@ def _remember_folders() -> None:
     no listing outlives it: the next scan looks at the folders again.
     """
     global _folder_numbers
-    _folder_numbers = cache(folder_numbers)
+    _folder_numbers = folder_numbers_once()
 
 
 def parse_file_tags(file: str, config: UserConfig) -> dict | None:

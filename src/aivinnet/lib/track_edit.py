@@ -20,7 +20,7 @@ import logging
 import os
 import shutil
 from dataclasses import dataclass
-from functools import cache
+from itertools import combinations
 
 from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
@@ -34,12 +34,13 @@ from aivinnet.lib.reference_migration import (
 )
 from aivinnet.lib.shared_album_artist import adopt_shared_album_artist
 from aivinnet.lib.tagger import create_albums, create_artists
-from aivinnet.lib.taglib import extract_thumb, folder_numbers, get_tags, has_own_names
+from aivinnet.lib.taglib import extract_thumb, folder_numbers_once, get_tags, has_own_names
 from aivinnet.models import Track
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistMapEntry, ArtistStore
 from aivinnet.store.folder import FolderStore
 from aivinnet.store.tracks import TrackStore
+from aivinnet.utils.parsers import track_number_rule
 from aivinnet.utils.shutdown import WRITERS
 
 # NOTE: do not use `from aivinnet.logger import log` — that global is None until
@@ -77,6 +78,15 @@ def _identity_artist_hashes(track: Track) -> set[str]:
     return hashes
 
 
+def _is_deleted(filepath: str) -> bool:
+    """
+    Whether a file of the library was deleted since the scan. Its row is still
+    there, but the next scan drops it, and what stayed on its hashes with it.
+    The folder has to answer: a drive that is offline has deleted nothing.
+    """
+    return os.path.isdir(os.path.dirname(filepath)) and not os.path.exists(filepath)
+
+
 def _retired_identities(old_track: Track, new_track: Track, filepath: str) -> list[tuple[str, str, str]]:
     """
     ``(kind, old_hash, new_hash)`` for each album or artist this edit takes the
@@ -97,7 +107,7 @@ def _retired_identities(old_track: Track, new_track: Track, filepath: str) -> li
         and new_track.albumhash
         and new_track.albumhash != old_track.albumhash
         and not any(
-            t.filepath != filepath
+            t.filepath != filepath and not _is_deleted(t.filepath)
             for t in TrackStore.get_tracks_by_albumhash(old_track.albumhash, including_duplicates=True)
         )
     ):
@@ -108,7 +118,8 @@ def _retired_identities(old_track: Track, new_track: Track, filepath: str) -> li
     if len(gone) == 1 and len(came) == 1:
         old_artist, new_artist = next(iter(gone)), next(iter(came))
         if not any(
-            t.filepath != filepath and old_artist in _identity_artist_hashes(t) for t in TrackStore.get_flat_list()
+            t.filepath != filepath and old_artist in _identity_artist_hashes(t) and not _is_deleted(t.filepath)
+            for t in TrackStore.get_flat_list()
         ):
             moves.append(("artist", old_artist, new_artist))
 
@@ -310,7 +321,12 @@ class AlbumMergePlan:
     """Files that are gone since the scan. They are never written, even if they come back meanwhile."""
 
 
-def _song_of(track: Track, tags: dict | None, numbers_in) -> str:
+def _raise_if_stopping() -> None:
+    if WRITERS.stopping():
+        raise TrackEditError("Nothing was changed: the server is stopping.")
+
+
+def _song_of(track: Track, tags: dict | None, numbers_in, target: str) -> str:
     """
     Which song a file of the library is: the trackhash it has without its album
     artist standing in for the artist it does not name.
@@ -320,10 +336,18 @@ def _song_of(track: Track, tags: dict | None, numbers_in) -> str:
     a merge would give it the same hash. ``tags`` are those in the file, None if
     it cannot be read. Where they do not say what the library says, the library
     counts: that is the song the plays and favourites were given to.
+
+    If the name of the file does not say an artist either, the album artist is
+    all that tells the "Intro" of Queen from the one of ABBA. Then it counts,
+    unless the file is on the hash of the merge (``target``) already.
     """
+    _raise_if_stopping()
     if tags is None or _as_track(tags, 0).trackhash != track.trackhash:
         return track.trackhash
-    return _as_track(get_tags(track.filepath, UserConfig(), numbers_in, use_album_artist=False), 0).trackhash
+    alone = get_tags(track.filepath, UserConfig(), numbers_in, use_album_artist=False)
+    if alone["artists"] == "Unknown" and track.trackhash != target:
+        return track.trackhash
+    return _as_track(alone, 0).trackhash
 
 
 def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> AlbumMergePlan:
@@ -337,7 +361,8 @@ def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> Albu
     with one artist they are one song, and plays, favourites and playlist entries
     cannot be told apart again. So a changed hash must be one that no other song
     has (`_song_of`), before the merge or after it: a hash that is given up later
-    in the same merge is still taken when the first file arrives there.
+    in the same merge is still taken when the first file arrives there. Files that
+    share a hash today are one song already, and move on together.
 
     A file without an album tag gets the tag of the others as well: its album is
     the FOLDER (lib/albumhash.py), and no album artist joins the two. The tag as
@@ -345,14 +370,13 @@ def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> Albu
     "Rip (Deluxe Edition)" is "Rip", another album. If the others disagree, it
     keeps none.
     """
-    numbers_in = cache(folder_numbers)
+    numbers_in = folder_numbers_once()
     found: dict[str, dict] = {}  # the tags in the files
-    planned: list[tuple[Track, bool, str]] = []
+    read: list[tuple[Track, bool, bool]] = []
     missing: list[str] = []
     album_tags: dict[str, str] = {}
     for track in TrackStore.get_tracks_by_filepaths(filepaths):
-        if WRITERS.stopping():
-            raise TrackEditError("Nothing was changed: the server is stopping.")
+        _raise_if_stopping()
         try:
             tags = get_tags(track.filepath, UserConfig(), numbers_in)
             has_artist, has_album = has_own_names(track.filepath)
@@ -363,13 +387,20 @@ def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> Albu
             name = os.path.basename(track.filepath)
             raise TrackEditError(f'Nothing was changed: "{name}" cannot be read ({exc}).') from exc
         found[track.filepath] = tags
-        after = _as_track(tags if has_artist else {**tags, "artists": albumartist}, 0)
-        planned.append((track, has_album, after.trackhash))
-        if has_album and title and after.album == title:
+        read.append((track, has_artist, has_album))
+        if has_album and title and _as_track(tags, 0).album == title:
             album_tags.setdefault(album_hash(tags["album"], "", ""), tags["album"])
 
-    # Whose hash is whose: every file on a hash that some file would arrive at.
-    songs: dict[str, set[str]] = {after: set() for track, _, after in planned if after != track.trackhash}
+    shared_tag = {"album": next(iter(album_tags.values()))} if len(album_tags) == 1 else {}
+    planned: list[tuple[Track, dict, str]] = []
+    for track, has_artist, has_album in read:
+        tag = {} if has_album else shared_tag
+        after = {**found[track.filepath], **({} if has_artist else {"artists": albumartist}), **tag}
+        planned.append((track, tag, _as_track(after, 0).trackhash))
+
+    # Whose hash is whose: every file on a hash that some file would arrive at,
+    # as (the song it is, the hash it has today).
+    songs: dict[str, set[tuple[str, str]]] = {after: set() for track, _, after in planned if after != track.trackhash}
     for track in TrackStore.get_flat_list():
         if track.trackhash in songs:
             tags = found.get(track.filepath)
@@ -378,22 +409,25 @@ def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> Albu
                     tags = get_tags(track.filepath, UserConfig(), numbers_in)
                 except Exception:
                     tags = None
-            songs[track.trackhash].add(_song_of(track, tags, numbers_in))
+            songs[track.trackhash].add((_song_of(track, tags, numbers_in, track.trackhash), track.trackhash))
     for track, _, after in planned:
         if after in songs:
-            songs[after].add(_song_of(track, found[track.filepath], numbers_in))
+            songs[after].add((_song_of(track, found[track.filepath], numbers_in, after), track.trackhash))
 
-    joined = [track for track, _, after in planned if after != track.trackhash and len(songs[after]) > 1]
+    taken = {
+        after
+        for after, there in songs.items()
+        if any(one[0] != other[0] and one[1] != other[1] for one, other in combinations(there, 2))
+    }
+    joined = [track for track, _, after in planned if after != track.trackhash and after in taken]
     if joined:
         raise TrackEditError(
             f"Nothing was changed. With one album artist, {len(joined)} tracks would become the same song as another "
             f'("{joined[0].title}"). Give them their own title or artist first.'
         )
 
-    shared_tag = {"album": next(iter(album_tags.values()))} if len(album_tags) == 1 else {}
     edits = [
-        AlbumMergeEdit(track.filepath, {"albumartists": [albumartist], **({} if has_album else shared_tag)}, after)
-        for track, has_album, after in planned
+        AlbumMergeEdit(track.filepath, {"albumartists": [albumartist], **tag}, after) for track, tag, after in planned
     ]
     return AlbumMergePlan(edits, missing)
 
@@ -461,6 +495,14 @@ def _edit(
     if not fields:
         raise TrackEditError("No editable fields provided")
 
+    # A disc the file's name gave (`taglib.number_from_name`) lasts only as long
+    # as the file has no number tag. With one it has to be a tag as well, or a
+    # song of disc 2 that gets another number lands on disc 1.
+    if fields.get("track") and "disc" not in fields:
+        without_name = track_number_rule(old_track.extra) or {}
+        if old_track.disc != without_name.get("disc", old_track.disc):
+            fields["disc"] = old_track.disc
+
     old_trackhash = old_track.trackhash
     filepath = old_track.filepath
     old_albumhash = old_track.albumhash
@@ -510,7 +552,7 @@ def _edit(
         group = TrackStore.trackhashmap.get(old_trackhash)
         newcomers = batch.arrived.get(old_trackhash, set()) if batch is not None else set()
         others_keep_old_hash = group is not None and any(
-            t.filepath != filepath and t.filepath not in newcomers for t in group.tracks
+            t.filepath != filepath and t.filepath not in newcomers and not _is_deleted(t.filepath) for t in group.tracks
         )
         repoint = new_trackhash != old_trackhash and not others_keep_old_hash
         # A rename onto another batch file's current hash waits for the batch
