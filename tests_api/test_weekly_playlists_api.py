@@ -207,6 +207,15 @@ class TestHome:
                     "last_week": False,
                     "in_library": 2,
                     "total": 7,
+                    "artists": [
+                        {"name": "Röyksopp", "here": False},
+                        {"name": "Bonobo", "here": False},
+                        {"name": "Bon Jovi", "here": True},
+                        {"name": "Robert Miles", "here": False},
+                        {"name": "Led Zeppelin", "here": False},
+                        {"name": "AC/DC", "here": True},
+                        {"name": "Eurythmics", "here": False},
+                    ],
                 },
                 {
                     "id": "weeklyexploration",
@@ -215,6 +224,10 @@ class TestHome:
                     "last_week": False,
                     "in_library": 0,
                     "total": 5,
+                    "artists": [
+                        {"name": name, "here": False}
+                        for name in ("Seal", "Stars of the Lid", "Tycho", "Eydís Evensen", "楽音")
+                    ],
                 },
             ],
         }

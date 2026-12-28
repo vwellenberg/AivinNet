@@ -76,12 +76,44 @@ describe('the row on Home', () => {
         const view = row({ lists: [jams, exploration] })
         expect(view.find('.week').text()).toBe('Dec 21–27')
         const [first, second] = view.findAll('.weekly-card')
-        expect(first.text()).toContain('41 of 50 in your library')
-        expect(first.find('.weekly-meter i').attributes('style')).toContain('82%')
+        expect(first.find('.weekly-count').text()).toBe('41 ready to play9 to discover')
         expect(first.find('.rl').attributes('data-to')).toContain('"list":"weeklyjams"')
-        // Nothing of it is in the library: no bar, and no play button to disappoint.
-        expect(second.find('.weekly-meter i').exists()).toBe(false)
+        // Nothing of it is in the library: no play button to disappoint.
+        expect(second.find('.weekly-count').text()).toBe('50 to discover')
         expect(second.find('.weekly-play').exists()).toBe(false)
+    })
+
+    it('leaves the poster out for a server that does not say who plays', () => {
+        expect(row({ lists: [jams] }).find('.weekly-lineup').exists()).toBe(false)
+        const artists = [{ name: 'C418', here: true }]
+        expect(row({ lists: [{ ...jams, artists }] }).find('.weekly-lineup').exists()).toBe(true)
+    })
+
+    it('sets the names anew when the font changes and the plate does not', async () => {
+        const observed: Element[] = []
+        let answer = () => {}
+        class Observer {
+            // eslint-disable-next-line no-unused-vars
+            constructor(callback: (entries: unknown[], observer: unknown) => void) {
+                answer = () => callback([], this)
+            }
+            observe = (element: Element) => void observed.push(element)
+            disconnect() {}
+        }
+        vi.stubGlobal('ResizeObserver', Observer)
+        const artists = [{ name: 'C418', here: true }, { name: 'Alien Ant Farm', here: false }]
+        const view = row({ lists: [{ ...jams, artists }] })
+        await flushPromises()
+        // The plate keeps its width, so something as wide as its words has to be watched.
+        expect(observed.map(element => element.className)).toEqual(['weekly-lines', 'weekly-probe'])
+        expect(view.findAll('.weekly-line')).toHaveLength(0)
+
+        vi.spyOn(view.find('.weekly-lines').element, 'clientWidth', 'get').mockReturnValue(320)
+        answer()
+        await flushPromises()
+        expect(view.findAll('.weekly-line mark').map(name => name.text())).toEqual(['C418'])
+        expect(view.findAll('.weekly-line').map(line => line.text()).join('|')).toContain('Alien Ant Farm')
+        vi.unstubAllGlobals()
     })
 
     it('plays the generated playlist of the list', async () => {

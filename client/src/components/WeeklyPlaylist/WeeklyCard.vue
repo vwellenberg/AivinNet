@@ -4,16 +4,17 @@
         <RouterLink
             class="weekly-open"
             :to="{ name: Routes.weekly, params: { list: list.id } }"
-            :aria-label="`${list.name}, ${count}`"
+            :aria-label="`${list.name}, ${list.in_library} of ${list.total} in your library`"
         />
-        <WeeklyArt :list="list.id" />
+        <component :is="list.id === 'weeklyjams' ? HeadphonesSvg : CompassSvg" class="weekly-glyph" aria-hidden="true" />
         <div class="weekly-info">
             <div class="weekly-name ellip">{{ list.name }}</div>
             <div class="weekly-count">
-                <span class="ellip">{{ count }}</span>
+                <!-- Marked like the names below that it speaks of. -->
+                <mark v-if="list.in_library">{{ list.in_library }} ready to play</mark>
+                <span v-if="missing > 0">{{ missing }} to discover</span>
                 <span v-if="tag" class="weekly-tag">{{ tag }}</span>
             </div>
-            <div class="weekly-meter" aria-hidden="true"><i v-if="share" :style="{ width: `${share}%` }"></i></div>
         </div>
         <button
             v-if="list.in_library"
@@ -25,18 +26,21 @@
         >
             <PlaySvg />
         </button>
+        <WeeklyLineUp v-if="list.artists?.length" :artists="list.artists" />
     </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import CompassSvg from '@/assets/icons/compass.svg'
+import HeadphonesSvg from '@/assets/icons/headphones.svg'
 import PlaySvg from '@/assets/icons/play.svg'
 import { playFromPlaylist } from '@/helpers/usePlayFrom'
 import type { WeeklySummary } from '@/interfaces/weekly'
 import { Routes } from '@/router'
 
-import WeeklyArt from './WeeklyArt.vue'
+import WeeklyLineUp from './WeeklyLineUp.vue'
 
 const props = defineProps<{
     list: WeeklySummary
@@ -44,8 +48,7 @@ const props = defineProps<{
     tag?: string
 }>()
 
-const count = computed(() => `${props.list.in_library} of ${props.list.total} in your library`)
-const share = computed(() => (props.list.total ? (props.list.in_library / props.list.total) * 100 : 0))
+const missing = computed(() => props.list.total - props.list.in_library)
 </script>
 
 <style lang="scss">
@@ -53,23 +56,19 @@ const share = computed(() => (props.list.total ? (props.list.in_library / props.
     @include mem-arrival;
     position: relative;
     display: grid;
-    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    column-gap: 0.9rem;
-    padding: 0.6rem 0.75rem 0.6rem 0.6rem;
-    color: $mem-text;
-    --row-fill: #{$mem-panel};
+    gap: 0.7rem;
+    padding: 0.85rem 1rem 1rem;
+    // The pastels stay light in both themes, so what stands on them is ink.
+    color: $mem-ink;
+    --row-fill: #{mem-pastel($mem-lavender, 80%)};
     @include candy-box(var(--row-fill), $candy-radius);
     @include candy-shadow(4px, 4px);
     @include mem-dark-plate(4px);
 
-    &::before {
-        @include mem-halftone($reach: null, $on: surface);
-    }
-
-    > * {
-        position: relative;
-        z-index: 1;
+    &.is-weeklyjams {
+        --row-fill: #{mem-pastel($mem-coral, 70%)};
     }
 
     .weekly-open {
@@ -80,66 +79,70 @@ const share = computed(() => (props.list.total ? (props.list.in_library / props.
         @include focus-ring;
     }
 
-    .weekly-art {
-        width: 4.5rem;
-        height: 4.5rem;
-        border: $mem-picture-frame;
-        border-radius: $candy-radius-sm;
+    .weekly-glyph {
+        width: 1.75rem;
+        height: 1.75rem;
     }
 
     .weekly-info {
+        // The play button is taller than the words: without it the card keeps its height.
+        min-height: $bar-control;
         display: flex;
         flex-direction: column;
-        gap: 0.3rem;
+        justify-content: center;
+        gap: 0.2rem;
         min-width: 0;
-        @include mem-dots-veil;
-
-        // Short of the picture beside it, which the veil would wash out.
-        &::before {
-            left: -0.25rem;
-            right: -0.25rem;
-        }
     }
 
     .weekly-name {
-        font-size: 1rem;
-        font-weight: 700;
+        font-size: 1.15rem;
+        font-weight: 800;
         line-height: 1.2;
     }
 
     .weekly-count {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: $small;
-        min-width: 0;
-        font-size: 0.78rem;
+        gap: 0.2rem $small;
+        font-size: 0.8rem;
         font-weight: 600;
+        line-height: 1.35;
+        white-space: nowrap;
+
+        mark {
+            padding: 0 0.3em;
+            color: $mem-ink;
+            background-color: $mem-yellow;
+            border-radius: $candy-radius-xs;
+        }
     }
 
     .weekly-tag {
         @include mem-tag($mem-gold);
-        flex-shrink: 0;
-    }
-
-    // How much of the week plays here: teal is playback.
-    .weekly-meter {
-        height: 0.6rem;
-        overflow: hidden;
-        background-color: $mem-paper;
-        border: $mem-ring-w solid $mem-ink;
-        border-radius: $candy-radius-pill;
-
-        i {
-            display: block;
-            height: 100%;
-            background-color: $mem-teal;
-            border-right: $mem-ring-w solid $mem-ink;
-        }
     }
 
     .weekly-play {
+        position: relative;
         @include btn-primary($w: $bar-control, $h: $bar-control, $radius: $candy-radius-pill, $pad: 0, $veil: glyph);
         z-index: 3;
+    }
+
+    .weekly-lineup {
+        grid-column: 1 / -1;
+    }
+
+    @include allPhones {
+        gap: 0.6rem;
+        padding: 0.75rem;
+
+        .weekly-name {
+            font-size: 1.05rem;
+        }
+
+        .weekly-count {
+            font-size: 0.75rem;
+        }
     }
 }
 </style>
