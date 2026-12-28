@@ -93,6 +93,24 @@ einen Hash, den sie nicht auflösen können. **Wer eine neue Stelle baut, die Al
 Artist-Hashes speichert, hängt sie in diese Funktion.** Noch nicht drin: die Quellen `al:`/`ar:`
 der Scrobbles (Recently played, Continue listening).
 
+**Das Cover eines Albums zieht über `coverart.carry_album_covers` mit**, an denselben drei Stellen wie seine
+Favoriten (Edit, Scan, `settle_shared_album_artists` beim Start). Die Bilder heißen nach dem albumhash, und die
+Dateien sind kein Ersatz dafür: Ein online gewähltes Cover steckt in keiner von ihnen. Bis 2026-12-28 war es nach
+jeder Umbenennung weg, für immer. Und trug nur ein Song ein Bild, stand das Album nach einem Edit ohne da, denn
+gefragt wurde nur die eine Datei. Beim Edit gilt:
+- Bekommt das **ganze** Album den neuen Namen (es entscheidet selbst über seinen Album-Interpreten, die Zeilen der
+  anderen warten auf den Scan, `_names_the_whole_album`), geht das alte Cover sofort mit, vor den Bildern der Dateien.
+- Zieht ein Song **weg**, zählt nur sein eigenes Bild. Das alte Cover gehört vielleicht nur zu den anderen. Erst mit
+  der letzten Datei kommt es nach, wenn das neue Album bis dahin keins hat.
+- Ein Album, das es unter dem neuen Namen schon gibt, behält sein Cover. Auch keins: Auf halbem Weg heißt ein Album
+  „Various Artists“, und ein fremder Sampler mit dem Titel hätte sonst für immer das falsche Bild.
+
+Grenze: Wer den **Titel** oder das Album-Interpret-Tag Song für Song ändert, hat danach das Bild aus der Datei, wenn
+die Dateien eins tragen, nicht das online gewählte. Der erste Song legt das neue Album an, und ob der Rest folgt, weiß
+da noch niemand. Ein Cover, das jemand entfernt hat, kommt so ebenfalls aus der Datei zurück.
+⚠️ Der Name des Bildes ist `Track.image`/`Album.image`, nie der `albumhash` der Zeile: Mit `mergeAlbums` ist das ein
+anderer. Test: `tests_api/test_album_cover_follows.py`.
+
 **Wohin ein Artist zieht, entscheidet für Edit und Scan dieselbe Regel**
 (`rescan_remap.remap_artists_by_path`; ein Scan nach einer Änderung **von außen** ließ Artists bis
 2026-12-28 stehen): Keine Datei nennt den alten Namen mehr, mindestens eine sagt es eindeutig (ein Name

@@ -29,6 +29,7 @@ from aivinnet.lib.albumhash import (
     shared_album_artist,
     takes_shared_album_artist,
 )
+from aivinnet.lib.coverart import carry_album_covers
 from aivinnet.lib.reference_migration import migrate_identity_references
 from aivinnet.lib.taglib import extract_thumb
 
@@ -139,6 +140,7 @@ def settle_shared_album_artists() -> int:
 
     log.info("Settled the album artist of %d rows in %d albums", len(writes), len(thumb_source))
 
+    carry_album_covers(mapping)
     _ensure_thumbnails(thumb_source)
     return len(writes)
 
@@ -155,7 +157,8 @@ def _ensure_thumbnails(thumb_source: dict[str, str]) -> None:
             log.warning("Could not take the thumbnail of %s: %s", filepath, exc)
 
 
-def _takes_part(tags: dict[str, Any]) -> bool:
+def takes_part(tags: dict[str, Any]) -> bool:
+    """Whether the album decides on the album artist of the file with this row."""
     return takes_shared_album_artist(
         artists=tags["artists"],
         albumartists=tags["albumartists"],
@@ -186,7 +189,7 @@ def _artists_of_the_others(folder: str, album: str, filepath: str) -> list[str]:
                 TrackTable.filepath != filepath,
             )
         ).mappings()
-        return [row["artists"] for row in rows if _takes_part(dict(row))]
+        return [row["artists"] for row in rows if takes_part(dict(row))]
 
 
 def adopt_shared_album_artist(tags: dict[str, Any]) -> None:
@@ -198,7 +201,7 @@ def adopt_shared_album_artist(tags: dict[str, Any]) -> None:
     ⚠️ Not at once: an album corrected song by song is "Various Artists" halfway,
     and one with that title may exist. The favourites of the two would be one.
     """
-    if not _takes_part(tags):
+    if not takes_part(tags):
         return
 
     artists = [tags["artists"], *_artists_of_the_others(tags["folder"], tags["album"], tags["filepath"])]
@@ -230,6 +233,6 @@ def album_artist_to_come(filepath: str, tags: dict[str, Any]) -> str:
 
     folder, album = row
     artists = _artists_of_the_others(folder, album, tags["filepath"])
-    if (tags["folder"], tags["album"]) == (folder, album) and _takes_part(tags):
+    if (tags["folder"], tags["album"]) == (folder, album) and takes_part(tags):
         artists.append(tags["artists"])
     return shared_album_artist(artists, UserConfig())

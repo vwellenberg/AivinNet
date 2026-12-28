@@ -17,11 +17,14 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from itertools import zip_longest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import urljoin, urlsplit
 
 import requests
@@ -428,7 +431,7 @@ def download_cover(url: str) -> bytes | None:
 
 
 def _album_cover_paths(albumhash: str) -> list:
-    """The album's cover file in every thumbnail size folder."""
+    """The album's cover file in every size folder, small last: with it, a scan takes the cover for done."""
     from aivinnet.settings import Paths
 
     filename = f"{albumhash}.webp"
@@ -436,8 +439,8 @@ def _album_cover_paths(albumhash: str) -> list:
     return [
         paths.lg_thumb_path / filename,
         paths.md_thumb_path / filename,
-        paths.sm_thumb_path / filename,
         paths.xsm_thumb_path / filename,
+        paths.sm_thumb_path / filename,
     ]
 
 
@@ -488,6 +491,46 @@ def album_cover_removed(albumhash: str, paths=None) -> bool:
     return _album_cover_tombstone(albumhash, paths).exists()
 
 
+def carry_album_covers(renamed: dict[str, str]) -> None:
+    """
+    Give an album the cover it had under its old hash, where the new hash has none.
+
+    The covers are filed under the album's hash, which its title and its album
+    artist make up. Whoever moves an album's favourites to a new hash moves its cover
+    with this. The files of the album cannot replace it: a cover chosen online is in
+    none of them.
+
+    Copied, not moved: the old album may still be there. A cover the new hash has, or
+    one the user took away from it, stays. Never raises, neither a scan nor an edit
+    fails over a picture.
+    """
+    from aivinnet.settings import Paths
+
+    for old, new in renamed.items():
+        try:
+            if _has_album_cover(new) or album_cover_removed(new) or not _has_album_cover(old):
+                continue
+            # All sizes or none, as in `taglib.extract_thumb`.
+            with TemporaryDirectory(dir=Paths().thumbs_path) as folder:
+                staged = []
+                for source, target in zip(_album_cover_paths(old), _album_cover_paths(new), strict=True):
+                    if source.exists():
+                        temp = Path(folder) / f"{len(staged)}.webp"
+                        shutil.copy2(source, temp)
+                        staged.append((temp, target))
+                for temp, target in staged:
+                    temp.replace(target)
+        except OSError as error:
+            log.warning("Album %s could not take its cover along to %s: %s", old, new, error)
+
+
+def _has_album_cover(albumhash: str) -> bool:
+    from aivinnet.settings import Paths
+
+    small = Paths().sm_thumb_path / f"{albumhash}.webp"
+    return small.exists() and small.stat().st_size > 0
+
+
 def backup_album_cover(albumhash: str) -> None:
     """
     Snapshot the album's current cover files for a one-level undo.
@@ -499,8 +542,6 @@ def backup_album_cover(albumhash: str) -> None:
     The tombstone is part of the snapshot: "the user removed this cover" is a
     state like any other, so undoing a save that cleared it must bring it back.
     """
-    import shutil
-
     for path in _album_cover_paths(albumhash):
         undo = path.with_name(path.name + ".undo")
         path.parent.mkdir(parents=True, exist_ok=True)

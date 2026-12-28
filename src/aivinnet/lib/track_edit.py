@@ -31,6 +31,7 @@ from aivinnet.db.libdata import TrackTable
 from aivinnet.db.utils import track_to_dataclass
 from aivinnet.lib import tag_writer
 from aivinnet.lib.albumhash import album_hash
+from aivinnet.lib.coverart import carry_album_covers
 from aivinnet.lib.filename_meta import leading_number
 from aivinnet.lib.reference_migration import (
     migrate_identity_references,
@@ -38,7 +39,7 @@ from aivinnet.lib.reference_migration import (
     migrate_track_references_many,
 )
 from aivinnet.lib.rescan_remap import artist_names, remap_artists_by_path
-from aivinnet.lib.shared_album_artist import adopt_shared_album_artist, album_artist_to_come
+from aivinnet.lib.shared_album_artist import adopt_shared_album_artist, album_artist_to_come, takes_part
 from aivinnet.lib.tagger import carry_chosen_pictures, create_albums, create_artists, parse_file_tags, scan_scope
 from aivinnet.lib.taglib import (
     extract_thumb,
@@ -158,6 +159,25 @@ def _retired_identities(
             moves.append(("artist", old_artist, new_artist))
 
     return moves
+
+
+def _names_the_whole_album(old_track: Track, new_track: Track, tags: dict) -> bool:
+    """
+    Whether this edit gives the album of the file another name, and not only the file.
+
+    An album without album artist tags decides on one album artist. When an edit
+    changes that, the other files keep the old hash until the next scan
+    (`lib/shared_album_artist.py`), but they are the same album. Not if there is an
+    album of the new name already: halfway through a correction that is any "Various
+    Artists" album of this title. `tags` is the row of `new_track`.
+    """
+    had = artist_names(old_track)
+    return (
+        takes_part(tags)
+        and tags["album"] == old_track.og_album
+        and set(had.albumartists) <= set(had.artists)  # it had no say of its own before either
+        and new_track.albumhash not in AlbumStore.albummap
+    )
 
 
 def _carry_favourite_users(kind: str, old_entry, old_hash: str, new_hash: str) -> None:
@@ -819,14 +839,19 @@ def _edit(
         if new_trackhash != old_trackhash:
             batch.arrived.setdefault(new_trackhash, set()).add(filepath)
 
+    # A NEW album hash has no cover yet. The one of the old album is right if the
+    # whole album has the new name now, or if no file is left there. Otherwise the
+    # song went to another album, and only its own picture is.
     # Not overwritten: a tag edit does not change the picture in the file. With
     # overwrite every edit put the file's (often small) embedded art back over
-    # a cover the user had chosen (#296). A NEW album hash has no thumbnail yet
-    # and still gets one.
+    # a cover the user had chosen (#296).
     try:
-        extract_thumb(filepath, tags["albumhash"] + ".webp", overwrite=False)
+        if _names_the_whole_album(old_track, new_track, tags):
+            carry_album_covers({old_albumhash: new_track.albumhash})
+        extract_thumb(filepath, new_track.image.partition("?")[0], overwrite=False)
     except Exception as exc:
         log.warning("Track edit of %s: could not refresh the thumbnail: %s", filepath, exc)
+    carry_album_covers({old: new for kind, old, new in retired if kind == "album"})
     carry_chosen_pictures({old: new for kind, old, new in retired if kind == "artist"})
 
     # The edit succeeded and is reported as such even if a view fails to

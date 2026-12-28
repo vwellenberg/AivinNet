@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from aivinnet import settings
 from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
+from aivinnet.lib.coverart import carry_album_covers
 from aivinnet.lib.library_audit import finding_key
 from aivinnet.lib.name_cleanup import copy_artist_images
 from aivinnet.lib.reference_migration import migrate_identity_references, migrate_track_references_many
@@ -154,6 +155,7 @@ def _apply_scan(
     TrackTable.apply_scan(removed, results, carry, settled or [])
     # After it: a picture marked as chosen for a name the library does not have yet would stay there.
     carry_chosen_pictures(artist_mapping)
+    carry_album_covers(album_mapping)
     if mapping or album_mapping or artist_mapping:
         log.info(
             "Scan carried references for %d tracks, %d albums and %d artists",

@@ -1,5 +1,7 @@
 """Tests for aivinnet.lib.coverart (online cover search)."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from aivinnet.lib import coverart
@@ -520,6 +522,77 @@ class TestRemoveAlbumCover:
 
         assert coverart.undo_album_cover("hash") is True
         assert tombstone.exists()
+
+
+class TestCarryAlbumCovers:
+    @pytest.fixture(autouse=True)
+    def folders(self, monkeypatch, tmp_path):
+        sizes = {f"{size}_thumb_path": tmp_path / size for size in ("lg", "md", "sm", "xsm")}
+        for folder in sizes.values():
+            folder.mkdir()
+        paths = SimpleNamespace(thumbs_path=tmp_path, image_cache_path=tmp_path / "cache", **sizes)
+        monkeypatch.setattr("aivinnet.settings.Paths", lambda: paths, raising=False)
+
+    @staticmethod
+    def _write(albumhash, text):
+        for path in coverart._album_cover_paths(albumhash):
+            path.write_text(f"{text} {path.parent.name}")
+
+    @staticmethod
+    def _read(albumhash):
+        return [path.read_text() if path.exists() else None for path in coverart._album_cover_paths(albumhash)]
+
+    def test_every_size_is_copied_and_the_old_one_stays(self):
+        self._write("old", "mine")
+
+        coverart.carry_album_covers({"old": "new", "without": "other"})
+
+        assert self._read("new") == self._read("old")
+        assert None not in self._read("old")
+        assert self._read("other") == [None] * 4
+
+    def test_a_cover_that_is_there_stays(self):
+        self._write("old", "mine")
+        self._write("new", "theirs")
+        before = self._read("new")
+
+        coverart.carry_album_covers({"old": "new"})
+
+        assert self._read("new") == before
+
+    def test_an_empty_file_is_no_cover(self):
+        """`taglib.extract_thumb` writes over one as well."""
+        self._write("old", "mine")
+        small = coverart._album_cover_paths("new")[-1]
+        small.write_bytes(b"")
+
+        coverart.carry_album_covers({"old": "new"})
+
+        assert self._read("new") == self._read("old")
+
+    def test_a_cover_the_user_took_away_from_the_new_name_stays_away(self):
+        self._write("old", "mine")
+        coverart.remove_album_cover("new")
+
+        coverart.carry_album_covers({"old": "new"})
+
+        assert self._read("new") == [None] * 4
+
+    def test_a_copy_that_fails_leaves_nothing_behind_and_the_others_go_on(self, monkeypatch):
+        self._write("old", "mine")
+        self._write("fine", "fine")
+        copy = coverart.shutil.copy2
+
+        def full(source, target):
+            if source == coverart._album_cover_paths("old")[-1]:
+                raise OSError("No space left on device")
+            return copy(source, target)
+
+        monkeypatch.setattr(coverart.shutil, "copy2", full)
+        coverart.carry_album_covers({"old": "new", "fine": "other"})
+
+        assert self._read("new") == [None] * 4
+        assert self._read("other") == self._read("fine")
 
 
 class TestSearchFallback:
