@@ -117,12 +117,13 @@ watch(genreRevision, async revision => {
     }
 
     .genre-name {
+        font-size: 0.95rem;
         font-weight: 700;
         text-transform: capitalize;
     }
 
     .genre-count {
-        font-size: 0.85rem;
+        font-size: 0.8rem;
     }
 }
 </style>

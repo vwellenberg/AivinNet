@@ -170,9 +170,9 @@
 //
 // $placement:
 //   right (default) — ON the artwork's bottom-right corner (user, 2026-11-28):
-//                     about a third of the disc below the cover, over the
-//                     plate's edge, like the row caption's and the Continue
-//                     card's. Half below read as falling off the tile ("not
+//                     0.25rem of the disc below the cover, clear of the
+//                     plate under it (a third of it until 2026-12-28, when the
+//                     plate moved up). Half below read as falling off ("not
 //                     that hard on the edge, a bit further in"). It covers the
 //                     corner, not the middle of the picture. Sideways it
 //                     reaches out 0.25rem: a phone's swipe row has 0.75rem
@@ -187,12 +187,6 @@
 $card-play-desk: 4rem;
 $card-play-desk-glyph: 2.25rem;
 $card-play-desk-inset: 0.6rem;
-
-// How far an artist's name tag reaches over the portrait (Global/cards.scss),
-// and the lowest the play disc may stand there: clear of the tag. Here, because
-// a scroll row's arrows keep clear of that disc (CardScroller.vue).
-$artist-tag-overlap: 0.875rem;
-$artist-disc-floor: $artist-tag-overlap + 0.25rem;
 
 @mixin card-play-btn($placement: right) {
   .play-btn {
@@ -213,7 +207,8 @@ $artist-disc-floor: $artist-tag-overlap + 0.25rem;
       bottom: 0.75rem;
     } @else {
       right: -0.25rem;
-      bottom: -1rem;
+      // Clear of the name plate, which stands $card-tile-gap below the cover.
+      bottom: -0.25rem;
     }
 
     @include desktopPage {

@@ -26,8 +26,8 @@ v-if="playlist.home?.key" type="button" class="mix-options btn-action"
     </div>
     <div class="overlay card-plate">
       <div v-if="playlist.help_text && !isTypeEcho(playlist.help_text, 'playlist')" class="rhelp playlist">
-        <span class="help">{{ playlist.help_text }}</span>
-        <span class="time">{{ playlist.time }}</span>
+        <span class="help" :class="{ keep: !playlist.time }">{{ playlist.help_text }}</span>
+        <span v-if="playlist.time" class="time">{{ playlist.time }}</span>
       </div>
       <div class="p-name ellip">{{ playlist.name }}</div>
       <div class="p-count">
@@ -150,8 +150,10 @@ function showMenu(e: MouseEvent) {
   // `justify-content: flex-start` was the last thing anchoring a playlist
   // tile's two lines to the top edge after the plate learned to centre them —
   // the same drift the anatomy exists to prevent. Only the type stays here.
-  .overlay {
+  // The smart playlist's tile (SmartPlaylistCard.vue) wears the same two lines.
+  .card-plate {
     .p-name {
+      font-size: 0.95rem;
       font-weight: 700;
     }
 

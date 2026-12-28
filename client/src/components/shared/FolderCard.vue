@@ -21,8 +21,8 @@
 
     <div class="card-plate">
       <div v-if="folder.help_text && !isTypeEcho(folder.help_text, 'folder')" class="rhelp folder">
-        <span class="help">{{ folder.help_text }}</span>
-        <span class="time">{{ folder.time }}</span>
+        <span class="help" :class="{ keep: !folder.time }">{{ folder.help_text }}</span>
+        <span v-if="folder.time" class="time">{{ folder.time }}</span>
       </div>
       <div class="ellip title" :title="name(folder.path)">
         {{ name(folder.path) }}

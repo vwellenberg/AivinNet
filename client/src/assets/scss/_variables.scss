@@ -335,6 +335,10 @@ $phone-gutter: 1rem;
 // over the top edge of its artwork. A swipe row is a scroller and clips at its
 // padding box, so its top padding has to hold this much; the stamps of
 // "Almost complete" were cut off on phones (2026-11-28).
-$card-stamp-overhang: 0.8rem;
+//
+// It is also the distance of the type label above the cover: no more overhang
+// than that, or a stamp lies on the label of a small tile.
+$card-tile-gap: 0.5rem;
+$card-stamp-overhang: $card-tile-gap;
 
 $margright: calc(0rem - $padright);

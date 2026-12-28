@@ -16,8 +16,8 @@
       <PlayBtn :source="playSources.smartPlaylist" :playlist="playlist.id.toString()" />
     </div>
     <div class="card-plate">
-      <div class="ellip title" :title="playlist.name">{{ playlist.name }}</div>
-      <div class="rtcount ellip" :title="rulesText">{{ rulesText }}</div>
+      <div class="ellip p-name" :title="playlist.name">{{ playlist.name }}</div>
+      <div class="p-count ellip" :title="rulesText">{{ rulesText }}</div>
     </div>
   </RouterLink>
 </template>

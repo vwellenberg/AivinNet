@@ -162,27 +162,14 @@ describe("card plate rhythm", () => {
     expect(components.size).toBeGreaterThanOrEqual(5);
   });
 
-  // ⚠️ The height of the pinned plate is a FLOOR, never a fixed height. A fixed
-  // one has to be re-derived by hand every time a line changes its type size,
-  // and when it is wrong the plate eats its own text instead of saying so.
-  // A `min-height` costs a row that is a pixel out of true in that case —
-  // visible, and not at the cost of the text.
-  it("pins the plate in a row as a floor, not as a fixed height", () => {
-    // The row geometry lives in a NESTED rule, so the whole block is read —
-    // not the block plus the rest of the file, which would happily pick up a
-    // declaration belonging to some later selector.
-    const row = ruleBody(scss, /^\.cardscroller\s*\{/m, "full");
-    expect(row, `${ANATOMY_FILE} has no .cardscroller block`).not.toBeNull();
-
-    const plate = ruleBody(row as string, /\.card-plate\s*\{/);
-    expect(plate, "the row geometry gives the tiles' plate no rule of its own").not.toBeNull();
-    expect(plate, "the plate inside .cardscroller has no floor (min-height)").toMatch(/\bmin-height:\s*[^;]+;/);
-    expect(
-      plate,
-      "the plate inside .cardscroller has a fixed height. A card whose caption lines " +
-        "outgrow it loses the bottom of its last line to `overflow: hidden` — silently, because " +
-        "the clipped line still measures its full height. Use min-height."
-    ).not.toMatch(/(^|[\s;])(max-)?height:/);
+  // ⚠️ The height of the plate is a FLOOR, never a fixed height. A fixed one
+  // has to be re-derived by hand every time a line changes its type size, and
+  // when it is wrong the plate eats its own text instead of saying so.
+  it("gives the plate a floor, not a fixed height", () => {
+    const plate = ruleBody(scss, /^\.card-plate\s*\{/m);
+    expect(plate).not.toBeNull();
+    expect(plate, "the plate has no floor (min-height)").toMatch(/\bmin-height:\s*[^;]+;/);
+    expect(plate, "a fixed height cuts the last line off without a word. Use min-height.").not.toMatch(/(^|[\s;])(max-)?height:/);
   });
 
   // ⚠️ The tile's rows are IMPLICIT. A look can hide the type label
@@ -200,20 +187,15 @@ describe("card plate rhythm", () => {
     ).not.toMatch(/grid-template-rows:/);
   });
 
-  // The single source for the spacing between caption lines, and the reason
-  // the centring can work at all: a line with vertical margins of its own
-  // would push the stack off centre again.
+  // The single source for the spacing between caption lines: a line with
+  // vertical margins of its own would be a second rhythm for one card type.
   it("gives the plate one rhythm and centres it", () => {
     const plate = ruleBody(scss, /^\.card-plate\s*\{/m);
     expect(plate, `${ANATOMY_FILE} has no .card-plate block`).not.toBeNull();
 
     expect(plate, "the plate does not lay its lines out as a column").toMatch(/flex-direction:\s*column/);
     expect(plate, "the plate has no `gap` — the lines' spacing has no single source").toMatch(/\bgap:/);
-    expect(
-      plate,
-      "the plate does not centre its lines. A pinned plate always has slack on the cards with " +
-        "fewer lines, and in block flow all of it lands at the bottom edge."
-    ).toMatch(/justify-content:\s*center/);
+    expect(plate, "one line on a plate for two has to stand in its middle").toMatch(/justify-content:\s*center/);
   });
 
   it.each([...components])("%s leaves the vertical rhythm to the plate", (path, source) => {
@@ -278,11 +260,4 @@ describe("card plate rhythm", () => {
     }
   });
 
-  it("swaps help and time on hover only in rows that the rule above covers", () => {
-    // The guard on the premise: if the swap moves elsewhere, the check above
-    // may be guarding the wrong line.
-    const scroller = SOURCES["/src/components/shared/CardScroller.vue"];
-    expect(scroller, "CardScroller.vue not found").toBeTruthy();
-    expect(scroller).toMatch(/&:hover\s*\{[\s\S]*?\.rhelp \.help\s*\{\s*display:\s*none/);
-  });
 });

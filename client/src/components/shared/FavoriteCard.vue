@@ -47,6 +47,7 @@ defineProps<{
 // (Global/cards.scss). Only what is specific to this tile stays here.
 .favcard {
   .title {
+    font-size: 0.95rem;
     font-weight: 700;
   }
 

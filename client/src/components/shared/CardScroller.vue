@@ -1,7 +1,7 @@
 <template>
     <div
         class="cardscroller"
-        :class="[uniformType ? `row-is-${uniformType}` : ``, { 'has-route': !!route, 'is-swipe': swipe }]"
+        :class="[uniformType ? `row-is-${uniformType}` : ``, { 'has-route': !!route, 'is-swipe': swipe, 'row-has-help': hasHelp }]"
     >
         <div class="rinfo">
             <div class="rtitle">
@@ -40,7 +40,7 @@
         <!-- The wrapper holds the row's arrows OUTSIDE the scroller, so they stay put
              while the cards move. Without `scroll` it is a plain block and changes
              nothing (the phone's swipe row included). -->
-        <div ref="wrap" class="recentwrap" :class="{ 'is-scrolling': scrolls, 'is-tight': scrolls && tight, 'has-artists': hasArtists }" :style="scrolls ? arrowStyle : undefined">
+        <div ref="wrap" class="recentwrap" :class="{ 'is-scrolling': scrolls, 'is-tight': scrolls && tight }" :style="scrolls ? arrowStyle : undefined">
             <button
                 v-if="scrolls && edges.canPrev.value"
                 type="button"
@@ -97,6 +97,7 @@ import { computed, nextTick, onMounted, provide, ref, watch } from 'vue'
 import type { Component } from 'vue'
 import { CARD_MENU_EXTRAS, CardMenuExtras } from '@/utils/cardMenu'
 import { cardKeys } from '@/utils/cardKeys'
+import { isTypeEcho, type CardType } from '@/utils/cardTypes'
 import PlaylistCard from '../PlaylistsList/PlaylistCard.vue'
 import MarqueeText from '../shared/MarqueeText.vue'
 import SeeAll from '../shared/SeeAll.vue'
@@ -165,6 +166,16 @@ const uniformType = computed(() => {
     return types.size === 1 ? [...types][0] : null
 })
 
+// Three lines on the plates of this row (Global/cards.scss): a help text above
+// the name and the line under it. An artist's tile has no such line, and the
+// favourites tile never shows its help text ("PLAYLIST" on "Recently played").
+const HELP_ABOVE_TWO_LINES = ['album', 'track', 'folder', 'playlist']
+const hasHelp = computed(() =>
+    props.items.some(
+        i => HELP_ABOVE_TWO_LINES.includes(i.type) && i.item?.help_text && !isTypeEcho(i.item.help_text, i.type as CardType)
+    )
+)
+
 /**
  * This is a ONE-row scroller: it must render exactly as many cards as the
  * grid below has columns, or the surplus card wraps into a second row. The
@@ -204,12 +215,8 @@ const wrap = ref<HTMLElement | null>(null)
 const arrowMid = ref<number | null>(null)
 const arrowBottom = ref<number | null>(null)
 // A cover this low (px) has no room for an arrow BETWEEN the stamp in its top
-// corner and the play disc in the bottom one: 49 + 44 + 78. Small tile sizes.
-const TIGHT_COVER = 172
-// An artist's disc stands higher, above the name tag: 49 + 44 + 68 plus a
-// quarter of the cover, less the 24 it hangs below that (Global/cards.scss).
-const TIGHT_COVER_ARTISTS = 184
-const hasArtists = computed(() => props.items.some(i => i.type === 'artist'))
+// corner and the play disc in the bottom one: 54 + 44 + 78. Small tile sizes.
+const TIGHT_COVER = 176
 const tight = ref(false)
 const arrowStyle = computed(() =>
     arrowMid.value === null ? undefined : { '--arrow-mid': `${arrowMid.value}px`, '--arrow-bottom': `${arrowBottom.value}px` }
@@ -230,7 +237,7 @@ function measureArrows() {
 
     arrowMid.value = top + art.offsetHeight / 2
     arrowBottom.value = top + art.offsetHeight
-    tight.value = art.offsetHeight < (hasArtists.value ? TIGHT_COVER_ARTISTS : TIGHT_COVER)
+    tight.value = art.offsetHeight < TIGHT_COVER
 }
 
 const itemlist = computed(() => {
@@ -394,8 +401,8 @@ $row-caption-pad-y: 0.5rem;
     // Abstände nach Stufe B der Mockup-Runde: je die Hälfte von $section-gap
     // oben und unten ergibt 56px zwischen zwei Zeilen (vorher 48), 32px
     // zwischen zwei Kacheln (vorher 20). Der spürbare Teil ist der Abstand
-    // ZWISCHEN den Objekten — innerhalb der Kachel reichen 16px
-    // (Global/cards.scss).
+    // ZWISCHEN den Objekten — innerhalb der Kachel reichen 8px
+    // (`$card-tile-gap`).
     padding: calc(#{$section-gap} / 2) 0;
 
     .recentitems {
@@ -562,51 +569,27 @@ $row-caption-pad-y: 0.5rem;
     }
 
     .hlistitem {
-        // TODO: Handle when there's no time
-        // INFO: Set the time to display none by default
-
-        .rhelp .time {
-            display: none;
-        }
-
-        &:hover {
-            // INFO: Set the help text to display none on hover
-            .rhelp .help {
-                display: none;
-            }
-
-            .keep {
-                display: block !important;
-            }
-
-            // INFO: Set the time to display block on hover
-            .rhelp .time {
-                display: block;
-            }
-        }
-
-        // An artist's name tag is as wide as its words (Global/cards.scss), so
-        // a swap by `display` would resize it under the pointer. Here the two
-        // share one cell and take turns by `visibility`: the tag always has the
-        // width of the longer one.
-        &.artist-card .rhelp {
+        // The help text gives way to the time under the pointer. The two share
+        // one cell and take turns by `visibility`, so the line, and with it the
+        // plate, keeps its height. A card without a time keeps its help text
+        // (`.keep`).
+        .rhelp {
             display: grid;
             grid-template-columns: minmax(0, 1fr);
-            justify-items: center;
-
-            .help,
-            .time {
-                grid-area: 1 / 1;
-                display: block;
-                max-width: 100%;
-            }
-
-            .time {
-                visibility: hidden;
-            }
+            justify-items: start;
         }
 
-        &.artist-card:hover .rhelp {
+        .rhelp .help,
+        .rhelp .time {
+            grid-area: 1 / 1;
+            max-width: 100%;
+        }
+
+        .rhelp .time {
+            visibility: hidden;
+        }
+
+        &:hover .rhelp {
             .help:not(.keep) {
                 visibility: hidden;
             }
@@ -672,19 +655,6 @@ $row-caption-pad-y: 0.5rem;
             margin: -1.375rem 0 0;
         }
 
-        // An artist's disc stands a quarter up the portrait, above the name tag
-        // (Global/cards.scss): half of middle-to-bottom, the same `max()`.
-        &.has-artists .rownav {
-            top: min(
-                var(--arrow-mid, 50%),
-                calc(
-                    var(--arrow-bottom, 100%) -
-                        max((var(--arrow-bottom, 100%) - var(--arrow-mid, 50%)) / 2 - 1.5rem, #{$artist-disc-floor}) -
-                        #{$card-play-desk} - 0.25rem - 1.375rem
-                )
-            );
-        }
-
         // No room between stamp and disc: the cover's middle, pushed outwards
         // into the page's gutter, so both keep all but a corner.
         &.is-tight .rownav {
@@ -697,11 +667,6 @@ $row-caption-pad-y: 0.5rem;
             &.next {
                 right: -0.75rem;
             }
-        }
-
-        // The middle between the stamp and an artist's higher disc.
-        &.is-tight.has-artists .rownav {
-            top: calc(var(--arrow-mid, 50%) - 1rem);
         }
     }
 
