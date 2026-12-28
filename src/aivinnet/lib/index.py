@@ -6,7 +6,6 @@ from time import time
 
 from aivinnet.config import UserConfig
 from aivinnet.lib import genres, library_check, library_lock
-from aivinnet.lib.coverart import inherit_album_cover
 from aivinnet.lib.mapstuff import (
     map_album_colors,
     map_artist_colors,
@@ -126,12 +125,6 @@ def _index_everything():
     map_scrobble_data()
     map_favorites()
     map_ratings()
-
-    # Before the covers of the files, which take minutes after a big retag: the
-    # scan has written the new hashes, so after a restart nothing knows any more
-    # which cover an album had. A picture in a changed file still wins below.
-    for old, new in scan.renamed_albums.items():
-        inherit_album_cover(old, new, [track.filepath for track in AlbumStore.get_album_tracks(new)])
 
     scan.extract_thumb_with_overwrite(scan.covers)
     CordinateMedia(instance_key=str(time()), on_covers=lambda: _remember_new_findings(scan.new_files, known))

@@ -1,12 +1,13 @@
-"""An album that gets another name keeps its cover, if its files have none.
+"""An album that gets another name keeps the cover its user chose.
 
 The pictures are filed under the album's hash, and the hash is made of its title
 and its album artist. An edit made the cover of a new hash from the one file it
 wrote, and a scan from the files of the album. So the cover was gone if that file
 had no picture, and a cover chosen online, which is in no file, was gone for good.
 
-No scan replaces a cover, so a wrong one would stay. That is why the pictures in
-the files come first, and why the old cover stays where a song only left.
+A cover stays until a changed file brings another one, so a wrong one would stay.
+That is why only a chosen cover goes along, and only with the whole album. Any other
+is in the files and found again there.
 
 Real files, the real scanner and the temporary database from `api_client`.
 """
@@ -16,7 +17,7 @@ import os
 
 import pytest
 from test_album_merge import _retag, _scan, _song, root  # noqa: F401
-from test_artist_edit_song_by_song import _album_of, _albums, _edit, _guest, _load, _restart
+from test_artist_edit_song_by_song import _album_of, _albums, _edit, _load, _restart
 from test_artist_rename_rescan import _album, clean_tables  # noqa: F401
 
 RED, GREEN, BLUE = (255, 0, 0), (0, 255, 0), (0, 0, 255)
@@ -127,7 +128,7 @@ def test_an_artist_corrected_song_by_song_leaves_no_album_without_a_cover(root, 
     for song in songs:
         _edit(song, **fields)
         # What it is called halfway: too many albums are, so that one waits.
-        assert set(_covers().values()) - {_covers().get(("Best", "Various Artists"))} <= {RED}, _covers()
+        assert {cover for album, cover in _covers().items() if album[1] != "Various Artists"} <= {RED}, _covers()
     assert _cover_of(songs[-1]) == RED, "at once"
 
     later()
@@ -164,9 +165,34 @@ def test_a_chosen_cover_follows_a_scan(root, frames, fields, outside):
     assert list(_covers().values()) == [BLUE]
 
 
+def _compilation(root) -> list:
+    """Two songs each by Ada and Eve, so "Various Artists". Without one of hers it is an album of Ada."""
+    songs = _album(root / "Best", 2, TPE1="Ada")
+    for n in (8, 9):
+        songs.append(root / "Best" / f"{n}.mp3")
+        _song(songs[-1], TIT2=f"Guest {n}", TPE1="Eve", TALB="Best")
+    return songs
+
+
 @later
 def test_what_is_left_of_an_album_keeps_the_cover_when_it_gets_another_name(root, later):
-    """Without the song that left, no artist has more than half of it: "Various Artists"."""
+    songs = _compilation(root)
+    _scan()
+    assert _albums() == [("Best", "Various Artists")]
+    _choose(BLUE, songs[0])
+    # The chosen one is the cover of the album, whatever is in its files.
+    _embed(songs[0], RED)
+    _embed(songs[1], RED)
+
+    _edit(songs[3], album="Else")
+    later()
+
+    assert _covers() == {("Best", "Ada"): BLUE, ("Else", "Eve"): None}
+
+
+@later
+def test_an_album_that_becomes_various_artists_brings_no_cover(root, later):
+    """As before. Too many albums of one title are called that, and all of them share one cover."""
     songs = _album(root / "Best", 2, TPE1="Adda")
     _song(root / "Best" / "9.mp3", TIT2="Guest", TPE1="Eve", TALB="Best")
     _scan()
@@ -175,24 +201,7 @@ def test_what_is_left_of_an_album_keeps_the_cover_when_it_gets_another_name(root
     _edit(songs[0], album="Else")
     later()
 
-    assert _covers() == {("Best", "Various Artists"): BLUE, ("Else", "Adda"): None}
-
-
-@later
-def test_a_picture_in_what_is_left_of_an_album_comes_first(root, later):
-    from aivinnet.db.libdata import TrackTable
-
-    songs = _album(root / "Best", 2, TPE1="Adda")
-    _guest(root / "Best")
-    _scan()
-    _choose(BLUE, songs[0])
-
-    _edit(songs[0], album="Else")
-    # Not in the first one: a start looks into that anyway.
-    _embed([row["filepath"] for row in TrackTable.raw_rows() if row["album"] == "Best"][-1], RED)
-    later()
-
-    assert _covers() == {("Best", "Various Artists"): RED, ("Else", "Adda"): None}
+    assert _covers() == {("Best", "Various Artists"): None, ("Else", "Adda"): None}
 
 
 def test_a_song_without_an_album_gets_no_album_cover(root):
@@ -213,8 +222,8 @@ def test_a_song_without_an_album_gets_no_album_cover(root):
 @later
 @pytest.mark.parametrize("picture", [0, 1, 2])
 @names
-def test_a_picture_in_a_file_comes_first(root, frames, fields, outside, picture, later):
-    """As ever: which of the two the user wants is not known, and no scan would bring it."""
+def test_which_cover_wins_if_a_file_has_one_as_well(root, frames, fields, outside, picture, later):
+    """The chosen one, if the album goes as a whole. Song by song the first picture is there before it."""
     songs = _album(root / "Best", **frames)
     _scan()
     _choose(BLUE, songs[0])
@@ -225,7 +234,97 @@ def test_a_picture_in_a_file_comes_first(root, frames, fields, outside, picture,
     later()
     _scan()
 
-    assert list(_covers().values()) == [RED]
+    decides_itself = "album" not in fields and frames.get("TPE1", "Adda") == "Adda"
+    assert list(_covers().values()) == [BLUE if decides_itself else RED]
+
+
+@names
+def test_the_chosen_cover_of_a_single_wins_over_its_picture(root, frames, fields, outside):
+    (song,) = _album(root / "Best", 1, **frames)
+    _embed(song, RED)
+    _scan()
+    _choose(BLUE, song)
+
+    _edit(song, **fields)
+    _scan()
+
+    assert list(_covers().values()) == [BLUE]
+
+
+def test_a_chosen_cover_goes_along_more_than_once(root):
+    (song,) = _album(root / "Best", 1, TPE1="Adda")
+    _scan()
+    _choose(BLUE, song)
+
+    for title in ("Better", "Best of all"):
+        _edit(song, album=title)
+        assert _covers() == {(title, "Adda"): BLUE}
+
+
+def test_a_cover_out_of_the_files_does_not_go_along(root):
+    """It is the picture of the song that left. Nobody chose it for the others."""
+    songs = _album(root / "Best", TPE1="Adda", TPE2="Adda")
+    _embed(songs[0], RED)
+    _scan()
+
+    _edit(songs[0], album="Opera")
+    for song in songs[1:]:
+        _edit(song, album="Concert")
+    _scan()
+
+    assert _covers() == {("Opera", "Adda"): RED, ("Concert", "Adda"): None}
+
+
+@pytest.mark.parametrize("chosen", [False, True])
+def test_an_album_that_is_split_up_from_outside_shares_no_cover(root, chosen):
+    songs = _album(root / "Best", TPE1="Adda", TPE2="Adda")
+    _embed(songs[0], RED)
+    _scan()
+    if chosen:
+        _choose(BLUE, songs[0])
+
+    _retag(songs[0], TALB="Opera")
+    for song in songs[1:]:
+        _retag(song, TALB="Concert")
+    _scan()
+
+    assert _covers() == {("Opera", "Adda"): RED, ("Concert", "Adda"): None}
+
+
+def _folder_picture(folder, color) -> None:
+    """Two pictures of names that the scanner does not take, only the image server."""
+    (folder / "Front Cover.png").write_bytes(_picture(color))
+    (folder / "Back.png").write_bytes(_picture(RED))
+
+
+def test_an_album_with_a_picture_in_its_folder_keeps_that(root):
+    (song,) = _album(root / "Best", 1, TPE1="Adda")
+    _album(root / "There", 1, TPE1="Ada", TALB="Best")
+    _folder_picture(root / "There", GREEN)
+    _scan()
+    _choose(BLUE, song)
+    assert _covers() == {("Best", "Adda"): BLUE, ("Best", "Ada"): GREEN}
+
+    _edit(song, artists=["Ada"])
+    _scan()
+
+    assert _covers() == {("Best", "Ada"): GREEN}
+
+
+def test_songs_put_together_to_a_compilation_show_a_picture_of_theirs(root):
+    """What "Merge" of the library check does with files that have no album tag."""
+    songs = [root / "Game" / f"{name}.mp3" for name in ("Ada", "Bob", "Cat")]
+    for song in songs:
+        _song(song, TIT2=song.stem, TPE1=song.stem)
+    _embed(songs[1], GREEN)
+    _scan()
+    _choose(BLUE, songs[0])
+
+    for song in songs:
+        _edit(song, albumartists=["Various Artists"])
+    _scan()
+
+    assert _covers() == {("Game", "Various Artists"): GREEN}
 
 
 def test_an_album_in_two_folders_keeps_it_with_the_last_song(root):
@@ -367,18 +466,26 @@ def test_an_album_gets_no_cover_of_the_one_it_was_mixed_up_with(root, later, own
     assert _covers() == {("Best", "Ada"): own, ("Best", "Various Artists"): GREEN}
 
 
-def test_a_correction_leaves_no_cover_for_an_album_that_comes_later(root):
+halfway = pytest.mark.parametrize("halfway", [None, _scan, _restart], ids=["at once", "scan", "restart"])
+
+
+@halfway
+@pytest.mark.parametrize("picture", [GREEN, None])
+def test_a_correction_leaves_no_cover_for_an_album_that_comes_later(root, halfway, picture):
     songs = _album(root / "Best", 2, TPE1="Adda")
     _scan()
     _choose(BLUE, songs[0])
-    for song in songs:
-        _edit(song, artists=["Ada"])
+    _edit(songs[0], artists=["Ada"])
+    if halfway:
+        halfway()
+    _edit(songs[1], artists=["Ada"])
     _scan()
 
-    _sampler(root, GREEN)
+    _sampler(root, picture)
     _scan()
 
-    assert _covers() == {("Best", "Ada"): BLUE, ("Best", "Various Artists"): GREEN}
+    # Of two songs, neither name has more than half. As before, a scan then loses the cover.
+    assert _covers() == {("Best", "Ada"): None if halfway else BLUE, ("Best", "Various Artists"): picture}
 
 
 @names
@@ -418,13 +525,16 @@ def test_a_cover_that_was_taken_away_does_not_come_back(root, frames, fields, ou
     assert list(_covers().values()) == [None]
 
 
-def test_a_cover_that_was_taken_away_does_not_come_back_by_a_detour(root):
+@halfway
+def test_a_cover_that_was_taken_away_does_not_come_back_by_a_detour(root, halfway):
     from aivinnet.lib.coverart import remove_album_cover
 
     songs = _album(root / "Best", 2, TPE1="Adda")
     _scan()
     _choose(BLUE, songs[0])
     _edit(songs[0], artists=["Ada"])
+    if halfway:
+        halfway()
     _edit(songs[0], artists=["Adda"])
     _scan()
     assert _covers() == {("Best", "Adda"): BLUE}
@@ -458,8 +568,7 @@ def test_a_scan_stopped_at_the_pictures_has_kept_the_cover(root, monkeypatch):
 def test_a_cover_that_cannot_be_copied_stops_nothing(root, monkeypatch, by):
     from aivinnet.lib import coverart
 
-    songs = _album(root / "Best", 2, TPE1="Adda")
-    _guest(root / "Best")
+    songs = _compilation(root)
     _scan()
     _choose(BLUE, songs[0])
     tried = []
@@ -471,32 +580,40 @@ def test_a_cover_that_cannot_be_copied_stops_nothing(root, monkeypatch, by):
     monkeypatch.setattr(coverart, "TemporaryDirectory", full)
     if by == "edit":
         for song in songs:
-            _edit(song, artists=["Ada"])
+            _edit(song, album="Better")
     elif by == "scan":
         for song in songs:
-            _retag(song, TPE1="Ada")
+            _retag(song, TALB="Better")
         _scan()
     else:
-        _edit(songs[0], album="Else")
+        _edit(songs[3], album="Else")
         assert not tried
         _restart()
 
     assert tried
     _scan()
-    assert ("Best", "Adda") not in _albums()
+    assert ("Best", "Various Artists") not in _albums()
     assert set(_covers().values()) == {None}
 
 
 def test_a_chosen_cover_follows_merged_albums(root, monkeypatch):
     from aivinnet.config import UserConfig
+    from aivinnet.db.libdata import TrackTable
+    from aivinnet.store.tracks import TrackStore
 
     monkeypatch.setattr(UserConfig(), "mergeAlbums", True)
-    songs = _album(root / "Best", TPE1="Adda", TPE2="Adda")
+    songs = _album(root / "Best", TPE1="Adda", TPE2="Adda", TALB="Best (Deluxe Edition)")
     _scan()
+    (track, *_) = TrackStore.get_flat_list()
+    assert track.albumhash != TrackTable.raw_rows()[0]["albumhash"], "the album has a hash of its own then"
     _choose(BLUE, songs[0])
 
     for song in songs:
         _edit(song, albumartists=["Ada"])
-    assert _covers() == {("Best", "Ada"): BLUE}
+    assert list(_covers().values()) == [BLUE]
     _load()
-    assert _covers() == {("Best", "Ada"): BLUE}
+    assert list(_covers().values()) == [BLUE]
+    for song in songs:
+        _retag(song, TPE2="Eva")
+    _scan()
+    assert list(_covers().values()) == [BLUE]

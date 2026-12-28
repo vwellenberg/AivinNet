@@ -15,12 +15,12 @@ results, a failing download returns None. This module never raises.
 
 from __future__ import annotations
 
+import functools
 import logging
 import os
 import shutil
 import threading
 import time
-from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from itertools import zip_longest
@@ -431,6 +431,20 @@ def download_cover(url: str) -> bytes | None:
     return content or None
 
 
+# A cover is four files and its marks. A request writes them when the user chooses
+# or removes one, and a scan or an edit on another thread when it carries one along.
+_COVER_FILES = threading.RLock()
+
+
+def _one_at_a_time(func):
+    @functools.wraps(func)
+    def locked(*args, **kwargs):
+        with _COVER_FILES:
+            return func(*args, **kwargs)
+
+    return locked
+
+
 def _album_cover_paths(albumhash: str) -> list:
     """The album's cover file in every thumbnail size folder."""
     from aivinnet.settings import Paths
@@ -492,34 +506,32 @@ def album_cover_removed(albumhash: str, paths=None) -> bool:
     return _album_cover_tombstone(albumhash, paths).exists()
 
 
-def inherit_album_cover(old: str, new: str, files: Iterable[str]) -> None:
+@_one_at_a_time
+def carry_chosen_album_cover(old: str, new: str) -> None:
     """
-    The album with the hash `old` has the hash `new` now: let it keep its cover, if it has no other.
+    The album with the hash `old` has the hash `new` now: give it the cover its user chose.
 
     The covers are filed under the album's hash, which its title and its album
-    artist make up. A cover chosen online is in none of the files, so it was gone
-    with the old name.
+    artist make up. One from the files is found again under the new name. One chosen
+    online is in no file and was gone.
 
-    ⚠️ The last resort. A cover that is there stays, and a picture in one of `files`,
-    those of the new album, comes first: the old cover may be from a song that went
-    elsewhere, and no scan replaces a cover. Copied, not moved, for whoever still
-    asks for the old name (a queue in a browser). Never raises, neither a scan nor an
-    edit fails over a picture.
+    ⚠️ Only a chosen one. Any other may be the picture of a song that went elsewhere,
+    and it would hide those of the files. A cover the new name has already stays, and
+    so does the decision to have none. Copied, not moved, for whoever still asks for
+    the old name (a queue in a browser, a row that waits for the next scan). Never
+    raises, neither a scan nor an edit fails over a picture.
     """
-    from aivinnet.lib.taglib import extract_thumb
-
     try:
-        if _has_album_cover(new) or album_cover_removed(new) or not _has_album_cover(old):
-            return
-        for file in files:
-            try:
-                if extract_thumb(file, f"{new}.webp"):
-                    return
-            except Exception as error:
-                log.warning("No cover read from %s: %s", file, error)
-        _copy_album_cover(old, new)
+        if _is_chosen_cover(old) and not _has_album_cover(new) and not album_cover_removed(new):
+            _copy_album_cover(old, new)
     except OSError as error:
         log.warning("Album %s could not take its cover along to %s: %s", old, new, error)
+
+
+def _is_chosen_cover(albumhash: str) -> bool:
+    """Every save leaves a snapshot for its undo (`backup_album_cover`). So does a removal, but then there is no cover."""
+    largest = _album_cover_paths(albumhash)[0]
+    return largest.with_name(largest.name + ".undo").exists() and _has_album_cover(albumhash)
 
 
 def _has_album_cover(albumhash: str) -> bool:
@@ -528,7 +540,7 @@ def _has_album_cover(albumhash: str) -> bool:
 
 
 def _copy_album_cover(old: str, new: str) -> None:
-    """All sizes or none."""
+    """All sizes or none, and as chosen as the old one: it goes along the next time as well."""
     from aivinnet.settings import Paths
 
     with TemporaryDirectory(dir=Paths().thumbs_path) as folder:
@@ -538,12 +550,13 @@ def _copy_album_cover(old: str, new: str) -> None:
                 temp = Path(folder) / f"{len(staged)}.webp"
                 shutil.copy2(source, temp)
                 staged.append((temp, target))
+
+        backup_album_cover(new)
         try:
             for temp, target in staged:
                 temp.replace(target)
         except OSError:
-            for _temp, target in staged:
-                target.unlink(missing_ok=True)
+            undo_album_cover(new)
             raise
 
 
@@ -574,6 +587,7 @@ def backup_album_cover(albumhash: str) -> None:
     tombstone_undo.write_bytes(b"1" if tombstone.exists() else b"")
 
 
+@_one_at_a_time
 def undo_album_cover(albumhash: str) -> bool:
     """
     Restore the cover snapshot taken by backup_album_cover.
@@ -609,6 +623,7 @@ def undo_album_cover(albumhash: str) -> bool:
     return restored
 
 
+@_one_at_a_time
 def remove_album_cover(albumhash: str) -> None:
     """
     Drop an album's cover: delete the four thumbnails, drop the derived cache
@@ -627,6 +642,7 @@ def remove_album_cover(albumhash: str) -> None:
     tombstone.write_bytes(b"")
 
 
+@_one_at_a_time
 def save_album_cover_bytes(albumhash: str, image_bytes: bytes) -> str | None:
     """
     Persist a downloaded album cover as a webp in all thumbnail sizes used

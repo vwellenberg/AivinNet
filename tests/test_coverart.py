@@ -1,5 +1,6 @@
 """Tests for aivinnet.lib.coverart (online cover search)."""
 
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -525,7 +526,7 @@ class TestRemoveAlbumCover:
         assert tombstone.exists()
 
 
-class TestInheritAlbumCover:
+class TestCarryChosenAlbumCover:
     @pytest.fixture(autouse=True)
     def folders(self, monkeypatch, tmp_path):
         sizes = {f"{size}_thumb_path": tmp_path / size for size in ("lg", "md", "sm", "xsm")}
@@ -535,7 +536,9 @@ class TestInheritAlbumCover:
         monkeypatch.setattr("aivinnet.settings.Paths", lambda: paths, raising=False)
 
     @staticmethod
-    def _write(albumhash, text):
+    def _write(albumhash, text, chosen=True):
+        if chosen:
+            coverart.backup_album_cover(albumhash)
         for path in coverart._album_cover_paths(albumhash):
             path.write_text(f"{text} {path.parent.name}")
 
@@ -546,12 +549,30 @@ class TestInheritAlbumCover:
     def test_every_size_is_copied_and_the_old_one_stays(self):
         self._write("old", "mine")
 
-        coverart.inherit_album_cover("old", "new", [])
-        coverart.inherit_album_cover("without", "other", [])
+        coverart.carry_chosen_album_cover("old", "new")
+        coverart.carry_chosen_album_cover("new", "newer")
 
-        assert self._read("new") == self._read("old")
+        assert self._read("newer") == self._read("new") == self._read("old")
         assert None not in self._read("old")
-        assert self._read("other") == [None] * 4
+
+    def test_only_a_chosen_one(self, tmp_path):
+        self._write("old", "out of a file", chosen=False)
+        coverart.carry_chosen_album_cover("old", "new")
+        coverart.carry_chosen_album_cover("without", "new")
+        self._write("removed", "mine")
+        coverart.remove_album_cover("removed")
+        coverart.carry_chosen_album_cover("removed", "new")
+
+        assert [file.name for file in tmp_path.rglob("new*")] == [], "no mark either"
+
+    def test_an_undo_takes_it_away_again(self):
+        self._write("old", "mine")
+        coverart.carry_chosen_album_cover("old", "new")
+
+        assert coverart.undo_album_cover("new")
+
+        assert self._read("new") == [None] * 4
+        assert None not in self._read("old")
 
     @pytest.mark.parametrize("size", range(4))
     def test_a_cover_that_is_there_stays_in_whatever_size(self, size):
@@ -562,7 +583,7 @@ class TestInheritAlbumCover:
                 path.unlink()
         before = self._read("new")
 
-        coverart.inherit_album_cover("old", "new", [])
+        coverart.carry_chosen_album_cover("old", "new")
 
         assert self._read("new") == before
 
@@ -571,7 +592,7 @@ class TestInheritAlbumCover:
         self._write("old", "mine")
         coverart._album_cover_paths("new")[2].write_bytes(b"")
 
-        coverart.inherit_album_cover("old", "new", [])
+        coverart.carry_chosen_album_cover("old", "new")
 
         assert self._read("new") == self._read("old")
 
@@ -579,30 +600,9 @@ class TestInheritAlbumCover:
         self._write("old", "mine")
         coverart.remove_album_cover("new")
 
-        coverart.inherit_album_cover("old", "new", [])
+        coverart.carry_chosen_album_cover("old", "new")
 
         assert self._read("new") == [None] * 4
-
-    def test_the_files_are_asked_first(self, monkeypatch):
-        from aivinnet.lib import taglib
-
-        self._write("old", "mine")
-        asked = []
-
-        def extract(file, name):
-            asked.append((file, name))
-            if file == "broken":
-                raise ValueError("no tags")
-            return file == "has one"
-
-        monkeypatch.setattr(taglib, "extract_thumb", extract)
-        coverart.inherit_album_cover("old", "new", ["has none", "broken", "has one", "not asked"])
-
-        assert asked == [("has none", "new.webp"), ("broken", "new.webp"), ("has one", "new.webp")]
-        assert self._read("new") == [None] * 4, "the one of the file, not the old one"
-
-        coverart.inherit_album_cover("without", "other", ["has one"])
-        assert len(asked) == 3, "no scan found a picture there, or the user took it away"
 
     @pytest.mark.parametrize("step", ["copy2", "replace"])
     def test_a_copy_that_fails_leaves_nothing_behind(self, monkeypatch, step):
@@ -619,10 +619,31 @@ class TestInheritAlbumCover:
 
         with monkeypatch.context() as patch:
             patch.setattr(owner, step, full)
-            coverart.inherit_album_cover("old", "new", [])
+            coverart.carry_chosen_album_cover("old", "new")
 
         assert len(done) == 3
         assert self._read("new") == [None] * 4
+        assert not coverart._is_chosen_cover("new")
+
+    def test_what_the_user_does_meanwhile_comes_after_it(self, monkeypatch):
+        """A scan carries covers on its own thread, and the user removes this one in the middle of it."""
+        self._write("old", "mine")
+        real, users = coverart.shutil.copy2, []
+
+        def copy(*args):
+            if not users:
+                users.append(threading.Thread(target=coverart.remove_album_cover, args=("new",)))
+                users[0].start()
+                users[0].join(0.3)
+            return real(*args)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(coverart.shutil, "copy2", copy)
+            coverart.carry_chosen_album_cover("old", "new")
+            users[0].join(10)
+
+        assert self._read("new") == [None] * 4
+        assert coverart.album_cover_removed("new")
 
 
 class TestSearchFallback:

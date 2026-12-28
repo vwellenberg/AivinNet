@@ -13,7 +13,7 @@ Pure on purpose: no database, no stores, so the fast test lane can run it.
 """
 
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Set
 from typing import Any, NamedTuple
 
 from aivinnet.lib.albumhash import SHARED_ALBUM_ARTIST_KEY
@@ -62,6 +62,31 @@ def remap_albums_by_path(before: Mapping[str, str], after: Mapping[str, str]) ->
         if old and new and old not in present:
             moved[old][new] += 1
     return {old: targets.most_common(1)[0][0] for old, targets in moved.items()}
+
+
+def renamed_albums(
+    before: Mapping[str, str], after: Mapping[str, str], various_before: Set[str], various_after: Set[str]
+) -> dict[str, str]:
+    """
+    old hash -> new hash, for every album that is the same one under another name.
+
+    Stricter than `remap_albums_by_path`: a cover is shown for good, and a wrong one
+    is worse than none. All of the files have to be under one new name, which no
+    album had before. And an album that was not "Various Artists" (`various_*`: the
+    hashes of those that are) does not become it: that is also what an album is called
+    halfway through a correction, and another one of its title has the same hash.
+    """
+    targets: dict[str, set[str]] = defaultdict(set)
+    for path, old in before.items():
+        if old and path in after:
+            targets[old].add(after[path])
+
+    taken = set(before.values())
+    return {
+        old: new
+        for old, (new, *others) in targets.items()
+        if new and not others and new not in taken and (new not in various_after or old in various_before)
+    }
 
 
 class ArtistNames(NamedTuple):

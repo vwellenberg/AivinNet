@@ -19,18 +19,20 @@ from __future__ import annotations
 import logging
 from collections import Counter, defaultdict
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, NamedTuple
 
 from aivinnet import settings
 from aivinnet.config import UserConfig
 from aivinnet.lib.albumhash import (
     SHARED_ALBUM_ARTIST_KEY,
     album_hash,
+    is_various,
     shared_album_artist,
     takes_shared_album_artist,
 )
-from aivinnet.lib.coverart import inherit_album_cover
+from aivinnet.lib.coverart import carry_chosen_album_cover
 from aivinnet.lib.reference_migration import migrate_identity_references
+from aivinnet.lib.rescan_remap import renamed_albums
 from aivinnet.lib.taglib import extract_thumb
 
 # The database modules are imported inside the functions, as lib/orphaned_plays.py
@@ -140,13 +142,16 @@ def settle_shared_album_artists() -> int:
 
     log.info("Settled the album artist of %d rows in %d albums", len(writes), len(thumb_source))
 
+    before = {row.filepath: row.albumhash for row in rows}
+    renamed = renamed_albums(
+        before,
+        before | {filepath: values["albumhash"] for filepath, values in changes.items()},
+        set(),  # only the album artist changes here, so none is "Various Artists" twice
+        {values["albumhash"] for values in changes.values() if is_various(values["albumartists"])},
+    )
+    for old, new in renamed.items():
+        carry_chosen_album_cover(old, new)
     _ensure_thumbnails(thumb_source)
-    if mapping:
-        files: dict[str, list[str]] = defaultdict(list)
-        for row in rows:
-            files[writes[row.id]["albumhash"] if row.id in writes else row.albumhash].append(row.filepath)
-        for old, new in mapping.items():
-            inherit_album_cover(old, new, files[new])
     return len(writes)
 
 
@@ -242,14 +247,26 @@ def album_artist_to_come(filepath: str, tags: dict[str, Any]) -> str:
     return shared_album_artist(artists, UserConfig())
 
 
-def album_hashes_to_come(folders: Iterable[str]) -> dict[str, str]:
-    """filepath -> the album hash the next scan leaves it with, for the files in `folders` as they are stored."""
-    from sqlalchemy import select
+class AlbumHashes(NamedTuple):
+    now: str
+    to_come: str
+
+
+def album_hashes_to_come(filepaths: Iterable[str]) -> dict[str, AlbumHashes]:
+    """
+    filepath -> its album hash, and the one the next scan leaves it with.
+
+    As things are stored now, for these files and all that share their folder and album title.
+    """
+    from sqlalchemy import and_, or_, select
 
     from aivinnet.db.engine import DbEngine
     from aivinnet.db.libdata import TrackTable
 
     with DbEngine.manager() as conn:
+        groups = conn.execute(
+            select(TrackTable.folder, TrackTable.album).where(TrackTable.filepath.in_(list(filepaths))).distinct()
+        ).all()
         rows = conn.execute(
             select(
                 TrackTable.filepath,
@@ -259,8 +276,13 @@ def album_hashes_to_come(folders: Iterable[str]) -> dict[str, str]:
                 TrackTable.albumartists,
                 TrackTable.albumhash,
                 TrackTable.extra,
-            ).where(TrackTable.folder.in_(list(folders)))
+            ).where(
+                or_(False, *(and_(TrackTable.folder == folder, TrackTable.album == album) for folder, album in groups))
+            )
         ).all()
 
     changes = shared_album_changes(rows)
-    return {row.filepath: changes.get(row.filepath, {}).get("albumhash", row.albumhash) for row in rows}
+    return {
+        row.filepath: AlbumHashes(row.albumhash, changes.get(row.filepath, {}).get("albumhash", row.albumhash))
+        for row in rows
+    }

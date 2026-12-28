@@ -7,6 +7,8 @@ from types import SimpleNamespace
 from aivinnet import settings
 from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
+from aivinnet.lib.albumhash import is_various
+from aivinnet.lib.coverart import carry_chosen_album_cover
 from aivinnet.lib.library_audit import finding_key
 from aivinnet.lib.name_cleanup import copy_artist_images
 from aivinnet.lib.reference_migration import migrate_identity_references, migrate_track_references_many
@@ -17,6 +19,7 @@ from aivinnet.lib.rescan_remap import (
     remap_albums_by_path,
     remap_artists_by_path,
     remap_by_path,
+    renamed_albums,
 )
 from aivinnet.lib.shared_album_artist import shared_album_changes
 from aivinnet.lib.taglib import (
@@ -127,12 +130,8 @@ def _apply_scan(
     artists: dict[str, ArtistNames],
     settled: list[dict] | None = None,
     relink: bool = False,
-) -> tuple[dict[str, str], dict[str, str]]:
-    """
-    Compare the live library to the prepared rows before opening the write.
-
-    Returns old hash -> new for the songs and for the albums whose references moved.
-    """
+) -> dict[str, str]:
+    """Compare the live library to the prepared rows before opening the write."""
     before = hashes_by_path(TrackStore.trackhashmap)
     library = TrackStore.get_flat_list()
     mapping = remap_by_path(before, tracks)
@@ -155,9 +154,20 @@ def _apply_scan(
 
             relink_favorite_album_links(session)
 
+    renamed = renamed_albums(
+        {t.filepath: t.albumhash for t in library},
+        albums,
+        {t.albumhash for t in library if len(t.albumartists) == 1 and is_various(t.albumartists[0]["name"])},
+        {albums.get(row["filepath"], "") for row in (*results, *(settled or ())) if is_various(row["albumartists"])},
+    )
+
     TrackTable.apply_scan(removed, results, carry, settled or [])
     # After it: a picture marked as chosen for a name the library does not have yet would stay there.
     carry_chosen_pictures(artist_mapping)
+    # And before the pictures of the files, which take minutes: after a stop
+    # nothing knows any more what the album was called.
+    for old, new in renamed.items():
+        carry_chosen_album_cover(old, new)
     if mapping or album_mapping or artist_mapping:
         log.info(
             "Scan carried references for %d tracks, %d albums and %d artists",
@@ -165,7 +175,7 @@ def _apply_scan(
             len(album_mapping),
             len(artist_mapping),
         )
-    return mapping, album_mapping
+    return mapping
 
 
 def scan_scope() -> ScanScope | None:
@@ -190,7 +200,6 @@ def scan_scope() -> ScanScope | None:
 class IndexTracks:
     def __init__(self) -> None:
         self.remapped: dict[str, str] = {}
-        self.renamed_albums: dict[str, str] = {}
         # (path, thumbnail name) of every changed file. Read by the caller once
         # the stores are loaded: it takes minutes after a big retag, and until
         # the load the server knows none of the hashes the references now hold.
@@ -247,7 +256,7 @@ class IndexTracks:
                     name = track.albumhash + ".webp" if track.albumhash else track.image.partition("?")[0]
                     self.covers.append((path, name))
 
-        self.remapped, self.renamed_albums = _apply_scan(removed, results, tracks, albums, artists, settled, relink)
+        self.remapped = _apply_scan(removed, results, tracks, albums, artists, settled, relink)
         print(f"{len(results)} new files indexed")
 
     @staticmethod

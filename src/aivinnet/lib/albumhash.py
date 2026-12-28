@@ -35,6 +35,11 @@ _FEATURED = re.compile(
 )
 
 
+def is_various(albumartists: str) -> bool:
+    """Whether an album has the name of a compilation, which many of one title share."""
+    return albumartists.strip().casefold() == VARIOUS_ARTISTS.casefold()
+
+
 def album_hash(album_tag: str | None, folder: str, albumartists: str) -> str:
     """
     The album a track belongs to.
