@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="track_count">
+        <item quantity="one">%d Titel</item>
+        <item quantity="other">%d Titel</item>
+    </plurals>
+    <!-- Counted by the total: "1 von 1 Titel", "12 von 40 Titeln". -->
+    <plurals name="offline_status_progress">
+        <item quantity="one">%1$d von %2$d Titel geladen</item>
+        <item quantity="other">%1$d von %2$d Titeln geladen</item>
+    </plurals>
+    <!-- The line under a marked list. -->
+    <plurals name="offline_row_complete">
+        <item quantity="one">%d Titel auf dem Telefon</item>
+        <item quantity="other">%d Titel auf dem Telefon</item>
+    </plurals>
+</resources>
