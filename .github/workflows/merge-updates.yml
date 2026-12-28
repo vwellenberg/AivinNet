@@ -1,5 +1,5 @@
 # Dependabot's small updates (patch and minor) merge by themselves, every night,
-# once all checks are green. What counts as small, what stays open and why this
+# once all checks are green, and are deployed once master passes them as well. What counts as small, what stays open and why this
 # is not GitHub's own auto-merge: scripts/merge_updates.py.
 #
 # Actions → Merge updates → "Run workflow" does it right away, or only shows
@@ -26,7 +26,7 @@ jobs:
     # The script comes from the branch it is started on.
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45 # waits for the tests on master
     concurrency:
       group: merge-updates
       cancel-in-progress: false

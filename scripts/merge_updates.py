@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-Merge Dependabot's small updates once all their checks are green.
+Merge Dependabot's small updates once all their checks are green, and deploy them.
 
     GH_TOKEN=... python3 scripts/merge_updates.py <owner/name> [--dry-run]
 
 Run every night by .github/workflows/merge-updates.yml. Small means the same
-major version: patch and minor. Everything else stays open for somebody to look
-at, and the summary of the run says why.
+major version for every library the pull request names: patch and minor. (What
+those pull in themselves is in the lockfile and not looked at.) Everything else
+stays open for somebody to look at, and the summary of the run says why.
 
 Why not GitHub's own auto-merge, switched on for each pull request:
 
@@ -14,6 +15,9 @@ Why not GitHub's own auto-merge, switched on for each pull request:
   workflow would not run and no update would ever reach the server, without an
   error anywhere. `workflow_dispatch` is the exception, so this script starts
   what a merge starts.
+- Each pull request was tested on the master of its day, and without the others
+  of the night. So the tests run once more on what came out, and only if they
+  pass is it deployed. If not, the server keeps what it has.
 - It waits for the required checks only. The Android build is none.
 - A new backend library restarts the app. At night that disturbs nobody.
 """
@@ -26,33 +30,24 @@ import re
 import subprocess
 import sys
 import time
-from typing import Any, NamedTuple
+from collections.abc import Callable
+from typing import Any
 
-
-class Ecosystem(NamedTuple):
-    # A check that has to be there and green, beyond the required ones.
-    check: str | None = None
-    # A workflow that a merge starts because of the files it changes.
-    workflow: str | None = None
-
-
-# By the branch Dependabot uses. Not here, so always merged by hand:
+# By the branch Dependabot uses, with the workflows that test it. Not here, so always
+# merged by hand:
 # - github_actions: they run with write access in the release jobs, and come
 #   without the week of waiting that keeps a hijacked release out.
 # - pip (mcp_server/): no check installs it, so green would mean nothing.
-ECOSYSTEMS = {
-    "dependabot/uv/": Ecosystem(),
-    "dependabot/npm_and_yarn/": Ecosystem(),
-    "dependabot/gradle/": Ecosystem(check="Android Build", workflow="android.yml"),
+TESTED_BY = {
+    "dependabot/uv/": ("ci.yml",),
+    "dependabot/npm_and_yarn/": ("ci.yml",),
+    "dependabot/gradle/": ("ci.yml", "android.yml"),
 }
 
-# What every merge starts (`on: push: branches: [master]`).
-AFTER_A_MERGE = ("deploy.yml", "ci.yml")
+# Seconds between two looks at the tests, and how many. They take about five minutes.
+LOOK_EVERY, LOOKS = 30, 60
 
-FIELDS = (
-    "number,title,state,author,isDraft,isCrossRepository,baseRefName,headRefName,"
-    "headRefOid,mergeStateStatus,statusCheckRollup"
-)
+FIELDS = "number,title,state,author,isDraft,isCrossRepository,baseRefName,headRefName,headRefOid,mergeStateStatus"
 
 _LISTED = re.compile(r"^- dependency-name: \"?([^\"\s]+)\"?\s*$", re.MULTILINE)
 _MOVED = re.compile(r"^(?:Updates `([^`]+)`|Bumps \[([^\]]+)\]\(\S*\)) from (\S+) to (\S+?)\.?\s*$", re.MULTILINE)
@@ -64,10 +59,23 @@ class GhError(RuntimeError):
 
 
 def gh(*args: str) -> str:
-    done = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8", timeout=120)
+    try:
+        done = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8", timeout=120)
+    except subprocess.TimeoutExpired as error:
+        raise GhError(f"gh {args[0]} took too long") from error
     if done.returncode:
         raise GhError((done.stderr or done.stdout).strip())
     return done.stdout
+
+
+def _again(*args: str) -> str:
+    """For what may be done twice: a hiccup must not leave a merged update undeployed."""
+    for wait in (10, 30):
+        try:
+            return gh(*args)
+        except GhError:
+            time.sleep(wait)
+    return gh(*args)
 
 
 def _numbers(version: str) -> tuple[int, ...] | None:
@@ -97,21 +105,23 @@ def why_not_small(message: str) -> str | None:
     return None
 
 
-def why_not(pull: dict[str, Any], commits: list[dict[str, Any]]) -> str | None:
-    """Why this pull request stays open, None if it can be merged."""
+def why_not(pull: dict[str, Any], commits: list[dict[str, Any]], passed: Callable[[str], bool]) -> str | None:
+    """Why this pull request stays open, None if it can be merged. `passed`: did this workflow, on its commit."""
     if pull["state"] != "OPEN" or pull["isDraft"] or pull["isCrossRepository"] or pull["baseRefName"] != "master":
         return "not an open pull request for master"
     if pull["author"] != {"is_bot": True, "login": "app/dependabot"}:
         return "not from Dependabot"
-    ecosystem = _ecosystem(pull)
-    if ecosystem is None:
+    tests = _tested_by(pull)
+    if not tests:
         return "this kind is merged by hand"
 
-    # One commit, signed by GitHub: nobody pushed anything on top of it.
+    # One commit, written by Dependabot and signed by GitHub itself (`web-flow`): nobody
+    # pushed anything. "Verified" alone may be the signature of anybody, for any author.
     if [commit["sha"] for commit in commits] != [pull["headRefOid"]]:
         return "not one commit, or changed just now"
     (commit,) = commits
-    if (commit["author"] or {}).get("login") != "dependabot[bot]" or not commit["commit"]["verification"]["verified"]:
+    logins = [(commit[role] or {}).get("login") for role in ("author", "committer")]
+    if logins != ["dependabot[bot]", "web-flow"] or not commit["commit"]["verification"]["verified"]:
         return "its commit is not Dependabot's own"
 
     reason = why_not_small(commit["commit"]["message"])
@@ -119,24 +129,54 @@ def why_not(pull: dict[str, Any], commits: list[dict[str, Any]]) -> str | None:
         return reason
     if pull["mergeStateStatus"] != "CLEAN":
         return f"a check is not green, or it conflicts ({pull['mergeStateStatus']})"
-    green = {check.get("name") for check in pull["statusCheckRollup"] if check.get("conclusion") == "SUCCESS"}
-    if ecosystem.check and ecosystem.check not in green:
-        return f"{ecosystem.check} is not green"
+    # CLEAN says nothing about a check that is not required, or has not started.
+    for workflow in tests:
+        if not passed(workflow):
+            return f"{workflow} has not passed"
     return None
 
 
-def _ecosystem(pull: dict[str, Any]) -> Ecosystem | None:
-    return next((e for prefix, e in ECOSYSTEMS.items() if pull["headRefName"].startswith(prefix)), None)
+def _tested_by(pull: dict[str, Any]) -> tuple[str, ...]:
+    return next((tests for branch, tests in TESTED_BY.items() if pull["headRefName"].startswith(branch)), ())
+
+
+def _result(repo: str, workflow: str, sha: str, event: str) -> str:
+    """How the newest run of a workflow on this commit ended, "" as long as it has not."""
+    runs = json.loads(
+        _again(
+            *("run", "list", "--repo", repo, "--workflow", workflow, "--commit", sha, "--event", event),
+            *("--limit", "1", "--json", "conclusion"),
+        )
+    )
+    return runs[0]["conclusion"] if runs else ""
 
 
 def _look_at(repo: str, number: int) -> dict[str, Any]:
     """The pull request as it is now. After another merge GitHub first has to work out whether it conflicts."""
     for wait in (5, 10, 20, 0):
-        pull = json.loads(gh("pr", "view", str(number), "--repo", repo, "--json", FIELDS))
+        pull = json.loads(_again("pr", "view", str(number), "--repo", repo, "--json", FIELDS))
         if pull["mergeStateStatus"] != "UNKNOWN" or not wait:
             break
         time.sleep(wait)
     return pull
+
+
+def _merge(repo: str, pull: dict[str, Any]) -> None:
+    number = pull["number"]
+    try:
+        # With the commit that was looked at: GitHub refuses if there is a newer one.
+        gh(
+            *("api", "-X", "PUT", f"repos/{repo}/pulls/{number}/merge", "-f", "merge_method=squash"),
+            *("-f", f"sha={pull['headRefOid']}", "-f", f"commit_title={pull['title']} (#{number})"),
+        )
+    except GhError:
+        # Only the answer may have been lost, and then it has to be deployed.
+        if json.loads(_again("pr", "view", str(number), "--repo", repo, "--json", "state"))["state"] != "MERGED":
+            raise
+
+
+def _commit(repo: str, ref: str) -> dict[str, Any]:
+    return json.loads(_again("api", f"repos/{repo}/commits/{ref}"))
 
 
 def _say(line: str) -> None:
@@ -147,7 +187,14 @@ def _say(line: str) -> None:
 
 
 def main(repo: str, dry_run: bool) -> int:
-    found = gh("pr", "list", "--repo", repo, "--author", "app/dependabot", "--limit", "50", "--json", "number")
+    # deploy.yml: the parent of the newest commit on `deploy` is what the server runs. After a
+    # rollback, or tests that failed here the night before, that is not master. One more merge
+    # would deploy master again, with what was wrong with it.
+    if _commit(repo, "deploy")["parents"][0]["sha"] != _commit(repo, "master")["sha"]:
+        _say("Paused: the server does not run the newest master. The next merge or Actions → Deploy ends that")
+        return 1
+
+    found = _again("pr", "list", "--repo", repo, "--author", "app/dependabot", "--limit", "50", "--json", "number")
     numbers = sorted(pull["number"] for pull in json.loads(found))
     if not numbers:
         _say("No open update")
@@ -155,38 +202,48 @@ def main(repo: str, dry_run: bool) -> int:
     failed = False
     start: set[str] = set()
     for number in numbers:
-        pull = _look_at(repo, number)
-        label = f"#{number} {pull['title']}"
-        reason = why_not(pull, json.loads(gh("api", f"repos/{repo}/pulls/{number}/commits")))
-        if reason:
-            _say(f"stays open: {label}: {reason}")
-            continue
-        if dry_run:
-            _say(f"would merge: {label}")
-            continue
+        label = f"#{number}"
         try:
-            # With the commit that was looked at: GitHub refuses if there is a newer one.
-            gh(
-                *("api", "-X", "PUT", f"repos/{repo}/pulls/{number}/merge", "-f", "merge_method=squash"),
-                *("-f", f"sha={pull['headRefOid']}", "-f", f"commit_title={pull['title']} (#{number})"),
-            )
+            pull = _look_at(repo, number)
+            label += f" {pull['title']}"
+            commits = json.loads(_again("api", f"repos/{repo}/pulls/{number}/commits"))
+            sha = pull["headRefOid"]
+            reason = why_not(pull, commits, lambda name, sha=sha: _result(repo, name, sha, "pull_request") == "success")
+            if reason:
+                _say(f"stays open: {label}: {reason}")
+            elif dry_run:
+                _say(f"would merge: {label}")
+            else:
+                _merge(repo, pull)
+                start.update(_tested_by(pull))
+                _say(f"merged: {label}")
         except GhError as error:
-            _say(f"could not merge: {label}: {error}")
+            _say(f"failed: {label}: {error}")
             failed = True
-            continue
-        _say(f"merged: {label}")
-        start.update(AFTER_A_MERGE)
-        ecosystem = _ecosystem(pull)
-        if ecosystem and ecosystem.workflow:
-            start.add(ecosystem.workflow)
 
-    for workflow in sorted(start):
+    if start:
         try:
-            gh("workflow", "run", workflow, "--repo", repo, "--ref", "master")
+            _deploy(repo, start - {"ci.yml"})
         except GhError as error:
-            _say(f"could not start {workflow}: {error}")
+            _say(f"Merged, but not deployed: {error}")
             failed = True
     return int(failed)
+
+
+def _deploy(repo: str, others: set[str]) -> None:
+    """Test what came out of the merges, then start what a push to master starts."""
+    sha = _commit(repo, "master")["sha"]
+    _again("workflow", "run", "ci.yml", "--repo", repo, "--ref", "master")
+    for _ in range(LOOKS):
+        time.sleep(LOOK_EVERY)
+        if result := _result(repo, "ci.yml", sha, "workflow_dispatch"):
+            break
+    if result != "success":
+        raise GhError(f"the tests of master ended with: {result or 'no result in time'}")
+    # Without a commit: master's head, so a merge that came in between is not rolled back.
+    for workflow in ("deploy.yml", *sorted(others)):
+        _again("workflow", "run", workflow, "--repo", repo, "--ref", "master")
+    _say("All tests passed on master, deploy started")
 
 
 if __name__ == "__main__":

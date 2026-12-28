@@ -209,11 +209,14 @@ git fetch --prune && git branch -D <branch>
   geprüft. Die Untergrenzen hebt Dependabot trotzdem mit (`versioning-strategy: increase`),
   damit `pyproject.toml` nicht hinter dem Lock zurückbleibt.
   **Kleine Updates (Patch, Minor) mergen seit 2026-12-28 von selbst**, jede Nacht und nur mit grünen Checks
-  (`merge-updates.yml`, `scripts/merge_updates.py`; Wunsch des Users). Offen bleiben Majors, Vorabversionen, Actions
-  (Schreibrechte im Release, kein Cooldown), `mcp_server` (kein Check installiert es) und jeder PR, in den jemand gepusht
-  hat. Warum steht in der Zusammenfassung des Laufs. ⚠️ **Dafür nie `--auto` in einem Workflow:** Ein Merge mit dem
-  Token eines Workflows löst keinen anderen Workflow aus, das Update käme ohne jeden Fehler nie auf den Server. Das
-  Skript startet Deploy, CI und bei `android/` den App-Build deshalb selbst (`workflow_dispatch`).
+  (`merge-updates.yml`, `scripts/merge_updates.py`; Wunsch des Users). Offen bleiben Majors, Vorabversionen (soweit der
+  PR sie nennt; was nur im Lockfile steht, prüft niemand), Actions (Schreibrechte im Release, kein Cooldown),
+  `mcp_server` (kein Check installiert es) und jeder PR, in den jemand gepusht hat. Warum steht in der Zusammenfassung
+  des Laufs. ⚠️ **Dafür nie `--auto` in einem Workflow:** Ein Merge mit dem Token eines Workflows löst keinen anderen
+  Workflow aus, das Update käme ohne jeden Fehler nie auf den Server. Das Skript startet deshalb selbst, was ein Push auf
+  `master` startet: erst die CI (mehrere Updates einer Nacht wurden nie zusammen getestet), und nur bei Grün Deploy und
+  App-Build. Läuft auf dem Server nicht der neueste `master` (Rollback, rote CI), pausiert es und ist jede Nacht rot, bis
+  wieder jemand mergt oder deployt. Wer einen Workflow mit `push: master` anlegt, nimmt ihn dort auf (Wächter im Test).
   Bis 2026-10-23 stand dort nur `github-actions`: Für Bibliotheken gab es Alerts, aber nie einen
   PR, und Pillow lag 35 Advisories zurück (#573).
 - **Vendored Code:** `src/aivinnet/lib/pydub/` ist Third-Party, von Linting/Mypy ausgeschlossen — und

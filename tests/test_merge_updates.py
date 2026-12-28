@@ -115,23 +115,27 @@ def _pull(**changes):
         "headRefName": "dependabot/npm_and_yarn/client/client-7424802b45",
         "headRefOid": "a" * 40,
         "mergeStateStatus": "CLEAN",
-        "statusCheckRollup": [{"name": "Unit Tests", "conclusion": "SUCCESS"}],
     }
     return pull | changes
 
 
-def _commit(message=GROUP, sha="a" * 40, author="dependabot[bot]", verified=True):
+def _commit(message=GROUP, sha="a" * 40, author="dependabot[bot]", committer="web-flow", verified=True):
     return {
         "sha": sha,
         "author": author and {"login": author},
+        "committer": committer and {"login": committer},
         "commit": {"message": message, "verification": {"verified": verified}},
     }
+
+
+def _green(workflow):
+    return True
 
 
 class TestWhyNot:
     @pytest.mark.parametrize("branch", ["npm_and_yarn/client/x", "uv/python-8048a1f7e4"])
     def test_a_small_green_update_merges(self, branch):
-        assert merge_updates.why_not(_pull(headRefName=f"dependabot/{branch}"), [_commit()]) is None
+        assert merge_updates.why_not(_pull(headRefName=f"dependabot/{branch}"), [_commit()], _green) is None
 
     @pytest.mark.parametrize(
         "changes",
@@ -150,11 +154,11 @@ class TestWhyNot:
         ],
     )
     def test_nothing_else_does(self, changes):
-        assert merge_updates.why_not(_pull(**changes), [_commit()])
+        assert merge_updates.why_not(_pull(**changes), [_commit()], _green)
 
     @pytest.mark.parametrize("state", ["BLOCKED", "UNSTABLE", "DIRTY", "BEHIND", "UNKNOWN", "DRAFT", ""])
     def test_only_with_every_check_green_and_no_conflict(self, state):
-        assert state in merge_updates.why_not(_pull(mergeStateStatus=state), [_commit()])
+        assert state in merge_updates.why_not(_pull(mergeStateStatus=state), [_commit()], _green)
 
     @pytest.mark.parametrize(
         "commits",
@@ -164,29 +168,39 @@ class TestWhyNot:
             [_commit(author="someone")],
             [_commit(author=None)],
             [_commit(verified=False)],
+            [_commit(committer="someone")],  # signed, but by somebody else
+            [_commit(committer=None)],
             [_commit(sha="b" * 40)],  # pushed since
         ],
     )
     def test_only_as_dependabot_left_it(self, commits):
-        assert merge_updates.why_not(_pull(), commits)
+        assert merge_updates.why_not(_pull(), commits, _green)
 
-    @pytest.mark.parametrize("conclusion", ["SUCCESS", "SKIPPED", "", None])
-    def test_an_android_update_needs_the_android_build(self, conclusion):
-        """It is no required check, so GitHub calls the pull request clean without it."""
-        checks = [{"name": "Unit Tests", "conclusion": "SUCCESS"}]
-        if conclusion is not None:
-            checks.append({"name": "Android Build", "conclusion": conclusion})
-        pull = _pull(headRefName="dependabot/gradle/android/android-53e625b5e3", statusCheckRollup=checks)
+    @pytest.mark.parametrize(
+        ("branch", "tests"),
+        [("uv/x", {"ci.yml"}), ("npm_and_yarn/client/x", {"ci.yml"}), ("gradle/android/x", {"ci.yml", "android.yml"})],
+    )
+    def test_all_tests_that_know_it_have_passed(self, branch, tests):
+        """GitHub calls a pull request clean without the Android build, which is no required check."""
+        pull = _pull(headRefName=f"dependabot/{branch}")
+        assert merge_updates.why_not(pull, [_commit()], tests.__contains__) is None
 
-        assert (merge_updates.why_not(pull, [_commit()]) is None) == (conclusion == "SUCCESS")
+        for name in tests:
+            assert name in merge_updates.why_not(pull, [_commit()], (tests - {name}).__contains__)
+
+
+MASTER = "e" * 40
 
 
 class FakeGh:
     """Answers `gh` from a list of pull requests, and writes down what was changed."""
 
-    def __init__(self, *pulls, fail=()):
+    def __init__(self, *pulls, fail=(), live=MASTER, master_ends="success", failed=()):
         self.pulls = {pull["number"]: pull for pull in pulls}
-        self.fail = fail
+        self.fail = fail  # parts of commands that are refused
+        self.live = live
+        self.master_ends = master_ends
+        self.failed = failed  # workflows that are red on a pull request
         self.done = []
 
     def __call__(self, *args):
@@ -197,10 +211,25 @@ class FakeGh:
             return json.dumps([{"number": number} for number in self.pulls])
         if args[:2] == ("pr", "view"):
             return json.dumps(self.pulls[int(args[2])])
-        if args[0] == "api" and text.endswith("/commits"):
+        if text.endswith("/commits/deploy"):
+            return json.dumps({"sha": "d" * 40, "parents": [{"sha": self.live}]})
+        if text.endswith("/commits/master"):
+            return json.dumps({"sha": MASTER})
+        if text.endswith("/commits"):
             return json.dumps([_commit()])
+        if args[:2] == ("run", "list"):
+            return json.dumps(self._runs(args))
         self.done.append(text)
         return ""
+
+    def _runs(self, args):
+        workflow, sha, event = (args[args.index(name) + 1] for name in ("--workflow", "--commit", "--event"))
+        if event == "pull_request":
+            assert sha == "a" * 40
+            return [{"conclusion": "failure" if workflow in self.failed else "success"}]
+        assert (workflow, sha, event) == ("ci.yml", MASTER, "workflow_dispatch")
+        assert self.dispatched() == ["ci.yml"], "nothing is deployed before the tests are through"
+        return [] if self.master_ends is None else [{"conclusion": self.master_ends}]
 
     def dispatched(self):
         return [found.group(1) for text in self.done if (found := re.match(r"workflow run (\S+)", text))]
@@ -220,34 +249,54 @@ def _run(monkeypatch, gh, dry_run=False):
     return merge_updates.main("owner/name", dry_run)
 
 
-ANDROID = {
-    "headRefName": "dependabot/gradle/android/android-1",
-    "statusCheckRollup": [{"name": "Android Build", "conclusion": "SUCCESS"}],
-}
-
-
 class TestMain:
-    def test_it_merges_what_is_ready_and_deploys_once(self, monkeypatch):
+    def test_it_merges_what_is_ready_then_tests_and_deploys_once(self, monkeypatch):
         """GitHub starts no workflow for a merge made with the workflow's own token, so nothing would be deployed."""
         gh = FakeGh(_pull(number=1), _pull(number=2, mergeStateStatus="BLOCKED"), _pull(number=3))
 
         assert _run(monkeypatch, gh) == 0
 
         assert gh.merged() == [1, 3]
-        assert sorted(gh.dispatched()) == ["ci.yml", "deploy.yml"]
+        assert gh.dispatched() == ["ci.yml", "deploy.yml"]
         assert "sha=" + "a" * 40 in gh.done[0], "exactly what was checked"
         assert "merge_method=squash" in gh.done[0]
 
     def test_an_android_update_builds_the_app_as_well(self, monkeypatch):
-        gh = FakeGh(_pull(number=1, **ANDROID))
+        gh = FakeGh(_pull(number=1, headRefName="dependabot/gradle/android/android-1"))
 
         assert _run(monkeypatch, gh) == 0
 
-        assert sorted(gh.dispatched()) == ["android.yml", "ci.yml", "deploy.yml"]
+        assert gh.dispatched() == ["ci.yml", "deploy.yml", "android.yml"]
+
+    @pytest.mark.parametrize("ends", ["failure", "cancelled", "", None])
+    def test_two_updates_that_do_not_go_together_are_not_deployed(self, monkeypatch, capsys, ends):
+        """Each was green, on a master without the other. None: the run never shows up."""
+        gh = FakeGh(_pull(number=1), _pull(number=2), master_ends=ends)
+
+        assert _run(monkeypatch, gh) == 1
+
+        assert gh.dispatched() == ["ci.yml"]
+        assert "not deployed" in capsys.readouterr().out
+
+    def test_after_a_rollback_nothing_is_merged(self, monkeypatch, capsys):
+        """The next merge deploys master, so it would undo the rollback in the middle of the night."""
+        gh = FakeGh(_pull(number=1), live="b" * 40)
+
+        assert _run(monkeypatch, gh) == 1
+
+        assert gh.done == []
+        assert "Paused" in capsys.readouterr().out
 
     @pytest.mark.parametrize("pulls", [[], [_pull(mergeStateStatus="DIRTY")]])
-    def test_nothing_to_merge_deploys_nothing(self, monkeypatch, pulls):
+    def test_nothing_to_merge_starts_nothing(self, monkeypatch, pulls):
         gh = FakeGh(*pulls)
+
+        assert _run(monkeypatch, gh) == 0
+
+        assert gh.done == []
+
+    def test_a_red_workflow_keeps_it_open(self, monkeypatch):
+        gh = FakeGh(_pull(number=1), failed=["ci.yml"])
 
         assert _run(monkeypatch, gh) == 0
 
@@ -270,20 +319,46 @@ class TestMain:
 
         assert gh.merged() == [1]
 
-    def test_a_refused_merge_is_reported_and_the_others_go_on(self, monkeypatch):
-        gh = FakeGh(_pull(number=1), _pull(number=2), fail=["pulls/1/merge"])
+    @pytest.mark.parametrize("broken", ["pulls/1/merge", "pulls/1/commits", "pr view 1 "])
+    def test_what_fails_for_one_is_reported_and_the_other_is_deployed(self, monkeypatch, broken):
+        gh = FakeGh(_pull(number=1), _pull(number=2), fail=[broken])
 
         assert _run(monkeypatch, gh) == 1
 
         assert gh.merged() == [2]
-        assert "deploy.yml" in gh.dispatched()
+        assert gh.dispatched() == ["ci.yml", "deploy.yml"]
 
-    def test_a_refused_deploy_is_reported_and_the_others_start(self, monkeypatch):
-        gh = FakeGh(_pull(number=1), fail=["deploy.yml"])
+    def test_a_merge_whose_answer_got_lost_is_deployed(self, monkeypatch):
+        gh = FakeGh(_pull(number=1))
 
-        assert _run(monkeypatch, gh) == 1
+        def lost(*args):
+            answer = gh(*args)
+            if "pulls/1/merge" in " ".join(args):
+                gh.pulls[1]["state"] = "MERGED"
+                raise merge_updates.GhError("gh api took too long")
+            return answer
 
-        assert gh.dispatched() == ["ci.yml"]
+        assert _run(monkeypatch, lost) == 0
+
+        assert gh.dispatched() == ["ci.yml", "deploy.yml"]
+
+    def test_a_deploy_that_does_not_start_is_tried_again(self, monkeypatch):
+        gh, refused = FakeGh(_pull(number=1)), []
+
+        def once(*args):
+            if "deploy.yml" in args and not refused:
+                refused.append(args)
+                raise merge_updates.GhError("HTTP 502")
+            return gh(*args)
+
+        assert _run(monkeypatch, once) == 0
+
+        assert gh.dispatched() == ["ci.yml", "deploy.yml"]
+
+    def test_a_deploy_that_never_starts_is_reported(self, monkeypatch, capsys):
+        assert _run(monkeypatch, FakeGh(_pull(number=1), fail=["deploy.yml"])) == 1
+
+        assert "not deployed" in capsys.readouterr().out
 
     def test_the_summary_says_why_one_stays_open(self, monkeypatch, tmp_path):
         monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
@@ -293,19 +368,35 @@ class TestMain:
         assert "#7" in (tmp_path / "summary.md").read_text(encoding="utf-8")
         assert "UNSTABLE" in (tmp_path / "summary.md").read_text(encoding="utf-8")
 
+    def test_a_command_that_hangs_is_an_error_like_any_other(self, monkeypatch):
+        def hang(*args, **kwargs):
+            raise merge_updates.subprocess.TimeoutExpired("gh", 120)
+
+        monkeypatch.setattr(merge_updates.subprocess, "run", hang)
+
+        with pytest.raises(merge_updates.GhError):
+            merge_updates.gh("pr", "list")
+
 
 class TestWorkflow:
-    def test_everything_it_starts_can_be_started(self):
-        for name in (
-            *merge_updates.AFTER_A_MERGE,
-            *(e.workflow for e in merge_updates.ECOSYSTEMS.values() if e.workflow),
-        ):
-            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
-            assert re.search(r"^  workflow_dispatch:", text, re.MULTILINE), name
+    @pytest.mark.parametrize("name", ["ci.yml", "deploy.yml", "android.yml"])
+    def test_what_it_starts_can_be_started_and_runs_on_a_push_as_well(self, name):
+        """The second half: when a workflow no longer starts with a push to master, it is not to be started here."""
+        text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+        assert re.search(r"^  workflow_dispatch:", text, re.MULTILINE)
+        assert re.search(r"^  push:\n    branches: \[master", text, re.MULTILINE)
 
-    def test_the_android_check_is_called_that(self):
-        check = merge_updates.ECOSYSTEMS["dependabot/gradle/"].check
-        assert f"name: {check}\n" in (ROOT / ".github" / "workflows" / "android.yml").read_text(encoding="utf-8")
+    def test_it_starts_all_that_a_push_to_master_starts(self):
+        on_push = {
+            path.name
+            for path in (ROOT / ".github" / "workflows").glob("*.yml")
+            if re.search(r"^  push:\n    branches: \[master", path.read_text(encoding="utf-8"), re.MULTILINE)
+        }
+        assert on_push == {"deploy.yml"}.union(*merge_updates.TESTED_BY.values())
+
+    def test_the_job_outlives_the_tests_it_waits_for(self):
+        minutes = int(re.search(r"timeout-minutes: (\d+)", WORKFLOW.read_text(encoding="utf-8")).group(1))
+        assert minutes * 60 > merge_updates.LOOK_EVERY * merge_updates.LOOKS + 600
 
     def test_it_runs_every_night_and_only_from_master(self):
         text = WORKFLOW.read_text(encoding="utf-8")
