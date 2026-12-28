@@ -135,7 +135,8 @@ Grenzen, alle wie vorher: Wer Titel oder Album-Interpret Song für Song ändert,
 wenn eine eins trägt, und das gewählte erst mit dem letzten Song. Läuft bei einem Album aus zwei Songs ein Scan
 zwischen beiden Korrekturen, oder wird aus einem Interpreten „Various Artists“, ist das gewählte weg. Bei einer
 Änderung von außen gewinnt das Bild in der geänderten Datei. Verlässt ein Song ein Album wieder, bleibt diesem sein
-Bild. Nach einem „Rückgängig“ gilt kein Cover mehr als gewählt. Unter `mergeAlbums` nimmt der Start keins mit.
+Bild. Zerfällt ein halb korrigiertes Album, können beide Teile das gewählte zeigen. Nach einem „Rückgängig“ gilt
+kein Cover mehr als gewählt. Unter `mergeAlbums` nimmt der Start keins mit.
 Test: `tests_api/test_album_cover_follows.py`.
 
 ## ⚠️ Der Server bereinigt Titel und Interpreten beim LADEN — die Dateien bleiben, wie sie sind
