@@ -149,8 +149,11 @@ def _move_one(old: str, new: str, tracks: list) -> str | None:
 
 
 def has_unknown_artist(track) -> bool:
-    """Whether the library calls the artist "Unknown": no tag names one, and the file's name does not either."""
-    return [artist["name"] for artist in track.artists] == ["Unknown"]
+    """
+    Whether the library calls the artist "Unknown": no tag names one, and the
+    file's name does not either. Guests from the title ("feat. Ben") come after.
+    """
+    return bool(track.artists) and track.artists[0]["name"] == "Unknown"
 
 
 def name_after_tags(track) -> str | None:
@@ -167,7 +170,9 @@ def name_after_tags(track) -> str | None:
     dialog uses, so the two entry points never name one file two ways. The tag
     itself keeps everything.
     """
-    album = TrackStore.get_tracks_by_albumhash(track.albumhash) or [track]
+    # Every file, not every trackhash: with the same song on both discs one of
+    # them was left out, at random, and the album could look like a single disc.
+    album = TrackStore.get_tracks_by_albumhash(track.albumhash, including_duplicates=True) or [track]
     return filename_pattern.target_name(
         track.title,
         track.track,

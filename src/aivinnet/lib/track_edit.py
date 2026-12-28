@@ -34,13 +34,13 @@ from aivinnet.lib.reference_migration import (
 )
 from aivinnet.lib.shared_album_artist import adopt_shared_album_artist
 from aivinnet.lib.tagger import create_albums, create_artists
-from aivinnet.lib.taglib import extract_thumb, folder_numbers_once, get_tags, has_own_names, number_mark
+from aivinnet.lib.taglib import extract_thumb, folder_numbers_once, get_tags, has_own_names, number_mark, number_tags
 from aivinnet.models import Track
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistMapEntry, ArtistStore
 from aivinnet.store.folder import FolderStore
 from aivinnet.store.tracks import TrackStore
-from aivinnet.utils.parsers import strip_track_number, track_number_rule
+from aivinnet.utils.parsers import title_names_disc, track_number_rule
 from aivinnet.utils.shutdown import WRITERS
 
 # NOTE: do not use `from aivinnet.logger import log` — that global is None until
@@ -214,20 +214,26 @@ def _read_tags(filepath: str, share_album_artist: bool = True) -> dict:
     return tags
 
 
-def _keep_number_from_name(old_track: Track, tags: dict, keep_disc: bool) -> None:
+def _keep_numbers_from_name(old_track: Track, tags: dict, fields: dict) -> None:
     """
-    The number a scan took from the file's name, for a file that is read again.
+    The numbers a scan took from the file's name, for a file that is read again.
 
     The folder decides whether its names count, and it may have changed: with
     two of three files left "2. bb" is no numbered album any more. Another title
-    is no reason for the song to become track 1.
+    is no reason for the song to become track 1. And with a track number tag the
+    name is not asked for the disc either (`_edit` says when that matters). What
+    the file has a tag for, or the edit sets, is never kept.
     """
-    if not track_number_rule(old_track.extra) or track_number_rule(tags["extra"]) or tags["track"] != 1:
+    if not track_number_rule(old_track.extra) or track_number_rule(tags["extra"]):
         return
-    tags["extra"].update(number_mark({"track": old_track.track}, tags["track"], tags["disc"]))
-    tags["track"] = old_track.track
-    if keep_disc:
-        tags["disc"] = old_track.disc
+    track_tag, disc_tag = number_tags(old_track.filepath)
+    kept = {}
+    if track_tag is None and "track" not in fields:
+        kept["track"] = old_track.track
+    if disc_tag is None and "disc" not in fields:
+        kept["disc"] = old_track.disc
+    tags["extra"].update(number_mark(kept, tags["track"], tags["disc"]))
+    tags.update(kept)
 
 
 def _as_track(tags: dict, row_id: int) -> Track:
@@ -516,15 +522,14 @@ def _edit(
 
     # A disc the file's name gave (`taglib.number_from_name`) lasts only as long
     # as the file has no number tag. With one it has to be a tag as well, or a
-    # song of disc 2 that gets another number lands on disc 1. Not where it would
-    # confirm the number in a title ("2-10. Music Bank") and take it off: that
-    # number is all that tells the song from the next one of the same name.
+    # song of disc 2 that gets another number lands on disc 1. Not where the title
+    # names the disc too ("2-10. Music Bank"): the tag would confirm the number,
+    # now or at the next edit, and take it off, and it is all that tells the song
+    # from the next one of the same name. There only the row keeps the disc.
     if fields.get("track") and "disc" not in fields:
         without_name = track_number_rule(old_track.extra) or {}
-        shown = fields.get("title") or old_track.title
-        if (
-            old_track.disc != without_name.get("disc", old_track.disc)
-            and strip_track_number(shown, fields["track"], old_track.disc) == shown
+        if old_track.disc != without_name.get("disc", old_track.disc) and not title_names_disc(
+            fields.get("title") or old_track.title
         ):
             fields["disc"] = old_track.disc
 
@@ -566,8 +571,7 @@ def _edit(
         tags = _read_tags(filepath, share_album_artist=expected_trackhash is None)
         # The write moved the mtime; the file is no newer to the library for it.
         tags["added"] = old_track.added
-        if "track" not in fields:
-            _keep_number_from_name(old_track, tags, keep_disc="disc" not in fields)
+        _keep_numbers_from_name(old_track, tags, fields)
         new_track = _as_track(tags, 0)
         new_trackhash = new_track.trackhash
         if expected_trackhash is not None and new_trackhash != expected_trackhash:

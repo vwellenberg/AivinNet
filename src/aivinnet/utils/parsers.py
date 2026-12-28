@@ -149,6 +149,12 @@ def track_number_rule(extra: Mapping[str, Any] | None) -> dict[str, int] | None:
     return mark if isinstance(mark, dict) else None
 
 
+def title_names_disc(title: str) -> bool:
+    """Whether a title starts with a disc and a track number: "2-10. Music Bank"."""
+    match = _TITLE_NUMBER.fullmatch(title)
+    return match is not None and match["disc"] is not None
+
+
 def strip_track_number(
     title: str, track: int, disc: int, filepath: str = "", extra: Mapping[str, Any] | None = None
 ) -> str:

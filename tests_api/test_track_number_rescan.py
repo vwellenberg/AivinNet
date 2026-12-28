@@ -493,6 +493,34 @@ def test_the_name_the_app_gives_a_file_does_not_become_its_artist(root):
     assert len({t.albumhash for t in _tracks().values()}) == 1
 
 
+def test_a_guest_in_the_title_does_not_make_the_number_the_artist(root):
+    """ "Unknown" and Ben: such a file still became "2-01 - Intro", a song by "2-01" without any favourite."""
+    from mutagen import id3
+
+    from aivinnet.lib import index
+    from aivinnet.lib.track_rename import name_after_tags, rename_files
+    from aivinnet.store.tracks import TrackStore
+
+    for disc in (1, 2):
+        for n, title in enumerate(("Intro (feat. Ben)", "Battle"), 1):
+            path = root / "Game" / f"{disc}-{n:02}. {title}.mp3"
+            _untagged(path)
+            tags = id3.ID3()
+            tags.add(id3.TIT2(encoding=3, text=title))
+            tags.save(path)
+    index._index_everything()
+    before = {track.trackhash for track in _tracks().values()}
+    assert any(len(track.artists) == 2 for track in _tracks().values()), "the premise"
+
+    rename_files([(track.filepath, name_after_tags(track)) for track in TrackStore.get_flat_list()])
+    for path in (root / "Game").iterdir():
+        os.utime(path, (LONG_AGO - 7, LONG_AGO - 7))
+    index._index_everything()
+
+    assert sorted(_tracks()) == ["1-01. Intro.mp3", "1-02. Battle.mp3", "2-01. Intro.mp3", "2-02. Battle.mp3"]
+    assert {track.trackhash for track in _tracks().values()} == before
+
+
 def test_the_same_title_on_two_discs_stays_two_songs(root):
     """Without an artist only "1-01" and "2-01" tell them apart, so the scan has to go on reading them as one."""
     from aivinnet.api.track import _run_edit
@@ -532,6 +560,54 @@ def test_the_disc_does_not_take_the_number_off_a_title(root):
 
     assert _identity() == before
     assert len({track.trackhash for track in _tracks().values()}) == 5
+
+
+@pytest.mark.parametrize("with_title", [False, True])
+def test_numbers_that_are_swapped_and_swapped_back_cost_no_song(root, with_title):
+    """The first swap wrote disc 2, and on the way back that confirmed the numbers in both titles."""
+    from aivinnet.lib import index
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    names = ["2-11. Dawn Bank.mp3", "2-12. Forest Bank.mp3", "2-13. Forest Bank.mp3"]
+    for name in names:
+        _untagged(root / "Game" / name)
+    index._index_everything()
+    before = _identity()
+
+    for swapped in ({12: 13, 13: 12}, {12: 12, 13: 13}):
+        for n, number in swapped.items():
+            name = f"2-{n}. Forest Bank.mp3"
+            # The dialog sends the title it shows along with a new number.
+            title = {"title": _tracks()[name].title} if with_title else {}
+            edit_track_tags_by_filepath((root / "Game" / name).as_posix(), {"track": number, **title})
+        assert [_position(name) for name in names] == [(2, 11), (2, swapped[12]), (2, swapped[13])]
+        _restart()
+        index._index_everything()
+        assert [_position(name) for name in names] == [(2, 11), (2, swapped[12]), (2, swapped[13])]
+
+    assert _identity() == before
+
+
+def test_a_number_tag_written_outside_the_app_wins_at_the_next_edit(root):
+    from mutagen import id3
+
+    from aivinnet.lib import index
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    for name in ("1. aa.mp3", "2. bb.mp3", "3. cc.mp3"):
+        _untagged(root / "Rip" / name)
+    index._index_everything()
+    assert _position("3. cc.mp3") == (1, 3), "the premise"
+    (root / "Rip" / "1. aa.mp3").unlink()
+    tags = id3.ID3()
+    tags.add(id3.TRCK(encoding=3, text="1"))
+    tags.add(id3.TPOS(encoding=3, text="2"))
+    tags.save(root / "Rip" / "3. cc.mp3")
+
+    for name in ("2. bb.mp3", "3. cc.mp3"):
+        edit_track_tags_by_filepath((root / "Rip" / name).as_posix(), {"genres": "Ambient"})
+
+    assert [_position(name) for name in ("2. bb.mp3", "3. cc.mp3")] == [(1, 2), (2, 1)]
 
 
 def test_a_new_title_does_not_cost_the_number_when_the_folder_no_longer_counts(root):

@@ -202,7 +202,9 @@ class AlbumTrack:
 def test_a_single_track_is_named_the_way_its_album_would_be(monkeypatch):
     """The editor renames one track; its name must match the album-wide pattern."""
     album = [AlbumTrack(f"/m/A/{n}.mp3", f"T{n}", n) for n in (1, 2, 120)]
-    monkeypatch.setattr(track_rename, "TrackStore", MagicMock(get_tracks_by_albumhash=lambda _h: album))
+    monkeypatch.setattr(
+        track_rename, "TrackStore", MagicMock(get_tracks_by_albumhash=lambda _h, including_duplicates: album)
+    )
 
     # Three digits because the ALBUM goes past 99 — not because this track does.
     assert track_rename.name_after_tags(AlbumTrack("/m/A/x.flac", "Game Lost", 3)) == "003 - Game Lost.flac"
@@ -210,7 +212,9 @@ def test_a_single_track_is_named_the_way_its_album_would_be(monkeypatch):
 
 def test_a_single_track_on_a_two_disc_album_gets_its_disc(monkeypatch):
     album = [AlbumTrack("/m/A/a.mp3", "A", 1, 1), AlbumTrack("/m/A/b.mp3", "B", 1, 2)]
-    monkeypatch.setattr(track_rename, "TrackStore", MagicMock(get_tracks_by_albumhash=lambda _h: album))
+    monkeypatch.setattr(
+        track_rename, "TrackStore", MagicMock(get_tracks_by_albumhash=lambda _h, including_duplicates: album)
+    )
 
     assert track_rename.name_after_tags(album[1]) == "2-01 - B.mp3"
 

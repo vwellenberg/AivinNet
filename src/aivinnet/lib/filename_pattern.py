@@ -110,6 +110,9 @@ def target_name(
             prefix = f"{disc}-{prefix}"
             if unknown_artist:
                 separator, cleaned = ". ", cleaned.replace(" - ", " ")
+                # Without a title tag the title IS the name, number and all, and
+                # every rename would put one more in front.
+                cleaned = re.sub(rf"^{prefix}[\s._)-]+(?=\S)", "", cleaned)
 
     budget = MAX_NAME_BYTES - len(suffix.encode("utf-8")) - len((prefix + separator).encode("utf-8"))
     cleaned = _truncate_utf8(cleaned, budget)

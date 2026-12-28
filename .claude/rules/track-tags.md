@@ -374,7 +374,7 @@ nicht von „50 Cent" zu unterscheiden, in einem durchnummerierten Ordner schon:
 mit Nummer, das mindestens 80 % aller Namen, und mindestens 80 % der Nummern verschieden.
 `X.mp3` neben `X.wav` ist ein Name. Tags gewinnen immer, die Disc aus dem Namen gilt nur
 zusammen mit der Nummer aus dem Namen. ⚠️ Beide gelten also nur, solange die Datei **kein** Nummern-Tag
-hat. Wer eines schreibt, schreibt die CD mit (`track_edit._edit`), sonst landet der Song auf CD 1. Nur nicht, wo sie damit die Nummer im Titel bestätigt: „2-10. Music Bank“, „2-11. Music Bank“ … wären ein Song. Die Disc ist **eine** Ziffer: Mit zweien wäre
+hat. Wer eines schreibt, schreibt die CD mit (`track_edit._edit`), sonst landet der Song auf CD 1. Nur nicht, wo der Titel selbst CD und Nummer nennt: Das Tag bestätigt ihn, sofort oder beim nächsten Edit, und „2-10. Music Bank“, „2-11. Music Bank“ … wären ein Song. Dort behält nur die Zeile die CD (`_keep_numbers_from_name`). Die Disc ist **eine** Ziffer: Mit zweien wäre
 `01-50_cent-in_da_club` Track 50 von Disc 1. Boxen ab Disc 10 liest die Regel deshalb nicht.
 ⚠️ **Die Nummer aus dem Dateinamen ordnet nur, sie ändert keinen Titel.** `strip_track_number` nimmt
 eine Nummer vom Titel, wenn das Tag sie bestätigt. Bestätigte der Dateiname sich selbst, blieb bei
