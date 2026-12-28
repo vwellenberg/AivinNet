@@ -446,7 +446,7 @@ def test_another_number_leaves_a_song_on_its_disc(root, stored_before):
 
     for name, number in (("2-01. Desert.mp3", 2), ("2-02. Dusk.mp3", 3), ("2-03. Rain.mp3", 4), ("1-02. Home.mp3", 3)):
         edit_track_tags_by_filepath((root / "Game" / name).as_posix(), {"track": number})
-    os.utime(root / "Game" / "2-01. Desert.mp3")
+    os.utime(root / "Game" / "2-01. Desert.mp3", (LONG_AGO - 7, LONG_AGO - 7))
     index._index_everything()
 
     assert [_position(name) for name in DISCS] == [(1, 1), (1, 3), (2, 2), (2, 3), (2, 4)]
@@ -481,16 +481,94 @@ def test_the_name_the_app_gives_a_file_does_not_become_its_artist(root):
     path = (root / "Game" / "2-02. Dusk.mp3").as_posix()
 
     renamed = _run_edit(path, {"title": "Night Falls"}, True, 1)["track"]["filepath"]
-    assert renamed.endswith("/2-02 - Night Falls.mp3"), "the premise"
+    assert renamed.endswith("/2-02. Night Falls.mp3")
     [before] = TrackStore.get_tracks_by_filepaths([renamed])
     before = (before.trackhash, before.albumhash, before.title, before.disc, before.track)
     _run_edit(renamed, {"genres": "Ambient"}, False, 1)
-    os.utime(renamed)
+    os.utime(renamed, (LONG_AGO - 7, LONG_AGO - 7))
     index._index_everything()
 
     [after] = TrackStore.get_tracks_by_filepaths([renamed])
     assert (after.trackhash, after.albumhash, after.title, after.disc, after.track) == before
     assert len({t.albumhash for t in _tracks().values()}) == 1
+
+
+def test_the_same_title_on_two_discs_stays_two_songs(root):
+    """Without an artist only "1-01" and "2-01" tell them apart, so the scan has to go on reading them as one."""
+    from aivinnet.api.track import _run_edit
+    from aivinnet.lib import index
+
+    names = [f"{disc}-{n:02} - {title}.mp3" for disc in (1, 2) for n, title in enumerate(("Intro", "Battle"), 1)]
+    for name in names:
+        _untagged(root / "Game" / name)
+    index._index_everything()
+    before = {name: track.trackhash for name, track in _tracks().items()}
+    assert len(set(before.values())) == 4, "the premise"
+
+    for name in names:
+        _run_edit((root / "Game" / name).as_posix(), {"genres": "Ambient"}, False, 1)
+    assert {name: track.trackhash for name, track in _tracks().items()} == before
+    for name in names:
+        os.utime(root / "Game" / name, (LONG_AGO - 7, LONG_AGO - 7))
+    index._index_everything()
+
+    assert {name: track.trackhash for name, track in _tracks().items()} == before
+
+
+def test_the_disc_does_not_take_the_number_off_a_title(root):
+    """Files that only their numbers tell apart: with disc 2 as a tag, all of them were "Music Bank", one song."""
+    from aivinnet.lib import index
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    names = [f"2-{n}. Music Bank.mp3" for n in range(10, 15)]
+    for name in names:
+        _untagged(root / "Game" / name)
+    index._index_everything()
+    before = _identity()
+
+    for n, name in enumerate(names, 10):
+        edit_track_tags_by_filepath((root / "Game" / name).as_posix(), {"track": n})
+    index._index_everything()
+
+    assert _identity() == before
+    assert len({track.trackhash for track in _tracks().values()}) == 5
+
+
+def test_a_new_title_does_not_cost_the_number_when_the_folder_no_longer_counts(root):
+    """With two of three files left the names prove nothing any more, and both songs became track 1."""
+    from aivinnet.lib import index
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    for name in ("1-01. aa.mp3", "2-02. bb.mp3", "2-03. cc.mp3"):
+        _untagged(root / "Rip" / name)
+    index._index_everything()
+    (root / "Rip" / "1-01. aa.mp3").unlink()
+
+    edit_track_tags_by_filepath((root / "Rip" / "2-02. bb.mp3").as_posix(), {"title": "Dawn"})
+    edit_track_tags_by_filepath((root / "Rip" / "2-03. cc.mp3").as_posix(), {"title": "Dusk", "disc": 1})
+    edit_track_tags_by_filepath((root / "Rip" / "2-03. cc.mp3").as_posix(), {"genres": "Ambient"})
+    _restart()
+    index._index_everything()
+
+    assert _position("2-02. bb.mp3") == (2, 2)
+    assert _position("2-03. cc.mp3") == (1, 3)
+    assert [_tracks()[name].title for name in ("2-02. bb.mp3", "2-03. cc.mp3")] == ["Dawn", "Dusk"]
+
+
+def test_the_album_dialog_names_a_file_like_the_editor(root):
+    from aivinnet.api.metadata import TAGS, _preview
+    from aivinnet.lib import index
+    from aivinnet.lib.track_rename import name_after_tags
+
+    for name in DISCS:
+        _untagged(root / "Game" / name)
+    index._index_everything()
+    [albumhash] = {track.albumhash for track in _tracks().values()}
+
+    rows = _preview(albumhash, None, TAGS)["rows"]
+
+    assert {row["filename"]["proposed"] for row in rows} == {name_after_tags(t) for t in _tracks().values()}
+    assert "2-02. Dusk.mp3" in {row["filename"]["proposed"] for row in rows}
 
 
 class TestTheLibraryIsFreeWhileTheBackfillReads:

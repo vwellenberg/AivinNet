@@ -465,7 +465,7 @@ def test_a_file_that_lost_its_album_tag_since_the_scan_gets_it_back(root, api):
 
 
 def test_a_deleted_copy_does_not_take_the_favourites_with_it(root, api):
-    """Its row stands until the next scan. What stayed on its hashes was gone after that."""
+    """Its row stands until the next scan. What stayed on its trackhash was gone after that."""
     from sqlalchemy import insert, select
 
     from aivinnet.db.engine import DbEngine
@@ -476,12 +476,10 @@ def test_a_deleted_copy_does_not_take_the_favourites_with_it(root, api):
     _song(root / "Game" / "1-12. The Plains - Noon.mp3", TPE2="Ada")
     _scan()
     [song] = {t.trackhash for t in _all() if t.title == "Dawn"}
-    [album] = {t.albumhash for t in _all()}
     with DbEngine.manager(commit=True) as session:
-        for kind, item in (("track", song), ("album", album)):
-            session.execute(
-                insert(FavoritesTable).values(hash=f"{kind}_{item}", type=kind, timestamp=1, userid=1, extra={})
-            )
+        session.execute(
+            insert(FavoritesTable).values(hash=f"track_{song}", type="track", timestamp=1, userid=1, extra={})
+        )
     (root / "Game" / "1-11. The Plains - b.mp3").unlink()
 
     job = _merge(api, root / "Game", "Game")
@@ -489,10 +487,39 @@ def test_a_deleted_copy_does_not_take_the_favourites_with_it(root, api):
     _scan()
 
     [new_song] = {t.trackhash for t in _all() if t.title == "Dawn"}
-    [new_album] = {t.albumhash for t in _all()}
     assert new_song != song
     with DbEngine.manager() as session:
-        assert set(session.scalars(select(FavoritesTable.hash))) == {f"track_{new_song}", f"album_{new_album}"}
+        assert session.scalars(select(FavoritesTable.hash)).all() == [f"track_{new_song}"]
+
+
+def test_files_moved_outside_the_app_keep_their_album_and_artist(root, api):
+    """Until the scan they look deleted. The one song left behind took the favourites of all to its new artist."""
+    from sqlalchemy import insert, select
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.userdata import FavoritesTable
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    for n in range(1, 6):
+        _song(root / "Inbox" / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Best")
+    _scan()
+    [album] = {t.albumhash for t in _all()}
+    [artist] = {t.artists[0]["artisthash"] for t in _all()}
+    favourites = {f"album_{album}", f"artist_{artist}"}
+    with DbEngine.manager(commit=True) as session:
+        for item in favourites:
+            session.execute(
+                insert(FavoritesTable).values(hash=item, type=item.split("_")[0], timestamp=1, userid=1, extra={})
+            )
+    (root / "Ada").mkdir()
+    for n in range(1, 5):
+        (root / "Inbox" / f"{n}.mp3").rename(root / "Ada" / f"{n}.mp3")
+
+    edit_track_tags_by_filepath((root / "Inbox" / "5.mp3").as_posix(), {"artists": ["Ida"], "album": "Other"})
+    _scan()
+
+    with DbEngine.manager() as session:
+        assert set(session.scalars(select(FavoritesTable.hash))) == favourites
 
 
 def test_a_copy_on_a_drive_that_is_offline_keeps_what_it_has(root, api):

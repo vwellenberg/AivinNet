@@ -110,6 +110,36 @@ describe('library check dialog', () => {
         expect(getAlbums).toHaveBeenCalledTimes(2)
     })
 
+    it('shows the list when a later load works after a failed one', async () => {
+        const w = await open(null)
+        expect(w.text()).toContain('Could not load the check.')
+        getAlbums.mockResolvedValue({ albums: [album('New')], ignored: 0, new: ['/music/New/|New'] })
+
+        useLibraryCheck().count = 1
+        await flushPromises()
+
+        expect(w.text()).not.toContain('Could not load the check.')
+        expect(w.findAll('.finding')).toHaveLength(1)
+    })
+
+    it('catches up on a scan that ended while a merge was waiting', async () => {
+        const w = await open({ albums: [split()], ignored: 0, new: [] })
+        let refuse!: (value: unknown) => void
+        mergeAlbum.mockReturnValue(new Promise(resolve => (refuse = resolve)))
+        await w.find('button.merge').trigger('click')
+        getAlbums.mockResolvedValue({ albums: [split(), album('New')], ignored: 0, new: ['/music/New/|New'] })
+        useLibraryCheck().count = 1
+        await flushPromises()
+        expect(getAlbums).toHaveBeenCalledTimes(1)
+
+        refuse({ result: null, error: 'Nothing was changed.' })
+        await flushPromises()
+
+        expect(getAlbums).toHaveBeenCalledTimes(2)
+        expect(w.findAll('.finding')).toHaveLength(2)
+        expect(w.find('[role="alert"]').text()).toBe('Nothing was changed.')
+    })
+
     const split = () => ({ ...album('Game', ['split']), fragments: 3, merge_candidates: ['Various Artists'] })
 
     it('says on the card why a merge was refused', async () => {
@@ -143,6 +173,8 @@ describe('library check dialog', () => {
         const go = vi.spyOn(useModal(), 'closeAndNavigate')
 
         expect(w.find('.title').text()).toBe('Songs without an album')
+        expect(w.find('.why').text()).toContain('Open the folder')
+        expect(w.find('.why').text()).not.toContain('album')
         const button = w.findAll('.actions button')[0]
         expect(button.text()).toBe('Open folder')
         await button.trigger('click')

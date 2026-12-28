@@ -42,7 +42,7 @@ from aivinnet.lib.track_edit import (
     plan_album_merge,
 )
 from aivinnet.lib.track_match import LocalTrack, align, order_local, track_numbers_are_useless
-from aivinnet.lib.track_rename import rename_files
+from aivinnet.lib.track_rename import has_unknown_artist, rename_files
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.tracks import TrackStore
 from aivinnet.utils.shutdown import WRITERS
@@ -283,6 +283,9 @@ def _with_filenames(result: dict, *, every_file: bool) -> dict:
     width = filename_pattern.number_width([final["track"] or 0 for final in finals])
     multi_disc = len({final["disc"] for final in finals if final["disc"] and final["disc"] > 0}) > 1
 
+    files = TrackStore.get_tracks_by_filepaths([row["current"]["filepath"] for row in rows])
+    unknown_artist = {track.filepath for track in files if has_unknown_artist(track)}
+
     wanted = []
     for row, final in zip(rows, finals, strict=True):
         filepath = row["current"]["filepath"]
@@ -294,6 +297,7 @@ def _with_filenames(result: dict, *, every_file: bool) -> dict:
                 os.path.splitext(filepath)[1],
                 width=width,
                 multi_disc=multi_disc,
+                unknown_artist=filepath in unknown_artist,
             )
         else:
             name = os.path.basename(filepath)

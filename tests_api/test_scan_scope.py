@@ -81,7 +81,7 @@ def library(monkeypatch):
                 return set(session.execute(select(TrackTable.filepath)).scalars())
 
         def scan(self, roots: list[str], exclude: list[str] | None = None):
-            config = SimpleNamespace(rootDirs=roots, excludeDirs=exclude or [])
+            config = SimpleNamespace(rootDirs=roots, excludeDirs=exclude or [], libraryAuditNew=[])
             monkeypatch.setattr(tagger, "UserConfig", lambda: config)
             tagger.IndexTracks()
 

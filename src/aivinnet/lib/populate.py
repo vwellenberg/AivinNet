@@ -96,7 +96,10 @@ def get_image(tracks: list[Track], paths=None):
         # By keyword: positionally it landed in `overwrite`, so every call
         # overwrote and built its own Paths() (#391).
         name = track.albumhash + ".webp" if track.albumhash else track.image.partition("?")[0]
-        extracted = extract_thumb(track.filepath, name, paths=paths)
+        try:
+            extracted = extract_thumb(track.filepath, name, paths=paths)
+        except FileNotFoundError:
+            continue  # deleted or offline: no reason to leave every other album without its cover
 
         if extracted:
             return

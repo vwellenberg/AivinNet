@@ -355,11 +355,14 @@ numerische erste Hälfte gilt seitdem als Tracknummer. Fehlt nur **einer** der b
 nichts zu tun: der andere springt ein.
 
 Seit 2026-10-02 zusätzlich: Eine **null-gepolsterte** Nummer vor Text (`05 Dark - Light`) ist
-ebenfalls Tracknummer, der Bindestrich gehört zum Titel. Auch `2-02 - Titel` (CD und Nummer) ist keine
-Künstlerangabe: So benennt die App selbst Dateien eines Albums mit mehreren CDs (`target_name`), und was
-sie schreibt, muss sie auch wieder lesen können. Ohne führende Null bleibt es Interpret
+ebenfalls Tracknummer, der Bindestrich gehört zum Titel. Ohne führende Null bleibt es Interpret
 (`50 Cent`, `3 Doors Down`). Zweite Falle in derselben Funktion: Sie bekommt schon den **Stem**
 und schnitt trotzdem noch eine „Endung" ab — `01. Intro` wurde zu `01`.
+
+⚠️ **`2-02 - Titel` (CD und Nummer) bleibt beim Interpreten „2-02“**, so falsch das aussieht: Ohne
+Interpret-Tag unterscheidet nur er „1-01 - Intro“ von „2-01 - Intro“, sonst sind beide nach dem nächsten
+Lesen ein Song. Die App schreibt solche Namen deshalb nicht selbst: Ist der Interpret unbekannt, heißt die
+Datei `2-02. Titel` (`target_name(unknown_artist=…)`). Was die App schreibt, muss sie gleich wieder lesen.
 
 **Fehlt die Tracknummer, kommt sie aus dem Dateinamen, und der ORDNER entscheidet, nicht die Datei**
 (`filename_meta.folder_track_numbers`, seit 2026-12-27). Vorher stand jede solche Datei als Track 1 da,
@@ -368,7 +371,7 @@ nicht von „50 Cent" zu unterscheiden, in einem durchnummerierten Ordner schon:
 mit Nummer, das mindestens 80 % aller Namen, und mindestens 80 % der Nummern verschieden.
 `X.mp3` neben `X.wav` ist ein Name. Tags gewinnen immer, die Disc aus dem Namen gilt nur
 zusammen mit der Nummer aus dem Namen. ⚠️ Beide gelten also nur, solange die Datei **kein** Nummern-Tag
-hat. Wer eines schreibt, schreibt die CD mit (`track_edit._edit`), sonst landet der Song auf CD 1. Die Disc ist **eine** Ziffer: Mit zweien wäre
+hat. Wer eines schreibt, schreibt die CD mit (`track_edit._edit`), sonst landet der Song auf CD 1. Nur nicht, wo sie damit die Nummer im Titel bestätigt: „2-10. Music Bank“, „2-11. Music Bank“ … wären ein Song. Die Disc ist **eine** Ziffer: Mit zweien wäre
 `01-50_cent-in_da_club` Track 50 von Disc 1. Boxen ab Disc 10 liest die Regel deshalb nicht.
 ⚠️ **Die Nummer aus dem Dateinamen ordnet nur, sie ändert keinen Titel.** `strip_track_number` nimmt
 eine Nummer vom Titel, wenn das Tag sie bestätigt. Bestätigte der Dateiname sich selbst, blieb bei

@@ -22,7 +22,8 @@
                         <span v-if="newKeys.has(album.key)" class="new-tag">New</span>
                     </div>
                     <div class="meta ellip">
-                        {{ album.trackcount }} tracks · {{ shortFolder(album.folder) }}
+                        {{ album.trackcount }} {{ album.trackcount === 1 ? 'track' : 'tracks' }} ·
+                        {{ shortFolder(album.folder) }}
                     </div>
                 </div>
                 <ul class="reasons">
@@ -102,8 +103,12 @@ const failures = ref<Record<string, string>>({})
 // and a reload after a merge must not take the tags away.
 const newKeys = ref(new Set<string>())
 let closed = false
+/** A scan has found something while a card was being written. */
+let missed = false
 
 async function load() {
+    missed = false
+    error.value = ''
     loading.value = true
     const data = await getAuditAlbums()
     // Closed while loading: nobody has seen these.
@@ -143,15 +148,19 @@ function reasonLabel(reason: AuditReason, album: AuditAlbum) {
 // a symptom and left the reader guessing what the buttons do (reported so).
 // The menu names are the labels of the album and track menus.
 function reasonHelp(reason: AuditReason, album: AuditAlbum) {
+    // Loose songs have no album page, so none of its menu either.
+    const open = album.albumhash ? 'Open the album' : 'Open the folder'
     switch (reason) {
         case 'split':
             return `Its tracks name different album artists, so the library shows it as ${album.fragments} albums. Pick the album artist below and press Merge. Only the album tags change; playlists and favorites keep working.`
         case 'number_artist':
-            return 'A track number was read as the artist (like "01"). Open the album and fix the artist with "Edit tags" in a track\'s menu.'
+            return `A track number was read as the artist (like "01"). ${open} and fix the artist with "Edit tags" in a track's menu.`
         case 'placeholder_title':
-            return 'Some titles are placeholders like "Track 03". Open the album and use "Titles & file names" in its menu to fetch the real ones.'
+            return album.albumhash
+                ? 'Some titles are placeholders like "Track 03". Open the album and use "Titles & file names" in its menu to fetch the real ones.'
+                : 'Some titles are placeholders like "Track 03". Open the folder and fix them with "Edit tags" in a track\'s menu.'
         case 'placeholder_artist':
-            return 'The artist is a placeholder like "Unknown Artist". Open the album and fix it with "Edit tags" in a track\'s menu.'
+            return `The artist is a placeholder like "Unknown Artist". ${open} and fix it with "Edit tags" in a track's menu.`
         case 'unknown_artist':
             return 'No track has an artist tag. Open the album and add one with "Edit tags" in a track\'s menu, or ignore it if the album really has none.'
         case 'no_track_numbers':
@@ -173,10 +182,15 @@ function open(album: AuditAlbum) {
     )
 }
 
+function done() {
+    busy.value = null
+    if (missed) load()
+}
+
 async function ignore(album: AuditAlbum) {
     busy.value = album.key
     const ok = await ignoreAuditAlbum(album.key)
-    busy.value = null
+    done()
 
     if (!ok) {
         new Notification('Could not ignore this album', NotifType.Error)
@@ -195,13 +209,14 @@ async function merge(album: AuditAlbum) {
     modal.setLocked(true)
     const { result, error: failure } = await mergeAuditAlbum(album.folder, album.title, artist)
     modal.setLocked(false)
-    busy.value = null
 
     if (failure || !result) {
         failures.value[album.key] = failure || 'The merge failed.'
         new Notification('The merge failed', NotifType.Error)
+        done()
         return
     }
+    busy.value = null
     if (result.failed.length) {
         const [first] = result.failed
         const summary = `${result.failed.length} of ${album.trackcount} files could not be written`
@@ -218,7 +233,9 @@ async function merge(album: AuditAlbum) {
 watch(
     () => libraryCheck.count,
     count => {
-        if (count && !loading.value && busy.value === null) load()
+        if (!count || loading.value) return
+        if (busy.value === null) load()
+        else missed = true
     }
 )
 

@@ -34,13 +34,13 @@ from aivinnet.lib.reference_migration import (
 )
 from aivinnet.lib.shared_album_artist import adopt_shared_album_artist
 from aivinnet.lib.tagger import create_albums, create_artists
-from aivinnet.lib.taglib import extract_thumb, folder_numbers_once, get_tags, has_own_names
+from aivinnet.lib.taglib import extract_thumb, folder_numbers_once, get_tags, has_own_names, number_mark
 from aivinnet.models import Track
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistMapEntry, ArtistStore
 from aivinnet.store.folder import FolderStore
 from aivinnet.store.tracks import TrackStore
-from aivinnet.utils.parsers import track_number_rule
+from aivinnet.utils.parsers import strip_track_number, track_number_rule
 from aivinnet.utils.shutdown import WRITERS
 
 # NOTE: do not use `from aivinnet.logger import log` — that global is None until
@@ -80,9 +80,13 @@ def _identity_artist_hashes(track: Track) -> set[str]:
 
 def _is_deleted(filepath: str) -> bool:
     """
-    Whether a file of the library was deleted since the scan. Its row is still
-    there, but the next scan drops it, and what stayed on its hashes with it.
+    Whether a copy of a song was deleted since the scan. Its row is still there,
+    but the next scan drops it, and what stayed on its trackhash with it.
     The folder has to answer: a drive that is offline has deleted nothing.
+
+    ⚠️ Only for the copies of ONE song. A file that was moved or renamed outside
+    the app looks the same from here, and then the favourites sit on a copy of
+    the very same song. For an album or an artist they would sit on another one.
     """
     return os.path.isdir(os.path.dirname(filepath)) and not os.path.exists(filepath)
 
@@ -107,7 +111,7 @@ def _retired_identities(old_track: Track, new_track: Track, filepath: str) -> li
         and new_track.albumhash
         and new_track.albumhash != old_track.albumhash
         and not any(
-            t.filepath != filepath and not _is_deleted(t.filepath)
+            t.filepath != filepath
             for t in TrackStore.get_tracks_by_albumhash(old_track.albumhash, including_duplicates=True)
         )
     ):
@@ -118,8 +122,7 @@ def _retired_identities(old_track: Track, new_track: Track, filepath: str) -> li
     if len(gone) == 1 and len(came) == 1:
         old_artist, new_artist = next(iter(gone)), next(iter(came))
         if not any(
-            t.filepath != filepath and old_artist in _identity_artist_hashes(t) and not _is_deleted(t.filepath)
-            for t in TrackStore.get_flat_list()
+            t.filepath != filepath and old_artist in _identity_artist_hashes(t) for t in TrackStore.get_flat_list()
         ):
             moves.append(("artist", old_artist, new_artist))
 
@@ -209,6 +212,22 @@ def _read_tags(filepath: str, share_album_artist: bool = True) -> dict:
     if share_album_artist:
         adopt_shared_album_artist(tags)
     return tags
+
+
+def _keep_number_from_name(old_track: Track, tags: dict, keep_disc: bool) -> None:
+    """
+    The number a scan took from the file's name, for a file that is read again.
+
+    The folder decides whether its names count, and it may have changed: with
+    two of three files left "2. bb" is no numbered album any more. Another title
+    is no reason for the song to become track 1.
+    """
+    if not track_number_rule(old_track.extra) or track_number_rule(tags["extra"]) or tags["track"] != 1:
+        return
+    tags["extra"].update(number_mark({"track": old_track.track}, tags["track"], tags["disc"]))
+    tags["track"] = old_track.track
+    if keep_disc:
+        tags["disc"] = old_track.disc
 
 
 def _as_track(tags: dict, row_id: int) -> Track:
@@ -497,10 +516,16 @@ def _edit(
 
     # A disc the file's name gave (`taglib.number_from_name`) lasts only as long
     # as the file has no number tag. With one it has to be a tag as well, or a
-    # song of disc 2 that gets another number lands on disc 1.
+    # song of disc 2 that gets another number lands on disc 1. Not where it would
+    # confirm the number in a title ("2-10. Music Bank") and take it off: that
+    # number is all that tells the song from the next one of the same name.
     if fields.get("track") and "disc" not in fields:
         without_name = track_number_rule(old_track.extra) or {}
-        if old_track.disc != without_name.get("disc", old_track.disc):
+        shown = fields.get("title") or old_track.title
+        if (
+            old_track.disc != without_name.get("disc", old_track.disc)
+            and strip_track_number(shown, fields["track"], old_track.disc) == shown
+        ):
             fields["disc"] = old_track.disc
 
     old_trackhash = old_track.trackhash
@@ -541,6 +566,8 @@ def _edit(
         tags = _read_tags(filepath, share_album_artist=expected_trackhash is None)
         # The write moved the mtime; the file is no newer to the library for it.
         tags["added"] = old_track.added
+        if "track" not in fields:
+            _keep_number_from_name(old_track, tags, keep_disc="disc" not in fields)
         new_track = _as_track(tags, 0)
         new_trackhash = new_track.trackhash
         if expected_trackhash is not None and new_trackhash != expected_trackhash:

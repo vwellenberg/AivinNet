@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from aivinnet import settings
 from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
+from aivinnet.lib.library_audit import finding_key
 from aivinnet.lib.reference_migration import migrate_identity_references, migrate_track_references_many
 from aivinnet.lib.rescan_remap import hashes_by_path, remap_albums_by_path, remap_by_path
 from aivinnet.lib.shared_album_artist import shared_album_changes
@@ -157,10 +158,13 @@ class IndexTracks:
         untagged = {path for path in files if path not in tracks or path in modified}
         results = self.tag_untagged(untagged, added=modified)
         if tracks or removed:
-            # The store still holds the library from before this scan.
+            # The store still holds the library from before this scan. What moved
+            # before anybody saw it in the check is still news, under its new key.
+            unseen = set(UserConfig().libraryAuditNew)
             moved = {
                 (os.path.basename(t.filepath), t.duration, t.bitrate)
                 for t in (TrackStore.get_tracks_by_filepaths(removed) if removed else ())
+                if finding_key(t.folder, t.album) not in unseen
             }
             self.new_files = {
                 tags["filepath"]

@@ -170,6 +170,22 @@ class TestWhatCountsAsNew:
 
         assert _news(api) == NOTHING
 
+    def test_a_new_album_that_moves_before_anybody_saw_it_still_is(self, root, api):
+        _album(root, "First Light")
+        _scan()
+        _album(root, "Second Wind")
+        _scan()
+        (root / "Second Wind").rename(root / "Second Wind (2020)")
+        _scan()
+
+        [key] = api.get("/metadata/audit").json["new"]
+        assert "Second Wind (2020)" in key
+
+        api.post("/metadata/audit/seen", json={"keys": [key]})
+        (root / "Second Wind (2020)").rename(root / "Elsewhere")
+        _scan()
+        assert _news(api) == NOTHING
+
     def test_a_song_that_breaks_an_album_in_order_is(self, root, api):
         _number(_album(root, "First Light"))
         _scan()
@@ -319,6 +335,27 @@ def test_covers_that_fail_do_not_lose_the_news(root, api, monkeypatch):
         patch.setattr(populate, "ProcessTrackThumbnails", broken)
         with pytest.raises(FileNotFoundError):
             _scan()
+
+    assert _news(api)["titles"] == ["Second Wind"]
+
+
+def test_an_album_that_is_offline_does_not_cost_the_others_their_cover(root, api, monkeypatch):
+    """Without the cover the check cannot tell an album from loose songs, and says nothing."""
+    from aivinnet.lib import populate
+
+    _album(root, "First Light")
+    _scan()
+    for name in ("Gone", "Second Wind"):
+        _album(root, name)
+    real = populate.extract_thumb
+
+    def extract_thumb(filepath, *args, **kwargs):
+        if "/Gone/" in filepath:
+            raise FileNotFoundError(filepath)
+        return real(filepath, *args, **kwargs)
+
+    monkeypatch.setattr(populate, "extract_thumb", extract_thumb)
+    _scan()
 
     assert _news(api)["titles"] == ["Second Wind"]
 

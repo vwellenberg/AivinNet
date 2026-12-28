@@ -329,9 +329,6 @@ def clean_filename(filename: str):
 
 _AUDIO_SUFFIX = re.compile(r"\.(mp3|flac|ogg|m4a|wav|wma|opus|aac|aiff?)$", re.IGNORECASE)
 # An optional disc in front: "1-04. Home - a place to enjoy" (Kenshi).
-# Disc and track and nothing else, as in the names the app itself writes for an
-# album of several discs (`filename_pattern.target_name`): "2-02 - Night Falls".
-_DISC_AND_TRACK = re.compile(r"[1-9]\d?-\d{2,3}")
 _ZERO_PADDED_TRACK = re.compile(r"(?:\d+-)?0\d+[\s._)]+(\S.*)$")
 
 
@@ -368,13 +365,9 @@ def extract_artist_title(filename: str, config: UserConfig):
             config,
         )
 
-    disc_and_track = _DISC_AND_TRACK.fullmatch(split_result[0])
-
     if len(split_result) > 2:
         try:
-            if not disc_and_track:
-                int(split_result[0])
-
+            int(split_result[0])
             return ParseData(
                 split_result[1],
                 " - ".join(split_result[2:]),
@@ -387,7 +380,7 @@ def extract_artist_title(filename: str, config: UserConfig):
     # "Artist - Title" it named each track of an untagged album after its own
     # number, and since the album artist goes into the albumhash, every track
     # became an album of its own.
-    if disc_and_track or split_result[0].isdecimal():
+    if split_result[0].isdecimal():
         return ParseData("", split_result[1], config)
 
     # "05 Dark - Light": a zero-padded number in front of the first part is a

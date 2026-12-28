@@ -196,6 +196,7 @@ def test_renames_run_one_at_a_time(monkeypatch):
 class AlbumTrack:
     def __init__(self, filepath, title, track, disc=1):
         self.filepath, self.title, self.track, self.disc, self.albumhash = filepath, title, track, disc, "a"
+        self.artists = [{"name": "Ada", "artisthash": "ada"}]
 
 
 def test_a_single_track_is_named_the_way_its_album_would_be(monkeypatch):

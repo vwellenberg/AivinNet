@@ -148,6 +148,11 @@ def _move_one(old: str, new: str, tracks: list) -> str | None:
     return _move_lyrics(old, new)
 
 
+def has_unknown_artist(track) -> bool:
+    """Whether the library calls the artist "Unknown": no tag names one, and the file's name does not either."""
+    return [artist["name"] for artist in track.artists] == ["Unknown"]
+
+
 def name_after_tags(track) -> str | None:
     """
     The name a track's CURRENT tags give its file, or None when they give none.
@@ -170,6 +175,7 @@ def name_after_tags(track) -> str | None:
         os.path.splitext(track.filepath)[1],
         width=filename_pattern.number_width([t.track or 0 for t in album]),
         multi_disc=len({t.disc for t in album if t.disc and t.disc > 0}) > 1,
+        unknown_artist=has_unknown_artist(track),
     )
 
 
