@@ -96,6 +96,8 @@ const showContextMenu = (e: MouseEvent) => {
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        // A bit smaller than an album's title, as the plate is.
+        font-size: 0.9rem;
         font-weight: 700;
     }
 

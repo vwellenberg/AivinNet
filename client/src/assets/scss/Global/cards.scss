@@ -7,10 +7,11 @@
 //   2. the ARTWORK     (.card-art)          — framed, raised, square
 //   3. the NAME PLATE  (.card-plate)        — name + one line of meta
 //
-// One shape for every type, square or round (user, 2026-12-28): label and text
-// start at the left edge, close above and below the picture, neither covers
-// any of it, and every plate is as wide as the picture and as tall as two
-// lines. Before, a plate in a row was 88px tall for the same two lines.
+// One shape for every square tile (user, 2026-12-28): label and text start at
+// the left edge, close above and below the picture, neither covers any of it,
+// and every plate is as wide as the picture and as tall as two lines. Before, a
+// plate in a row was 88px tall for the same two lines. An artist's plate is
+// smaller and centred, see THE ARTIST'S PLATE.
 //
 // It is the Now-Playing anatomy (`NowPlaying/PlayingFrom.vue` above the cover,
 // `NowPlayingInfo.vue` below it) at tile scale: white plates against the grid
@@ -304,8 +305,7 @@ $card-plate-floor-help: 4.625rem;
 .card-plate {
     overflow: hidden;
     min-width: 0;
-    // Every plate is this tall, on a grid page and in a row that mixes types:
-    // an artist's one line stands in the middle of it.
+    // Every plate is this tall, on a grid page and in a row that mixes types.
     //
     // ⚠️ A floor, not a height. A third line (the help text of a Home row)
     // makes the plate taller; a fixed height once cut that line off through its
@@ -425,12 +425,70 @@ $card-plate-floor-help: 4.625rem;
     }
 }
 
+// ---------------------------------------------------------------------------
+// THE ARTIST'S PLATE (user, 2026-12-28). A portrait is a disc: a plate as wide
+// as the tile hung the name in a corner where the circle has no edge. It stands
+// centred below the disc instead, a bit smaller than the others and one size
+// for every name. Only a name that does not fit lets it grow, up to the disc's
+// width; on a phone that would otherwise cut off names like "Lars Martensen".
+// ---------------------------------------------------------------------------
+.artist-card {
+    // The column is the tile's width and never the plate's. An implicit `auto`
+    // column takes its minimum from the items, and WebKit counts a
+    // `fit-content` item with its whole unbroken name: a long one would widen
+    // the portrait along with it instead of ending in "…".
+    grid-template-columns: minmax(0, 1fr);
+
+    > .card-plate {
+        justify-self: center;
+        // Not stretched: the negative margin of a mixed row (below) would
+        // stretch it by its own amount.
+        align-self: start;
+        align-items: center;
+        width: fit-content;
+        min-width: 84%;
+        max-width: 100%;
+        min-height: 0;
+        padding: 0.2rem 0.25rem;
+
+        > * {
+            max-width: 100%;
+        }
+
+        .rhelp {
+            justify-content: center;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Row geometry. A row renders its first cards alone. Were those all artists,
+// the row would grow, and push the page down, once the first taller tile
+// joined. So every tile of a mixed row is as tall as its tallest kind.
+// ---------------------------------------------------------------------------
 .cardscroller {
-    // A row with help texts mixes three lines with two ("NEW ARTIST" and the
-    // name), and it renders its first cards alone: were those all artists, the
-    // row would grow, and push the page down, once the first album joined.
-    &.row-has-help .card-plate {
+    // With help texts that is three lines (CardScroller `hasHelp`).
+    &.row-has-help :not(.artist-card) > .card-plate {
         min-height: $card-plate-floor-help;
+    }
+
+    // An artist's plate stays small, and the TILE gets the height: the portrait
+    // holds the room below it, and the plate moves up into it by the same
+    // amount, so only what goes beyond counts.
+    &:not(.row-is-artist) .artist-card {
+        --plate-room: #{$card-plate-floor};
+
+        > .card-art {
+            margin-bottom: var(--plate-room);
+        }
+
+        > .card-plate {
+            margin-top: calc(0rem - var(--plate-room));
+        }
+    }
+
+    &.row-has-help .artist-card {
+        --plate-room: #{$card-plate-floor-help};
     }
 
     // Version tags vary per album and would rock the fixed plate; they stay on

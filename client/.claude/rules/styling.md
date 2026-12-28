@@ -1109,13 +1109,19 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   nach innen; die Ecke der Box liegt außerhalb des Kreises. Dafür clippt `.card-art` nicht mehr;
   was die Fläche füllt (Cover, Collage, Glyph), rundet und clippt sich selbst auf den
   Innenradius. Zensus: `cardPlayCorner.test.ts`.
-- **Jede Kachel hat dieselbe Form** (Nutzer, 2026-12-28: einheitlich, platzsparend, „schilder sollten immer
+- **Jede eckige Kachel hat dieselbe Form** (Nutzer, 2026-12-28: einheitlich, platzsparend, „schilder sollten immer
   die gleiche größe haben“): Typ-Etikett 0,5 rem über dem Bild, Schild 0,5 rem darunter, beides ab der
-  linken Kante, das Schild so breit wie das Bild und zwei Zeilen hoch, auch beim Artist mit einer Zeile.
-  Trägt eine Reihe Hilfstexte, sind alle ihre Schilder drei Zeilen hoch (`row-has-help`), auch das eines Artists.
+  linken Kante, das Schild so breit wie das Bild und zwei Zeilen hoch.
+  Trägt eine Reihe Hilfstexte, sind ihre Schilder drei Zeilen hoch (`row-has-help`).
+  **Artist-Kachel:** kleineres Schild, mittig unter dem Kreis, 84 % breit, wächst nur für lange Namen (Nutzer,
+  2026-12-28, nach einem Versuch mit der vollen linksbündigen Platte). ⚠️ In einer gemischten Reihe gehört die
+  Höhe der **Kachel**, nicht dem Schild: Das Porträt hält unten Platz frei, das Schild rückt um denselben
+  Betrag hinein. Sonst springt die Reihe, wenn nach lauter Artists das erste Album dazukommt.
+  ⚠️ Ein `fit-content`-Kind in einer impliziten Grid-Spalte zählt in WebKit mit dem ganzen Text als
+  Mindestbreite und dehnt die Kachel: Spalte auf `minmax(0, 1fr)`.
   Ausprobiert und verworfen: Schild auf dem Bildrand (verdeckt Cover), Schild in Textbreite (jedes anders
   groß), mittige Schrift, Etikett nur als Symbol. `$card-tile-gap` ist zugleich der Überstand der Stempel, sonst
-  liegt einer auf kleinen Kacheln auf dem Etikett. Keine Kachelart setzt Maße an ihrer `.card-plate`.
+  liegt einer auf kleinen Kacheln auf dem Etikett. Keine eckige Kachel setzt eigene Maße an ihrer `.card-plate`.
   Hilfstext und Zeit teilen sich in einer Reihe eine Zelle und tauschen per `visibility`; ein leeres `.time`
   wird nicht gerendert, es läge beim Hover über dem Hilfstext. Zensus: `cardTileShape.test.ts`.
 

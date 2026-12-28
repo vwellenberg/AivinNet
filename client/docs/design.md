@@ -136,11 +136,12 @@
 
 ## Kacheln: Etikett oben, Namensschild unten
 
-Eine Form für alle Arten, eckig und rund (Nutzer, 2026-12-28): Bild, 0.5rem darüber das
+Eine Form für alle eckigen Kacheln (Nutzer, 2026-12-28): Bild, 0.5rem darüber das
 ausgeschriebene Typ-Etikett, 0.5rem darunter das Schild mit Name und einer Zeile dazu. Beide beginnen
 an der linken Kante, die Schrift ist linksbündig, **keins verdeckt das Bild**. **Alle Schilder sind
-gleich groß:** so breit wie das Bild und zwei Zeilen hoch (3.625rem); ein einzelner Name steht mittig in
-der Höhe. In Reihen mit Hilfstext sind alle drei Zeilen hoch. Am Handy trägt die Wischreihe
+gleich groß:** so breit wie das Bild und zwei Zeilen hoch (3.625rem), in Reihen mit Hilfstext drei.
+**Artists** tragen ein kleineres Schild, mittig unter dem runden Bild: 84 % breit, so hoch wie sein Text;
+nur ein langer Name lässt es bis zur Bildbreite wachsen. Das Etikett bleibt auch dort links. Am Handy trägt die Wischreihe
 kein Etikett. Quelle: `Global/cards.scss` (`$card-tile-gap`, `$card-plate-floor`).
 
 ## Play-Scheibe auf Kacheln
