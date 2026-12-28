@@ -76,12 +76,17 @@ describe('the row on Home', () => {
         const view = row({ lists: [jams, exploration] })
         expect(view.find('.week').text()).toBe('Dec 21–27')
         const [first, second] = view.findAll('.weekly-card')
-        expect(first.text()).toContain('41 of 50 in your library')
-        expect(first.find('.weekly-meter i').attributes('style')).toContain('82%')
+        expect(first.find('.weekly-count').text()).toBe('41 ready to play9 to discover')
         expect(first.find('.rl').attributes('data-to')).toContain('"list":"weeklyjams"')
-        // Nothing of it is in the library: no bar, and no play button to disappoint.
-        expect(second.find('.weekly-meter i').exists()).toBe(false)
+        // Nothing of it is in the library: no play button to disappoint.
+        expect(second.find('.weekly-count').text()).toBe('50 to discover')
         expect(second.find('.weekly-play').exists()).toBe(false)
+    })
+
+    it('leaves the poster out for a server that does not say who plays', () => {
+        expect(row({ lists: [jams] }).find('.weekly-lineup').exists()).toBe(false)
+        const artists = [{ name: 'C418', here: true }]
+        expect(row({ lists: [{ ...jams, artists }] }).find('.weekly-lineup').exists()).toBe(true)
     })
 
     it('plays the generated playlist of the list', async () => {

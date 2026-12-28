@@ -44,6 +44,8 @@ class Shown:
     weekly: WeeklyList
     trackhashes: tuple[str, ...]
     missing: tuple[Item, ...]
+    # The poster on Home, see `weekly_playlists.line_up`.
+    artists: tuple[dict[str, Any], ...] = ()
 
     @property
     def total(self) -> int:
@@ -177,7 +179,9 @@ class WeeklyStore:
             everything = {}
             for kind, weekly_list in state.lists.items():
                 here, missing = weekly.split(weekly_list, found)
-                everything[kind] = Shown(weekly_list, tuple(here), tuple(missing))
+                everything[kind] = Shown(
+                    weekly_list, tuple(here), tuple(missing), tuple(weekly.line_up(weekly_list, found))
+                )
             kept = cls._shown[userid] = (generation, state, everything)
         return {weekly_list.kind: kept[2][weekly_list.kind] for weekly_list in lists}
 
@@ -228,6 +232,7 @@ def home_row(userid: int) -> dict[str, Any]:
             "last_week": weekly.is_last_weeks(shown.weekly, today),
             "in_library": len(shown.trackhashes),
             "total": shown.total,
+            "artists": list(shown.artists),
         }
         for kind, shown in WeeklyStore.shown(userid, today).items()
     ]

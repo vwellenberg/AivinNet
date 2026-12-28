@@ -390,6 +390,27 @@ class TestMatching:
         assert weekly.split(both, Matcher().find(both.songs, [track("Hurt", "Johnny Cash")])) == (["here"], [])
 
 
+class TestLineUp:
+    def of(self, *songs, found=()):
+        weekly_list = replace(jams(), songs=tuple(songs))
+        return [(act["name"], act["here"]) for act in weekly.line_up(weekly_list, dict.fromkeys(found, "a hash"))]
+
+    def test_every_first_artist_once_in_the_order_of_the_list(self):
+        first = song("Zoltraak", "Evan Call feat. Alina Lesnik", "Evan Call", "Alina Lesnik", id="1")
+        second = song("Lights", "Ellie Goulding", "Ellie Goulding", id="2")
+        again = song("Frieren the Slayer", "EVAN CALL", "EVAN CALL", id="3")
+        assert self.of(first, second, again) == [("Evan Call", False), ("Ellie Goulding", False)]
+        # One of their songs is enough, whichever it is.
+        assert self.of(first, second, again, found=["3"]) == [("Evan Call", True), ("Ellie Goulding", False)]
+
+    def test_a_song_without_credited_artists_has_its_line_and_one_without_any_none(self):
+        assert self.of({**song("Лесник", "Король и Шут", id="1"), "artists": []}, song("?", "", id="2")) == [
+            ("Король и Шут", False)
+        ]
+        # Nothing but signs has no key to compare, and stays apart all the same.
+        assert self.of(song("A", "!!!", id="1"), song("B", "+/-", id="2")) == [("!!!", False), ("+/-", False)]
+
+
 def test_the_address_of_a_list():
     ref: ListRef = jams()
     assert jams().url == f"https://listenbrainz.org/playlist/{ref.mbid}"

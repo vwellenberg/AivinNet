@@ -155,6 +155,12 @@ Punkt). Beim Hover wird die Matte zur Kontrastfläche, wie Etikett und Platte, u
 wandern 6,5 px im Uhrzeigersinn um den Rand (das Gegenstück zum Rutschen der Schraffur). Jede Home-Zeile scrollt seitwärts: am Handy per Wisch, am
 Desktop mit Pfeilen.
 
+## Wochenlisten (From ListenBrainz)
+
+Eine Liste ist ein **Line-up-Plakat**: Fläche in ihrer Farbe (Exploration lavendel, Jams koralle, beide abgetönt), darin ein
+Papierfeld mit den Interpreten in drei Zeilen, nach unten kleiner. Gelb markiert ist, von wem ein Song in der Bibliothek liegt,
+wie die Zahl darüber. Ein Name steht ganz da oder gar nicht (`WeeklyLineUp.vue`).
+
 ## Radio-Kacheln
 
 Ein Sender hat kein Cover. Seine Kachel ist ein Poster aus seinem Namen (`StationTile.vue`, `utils/stationTile.ts`): eins von

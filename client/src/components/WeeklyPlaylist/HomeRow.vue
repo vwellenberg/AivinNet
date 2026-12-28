@@ -1,6 +1,6 @@
 <template>
     <!-- "From ListenBrainz" (#1149). A row like the others by its caption; most of a
-         list is not in the library, so it is two wide cards that say how much is. -->
+         list is not in the library, so it is two posters that say who plays, and who plays here. -->
     <div class="cardscroller home-weekly">
         <div class="rinfo">
             <div class="rtitle">
@@ -69,6 +69,8 @@ async function close() {
 .home-weekly {
     .rinfo .rtitle {
         justify-content: flex-start;
+        // On the smallest phones the week goes below: the caption was cut there.
+        flex-wrap: wrap;
 
         > b {
             display: flex;
@@ -81,6 +83,11 @@ async function close() {
         @include mem-sticker;
         flex-shrink: 0;
         font-size: 0.75rem;
+
+        // 1 px short of the caption's line at 390 px, for the longest week there is.
+        @include allPhones {
+            padding-inline: 0.5rem;
+        }
 
         &.is-old {
             background-color: $mem-gold;

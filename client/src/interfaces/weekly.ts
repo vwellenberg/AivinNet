@@ -8,6 +8,12 @@ import type { OnlineItem } from './online'
 /** Also the ids of the generated playlists that hold the library's songs of a list. */
 export type WeeklyId = 'weeklyjams' | 'weeklyexploration'
 
+/** Somebody who plays in a list. `here`: the library has one of their songs in it. */
+export interface WeeklyArtist {
+    name: string
+    here: boolean
+}
+
 /** One of the two cards on Home. */
 export interface WeeklySummary {
     id: WeeklyId
@@ -17,6 +23,8 @@ export interface WeeklySummary {
     last_week: boolean
     in_library: number
     total: number
+    /** Everyone once, in the list's order. A server before 2026-12-28 does not say. */
+    artists?: WeeklyArtist[]
 }
 
 export interface WeeklyRow {
