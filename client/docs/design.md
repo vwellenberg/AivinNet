@@ -134,11 +134,14 @@
   keine Schriftgrößen.
 - Abstand nie als Inhalt (`<br>`, `&nbsp;`).
 
-## Artist-Kachel: Namensschild statt Platte
+## Kacheln: Etikett oben, Namensschild unten
 
-Der Name steht auf einem Schild, so breit wie der Text, mittig auf dem unteren Rand des runden
-Porträts (0.875rem Überlappung), auch in gemischten Reihen. Alle anderen Kacheln tragen die volle
-Platte unter dem Cover, linksbündig. Quelle: „THE ARTIST'S NAME TAG“ in `Global/cards.scss`.
+Eine Form für alle Arten, eckig und rund (Nutzer, 2026-12-28): Bild, 0.5rem darüber das
+ausgeschriebene Typ-Etikett, 0.5rem darunter das Schild mit Name und einer Zeile dazu. Beide beginnen
+an der linken Kante, die Schrift ist linksbündig, **keins verdeckt das Bild**. **Alle Schilder sind
+gleich groß:** so breit wie das Bild und zwei Zeilen hoch (3.625rem); ein einzelner Name steht mittig in
+der Höhe. Höher (drei Zeilen) sind nur Reihen und Seiten mit Hilfstext. Am Handy trägt die Wischreihe
+kein Etikett. Quelle: `Global/cards.scss` (`$card-tile-gap`, `$card-plate-floor`).
 
 ## Play-Scheibe auf Kacheln
 
@@ -146,12 +149,11 @@ Platte unter dem Cover, linksbündig. Quelle: „THE ARTIST'S NAME TAG“ in `Gl
 |---|---|---|
 | Größe | 3.25rem (52 px) | 4rem (64 px) |
 | Glyph | 1.75rem | 2.25rem |
-| Lage | auf der Ecke, ragt unten etwas über das Cover | **im Bild**, rechts unten, 0.6rem Abstand |
+| Lage | auf der Ecke, ragt 0.25rem unter das Cover (frei vom Schild) | **im Bild**, rechts unten, 0.6rem Abstand |
 | Sichtbar | immer | beim Hover |
 | Textur | Ring außen, ums ▶ frei | Ring außen, ums ▶ frei |
 
-Runde Porträts (Artist): Scheibe auf dem Rand, auf der Artist-Kachel bei 30° unter der Mitte (über
-dem Namensschild), beim Top-Treffer der Suche bei 45°. Quelle: `card-play-btn` in
+Runde Porträts (Artist): Scheibe auf dem Rand bei 45°. Quelle: `card-play-btn` in
 `_mixins.scss`. Die Kachelgröße stellt der Nutzer ein (Settings → Layout → Tile size, 128–288 px,
 Standard 192).
 

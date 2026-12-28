@@ -188,12 +188,6 @@ $card-play-desk: 4rem;
 $card-play-desk-glyph: 2.25rem;
 $card-play-desk-inset: 0.6rem;
 
-// How far an artist's name tag reaches over the portrait (Global/cards.scss),
-// and the lowest the play disc may stand there: clear of the tag. Here, because
-// a scroll row's arrows keep clear of that disc (CardScroller.vue).
-$artist-tag-overlap: 0.875rem;
-$artist-disc-floor: $artist-tag-overlap + 0.25rem;
-
 @mixin card-play-btn($placement: right) {
   .play-btn {
     position: absolute;
@@ -213,7 +207,8 @@ $artist-disc-floor: $artist-tag-overlap + 0.25rem;
       bottom: 0.75rem;
     } @else {
       right: -0.25rem;
-      bottom: -1rem;
+      // Clear of the name plate, which stands $card-tile-gap below the cover.
+      bottom: -0.25rem;
     }
 
     @include desktopPage {

@@ -6,7 +6,11 @@
 //   1. the TYPE LABEL  (CardTypeLabel.vue)  — glyph cell + rule + "ALBUM"
 //   2. the ARTWORK     (.card-art)          — framed, raised, square
 //   3. the NAME PLATE  (.card-plate)        — name + one line of meta
-//      (an artist's is a tag on the portrait's rim, see THE ARTIST'S NAME TAG)
+//
+// One shape for every type, square or round (user, 2026-12-28): label and text
+// start at the left edge, close above and below the picture, neither covers
+// any of it, and every plate is as wide as the picture and as tall as two
+// lines. Before, a plate in a row was 88px tall for the same two lines.
 //
 // It is the Now-Playing anatomy (`NowPlaying/PlayingFrom.vue` above the cover,
 // `NowPlayingInfo.vue` below it) at tile scale: white plates against the grid
@@ -65,9 +69,9 @@ $card-cover-pad: 6px;
     // whatever is rendered.
     grid-auto-rows: max-content;
     align-content: start;
-    // Stufe B aus der Abstands-Runde: 16px statt 8px zwischen Etikett, Cover
-    // und Platte. Die Kachel bleibt ein Objekt, atmet aber.
-    gap: 1rem;
+    // Close enough that the three read as one object, and as far as a stamp
+    // hangs over the cover, so it never touches the label.
+    gap: $card-tile-gap;
     height: max-content;
     // Grid items refuse to shrink below their min-content size by default, so
     // one long nowrap name silently pushed its card wider than the column.
@@ -294,33 +298,29 @@ img.landing-cover[data-cover-failed] {
 // The name plate. Same panel + frame + offset shadow as the label above the
 // artwork, at the tile's full width.
 // ---------------------------------------------------------------------------
+// Two lines (0.95rem and 0.8rem), the plate's padding and its frame.
+$card-plate-floor: 3.625rem;
+
 .card-plate {
     overflow: hidden;
     min-width: 0;
-    padding: 0.45rem 0.7rem;
-    // The caption lines are ONE column with ONE rhythm, centred in whatever
-    // height the plate has. Both halves of that are load-bearing:
+    // Every plate is this tall, on a grid page and in a row that mixes types:
+    // an artist's one line stands in the middle of it.
     //
-    // `justify-content: center` — inside a row the plate is pinned (see
-    // `.cardscroller` below), so a tile with fewer lines has slack. In normal
-    // block flow all of it lands at the BOTTOM: the playlist tile's two lines
-    // sat flush against the top edge with 6.6px of empty plate under them,
-    // while the three-line folder tile next to it overflowed the same box. The
-    // slack belongs to both edges.
-    //
-    // `gap` — the spacing between the lines used to be margins on the lines
-    // themselves, set per card type: `.rtcount`/`.p-count` carried
-    // `margin-top: $smaller`, the album name `margin-bottom: $smallest`, and
-    // `.rhelp` brings `margin: $smaller 0` from basic.scss. Five card types,
-    // three different rhythms, and the `.rhelp` top margin added itself to the
-    // plate's own padding (11.2px above the first line against 7.2px below the
-    // last — the asymmetry styling.md warns about). One `gap` here says it
-    // once, and centring can only work if the lines carry no vertical margins
-    // of their own.
+    // ⚠️ A floor, not a height. A third line (the help text of a Home row)
+    // makes the plate taller; a fixed height once cut that line off through its
+    // glyphs, and nothing in the DOM said so.
+    min-height: $card-plate-floor;
+    // Narrow at the sides: every line brings $card-cover-pad of its own.
+    padding: 0.35rem 0.45rem;
+    // The caption lines are ONE column, and their spacing is said once, here:
+    // each line brings 1px above and below, which is all a plate this size
+    // needs. It used to be margins on the lines, set per card type: five types,
+    // three rhythms, and `.rhelp` brings `margin: $smaller 0` from basic.scss.
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: $smaller;
+    gap: 0;
     // The tile is one big link, so its plate wears the texture — and under the
     // text only faintly (#486; soft since 2026-10-16, styling.md). That is the
     // "wide element whose text takes only part of it" case: each caption line
@@ -371,16 +371,10 @@ img.landing-cover[data-cover-failed] {
     // texture beside a short one. It also makes a WRAPPER safe to cover: a
     // `.p-count` holding a `<b>` shrinks to that `<b>`.
     //
-    // The negative margin pulls the cover's left padding back over the plate's
-    // own, so the text keeps its original left edge and only gains a buffer;
-    // `max-width` compensates for it so a long title still truncates instead of
-    // overflowing the plate.
-    //
     // The `gap` above is the only vertical spacing in here. `.rhelp` is shared
     // with the list rows and brings its own `margin: $smaller 0` from
     // basic.scss, so the plate states the rule for every line rather than
-    // hoping each card type remembers it. Horizontal margins stay untouched —
-    // the covers below need their negative `margin-left`.
+    // hoping each card type remembers it.
     > * {
         margin-top: 0;
         margin-bottom: 0;
@@ -391,8 +385,7 @@ img.landing-cover[data-cover-failed] {
     > *:not(.rhelp) {
         box-sizing: border-box;
         width: fit-content;
-        max-width: calc(100% + #{$card-cover-pad});
-        margin-left: -$card-cover-pad;
+        max-width: 100%;
         padding: 1px $card-cover-pad;
         border-radius: 6px;
         @include mem-text-veil($left: $card-cover-pad, $right: $card-cover-pad);
@@ -421,7 +414,6 @@ img.landing-cover[data-cover-failed] {
         overflow: hidden;
         text-overflow: ellipsis;
         padding: 1px $card-cover-pad;
-        margin-left: -$card-cover-pad;
         border-radius: 6px;
         @include mem-text-veil($left: $card-cover-pad, $right: $card-cover-pad);
     }
@@ -433,133 +425,7 @@ img.landing-cover[data-cover-failed] {
     }
 }
 
-// ---------------------------------------------------------------------------
-// THE ARTIST'S NAME TAG (user, 2026-12-28). A portrait is a disc, and a plate
-// as wide as the tile put the name in a corner where the circle has no edge,
-// alone in a box built for three lines. The artist's plate is a tag instead:
-// as wide as its words, centred, standing on the portrait's lower rim.
-//
-// The same everywhere an artist tile appears, mixed rows included: one shape in
-// the whole app. (There the tile keeps its neighbours' height, see the row
-// geometry below.)
-// ---------------------------------------------------------------------------
-.artist-card {
-    // The column is the tile's width and never the tag's. An implicit `auto`
-    // column takes its minimum from the items, and WebKit counts a
-    // `fit-content` item with its whole unbroken name: a long one would widen
-    // the portrait along with it instead of ending in "…".
-    grid-template-columns: minmax(0, 1fr);
-
-    .card-plate {
-        // Positioned, so it paints over the portrait (itself positioned, and
-        // earlier in the tile). The play disc's z-index keeps it on top of both.
-        position: relative;
-        justify-self: center;
-        // Never stretched: a negative margin would stretch it by its own amount.
-        align-self: start;
-        align-items: center;
-        width: fit-content;
-        max-width: 100%;
-        // Takes back the tile's gap, then the overlap.
-        margin-top: calc(-1rem - #{$artist-tag-overlap});
-        // Narrow at the sides: every line brings 6px of its own ($card-cover-pad),
-        // and "Red Hot Chili Peppers" has to fit a 192px tile.
-        padding: 0.35rem 0.45rem;
-
-        // Centred lines have no left edge to keep: without this the covers'
-        // negative margin shifts every line by half of it.
-        > *:not(.rhelp) {
-            max-width: 100%;
-            margin-left: 0;
-        }
-
-        .rhelp {
-            max-width: 100%;
-        }
-
-        .rhelp .help,
-        .rhelp .time {
-            margin-left: 0;
-        }
-    }
-
-    // The disc stays on the rim but climbs from 45° to 30° below the middle,
-    // clear of the tag: a finger must not have to choose between the two. At
-    // 30° the rim is 6.7% in from the right edge ((1 - cos 30°) / 2) and 25% up
-    // from the bottom ((1 - sin 30°) / 2); the rem part is half the disc, less
-    // the bit it sits inside the rim (0.5rem, on the desktop 1rem). `max()`
-    // holds the distance on the smallest tile size, where 25% is not enough.
-    .card-art.is-round > .play-btn {
-        right: calc(6.7% - 1.19rem);
-        bottom: max(25% - 1.375rem, #{$artist-disc-floor});
-
-        @include desktopPage {
-            right: calc(6.7% - #{$card-play-desk * 0.5 - 0.866rem});
-            bottom: max(25% - #{$card-play-desk * 0.5 - 0.5rem}, #{$artist-disc-floor});
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Row geometry. A `.cardscroller` row mixes playlist, track, album and artist
-// tiles side by side, so their totals have to match exactly: the plate is
-// pinned to one height instead of sizing to whichever card happens to carry a
-// help text. Grid pages show a single card type and keep the flow above.
-// ---------------------------------------------------------------------------
-$card-plate-floor: 5.5rem;
-
 .cardscroller {
-    #{$card-types} {
-        // The plate's floor, not its ceiling. Cards with fewer lines keep the
-        // empty space rather than shrinking the tile (that is what makes the
-        // totals match); a card that needs more grows instead of eating its
-        // own text.
-        //
-        // ⚠️ The number used to be 4.5rem with a comment claiming it fit the
-        // plate's three possible lines. It fit two. Measured in the running app
-        // at 1440px, the three-line stack (help text 14px + name 21px + meta
-        // 18px, two 4px gaps) is 65px against 51.6px of inner plate — so the
-        // meta line of every tile in a row that HAS a help text ("Recently
-        // added", "Recently played") was cut off horizontally through the
-        // glyphs by `overflow: hidden`. Nothing in the DOM said so: the line's
-        // rectangle measures its full height, the clip happens at paint. 5.5rem
-        // is that stack plus the plate's 14.4px padding, its 6px of frame and
-        // ~2.5px of air at each edge.
-        //
-        // And a `min-height` rather than a fixed height so the same bug
-        // cannot come back silently: whatever a future line does to the
-        // stack, the plate grows and the row is a pixel out of true — visible,
-        // and not at the cost of the text.
-        //
-        // On the PLATE, not as the third track of a template: the tile's rows
-        // are implicit (see the anatomy above), because a look may hide the
-        // type label and a counted template then floors the wrong track.
-        .card-plate {
-            min-height: $card-plate-floor;
-        }
-    }
-
-    // The artist's tag is as tall as its words: it hangs on the portrait, so
-    // there is no plate edge to line up with the neighbours'.
-    .artist-card .card-plate {
-        min-height: 0;
-    }
-
-    // Beside other types the tile is still as tall as they are: a scroll row
-    // renders its first cards alone, and if those were all artists the row
-    // would grow, and push the page down, once the first album joined. The
-    // portrait holds the room of the plate it does not have, and the tag, taken
-    // back up by the same amount, adds none of its own.
-    &:not(.row-is-artist) .artist-card {
-        .card-art {
-            margin-bottom: $card-plate-floor;
-        }
-
-        .card-plate {
-            margin-top: calc(-1rem - #{$card-plate-floor + $artist-tag-overlap});
-        }
-    }
-
     // Version tags vary per album and would rock the fixed plate; they stay on
     // the grid pages and the album page, rows do without them. (They share the
     // artist line since 2026-12-11; the rule follows the tag, not a row.)

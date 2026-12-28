@@ -41,7 +41,7 @@
         <div class="card-plate">
             <div v-if="album.help_text && !isTypeEcho(album.help_text, 'album')" class="rhelp album">
                 <span class="help" :class="{ keep: !album.time }">{{ album.help_text }}</span>
-                <span class="time">{{ album.time }}</span>
+                <span v-if="album.time" class="time">{{ album.time }}</span>
             </div>
             <h4 v-tooltip class="title ellip">
                 {{ album.title }}

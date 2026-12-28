@@ -26,8 +26,8 @@ v-if="playlist.home?.key" type="button" class="mix-options btn-action"
     </div>
     <div class="overlay card-plate">
       <div v-if="playlist.help_text && !isTypeEcho(playlist.help_text, 'playlist')" class="rhelp playlist">
-        <span class="help">{{ playlist.help_text }}</span>
-        <span class="time">{{ playlist.time }}</span>
+        <span class="help" :class="{ keep: !playlist.time }">{{ playlist.help_text }}</span>
+        <span v-if="playlist.time" class="time">{{ playlist.time }}</span>
       </div>
       <div class="p-name ellip">{{ playlist.name }}</div>
       <div class="p-count">
@@ -152,6 +152,7 @@ function showMenu(e: MouseEvent) {
   // the same drift the anatomy exists to prevent. Only the type stays here.
   .overlay {
     .p-name {
+      font-size: 0.95rem;
       font-weight: 700;
     }
 

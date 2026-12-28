@@ -1101,21 +1101,22 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   am Handy mit `CARD_GAP_PHONE`; jedes Raster mit `minmax($cardwidth-phone` nimmt deshalb auch den
   Handy-Abstand mit (Zensus in `cardGridGap.test.ts`), sonst baut CSS weniger Spalten, als JS zählt.
 - **Der Play-Kreis einer Kachel sitzt AUF der rechten unteren Ecke des Covers** (Nutzer,
-  2026-11-28), wie am Reihentitel und an der Continue-Karte: etwa ein Drittel unter dem Cover,
+  2026-11-28), wie am Reihentitel und an der Continue-Karte: 0,25 rem unter dem Cover (bis 2026-12-28
+  ein Drittel; das Namensschild steht jetzt 0,5 rem unter dem Bild),
   seitlich 0,25 rem — weniger als die Lücke einer Wischreihe (0,75 rem), er berührt die
   Nachbarkarte nie. Halb darunter (der erste Wurf) las sich als „zu krass auf den Rand“. Bei
   runden Porträts sitzt er auf dem Kreisrand bei 45° (14,645 % von der Box-Kante), ebenso etwas
-  nach innen; die Ecke der Box liegt außerhalb des Kreises. Auf der **Artist-Kachel** bei 30° unter
-  der Mitte, weil dort das Namensschild auf dem unteren Rand steht (Nutzer, 2026-12-28): Schild so
-  breit wie der Text, mittig, 0,875 rem über dem Bild. `$artist-tag-overlap` hält beide auseinander,
-  die Pfeile einer Scrollreihe rechnen mit derselben Höhe (`has-artists`). In gemischten Reihen hält das
-  Porträt den Platz der fehlenden Platte frei, sonst springt die Reihe, wenn das erste Album dazukommt.
-  ⚠️ Ein `fit-content`-Kind in einer impliziten Grid-Spalte zählt in WebKit mit dem ganzen Text als
-  Mindestbreite und dehnt die Kachel: Spalte auf `minmax(0, 1fr)`.
-  ⚠️ Eine Platte in Textbreite wechselt ihre Breite, wenn eine Zeile per `display` getauscht wird
-  (Hilfstext ↔ Zeit beim Hover): beide in eine Grid-Zelle, Tausch per `visibility`. Zensus: `artistNameTag.test.ts`. Dafür clippt `.card-art` nicht mehr;
+  nach innen; die Ecke der Box liegt außerhalb des Kreises. Dafür clippt `.card-art` nicht mehr;
   was die Fläche füllt (Cover, Collage, Glyph), rundet und clippt sich selbst auf den
   Innenradius. Zensus: `cardPlayCorner.test.ts`.
+- **Jede Kachel hat dieselbe Form** (Nutzer, 2026-12-28: einheitlich, platzsparend, „schilder sollten immer
+  die gleiche größe haben“): Typ-Etikett 0,5 rem über dem Bild, Schild 0,5 rem darunter, beides ab der
+  linken Kante, das Schild so breit wie das Bild und zwei Zeilen hoch, auch beim Artist mit einer Zeile.
+  Ausprobiert und verworfen: Schild auf dem Bildrand (verdeckt Cover), Schild in Textbreite (jedes anders
+  groß), mittige Schrift, Etikett nur als Symbol. `$card-tile-gap` ist zugleich der Überstand der Stempel, sonst
+  liegt einer auf kleinen Kacheln auf dem Etikett. Keine Kachelart setzt Maße an ihrer `.card-plate`.
+  Hilfstext und Zeit teilen sich in einer Reihe eine Zelle und tauschen per `visibility`; ein leeres `.time`
+  wird nicht gerendert, es läge beim Hover über dem Hilfstext. Zensus: `cardTileShape.test.ts`.
 
 ## ⚠️ Die Chrome am Handy: der Inhalt IST der Bildschirm
 

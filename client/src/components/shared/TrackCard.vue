@@ -17,8 +17,8 @@
     </div>
     <div class="tinfo card-plate">
       <div v-if="track.help_text && !isTypeEcho(track.help_text, 'track')" class="rhelp track">
-        <span class="help">{{ track.help_text }}</span>
-        <span class="time">{{ track.time }}</span>
+        <span class="help" :class="{ keep: !track.time }">{{ track.help_text }}</span>
+        <span v-if="track.time" class="time">{{ track.time }}</span>
       </div>
       <div class="ttitle ellip">{{ track.title }}</div>
       <ArtistName :albumartists="track.albumartists" :artists="track.artists" />
@@ -70,6 +70,9 @@ defineEmits<{
     font-size: 0.95rem;
   }
 
+  // The line's own box too, or it stands as tall as 1rem text and the tile a
+  // few pixels taller than an album beside it.
+  .artistname,
   .artist {
     font-size: 0.8rem;
     font-weight: 500;
