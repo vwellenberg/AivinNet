@@ -78,6 +78,41 @@ def test_a_source_further_back_than_one_batch_is_still_found(history, monkeypatc
     assert [i["hash"] for i in items] == [ALBUMS[0], older]
 
 
+def test_the_recent_plays_of_a_request_show_the_users_own_playlists(api_client):
+    """The endpoint names no user, so whether a playlist exists is asked for the one who sent it."""
+    from aivinnet.db.userdata import PlaylistTable, ScrobbleTable
+
+    api = api_client("aivinnet.api.home")
+    ids = {}
+    for userid in (1, 2):
+        ids[userid] = PlaylistTable.add_one(
+            {
+                "name": f"Of {userid}",
+                "last_updated": 0,
+                "image": None,
+                "userid": userid,
+                "settings": {},
+                "trackhashes": [],
+                "extra": {},
+            }
+        )
+    # User 1 played both; the other one's playlist is none of theirs.
+    for n, playlistid in enumerate(ids.values()):
+        ScrobbleTable.add(
+            {
+                "trackhash": "t" * 16,
+                "timestamp": 1_790_000_000 + n,
+                "duration": 200,
+                "source": f"pl:{playlistid}",
+                "userid": 1,
+            }
+        )
+
+    items = api.get("/nothome/recents/played?limit=10").get_json()["items"]
+
+    assert [(i["type"], str(i["hash"])) for i in items] == [("playlist", str(ids[1]))]
+
+
 def test_a_folder_that_cannot_be_asked_about_is_skipped():
     from aivinnet.lib.home.create_items import create_items
     from aivinnet.models.logger import TrackLog

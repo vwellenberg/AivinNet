@@ -592,8 +592,12 @@ describe('beatSupported', () => {
     const IPADOS_DESKTOP = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_4) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15'
     const ANDROID_CHROME = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36'
 
+    const CHROME_MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
+
     it.each([
         ['Chrome Windows', CHROME_WIN, 0, true, true],
+        // A Mac is an iPad in disguise only when it has a touch screen.
+        ['Chrome macOS', CHROME_MAC, 0, true, true],
         ['Firefox', FIREFOX, 0, true, true],
         ['Edge', EDGE, 0, true, true],
         ['Safari macOS', SAFARI_MAC, 0, true, false],

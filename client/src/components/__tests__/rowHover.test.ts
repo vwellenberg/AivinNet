@@ -361,12 +361,21 @@ describe("sidebar plate anatomy", () => {
   // so a plate that opted out still got the texture back on its selected row:
   // Quick play's selected result ran the hatch straight through title and
   // artist (user, 2026-11-22) while both checks above were green.
-  it.each(PLATES)("$selector is selected with the same hatch answer", ({ file, selector, hatch }) => {
-    const body = rulesFor(SOURCES[file], selector)
+  const bodyOf = (file: string, selector: string) =>
+    rulesFor(SOURCES[file], selector)
       .map(rule => rule.body)
       .join("\n");
-    if (!/@include\s+mem-row-plate-active\b/.test(body)) return; // no selected state of its own
+  // The others have no selected state of their own.
+  const SELECTABLE = PLATES.filter(({ file, selector }) =>
+    /@include\s+mem-row-plate-active\b/.test(bodyOf(file, selector))
+  );
 
+  it("finds the plates with a selected state", () => {
+    expect(SELECTABLE.length).toBeGreaterThan(1);
+  });
+
+  it.each(SELECTABLE)("$selector is selected with the same hatch answer", ({ file, selector, hatch }) => {
+    const body = bodyOf(file, selector);
     const optedOut = /mem-row-plate-active\([^)]*\$hatch:\s*false/.test(body);
     expect(optedOut, `${selector} selected state disagrees with its plate (hatch=${hatch})`).toBe(!hatch);
   });

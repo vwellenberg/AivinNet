@@ -654,6 +654,16 @@ class TestAccounts:
                 with DbEngine.manager(commit=True) as session:
                     session.execute(UserTable.__table__.delete().where(UserTable.username == name))
 
+    def test_forgetting_a_user_forgets_only_their_lookups(self, online):
+        """A look-up counts as tried for a while: the next user with that id would wait for their links."""
+        from aivinnet.store.onlinesearch import OnlineStore
+
+        OnlineStore.tried.update({(1, "song", "a"): 1.0, (2, "song", "a"): 1.0, (2, "album", "b"): 1.0})
+
+        OnlineStore.forget_user(2)
+
+        assert OnlineStore.tried == {(1, "song", "a"): 1.0}
+
     def test_an_existing_database_gets_the_table(self, online):
         from aivinnet.db import create_all_tables
         from aivinnet.db.engine import DbEngine

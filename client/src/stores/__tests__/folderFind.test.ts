@@ -111,6 +111,21 @@ describe('folder find', () => {
         expect(folder.allTracks).toHaveLength(0)
     })
 
+    it.each([
+        ['only tracks', { tracks: ALL.slice(0, 1), folders: [] }, true],
+        ['only folders', { tracks: [], folders: [{ name: 'Live', path: `${FOLDER}/Live` }] }, true],
+        ['nothing', { tracks: [], folders: [] }, false],
+    ])('is offered when there is something to search: %s', async (_name, content, offered) => {
+        getFilesMock.mockResolvedValue({ ...content, path: FOLDER, total: content.tracks.length })
+        const folder = useFolder()
+        await folder.fetchAll(FOLDER, true)
+
+        expect(folder.hasContent).toBe(offered)
+        // A query without a hit must not hide the field it is typed in.
+        await folder.setQuery('no such thing')
+        expect(folder.hasContent).toBe(offered)
+    })
+
     it('switching folder clears the query', async () => {
         const folder = await loadFirstPage()
         folder.query = 'Track 3'

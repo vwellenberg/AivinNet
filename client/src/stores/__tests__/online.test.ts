@@ -302,6 +302,20 @@ describe('online search store', () => {
             expect(store.isSaved(song())).toBe(true)
         })
 
+        it('a link still looked up when it is saved is asked for again, until it is there', async () => {
+            const store = useOnline()
+            const item = song({}, PENDING)
+            requests.saveOnline.mockResolvedValue({ ...item, saved: true })
+            requests.getSavedOnline.mockResolvedValue({ items: [song({ saved: true }, link('found'))], total: 1 })
+            await store.toggleSaved(item)
+            expect(store.linkOf(item).kind).toBe('pending')
+
+            await vi.advanceTimersByTimeAsync(60_000)
+
+            expect(requests.getSavedOnline).toHaveBeenCalledTimes(1)
+            expect(store.linkOf(item).kind).toBe('service')
+        })
+
         describe('two taps at once', () => {
             const deferred = () => {
                 let answer!: (_a: any) => void

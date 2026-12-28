@@ -118,6 +118,15 @@ Konsequenzen für neue Tests in `tests/`:
 - **`pytest tests/ tests_api/` in einem Aufruf geht nicht** — die Trennung (eigene CI-Jobs,
   `testpaths` in `pyproject.toml`) ist Absicht, genau wegen dieser Mocks.
 
+## ⚠️ Kein Test verlässt sich auf seine Reihenfolge
+
+`UserConfig` ist **ein** Objekt für den ganzen Lauf, und jede Zuweisung schreibt auch `settings.json`. Ein Test setzte
+`mergeAlbums = True` und ließ es stehen: 27 Tests in drei anderen Modulen wurden rot, aber nur, wenn kein Modul dazwischen
+es zufällig zurücksetzte. Der volle Lauf war grün. Seitdem stellt `config_as_it_was` (autouse, `tests_api/conftest.py`)
+die Einstellungen nach jedem Test wieder her, im Speicher und auf der Platte. Für andere globale Zustände (Stores,
+Singletons) weiter `monkeypatch`. Verdacht prüfen: die Datei allein laufen lassen, dann eine Teilmenge
+(`ls tests_api/test_*.py | awk 'NR%6==0'`), dann rückwärts (`ls -r`).
+
 ## ⚠️ Mocks verstecken echte DB-Bugs
 
 `tests_api/test_devicesync_api.py` mockt `DeviceTable` weg — deshalb blieb ein HTTP-500 bei

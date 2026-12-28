@@ -212,22 +212,26 @@ describe("no rule indents itself and takes the indent back", () => {
     ).toBe(true);
   });
 
-  it.each(STYLESHEETS)("$path", ({ path, css }) => {
-    for (const { selector, body } of ruleBodies(css)) {
-      if (DELIBERATE[`${path}::${selector}`]) continue;
-      const padding = ownLeftPadding(body);
-      if (!padding || isZero(padding)) continue;
+  it("no stylesheet takes its own indent straight back", () => {
+    const offenders: string[] = [];
 
-      // The undo: a negative LEFT margin anywhere inside this rule — its own
-      // declarations or a child's — of exactly the indent's size.
-      const undo = leftPullsOf(body).find(pull => pull === padding.replace(/\s+/g, ""));
-      expect(
-        undo ? `${selector} { padding-left: ${padding} } … { margin-left: -${undo} }` : null,
-        `${path}: \`${selector}\` indents by ${padding} and takes it straight back with ` +
-          `\`margin-left: -${undo}\` — the siblings that cannot compensate (a title, a caption) ` +
-          "are left off the edge, one component away from where anyone would look. " +
-          "Drop both halves instead of adding a third."
-      ).toBeNull();
+    for (const { path, css } of STYLESHEETS) {
+      for (const { selector, body } of ruleBodies(css)) {
+        if (DELIBERATE[`${path}::${selector}`]) continue;
+        const padding = ownLeftPadding(body);
+        if (!padding || isZero(padding)) continue;
+
+        // The undo: a negative LEFT margin anywhere inside this rule — its own
+        // declarations or a child's — of exactly the indent's size.
+        const undo = leftPullsOf(body).find(pull => pull === padding.replace(/\s+/g, ""));
+        if (undo) offenders.push(`${path}: ${selector} { padding-left: ${padding} } … { margin-left: -${undo} }`);
+      }
     }
+
+    expect(
+      offenders,
+      "The siblings that cannot compensate (a title, a caption) are left off the edge, one component " +
+        "away from where anyone would look. Drop both halves instead of adding a third."
+    ).toEqual([]);
   });
 });

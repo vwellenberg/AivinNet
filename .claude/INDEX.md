@@ -39,7 +39,7 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
   die Nähe nichts), Online-Suche (nur mit Einwilligung, Worker statt Handler), die Wochen-Playlists von ListenBrainz (Songs speichern, nie Trackhashes), die vollständige Liste ausgehender Verbindungen. Externe Quellen nur zum Anreichern.
 - **`.claude/rules/tests.md`** (`tests/**`, `tests_api/**`): `sys.modules`-Mocks nur
   geguardet, sie vergiften die Session und verstecken DB-Bugs. CI läuft in UTC. Was in welchen PR
-  gehört. Windows-Pfade (POSIX speichern). `e2e/`.
+  gehört. Windows-Pfade (POSIX speichern). Einstellungen stellt `config_as_it_was` zurück, alles andere `monkeypatch`. `e2e/`.
 - **`.claude/rules/track-tags.md`** (Track-/Album-Modelle, Hashing, Tag-Lib): trackhash =
   Titel + Album + Interpreten, nicht die Datei. Server bereinigt Namen beim Laden. Das Cover hängt am albumhash, nur ein gewähltes zieht mit. Interpret:
   `TPE1` vor ARTISTS, nie die Frame-Reihenfolge (mutagen sortiert beim Speichern um). Ein Hash, mehrere
@@ -91,7 +91,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
   setzt fort. Ebene 80, 1em aus der Bühne, nie `vh`. „Gesehen“ am
   Ende-Bild, der Bericht-Wächter ruht. Etikett auf einem Bild ≠ Überschrift. Knopf und Inhalt
   getrennt, sobald der Inhalt eine Liste trägt. Ebenen (Formen, Konfetti) nimmt die Rahmen-Regel aus.
-- **`client/.claude/rules/testing.md`** (`src/**/__tests__/**`): `?raw` liefert bei
+- **`client/.claude/rules/testing.md`** (`src/**/__tests__/**`): Ein Test führt aus, worum es geht
+  (Wächter `testsRunCode`, Tests ohne Prüfung sind rot). `?raw` liefert bei
   `.scss` leer, also `readFileSync`. Ein Zensus über Bezeichner ist wertlos, jede Regel einmal
   rot stellen. `flushPromises` statt `nextTick`. Realistische Fixtures. Neue Request-Funktion ⇒
   Zeile im Vertrags-Test.

@@ -1026,3 +1026,27 @@ def test_mix_snapshot_follows_account_lifetime_and_not_the_reused_number(home):
     finally:
         UserTable.remove_by_username("mix-owner")
     assert MixSnapshotTable.load(userid) == []
+
+
+def test_the_wildcard_of_the_second_day_is_what_is_new_and_unplayed(home, monkeypatch):
+    """The wildcard mix changes daily; on its second day a song needs both: added lately AND never played."""
+    from types import SimpleNamespace
+
+    from aivinnet.lib.recipes import homerows
+    from aivinnet.store.tracks import TrackStore
+
+    now = pendulum.now()
+    while now.date().toordinal() % 3 != 1:
+        now = now.add(days=1)
+    stamp = int(now.timestamp())
+    monkeypatch.setattr(homerows, "MIX_MIN_TRACKS", 1)
+    new, heard = th(FNM, 1), th(FNM, 3)
+    for trackhash, group in TrackStore.trackhashmap.items():
+        monkeypatch.setattr(group.tracks[0], "added", stamp - (5 if trackhash in (new, heard) else 400) * DAY)
+    plays = [SimpleNamespace(trackhash=heard, timestamp=stamp - DAY, duration=200, source="")]
+
+    pools = homerows._mix_pools(1, [], plays, now, lambda a: a, [])
+    wild = next(pool for pool in pools if pool.key == "mixwild")
+
+    assert wild.name == "Recently added & unplayed"
+    assert {song.track for song in wild.songs} == {new}

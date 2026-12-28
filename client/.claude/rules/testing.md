@@ -51,6 +51,23 @@ Pinia-Kopie. **Kein Registry-Reset.** Stattdessen exportiert der betroffene Stor
 Test-Reset-Helper, der im `beforeEach` aufgerufen wird — Vorbild:
 `__resetDeviceSyncTestState()` in `stores/devicesync.ts`.
 
+## ⚠️ Ein Test führt aus, worum es geht
+
+Stichprobe vom 2026-12-28: 30 zufällige Fehler im Client, 20 bemerkt, **keiner** davon durch einen Test, der nur im
+Quelltext nach Wörtern sucht. Umgekehrt machte allein ein Formatierer-Lauf 28 Testdateien rot. Deshalb zwei Wächter:
+
+- **`testsRunCode.test.ts`**: Eine neue Testdatei, die Quelltext liest und keinen App-Code lädt, ist rot. Also mounten,
+  importieren oder das Stylesheet kompilieren. Der Altbestand (111) steht in `testsWithoutAppCode.json`; die Liste wird
+  **nur kürzer**. Was kein Test ausführen kann (Zensus über alle Dateien, Stil ohne Layout in jsdom), begründet das in der
+  Datei: `// source-only: <warum>`.
+- **`expect.requireAssertions`** (`vite.config.ts`): Ein Test ohne eine einzige Prüfung ist rot. Beim Einschalten waren das
+  812 Fälle in fünf Dateien: `it.each(ALLE_DATEIEN)` mit einer Schleife, die meist nichts fand. Ein Zensus ist **ein** Test,
+  der die Verstöße sammelt (`expect(offenders).toEqual([])`), oder läuft nur über Fälle, die etwas zu prüfen haben.
+
+Beides sagt nicht, ob ein Test **recht** hat: `favoriteHeartStays` verlangte ausdrücklich „kein Herz auf der
+Favoriten-Seite“ und war grün, während der Nutzer das Herz vermisste (#1200). Wer eine Ausnahme testet, prüft, ob sie
+gewollt ist, statt das vorgefundene Verhalten festzuschreiben.
+
 ## ⚠️ Quelltext-scannende Tests: `import.meta.glob(..., { query: "?raw", import: "default" })` liefert bei `.scss` LEER
 
 Es gibt hier mehrere Tests, die den Quelltext selbst prüfen, weil Prosa die Regel nicht gehalten

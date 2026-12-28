@@ -98,22 +98,24 @@ describe("control scale", () => {
 
   // The census. Not "the four files we know about" — every component, so a
   // fifth call site cannot quietly open the same hole.
-  it.each(Object.keys(SOURCES).filter(file => file !== HEART))(
-    "%s does not size the favourite toggle from outside",
-    file => {
+  it("no file sizes the favourite toggle from outside", () => {
+    const offenders: string[] = [];
+
+    for (const file of Object.keys(SOURCES).filter(file => file !== HEART)) {
       for (const body of blocks(styleBlock(SOURCES[file]), ".heart-button")) {
         const own = ownDeclarations(body);
-        expect(
-          BOX.test(own),
-          `${file} states box geometry on .heart-button. The component owns its footprint ` +
-            `(btn_role="compact" | "bar" | "action"); a call site that corrects it from outside is ` +
-            `how the same toggle came to render at 22, 26 and 32px in one app.`
-        ).toBe(false);
-        expect(own, `${file} uses !important on .heart-button`).not.toMatch(/!important/);
-        expect(own, `${file} unsets the role wholesale`).not.toMatch(/all\s*:\s*unset/);
+        if (BOX.test(own)) offenders.push(`${file} states box geometry on .heart-button`);
+        if (/!important/.test(own)) offenders.push(`${file} uses !important on .heart-button`);
+        if (/all\s*:\s*unset/.test(own)) offenders.push(`${file} unsets the role wholesale`);
       }
     }
-  );
+
+    expect(
+      offenders,
+      `The component owns its footprint (btn_role="compact" | "bar" | "action"); a call site that ` +
+        `corrects it from outside is how the same toggle came to render at 22, 26 and 32px in one app.`
+    ).toEqual([]);
+  });
 
   it.each(COMPACT_CONTROLS)("%s › %s (%s) reads $control-compact", (file, selector, what) => {
     const found = blocks(styleBlock(SOURCES[file]), selector);

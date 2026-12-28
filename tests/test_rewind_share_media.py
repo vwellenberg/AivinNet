@@ -66,6 +66,22 @@ def test_wave_uses_aligned_blocks_and_rebuilds_sizes(tmp_path, channels, bits, c
     assert result[:12] == b"RIFF" + struct.pack("<I", len(result) - 8) + b"WAVE"
 
 
+@pytest.mark.parametrize(
+    ("codec", "subformat", "playable"),
+    [(0xFFFE, 1, True), (0xFFFE, 3, True), (0xFFFE, 6, False), (1, 0, True)],
+    ids=["extensible PCM", "extensible float", "extensible A-law", "plain PCM with a long header"],
+)
+def test_the_long_wave_header_names_its_codec_only_when_it_says_so(tmp_path, codec, subformat, playable):
+    fmt = struct.pack("<HHIIHH", codec, 1, 8000, 32000, 4, 32) + bytes(8) + struct.pack("<I", subformat) + bytes(12)
+    pcm = bytes(range(250)) * (10 * 32000 // 250)
+    chunks = b"WAVEfmt " + struct.pack("<I", len(fmt)) + fmt + b"data" + struct.pack("<I", len(pcm)) + pcm
+    path = tmp_path / "song.wav"
+    path.write_bytes(b"RIFF" + struct.pack("<I", len(chunks)) + chunks)
+
+    assert len(fmt) == 40
+    assert (cut_clip(path, 10) is not None) is playable
+
+
 @pytest.mark.parametrize("ext", [".ogg", ".mp3", ".wav"])
 def test_missing_or_unplayable(tmp_path, ext):
     path = tmp_path / ("song" + ext)
