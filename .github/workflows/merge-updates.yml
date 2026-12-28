@@ -1,0 +1,50 @@
+# Dependabot's small updates (patch and minor) merge by themselves, every night,
+# once all checks are green, and are deployed once master passes them as well. What counts as small, what stays open and why this
+# is not GitHub's own auto-merge: scripts/merge_updates.py.
+#
+# Actions → Merge updates → "Run workflow" does it right away, or only shows
+# what it would do.
+name: Merge updates
+
+on:
+  schedule:
+    # 03:23 or 04:23 in Germany: a new backend library restarts the app. Not on
+    # the hour, when GitHub's queue is longest.
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only show what would be merged"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  merge:
+    # The script comes from the branch it is started on.
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45 # waits for the tests on master
+    concurrency:
+      group: merge-updates
+      cancel-in-progress: false
+    permissions:
+      contents: write # merges
+      actions: write # starts Deploy, CI and Android
+      pull-requests: read
+      checks: read
+      statuses: read
+    steps:
+      - name: Checkout AivinNet
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Merge the small ones
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python3 scripts/merge_updates.py "$REPO" $DRY_RUN

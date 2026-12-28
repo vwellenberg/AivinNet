@@ -5,6 +5,8 @@ on:
     branches: [master, dev]
   pull_request:
     branches: [master]
+  # For master after merge-updates.yml: a merge with a workflow's token is no push event.
+  workflow_dispatch:
 
 # No job here writes anything to GitHub; read-only keeps a compromised action
 # from doing so either (#300). See tests/test_packaging_manifests.py.
