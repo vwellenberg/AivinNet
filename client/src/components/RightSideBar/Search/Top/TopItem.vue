@@ -18,7 +18,7 @@
             params: res_type === 'artist' ? { hash: item.artisthash || ' ' } : { albumhash: item.albumhash || ' ' },
         }"
         class="top-result-item"
-        :class="{ 'context-menu-open': context_menu_showing }"
+        :class="{ 'is-artist': res_type === 'artist', 'context-menu-open': context_menu_showing }"
     >
         <CardTypeLabel :type="res_type" />
         <div class="card-art" :class="{ 'is-round': res_type === 'artist' }">
@@ -197,6 +197,11 @@ function onContextMenu(e: MouseEvent) {
 
         .card-plate {
             grid-area: plate;
+            // Beside the artwork, not under it: an artist's plate is not
+            // centred here (Global/cards.scss, THE ARTIST'S PLATE).
+            justify-self: stretch;
+            align-items: stretch;
+            width: auto;
         }
     }
 }

@@ -598,6 +598,10 @@ $row-caption-pad-y: 0.5rem;
                 visibility: visible;
             }
         }
+
+        &.artist-card .rhelp {
+            justify-items: center;
+        }
     }
 
     // Scroll rows (above the phone breakpoint). Every card is a
