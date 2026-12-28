@@ -75,7 +75,26 @@ def _scan_in_background():
         _count_scans(-1)
 
 
+def _known_findings() -> set[str] | None:
+    try:
+        return library_check.keys_before_scan()
+    except Exception:
+        log.exception("Could not check the library before the scan")
+        return None
+
+
+def _remember_new_findings(new_files: set[str], before: set[str] | None) -> None:
+    """A hint, not part of the scan: the library is complete without it."""
+    if before is None:
+        return
+    try:
+        library_check.remember_new(new_files, before)
+    except Exception:
+        log.exception("Could not check the new files for missing tags")
+
+
 def _index_everything():
+    known = _known_findings()
     scan = IndexTracks()
 
     key = str(time())
@@ -108,12 +127,7 @@ def _index_everything():
     map_ratings()
 
     scan.extract_thumb_with_overwrite(scan.covers)
-    CordinateMedia(instance_key=str(time()))
-    try:
-        library_check.remember_new(scan.new_files)
-    except Exception:
-        # A hint, not part of the scan: the library is complete without it.
-        log.exception("Could not check the new files for missing tags")
+    CordinateMedia(instance_key=str(time()), on_covers=lambda: _remember_new_findings(scan.new_files, known))
     gc.collect()
     log.info("Indexing completed")
 

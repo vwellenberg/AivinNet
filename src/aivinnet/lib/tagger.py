@@ -125,7 +125,7 @@ class IndexTracks:
         self.covers: list[tuple[str, str]] = []
         # The files this scan brought into a library that had tracks before. On
         # the first scan everything is there for the first time and nothing is
-        # new (lib/library_check.py).
+        # new, and neither is a file that only moved (lib/library_check.py).
         self.new_files: set[str] = set()
         dirs_to_scan = UserConfig().rootDirs
 
@@ -151,7 +151,17 @@ class IndexTracks:
         untagged = {path for path in files if path not in tracks or path in modified}
         results = self.tag_untagged(untagged, added=modified)
         if tracks or removed:
-            self.new_files = {tags["filepath"] for tags in results} - tracks.keys()
+            # The store still holds the library from before this scan.
+            moved = {
+                (os.path.basename(t.filepath), t.duration, t.bitrate)
+                for t in (TrackStore.get_tracks_by_filepaths(removed) if removed else ())
+            }
+            self.new_files = {
+                tags["filepath"]
+                for tags in results
+                if tags["filepath"] not in tracks
+                and (os.path.basename(tags["filepath"]), tags["duration"], tags["bitrate"]) not in moved
+            }
 
         # A failed read leaves the old row (including its mtime) for the next scan.
         removed |= modified.keys() & {tags["filepath"] for tags in results}

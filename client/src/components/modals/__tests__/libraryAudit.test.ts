@@ -3,16 +3,18 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { getAlbums, ignoreAlbum, seen } = vi.hoisted(() => ({
+const { getAlbums, getNew, ignoreAlbum, mergeAlbum, seen } = vi.hoisted(() => ({
     getAlbums: vi.fn(),
+    getNew: vi.fn(),
     ignoreAlbum: vi.fn(),
+    mergeAlbum: vi.fn(),
     seen: vi.fn(),
 }))
 vi.mock('@/requests/metadata', () => ({
     getAuditAlbums: getAlbums,
     ignoreAuditAlbum: ignoreAlbum,
-    mergeAuditAlbum: vi.fn(),
-    getNewAuditFindings: vi.fn(),
+    mergeAuditAlbum: mergeAlbum,
+    getNewAuditFindings: getNew,
     markAuditSeen: seen,
 }))
 vi.mock('@/components/shared/Spinner.vue', () => ({ default: { template: '<i />' } }))
@@ -20,6 +22,7 @@ vi.mock('@/components/shared/Spinner.vue', () => ({ default: { template: '<i />'
 import LibraryAudit from '@/components/modals/LibraryAudit.vue'
 import useAuth from '@/stores/auth'
 import useLibraryCheck from '@/stores/libraryCheck'
+import useModal from '@/stores/modal'
 
 const album = (title: string, reasons = ['no_track_numbers']) => ({
     key: `/music/${title}/|${title}`,
@@ -37,6 +40,8 @@ beforeEach(() => {
     setActivePinia(createPinia())
     useAuth().user = { roles: ['admin'] } as any
     getAlbums.mockReset()
+    getNew.mockReset()
+    mergeAlbum.mockReset()
     ignoreAlbum.mockReset().mockResolvedValue(true)
     seen.mockReset().mockResolvedValue(0)
 })
@@ -90,6 +95,58 @@ describe('library check dialog', () => {
 
         expect(seen).not.toHaveBeenCalled()
         expect(useLibraryCheck().count).toBe(1)
+    })
+
+    it('follows a scan that ends while it is open', async () => {
+        const w = await open({ albums: [album('Old')], ignored: 0, new: [] })
+        getAlbums.mockResolvedValue({ albums: [album('New'), album('Old')], ignored: 0, new: ['/music/New/|New'] })
+
+        useLibraryCheck().count = 1
+        await flushPromises()
+
+        expect(w.findAll('.finding')).toHaveLength(2)
+        expect(w.find('.new-tag').exists()).toBe(true)
+        expect(seen).toHaveBeenCalledWith(['/music/New/|New'])
+        expect(getAlbums).toHaveBeenCalledTimes(2)
+    })
+
+    const split = () => ({ ...album('Game', ['split']), fragments: 3, merge_candidates: ['Various Artists'] })
+
+    it('says on the card why a merge was refused', async () => {
+        const w = await open({ albums: [split()], ignored: 0, new: [] })
+        mergeAlbum.mockResolvedValue({ result: null, error: 'Nothing was changed. Give them their own title.' })
+        await w.find('button.merge').trigger('click')
+        await flushPromises()
+
+        expect(w.find('[role="alert"]').text()).toBe('Nothing was changed. Give them their own title.')
+
+        mergeAlbum.mockReturnValue(new Promise(() => {}))
+        await w.find('button.merge').trigger('click')
+        expect(w.find('[role="alert"]').exists()).toBe(false)
+    })
+
+    it('names a file that could not be written', async () => {
+        const w = await open({ albums: [split()], ignored: 0, new: [] })
+        const failed = [{ filepath: '/music/Game/1-11. Dawn.mp3', error: 'The file is not there any more' }]
+        mergeAlbum.mockResolvedValue({ result: { applied: ['a'], failed } })
+        await w.find('button.merge').trigger('click')
+        await flushPromises()
+
+        expect(w.find('[role="alert"]').text()).toBe(
+            '1 of 12 files could not be written. 1-11. Dawn.mp3: The file is not there any more'
+        )
+    })
+
+    it('leads from loose songs to their folder: they have no album page', async () => {
+        const loose = { ...album('', ['placeholder_title']), albumhash: '', folder: '/music/sort/' }
+        const w = await open({ albums: [loose], ignored: 0, new: [] })
+        const go = vi.spyOn(useModal(), 'closeAndNavigate')
+
+        expect(w.find('.title').text()).toBe('Songs without an album')
+        const button = w.findAll('.actions button')[0]
+        expect(button.text()).toBe('Open folder')
+        await button.trigger('click')
+        expect(go).toHaveBeenCalledWith({ name: 'FolderView', params: { path: '/music/sort' } })
     })
 
     it('explains missing track numbers', async () => {

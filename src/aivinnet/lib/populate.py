@@ -1,6 +1,7 @@
 import functools
 import logging
 import os
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import asdict
 from itertools import chain
@@ -46,8 +47,16 @@ class CordinateMedia:
     Cordinates the extracting of thumbnails
     """
 
-    def __init__(self, instance_key: str):
-        ProcessTrackThumbnails()
+    def __init__(self, instance_key: str, on_covers: Callable[[], None] | None = None):
+        """
+        `on_covers` runs as soon as the covers are there, or failed: the online
+        part behind them takes minutes, and a restart meanwhile would lose it.
+        """
+        try:
+            ProcessTrackThumbnails()
+        finally:
+            if on_covers is not None:
+                on_covers()
         ProcessAlbumColors()
         ProcessArtistColors()
 

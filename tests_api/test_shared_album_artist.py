@@ -294,7 +294,7 @@ def test_loose_cover_uses_the_track_image(library, monkeypatch, changed):
         tagger, "ProcessPoolExecutor", lambda max_workers, initializer: ThreadPoolExecutor(1, initializer=initializer)
     )
     monkeypatch.setattr(populate, "ProcessPoolExecutor", lambda max_workers: ThreadPoolExecutor(1))
-    monkeypatch.setattr(index, "CordinateMedia", lambda instance_key: populate.ProcessTrackThumbnails())
+    monkeypatch.setattr(index, "CordinateMedia", lambda **kwargs: populate.ProcessTrackThumbnails())
     file = library / "Single.mp3"
     _write(file, "Single", "Singer", None)
     if changed:
@@ -332,7 +332,7 @@ def test_a_new_cover_reaches_an_album_with_a_shared_album_artist(library, monkey
         tagger, "ProcessPoolExecutor", lambda max_workers, initializer: ThreadPoolExecutor(1, initializer=initializer)
     )
     monkeypatch.setattr(populate, "ProcessPoolExecutor", lambda max_workers: ThreadPoolExecutor(1))
-    monkeypatch.setattr(index, "CordinateMedia", lambda instance_key: populate.ProcessTrackThumbnails())
+    monkeypatch.setattr(index, "CordinateMedia", lambda **kwargs: populate.ProcessTrackThumbnails())
     files = [library / f"{name}.mp3" for name in ("One", "Two", "Three", "Four")]
 
     def paint(color: str, mtime: int) -> None:

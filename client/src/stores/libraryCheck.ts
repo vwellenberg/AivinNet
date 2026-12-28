@@ -35,6 +35,8 @@ export default defineStore('libraryCheck', () => {
     let listening = false
     /** The toast that names the findings; it goes when they do. */
     let toast: number | undefined
+    /** What was there before the scan: only more than that is worth a toast. */
+    let known = { count: 0, titles: [] as string[] }
 
     /** Send it after the ones before it, or not at all if the count was cleared meanwhile. */
     async function inTurn<T>(request: () => Promise<T>): Promise<T | null> {
@@ -84,6 +86,7 @@ export default defineStore('libraryCheck', () => {
         deadline = Date.now() + SCAN_CEILING_MS
         if (watching) return
         watching = true
+        known = { count: count.value, titles: titles.value }
         misses = 0
         schedule(++run)
     }
@@ -115,8 +118,15 @@ export default defineStore('libraryCheck', () => {
         schedule(mine)
     }
 
+    /** Whether the scan found something. The names are all there up to the few the server sends. */
+    function hasNews() {
+        if (count.value > known.count) return true
+        if (known.count > known.titles.length || count.value > titles.value.length) return false
+        return titles.value.some(title => !known.titles.includes(title))
+    }
+
     function announce() {
-        if (!count.value) return
+        if (!hasNews()) return
         const text =
             count.value === 1 && titles.value[0]
                 ? `"${titles.value[0]}" has tag problems`
@@ -132,6 +142,7 @@ export default defineStore('libraryCheck', () => {
         epoch += 1
         count.value = 0
         titles.value = []
+        known = { count: 0, titles: [] }
         // Opened from the menu, the dialog had it lying over its last album.
         dismissToast()
     }

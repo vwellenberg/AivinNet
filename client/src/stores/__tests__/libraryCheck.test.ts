@@ -334,6 +334,35 @@ describe('library check: seen', () => {
         expect(useToast().notifs).toHaveLength(0)
     })
 
+    it('a scan that finds nothing more says nothing again, one that does names it', async () => {
+        getNew.mockResolvedValue(answer(1, ['Blue']))
+        store.watchScan()
+        await vi.advanceTimersByTimeAsync(POLL_MS)
+        useToast().notifs = []
+        store.watchScan()
+        await vi.advanceTimersByTimeAsync(POLL_MS)
+        expect(useToast().notifs).toHaveLength(0)
+        expect(store.count).toBe(1)
+
+        // One repaired, another one in: the number alone does not tell.
+        getNew.mockResolvedValue(answer(1, ['Green']))
+        store.watchScan()
+        await vi.advanceTimersByTimeAsync(POLL_MS)
+        expect(useToast().notifs.map(n => n.text)).toEqual(['"Green" has tag problems'])
+    })
+
+    it('fewer than before is no news, whichever names the server sends', async () => {
+        getNew.mockResolvedValueOnce(answer(5, ['A', 'B', 'C']))
+        store.start()
+        await vi.advanceTimersByTimeAsync(0)
+        getNew.mockResolvedValue(answer(4, ['B', 'C', 'D']))
+        store.watchScan()
+        await vi.advanceTimersByTimeAsync(POLL_MS)
+
+        expect(store.count).toBe(4)
+        expect(useToast().notifs).toHaveLength(0)
+    })
+
     it('two scans in a row leave one toast, and it goes as well', async () => {
         getNew.mockResolvedValue(answer(1, ['Blue']))
         for (let scan = 0; scan < 2; scan++) {

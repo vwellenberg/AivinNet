@@ -35,7 +35,7 @@ def root(api_client, scan_in_threads, monkeypatch, tmp_path):
     monkeypatch.setattr(UserConfig(), "excludeDirs", [])
     monkeypatch.setattr(TrackStore, "trackhashmap", {})
     monkeypatch.setattr(name_cleanup, "_current", {})
-    monkeypatch.setattr(index, "CordinateMedia", lambda instance_key: None)
+    monkeypatch.setattr(index, "CordinateMedia", lambda **kwargs: None)
     return root
 
 

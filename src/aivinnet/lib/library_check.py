@@ -7,7 +7,7 @@ ignore, and it remembers the findings that came in with a scan.
 
 The check alone only spoke when somebody opened it, so an album that arrived
 without tags stayed broken until somebody stumbled over it. After a scan the
-client asks for the findings its new files are part of and names them. Only
+client asks for the findings its new files have made and names them. Only
 those: a library has dozens of old ones its owner has long made peace with, and
 a hint about them would be the last one anybody reads.
 """
@@ -38,10 +38,22 @@ def current_findings(tracks: Iterable[Track] | None = None) -> list[Finding]:
     return library_audit.find_suspicious_albums(tracks, UserConfig().libraryAuditIgnored, _has_cover)
 
 
-def remember_new(new_files: set[str]) -> None:
+def keys_before_scan() -> set[str]:
     """
-    After a scan: keep the findings that hold one of these files, or were kept
-    before. One that is repaired or ignored by now goes.
+    What the library as it is loaded has to say. `remember_new` wants it from
+    before the scan: whatever was a finding then is no news.
+    """
+    return {finding.key for finding in current_findings()}
+
+
+def remember_new(new_files: set[str], before: set[str]) -> None:
+    """
+    After a scan: keep the findings one of these files made, and those that were
+    kept before. One that is repaired or ignored by now goes.
+
+    A new file alone is not enough. A folder of loose songs with one "Track 03",
+    or a series without numbers, has been a finding for years, and each song or
+    episode added to it would have named it again (`before`).
 
     Runs when the thumbnails are there, because some rules ask for a cover.
     """
@@ -49,7 +61,7 @@ def remember_new(new_files: set[str]) -> None:
         return
 
     tracks = TrackStore.get_flat_list()
-    arrived = {finding_key(t.folder, t.album) for t in tracks if t.filepath in new_files}
+    arrived = {finding_key(t.folder, t.album) for t in tracks if t.filepath in new_files} - before
     found = [finding.key for finding in current_findings(tracks)]
 
     with _new_lock:

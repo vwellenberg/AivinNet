@@ -437,9 +437,12 @@ Album. Sind sich die anderen nicht einig, bleibt die Datei ohne.
 - Die Regeln bleiben rein, das Cover kommt als Funktion herein. Stores, Dateien und Config hängen
   in `lib/library_check.py`.
 
-**Neue Befunde nennt die App von selbst** (`library_check.remember_new`, am Ende jedes Scans, wenn die
-Thumbnails da sind): Ein Befund mit mindestens einer **neuen** Datei kommt in `libraryAuditNew`, bis
-jemand die Liste ansieht (`POST /metadata/audit/seen`) oder das Album in Ordnung ist. Der erste Scan
+**Neue Befunde nennt die App von selbst** (`library_check.remember_new`, in jedem Scan, sobald die
+Thumbnails da sind): Ein Befund mit mindestens einer **neuen** Datei, der **vor dem Scan noch keiner war**
+(`keys_before_scan`), kommt in `libraryAuditNew`, bis jemand die Liste ansieht
+(`POST /metadata/audit/seen`) oder das Album in Ordnung ist. ⚠️ Die neue Datei allein reicht nicht: Ein
+Sammelordner mit einem alten „Track 03“ oder eine Hörspielreihe ohne Nummern wurde sonst bei jeder weiteren
+Folge wieder gemeldet. Eine nur verschobene Datei ist nicht neu (`IndexTracks.new_files`). Der erste Scan
 einer leeren Bibliothek meldet nichts. ⚠️ `scanning` in `GET /metadata/audit/new` zählt schon im
 aufrufenden Thread hoch (`index.index_everything`), nicht erst im Scan-Thread: Der Client fragt
 direkt nach der Antwort, und ein Scan, der noch auf `library_lock` wartet, sah sonst „fertig" aus.

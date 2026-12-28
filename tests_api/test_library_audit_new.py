@@ -139,11 +139,41 @@ class TestWhatCountsAsNew:
 
         assert _news(api) == NOTHING
 
-    def test_new_songs_make_an_old_album_new(self, root, api):
+    def test_a_new_song_in_an_old_finding_is_no_news(self, root, api):
+        """A series without numbers was named after every episode, however often it had been looked at."""
         _album(root, "First Light", songs=5)
+        _album(root, "sort", songs=3, TIT2="Track 03")
+        _scan()
+        for episode in (9, 10):
+            _album(root, "First Light", songs=1, first=episode)
+            _album(root, "sort", songs=1, first=episode, TIT2="A fine song", TRCK=str(episode))
+            _scan()
+
+            assert _news(api) == NOTHING
+        assert len(api.get("/metadata/audit").json["albums"]) == 2, "the check itself still lists both"
+
+    def test_a_file_renamed_outside_is_no_news(self, root, api):
+        folder = _album(root, "First Light", songs=5)
+        _scan()
+        song = next(iter(folder.glob("*.mp3")))
+        song.rename(folder / "Renamed.mp3")
+        _scan()
+
+        assert _news(api) == NOTHING
+
+    def test_a_folder_that_moved_is_no_news(self, root, api):
+        folder = _album(root, "First Light")
         _album(root, "Second Wind")
         _scan()
-        _album(root, "First Light", songs=1, first=9)
+        folder.rename(root / "Sorted at last")
+        _scan()
+
+        assert _news(api) == NOTHING
+
+    def test_a_song_that_breaks_an_album_in_order_is(self, root, api):
+        _number(_album(root, "First Light"))
+        _scan()
+        _album(root, "First Light", songs=1, first=9, TIT2="Track 09", TRCK="9")
         _scan()
 
         assert _news(api)["titles"] == ["First Light"]
@@ -273,6 +303,37 @@ def test_a_failure_in_the_check_does_not_fail_the_scan(root, api, monkeypatch, c
 
     assert len(TrackStore.get_flat_list()) == 10
     assert "the check is broken" in caplog.text
+
+
+def test_covers_that_fail_do_not_lose_the_news(root, api, monkeypatch):
+    """By the next scan its files are not new any more, so nobody would ever hear of it."""
+    from aivinnet.lib import populate
+
+    def broken():
+        raise FileNotFoundError("a folder that is offline")
+
+    _album(root, "First Light")
+    _scan()
+    _album(root, "Second Wind", TIT2="Track 03")
+    with monkeypatch.context() as patch:
+        patch.setattr(populate, "ProcessTrackThumbnails", broken)
+        with pytest.raises(FileNotFoundError):
+            _scan()
+
+    assert _news(api)["titles"] == ["Second Wind"]
+
+
+def test_the_news_do_not_wait_for_the_downloads(root, api, monkeypatch):
+    from aivinnet.lib import populate
+
+    _album(root, "First Light")
+    _scan()
+    _album(root, "Second Wind")
+    known = []
+    monkeypatch.setattr(populate, "ProcessAlbumColors", lambda: known.append(_news(api)["titles"]))
+    _scan()
+
+    assert known == [["Second Wind"]]
 
 
 def test_the_settings_do_not_carry_the_list(root, api_client, monkeypatch):

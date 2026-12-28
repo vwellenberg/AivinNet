@@ -70,7 +70,7 @@ def library(api_client, monkeypatch, tmp_path):
     monkeypatch.setattr(
         tagger, "ProcessPoolExecutor", lambda max_workers, initializer: ThreadPoolExecutor(1, initializer=initializer)
     )
-    monkeypatch.setattr(index, "CordinateMedia", lambda instance_key: None)
+    monkeypatch.setattr(index, "CordinateMedia", lambda **kwargs: None)
 
     thumbs: list[list[str]] = []
     monkeypatch.setattr(

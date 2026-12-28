@@ -17,7 +17,8 @@
             <li v-for="(album, index) in albums" :key="album.key" class="finding rounded-sm">
                 <div class="head">
                     <div class="title-line">
-                        <div class="title ellip">{{ album.title }}</div>
+                        <!-- Loose songs have no album, only the folder in the line below. -->
+                        <div class="title ellip">{{ album.title || 'Songs without an album' }}</div>
                         <span v-if="newKeys.has(album.key)" class="new-tag">New</span>
                     </div>
                     <div class="meta ellip">
@@ -45,12 +46,13 @@
                             <span class="text">{{ busy === album.key ? 'Merging…' : 'Merge' }}</span>
                         </button>
                     </div>
+                    <p v-if="failures[album.key]" class="failure" role="alert">{{ failures[album.key] }}</p>
                 </div>
                 <!-- Same two buttons in the same place on every card; the one that
                      writes (Merge) sits with its picker above, teal, on its own. -->
                 <div class="actions">
                     <button type="button" class="btn-pill" :disabled="busy !== null" @click="open(album)">
-                        Open album
+                        {{ album.albumhash ? 'Open album' : 'Open folder' }}
                     </button>
                     <button
                         type="button"
@@ -68,7 +70,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { AuditAlbum, AuditReason, getAuditAlbums, ignoreAuditAlbum, mergeAuditAlbum } from '@/requests/metadata'
 import useLibraryCheck from '@/stores/libraryCheck'
@@ -94,6 +96,8 @@ const error = ref('')
 /** The key of the finding being written, so the whole list waits for it. */
 const busy = ref<string | null>(null)
 const mergeArtist = ref<Record<string, string>>({})
+/** Why the last merge of a card did not go through. On the card: a toast is gone before it is read. */
+const failures = ref<Record<string, string>>({})
 // Kept for as long as the dialog is open: the server forgets them once seen,
 // and a reload after a merge must not take the tags away.
 const newKeys = ref(new Set<string>())
@@ -162,7 +166,11 @@ function shortFolder(folder: string) {
 // Through the store: closing pops a history entry, and a push of our own was
 // cancelled by it ("Open" closed the dialog and stayed on the page).
 function open(album: AuditAlbum) {
-    modal.closeAndNavigate({ name: 'AlbumView', params: { albumhash: album.albumhash } })
+    modal.closeAndNavigate(
+        album.albumhash
+            ? { name: 'AlbumView', params: { albumhash: album.albumhash } }
+            : { name: 'FolderView', params: { path: album.folder.replace(/\/$/, '') } }
+    )
 }
 
 async function ignore(album: AuditAlbum) {
@@ -183,22 +191,36 @@ async function merge(album: AuditAlbum) {
     if (!artist) return
 
     busy.value = album.key
+    delete failures.value[album.key]
     modal.setLocked(true)
     const { result, error: failure } = await mergeAuditAlbum(album.folder, album.title, artist)
     modal.setLocked(false)
     busy.value = null
 
     if (failure || !result) {
-        new Notification(failure || 'The merge failed', NotifType.Error)
+        failures.value[album.key] = failure || 'The merge failed.'
+        new Notification('The merge failed', NotifType.Error)
         return
     }
     if (result.failed.length) {
-        new Notification(`${result.failed.length} of ${album.trackcount} files could not be written`, NotifType.Error)
+        const [first] = result.failed
+        const summary = `${result.failed.length} of ${album.trackcount} files could not be written`
+        failures.value[album.key] = `${summary}. ${first.filepath.split('/').pop()}: ${first.error}`
+        new Notification(summary, NotifType.Error)
     } else {
         new Notification(`"${album.title}" is one album now`, NotifType.Success)
     }
     await load()
 }
+
+// A scan that ends while the dialog is open: "Check" in its toast opens nothing
+// that is not there already, so the list follows by itself.
+watch(
+    () => libraryCheck.count,
+    count => {
+        if (count && !loading.value && busy.value === null) load()
+    }
+)
 
 onMounted(load)
 onBeforeUnmount(() => (closed = true))
@@ -306,6 +328,14 @@ onBeforeUnmount(() => (closed = true))
             font-size: $medium;
             font-weight: 600;
         }
+    }
+
+    .failure {
+        margin: 0;
+        font-size: $medium;
+        font-weight: 600;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
     }
 
     .fix-row {
