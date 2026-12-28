@@ -15,13 +15,17 @@ results, a failing download returns None. This module never raises.
 
 from __future__ import annotations
 
+import functools
 import logging
 import os
+import shutil
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from itertools import zip_longest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import urljoin, urlsplit
 
 import requests
@@ -427,6 +431,24 @@ def download_cover(url: str) -> bytes | None:
     return content or None
 
 
+# A cover is four files and its marks. A request writes them when the user chooses
+# or removes one, and a scan or an edit on another thread when it carries one along.
+_COVER_FILES = threading.RLock()
+
+# Seconds between the snapshot of a save and its cover. In a real library it was
+# below 0.5, and at least 500 for a cover that a file had replaced since.
+_SAVED_WITHIN = 10
+
+
+def _one_at_a_time(func):
+    @functools.wraps(func)
+    def locked(*args, **kwargs):
+        with _COVER_FILES:
+            return func(*args, **kwargs)
+
+    return locked
+
+
 def _album_cover_paths(albumhash: str) -> list:
     """The album's cover file in every thumbnail size folder."""
     from aivinnet.settings import Paths
@@ -488,6 +510,90 @@ def album_cover_removed(albumhash: str, paths=None) -> bool:
     return _album_cover_tombstone(albumhash, paths).exists()
 
 
+@_one_at_a_time
+def carry_chosen_album_cover(old: str, new: str) -> None:
+    """
+    The album with the hash `old` has the hash `new` now: give it the cover its user chose.
+
+    The covers are filed under the album's hash, which its title and its album
+    artist make up. One from the files is found again under the new name. One chosen
+    online is in no file and was gone.
+
+    ⚠️ Only a chosen one. Any other may be the picture of a song that went elsewhere,
+    and it would hide those of the files. A cover the new name has already stays, and
+    so does the decision to have none. Copied, not moved, for whoever still asks for
+    the old name (a queue in a browser, a row that waits for the next scan). Never
+    raises, neither a scan nor an edit fails over a picture.
+    """
+    try:
+        if is_chosen_cover(old) and not _has_album_cover(new) and not album_cover_removed(new):
+            _copy_album_cover(old, new)
+    except OSError as error:
+        log.warning("Album %s could not take its cover along to %s: %s", old, new, error)
+
+
+def is_chosen_cover(albumhash: str) -> bool:
+    """
+    Whether the user chose this cover, so that it may be in no file.
+
+    Every save takes a snapshot for its undo right before it writes the cover
+    (`backup_album_cover`), and nothing else does. A picture from a file that
+    replaced a chosen one later is much newer than that snapshot, which stays.
+    A removal takes one as well, and a scan that was reading a file just then can
+    still put its picture there. No choice leaves a tombstone.
+    """
+    if album_cover_removed(albumhash):
+        return False
+    cover = _album_cover_paths(albumhash)[0]
+    taken = max((mark.stat().st_mtime for mark in _cover_snapshot(albumhash) if mark.exists()), default=0)
+    return _has_album_cover(albumhash) and cover.exists() and abs(cover.stat().st_mtime - taken) < _SAVED_WITHIN
+
+
+def _cover_snapshot(albumhash: str) -> list[Path]:
+    """
+    The two files that tell when the snapshot was taken, the newer one counts.
+
+    The tombstone's is written each time. The cover's is a copy with the date of
+    the one before, but all there is from before there were tombstones.
+    """
+    files = (_album_cover_paths(albumhash)[0], _album_cover_tombstone(albumhash))
+    return [path.with_name(path.name + ".undo") for path in files]
+
+
+def _has_album_cover(albumhash: str) -> bool:
+    """In any size: the image server shows another one if a size is missing."""
+    return any(path.exists() and path.stat().st_size > 0 for path in _album_cover_paths(albumhash))
+
+
+def _copy_album_cover(old: str, new: str) -> None:
+    """
+    All sizes or none, and as chosen as the old one: it goes along the next time as well.
+
+    With the date of the choice, on the cover and its snapshot. The same scan may put
+    a picture from a file over it right away, and that would count as chosen else.
+    """
+    from aivinnet.settings import Paths
+
+    with TemporaryDirectory(dir=Paths().thumbs_path) as folder:
+        staged = []
+        for source, target in zip(_album_cover_paths(old), _album_cover_paths(new), strict=True):
+            if source.exists():
+                temp = Path(folder) / f"{len(staged)}.webp"
+                shutil.copy2(source, temp)
+                staged.append((temp, target))
+
+        backup_album_cover(new)
+        try:
+            for temp, target in staged:
+                temp.replace(target)
+            chosen_at = _album_cover_paths(new)[0].stat().st_mtime
+            for mark in _cover_snapshot(new):
+                os.utime(mark, (chosen_at, chosen_at))
+        except OSError:
+            undo_album_cover(new)
+            raise
+
+
 def backup_album_cover(albumhash: str) -> None:
     """
     Snapshot the album's current cover files for a one-level undo.
@@ -499,8 +605,6 @@ def backup_album_cover(albumhash: str) -> None:
     The tombstone is part of the snapshot: "the user removed this cover" is a
     state like any other, so undoing a save that cleared it must bring it back.
     """
-    import shutil
-
     for path in _album_cover_paths(albumhash):
         undo = path.with_name(path.name + ".undo")
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -517,6 +621,7 @@ def backup_album_cover(albumhash: str) -> None:
     tombstone_undo.write_bytes(b"1" if tombstone.exists() else b"")
 
 
+@_one_at_a_time
 def undo_album_cover(albumhash: str) -> bool:
     """
     Restore the cover snapshot taken by backup_album_cover.
@@ -552,6 +657,7 @@ def undo_album_cover(albumhash: str) -> bool:
     return restored
 
 
+@_one_at_a_time
 def remove_album_cover(albumhash: str) -> None:
     """
     Drop an album's cover: delete the four thumbnails, drop the derived cache
@@ -570,6 +676,7 @@ def remove_album_cover(albumhash: str) -> None:
     tombstone.write_bytes(b"")
 
 
+@_one_at_a_time
 def save_album_cover_bytes(albumhash: str, image_bytes: bytes) -> str | None:
     """
     Persist a downloaded album cover as a webp in all thumbnail sizes used
@@ -587,7 +694,8 @@ def save_album_cover_bytes(albumhash: str, image_bytes: bytes) -> str | None:
 
     try:
         img = Image.open(BytesIO(image_bytes))
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as e:
+        img.load()  # all of it: a broken one must not cost the snapshot below
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as e:
         log.warning("Cover for %s could not be decoded: %s", albumhash, e)
         return None
 

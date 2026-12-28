@@ -19,17 +19,20 @@ from __future__ import annotations
 import logging
 from collections import Counter, defaultdict
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, NamedTuple
 
 from aivinnet import settings
 from aivinnet.config import UserConfig
 from aivinnet.lib.albumhash import (
     SHARED_ALBUM_ARTIST_KEY,
     album_hash,
+    is_various,
     shared_album_artist,
     takes_shared_album_artist,
 )
+from aivinnet.lib.coverart import carry_chosen_album_cover
 from aivinnet.lib.reference_migration import migrate_identity_references
+from aivinnet.lib.rescan_remap import renamed_albums
 from aivinnet.lib.taglib import extract_thumb
 
 # The database modules are imported inside the functions, as lib/orphaned_plays.py
@@ -111,9 +114,9 @@ def settle_shared_album_artists() -> int:
             return 0
 
         writes = {row.id: changes[row.filepath] for row in rows if row.filepath in changes}
-        thumb_source: dict[str, str] = {}
+        thumb_sources: dict[str, list[str]] = defaultdict(list)
         for filepath, values in changes.items():
-            thumb_source.setdefault(values["albumhash"], filepath)
+            thumb_sources[values["albumhash"]].append(filepath)
 
         for row in rows:
             if row.id in writes:
@@ -137,22 +140,33 @@ def settle_shared_album_artists() -> int:
 
         relink_favorite_album_links(conn)
 
-    log.info("Settled the album artist of %d rows in %d albums", len(writes), len(thumb_source))
+    log.info("Settled the album artist of %d rows in %d albums", len(writes), len(thumb_sources))
 
-    _ensure_thumbnails(thumb_source)
+    before = {row.filepath: row.albumhash for row in rows}
+    renamed = renamed_albums(
+        before,
+        before | {filepath: values["albumhash"] for filepath, values in changes.items()},
+        set(),  # only the album artist changes here, so none is "Various Artists" twice
+        {values["albumhash"] for values in changes.values() if is_various(values["albumartists"])},
+    )
+    for old, new in renamed.items():
+        carry_chosen_album_cover(old, new)
+    _ensure_thumbnails(thumb_sources)
     return len(writes)
 
 
-def _ensure_thumbnails(thumb_source: dict[str, str]) -> None:
-    """A new album hash has no picture yet: take one from one of its files, once."""
+def _ensure_thumbnails(thumb_sources: dict[str, list[str]]) -> None:
+    """A new album hash has no picture yet: take one from the first of its files that has one."""
     paths = settings.Paths()
-    for albumhash, filepath in thumb_source.items():
+    for albumhash, filepaths in thumb_sources.items():
         if (paths.sm_thumb_path / f"{albumhash}.webp").exists():
             continue
-        try:
-            extract_thumb(filepath, albumhash + ".webp", overwrite=False, paths=paths)
-        except Exception as exc:
-            log.warning("Could not take the thumbnail of %s: %s", filepath, exc)
+        for filepath in filepaths:
+            try:
+                if extract_thumb(filepath, albumhash + ".webp", overwrite=False, paths=paths):
+                    break
+            except Exception as exc:
+                log.warning("Could not take the thumbnail of %s: %s", filepath, exc)
 
 
 def _takes_part(tags: dict[str, Any]) -> bool:
@@ -233,3 +247,47 @@ def album_artist_to_come(filepath: str, tags: dict[str, Any]) -> str:
     if (tags["folder"], tags["album"]) == (folder, album) and _takes_part(tags):
         artists.append(tags["artists"])
     return shared_album_artist(artists, UserConfig())
+
+
+class AlbumHashes(NamedTuple):
+    now: str
+    to_come: str
+
+
+def album_hashes_to_come(filepaths: Iterable[str]) -> dict[str, AlbumHashes]:
+    """
+    filepath -> its album hash, and the one the next scan leaves it with.
+
+    As things are stored now, for these files and all that share their folder and album title.
+    """
+    from sqlalchemy import select
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.libdata import TrackTable
+
+    rows: list[Any] = []
+    with DbEngine.manager() as conn:
+        # One by one: an album in a thousand folders is too much for one statement.
+        groups = {
+            tuple(row)
+            for filepath in filepaths
+            for row in conn.execute(select(TrackTable.folder, TrackTable.album).where(TrackTable.filepath == filepath))
+        }
+        for folder, album in groups:
+            rows += conn.execute(
+                select(
+                    TrackTable.filepath,
+                    TrackTable.folder,
+                    TrackTable.album,
+                    TrackTable.artists,
+                    TrackTable.albumartists,
+                    TrackTable.albumhash,
+                    TrackTable.extra,
+                ).where(TrackTable.folder == folder, TrackTable.album == album)
+            ).all()
+
+    changes = shared_album_changes(rows)
+    return {
+        row.filepath: AlbumHashes(row.albumhash, changes.get(row.filepath, {}).get("albumhash", row.albumhash))
+        for row in rows
+    }

@@ -134,6 +134,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # These modules import pytest fixtures from test_home_discover_api and take them
 # as test arguments, which pyflakes reads as a redefinition of the import.
+"tests_api/test_album_cover_follows.py" = ["F811"]
 "tests_api/test_artist_edit_song_by_song.py" = ["F811"]
 "tests_api/test_artist_rename_rescan.py" = ["F811"]
 "tests_api/test_discoveries_api.py" = ["F811"]

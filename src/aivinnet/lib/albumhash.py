@@ -35,6 +35,15 @@ _FEATURED = re.compile(
 )
 
 
+def is_various(albumartists: str) -> bool:
+    """
+    Whether an album has the name of a compilation, which many of one title share.
+
+    Compared like the album hash: "Various-Artists" is the same album there.
+    """
+    return create_hash(albumartists) == create_hash(VARIOUS_ARTISTS)
+
+
 def album_hash(album_tag: str | None, folder: str, albumartists: str) -> str:
     """
     The album a track belongs to.

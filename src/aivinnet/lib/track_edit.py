@@ -30,7 +30,9 @@ from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
 from aivinnet.db.utils import track_to_dataclass
 from aivinnet.lib import tag_writer
-from aivinnet.lib.albumhash import album_hash
+from aivinnet.lib.albumhash import album_hash, is_various
+from aivinnet.lib.artwork import album_has_artwork
+from aivinnet.lib.coverart import carry_chosen_album_cover, is_chosen_cover
 from aivinnet.lib.filename_meta import leading_number
 from aivinnet.lib.reference_migration import (
     migrate_identity_references,
@@ -38,7 +40,11 @@ from aivinnet.lib.reference_migration import (
     migrate_track_references_many,
 )
 from aivinnet.lib.rescan_remap import artist_names, remap_artists_by_path
-from aivinnet.lib.shared_album_artist import adopt_shared_album_artist, album_artist_to_come
+from aivinnet.lib.shared_album_artist import (
+    adopt_shared_album_artist,
+    album_artist_to_come,
+    album_hashes_to_come,
+)
 from aivinnet.lib.tagger import carry_chosen_pictures, create_albums, create_artists, parse_file_tags, scan_scope
 from aivinnet.lib.taglib import (
     extract_thumb,
@@ -158,6 +164,52 @@ def _retired_identities(
             moves.append(("artist", old_artist, new_artist))
 
     return moves
+
+
+def _give_the_album_a_cover(old_track: Track, new_track: Track, tags: dict) -> None:
+    """
+    After an edit: the cover of the album the song is in now. `tags` is its row, which is written.
+
+    Nothing is overwritten: a tag edit does not change the picture in the file. With
+    overwrite every edit put the file's (often small) embedded art back over a cover
+    the user had chosen (#296). A new album hash has no cover yet and takes the picture
+    of the song. But if nobody stays behind in the old album, this is that album under
+    another name, and the cover its user chose goes along.
+
+    Corrected song by song the album is there already when the last one comes. Then the
+    chosen cover only fills a gap. It never goes to an album that only becomes "Various
+    Artists": see `rescan_remap.renamed_albums`.
+
+    ⚠️ Never the picture of a song that waits for the next scan to be in the album. The
+    next edit can send it elsewhere, and its picture would stay. That scan asks them all.
+    """
+    old, new = old_track.albumhash, new_track.albumhash
+    filepath, name = tags["filepath"], tags["albumhash"] + ".webp"
+    was_various = is_various(", ".join(a["name"] for a in old_track.albumartists))
+    renamed = old and new and old != new and (was_various or not is_various(tags["albumartists"]))
+    chosen = renamed and is_chosen_cover(old)
+    there = AlbumStore.albummap.get(new)
+
+    if chosen and there is None and _nobody_stays_behind(old, tags):
+        carry_chosen_album_cover(old, new)
+    if extract_thumb(filepath, name, overwrite=False) or not chosen or there is None:
+        return
+    if not album_has_artwork(new, there.album.pathhash) and _nobody_stays_behind(old, tags):
+        carry_chosen_album_cover(old, new)
+
+
+def _nobody_stays_behind(old_albumhash: str, tags: dict) -> bool:
+    """
+    Whether the old album is gone with this edit.
+
+    A song that only waits for the next scan to get the same name does not stay
+    behind (`lib/shared_album_artist.py`).
+    """
+    others = TrackStore.get_tracks_by_albumhash(old_albumhash, including_duplicates=True)
+    others = [track for track in others if track.filepath != tags["filepath"]]
+    one_of_each = {(track.folder, track.og_album): track.filepath for track in others}
+    hashes = album_hashes_to_come(one_of_each.values())
+    return all(track.filepath in hashes and hashes[track.filepath].to_come == tags["albumhash"] for track in others)
 
 
 def _carry_favourite_users(kind: str, old_entry, old_hash: str, new_hash: str) -> None:
@@ -819,12 +871,8 @@ def _edit(
         if new_trackhash != old_trackhash:
             batch.arrived.setdefault(new_trackhash, set()).add(filepath)
 
-    # Not overwritten: a tag edit does not change the picture in the file. With
-    # overwrite every edit put the file's (often small) embedded art back over
-    # a cover the user had chosen (#296). A NEW album hash has no thumbnail yet
-    # and still gets one.
     try:
-        extract_thumb(filepath, tags["albumhash"] + ".webp", overwrite=False)
+        _give_the_album_a_cover(old_track, new_track, tags)
     except Exception as exc:
         log.warning("Track edit of %s: could not refresh the thumbnail: %s", filepath, exc)
     carry_chosen_pictures({old: new for kind, old, new in retired if kind == "artist"})

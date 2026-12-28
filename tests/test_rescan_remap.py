@@ -17,6 +17,7 @@ from aivinnet.lib.rescan_remap import (
     remap_artists_by_path,
     remap_by_path,
     remap_pairs,
+    renamed_albums,
 )
 from aivinnet.utils.hashing import create_hash
 
@@ -201,3 +202,46 @@ class TestRemapArtistsByPath:
         assert artist_names(track) == ArtistNames(("a", "e"), (), ("a",)), "it only repeats the artist"
         track.extra = {}
         assert artist_names(track) == ArtistNames(("a", "e"), ("a",), filled=True), "the artist repeats it"
+
+
+class TestRenamedAlbums:
+    """Which album is the same one under another name, so that its cover goes along."""
+
+    @staticmethod
+    def _renamed(before, after, various_before=(), various_after=()):
+        return renamed_albums(before, after, set(various_before), set(various_after))
+
+    def test_all_files_under_one_new_name(self):
+        assert self._renamed({"1": "old", "2": "old"}, {"1": "new", "2": "new", "3": "new"}) == {"old": "new"}
+
+    def test_a_file_that_is_gone_does_not_count(self):
+        assert self._renamed({"1": "old", "2": "old"}, {"1": "new"}) == {"old": "new"}
+        assert self._renamed({"1": "old"}, {}) == {}
+
+    def test_nothing_changed(self):
+        assert self._renamed({"1": "same"}, {"1": "same"}) == {}
+
+    @pytest.mark.parametrize("rest", ["old", "other", ""])
+    def test_not_if_a_file_is_elsewhere(self, rest):
+        assert self._renamed({"1": "old", "2": "old", "3": "old"}, {"1": "new", "2": "new", "3": rest}) == {}
+
+    def test_not_into_an_album_that_was_there(self):
+        assert self._renamed({"1": "old", "2": "there"}, {"1": "there", "2": "there"}) == {}
+
+    def test_two_albums_that_swap_their_names(self):
+        assert self._renamed({"1": "a", "2": "b"}, {"1": "b", "2": "a"}) == {}
+
+    def test_two_albums_that_become_one(self):
+        """Neither is the new one, and nobody knows whose cover it should have."""
+        assert self._renamed({"1": "a", "2": "b"}, {"1": "new", "2": "new"}) == {}
+        assert self._renamed({"1": "a", "2": "b", "3": "b"}, {"1": "new", "2": "new", "3": "b"}) == {}
+
+    def test_loose_songs_are_no_album(self):
+        assert self._renamed({"1": ""}, {"1": "new"}) == {}
+        assert self._renamed({"1": "old"}, {"1": ""}) == {}
+
+    def test_various_artists_only_from_various_artists(self):
+        files = {"1": "old"}, {"1": "new"}
+        assert self._renamed(*files, various_after=["new"]) == {}
+        assert self._renamed(*files, ["old"], ["new"]) == {"old": "new"}
+        assert self._renamed(*files, ["old"], []) == {"old": "new"}

@@ -1,5 +1,10 @@
 """Tests for aivinnet.lib.coverart (online cover search)."""
 
+import os
+import threading
+from pathlib import Path
+from types import SimpleNamespace
+
 import pytest
 
 from aivinnet.lib import coverart
@@ -520,6 +525,179 @@ class TestRemoveAlbumCover:
 
         assert coverart.undo_album_cover("hash") is True
         assert tombstone.exists()
+
+
+class TestCarryChosenAlbumCover:
+    @pytest.fixture(autouse=True)
+    def folders(self, monkeypatch, tmp_path):
+        sizes = {f"{size}_thumb_path": tmp_path / size for size in ("lg", "md", "sm", "xsm")}
+        for folder in sizes.values():
+            folder.mkdir()
+        paths = SimpleNamespace(thumbs_path=tmp_path, image_cache_path=tmp_path / "cache", **sizes)
+        monkeypatch.setattr("aivinnet.settings.Paths", lambda: paths, raising=False)
+
+    @staticmethod
+    def _write(albumhash, text, chosen=True):
+        if chosen:
+            coverart.backup_album_cover(albumhash)
+        for path in coverart._album_cover_paths(albumhash):
+            path.write_text(f"{text} {path.parent.name}")
+
+    @staticmethod
+    def _read(albumhash):
+        return [path.read_text() if path.exists() else None for path in coverart._album_cover_paths(albumhash)]
+
+    def test_every_size_is_copied_and_the_old_one_stays(self):
+        self._write("old", "mine")
+
+        coverart.carry_chosen_album_cover("old", "new")
+        coverart.carry_chosen_album_cover("new", "newer")
+
+        assert self._read("newer") == self._read("new") == self._read("old")
+        assert None not in self._read("old")
+
+    @pytest.mark.parametrize("tombstone", [True, False], ids=["now", "before there were tombstones"])
+    def test_not_one_that_a_file_replaced(self, tmp_path, tombstone):
+        """The snapshot for the undo is still there then, in libraries from before this as well."""
+        self._write("old", "mine")
+        if not tombstone:
+            (tmp_path / "old.removed.undo").unlink()
+        assert coverart.is_chosen_cover("old")
+
+        for path in coverart._album_cover_paths("old"):
+            os.utime(path, (path.stat().st_mtime + 600,) * 2)
+        coverart.carry_chosen_album_cover("old", "new")
+
+        assert self._read("new") == [None] * 4
+
+    def test_not_one_that_a_failed_save_left(self):
+        """It took the snapshot already, but the cover is the one from before."""
+        self._write("old", "out of a file", chosen=False)
+        for path in coverart._album_cover_paths("old"):
+            os.utime(path, (path.stat().st_mtime - 600,) * 2)
+        coverart.backup_album_cover("old")
+
+        assert not coverart.is_chosen_cover("old")
+
+    def test_one_that_was_chosen_long_ago(self, tmp_path):
+        self._write("old", "mine")
+        for path in tmp_path.rglob("old.*"):
+            os.utime(path, (path.stat().st_mtime - 600,) * 2)
+
+        coverart.carry_chosen_album_cover("old", "new")
+        coverart.carry_chosen_album_cover("new", "newer")
+
+        assert self._read("newer") == self._read("old")
+
+    def test_one_that_a_file_replaces_right_after_it_came(self, tmp_path):
+        """The same scan carries it along and then reads the changed files."""
+        self._write("old", "mine")
+        for path in tmp_path.rglob("old.*"):
+            os.utime(path, (path.stat().st_mtime - 600,) * 2)
+        coverart.carry_chosen_album_cover("old", "new")
+        assert coverart.is_chosen_cover("new")
+
+        self._write("new", "out of a file", chosen=False)
+
+        assert not coverart.is_chosen_cover("new")
+
+    def test_not_one_that_came_in_the_middle_of_a_removal(self):
+        """A scan had read the file already, and its picture was there again right after."""
+        self._write("old", "out of a file", chosen=False)
+        coverart.remove_album_cover("old")
+        self._write("old", "out of a file", chosen=False)
+
+        assert not coverart.is_chosen_cover("old")
+
+    def test_only_a_chosen_one(self, tmp_path):
+        self._write("old", "out of a file", chosen=False)
+        coverart.carry_chosen_album_cover("old", "new")
+        coverart.carry_chosen_album_cover("without", "new")
+        self._write("removed", "mine")
+        coverart.remove_album_cover("removed")
+        coverart.carry_chosen_album_cover("removed", "new")
+
+        assert [file.name for file in tmp_path.rglob("new*")] == [], "no mark either"
+
+    def test_an_undo_takes_it_away_again(self):
+        self._write("old", "mine")
+        coverart.carry_chosen_album_cover("old", "new")
+
+        assert coverart.undo_album_cover("new")
+
+        assert self._read("new") == [None] * 4
+        assert None not in self._read("old")
+
+    @pytest.mark.parametrize("size", range(4))
+    def test_a_cover_that_is_there_stays_in_whatever_size(self, size):
+        self._write("old", "mine")
+        self._write("new", "theirs")
+        for n, path in enumerate(coverart._album_cover_paths("new")):
+            if n != size:
+                path.unlink()
+        before = self._read("new")
+
+        coverart.carry_chosen_album_cover("old", "new")
+
+        assert self._read("new") == before
+
+    def test_an_empty_file_is_no_cover(self):
+        """`taglib.extract_thumb` writes over one as well."""
+        self._write("old", "mine")
+        coverart._album_cover_paths("new")[2].write_bytes(b"")
+
+        coverart.carry_chosen_album_cover("old", "new")
+
+        assert self._read("new") == self._read("old")
+
+    def test_a_cover_the_user_took_away_from_the_new_name_stays_away(self):
+        self._write("old", "mine")
+        coverart.remove_album_cover("new")
+
+        coverart.carry_chosen_album_cover("old", "new")
+
+        assert self._read("new") == [None] * 4
+
+    @pytest.mark.parametrize("step", ["copy2", "replace"])
+    def test_a_copy_that_fails_leaves_nothing_behind(self, monkeypatch, step):
+        self._write("old", "mine")
+        done = []
+        owner = coverart.shutil if step == "copy2" else Path
+        real = getattr(owner, step)
+
+        def full(*args, **kwargs):
+            if len(done) == 3:
+                raise OSError("No space left on device")
+            done.append(args)
+            return real(*args, **kwargs)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(owner, step, full)
+            coverart.carry_chosen_album_cover("old", "new")
+
+        assert len(done) == 3
+        assert self._read("new") == [None] * 4
+        assert not coverart.is_chosen_cover("new")
+
+    def test_what_the_user_does_meanwhile_comes_after_it(self, monkeypatch):
+        """A scan carries covers on its own thread, and the user removes this one in the middle of it."""
+        self._write("old", "mine")
+        real, users = coverart.shutil.copy2, []
+
+        def copy(*args, **kwargs):
+            if not users:
+                users.append(threading.Thread(target=coverart.remove_album_cover, args=("new",)))
+                users[0].start()
+                users[0].join(0.3)
+            return real(*args, **kwargs)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(coverart.shutil, "copy2", copy)
+            coverart.carry_chosen_album_cover("old", "new")
+            users[0].join(10)
+
+        assert self._read("new") == [None] * 4
+        assert coverart.album_cover_removed("new")
 
 
 class TestSearchFallback:
