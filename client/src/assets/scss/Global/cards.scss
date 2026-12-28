@@ -43,20 +43,18 @@
 // glyph square and a name plate, with no hover or arrival of their own.
 // ============================================================================
 
-// The one list. Read by the anatomy below, by the row geometry further down and
-// by the census test — a second copy is how the drift above started.
+// The one list. Read by the anatomy below and by the census test — a second copy
+// is how the drift above started.
 $card-types: ".p-card, .trackcard, .artist-card, .album-card, .foldercard, .favcard, .top-result-item, .genre-tile";
 
 /// The buffer between a caption line and the hatch strokes around it (#486).
-/// It is both the cover's padding and the negative margin that pulls the cover
-/// back over the plate's own padding, so the text keeps its original left edge
-/// — the two must stay one number or the captions shift sideways.
+/// The plate's own side padding is that much narrower.
 $card-cover-pad: 6px;
 
 #{$card-types} {
     display: grid;
-    // label · artwork · plate, each row sized to its content. Inside a row the
-    // plate has a floor (see .cardscroller below).
+    // label · artwork · plate, each row sized to its content. The plate has a
+    // floor (`$card-plate-floor`).
     //
     // ⚠️ IMPLICIT rows, never a template that counts the parts. A look can
     // take the type label away (`--look-type-label: none`, Boring does), and a
@@ -300,6 +298,8 @@ img.landing-cover[data-cover-failed] {
 // ---------------------------------------------------------------------------
 // Two lines (0.95rem and 0.8rem), the plate's padding and its frame.
 $card-plate-floor: 3.625rem;
+// With the help text of a Home row above them.
+$card-plate-floor-help: 4.625rem;
 
 .card-plate {
     overflow: hidden;
@@ -426,6 +426,13 @@ $card-plate-floor: 3.625rem;
 }
 
 .cardscroller {
+    // A row with help texts mixes three lines with two ("NEW ARTIST" and the
+    // name), and it renders its first cards alone: were those all artists, the
+    // row would grow, and push the page down, once the first album joined.
+    &.row-has-help .card-plate {
+        min-height: $card-plate-floor-help;
+    }
+
     // Version tags vary per album and would rock the fixed plate; they stay on
     // the grid pages and the album page, rows do without them. (They share the
     // artist line since 2026-12-11; the rule follows the tag, not a row.)

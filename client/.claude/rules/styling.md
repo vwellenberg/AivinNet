@@ -1061,7 +1061,7 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   (ganze Kacheln, ein Verlauf läge auf der letzten), dafür Pfeile (`mem-edge-arrow`,
   `useScrollEdges.page`) in einem Wrapper **außerhalb** des Scrollers, nur wo es weitergeht, auf
   Höhe der **Cover**-Mitte (gemessen am ersten Cover, nicht an der Kachel: Typ-Etikett und
-  Namensplatte verschöben sie) und über der Play-Scheibe. ⚠️ Unter 172 px Coverhöhe (kleine Tile size)
+  Namensplatte verschöben sie) und über der Play-Scheibe. ⚠️ Unter 176 px Coverhöhe (kleine Tile size)
   ist zwischen Stempel und Scheibe kein Platz: Der „NEW“-Stempel (z-index 2) verdeckte den Pfeil ganz.
   Deshalb `isolation: isolate` am Scroller, und `is-tight` rückt die Pfeile auf Cover-Mitte nach außen. `scroll-snap-type: x mandatory` mit
   `scroll-padding` = Polster: ein Klick landet auf einer Kachelkante. Neu messen bei Items, Spaltenzahl,
@@ -1112,6 +1112,7 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
 - **Jede Kachel hat dieselbe Form** (Nutzer, 2026-12-28: einheitlich, platzsparend, „schilder sollten immer
   die gleiche größe haben“): Typ-Etikett 0,5 rem über dem Bild, Schild 0,5 rem darunter, beides ab der
   linken Kante, das Schild so breit wie das Bild und zwei Zeilen hoch, auch beim Artist mit einer Zeile.
+  Trägt eine Reihe Hilfstexte, sind alle ihre Schilder drei Zeilen hoch (`row-has-help`), auch das eines Artists.
   Ausprobiert und verworfen: Schild auf dem Bildrand (verdeckt Cover), Schild in Textbreite (jedes anders
   groß), mittige Schrift, Etikett nur als Symbol. `$card-tile-gap` ist zugleich der Überstand der Stempel, sonst
   liegt einer auf kleinen Kacheln auf dem Etikett. Keine Kachelart setzt Maße an ihrer `.card-plate`.

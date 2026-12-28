@@ -1,7 +1,7 @@
 <template>
     <div
         class="cardscroller"
-        :class="[uniformType ? `row-is-${uniformType}` : ``, { 'has-route': !!route, 'is-swipe': swipe }]"
+        :class="[uniformType ? `row-is-${uniformType}` : ``, { 'has-route': !!route, 'is-swipe': swipe, 'row-has-help': hasHelp }]"
     >
         <div class="rinfo">
             <div class="rtitle">
@@ -97,6 +97,7 @@ import { computed, nextTick, onMounted, provide, ref, watch } from 'vue'
 import type { Component } from 'vue'
 import { CARD_MENU_EXTRAS, CardMenuExtras } from '@/utils/cardMenu'
 import { cardKeys } from '@/utils/cardKeys'
+import { isTypeEcho, type CardType } from '@/utils/cardTypes'
 import PlaylistCard from '../PlaylistsList/PlaylistCard.vue'
 import MarqueeText from '../shared/MarqueeText.vue'
 import SeeAll from '../shared/SeeAll.vue'
@@ -165,6 +166,16 @@ const uniformType = computed(() => {
     return types.size === 1 ? [...types][0] : null
 })
 
+// Three lines on the plates of this row (Global/cards.scss): a help text above
+// the name and the line under it. An artist's tile has no such line, and the
+// favourites tile never shows its help text ("PLAYLIST" on "Recently played").
+const HELP_ABOVE_TWO_LINES = ['album', 'track', 'folder', 'playlist']
+const hasHelp = computed(() =>
+    props.items.some(
+        i => HELP_ABOVE_TWO_LINES.includes(i.type) && i.item?.help_text && !isTypeEcho(i.item.help_text, i.type as CardType)
+    )
+)
+
 /**
  * This is a ONE-row scroller: it must render exactly as many cards as the
  * grid below has columns, or the surplus card wraps into a second row. The
@@ -204,8 +215,8 @@ const wrap = ref<HTMLElement | null>(null)
 const arrowMid = ref<number | null>(null)
 const arrowBottom = ref<number | null>(null)
 // A cover this low (px) has no room for an arrow BETWEEN the stamp in its top
-// corner and the play disc in the bottom one: 49 + 44 + 78. Small tile sizes.
-const TIGHT_COVER = 172
+// corner and the play disc in the bottom one: 54 + 44 + 78. Small tile sizes.
+const TIGHT_COVER = 176
 const tight = ref(false)
 const arrowStyle = computed(() =>
     arrowMid.value === null ? undefined : { '--arrow-mid': `${arrowMid.value}px`, '--arrow-bottom': `${arrowBottom.value}px` }
@@ -390,8 +401,8 @@ $row-caption-pad-y: 0.5rem;
     // Abstände nach Stufe B der Mockup-Runde: je die Hälfte von $section-gap
     // oben und unten ergibt 56px zwischen zwei Zeilen (vorher 48), 32px
     // zwischen zwei Kacheln (vorher 20). Der spürbare Teil ist der Abstand
-    // ZWISCHEN den Objekten — innerhalb der Kachel reichen 16px
-    // (Global/cards.scss).
+    // ZWISCHEN den Objekten — innerhalb der Kachel reichen 8px
+    // (`$card-tile-gap`).
     padding: calc(#{$section-gap} / 2) 0;
 
     .recentitems {

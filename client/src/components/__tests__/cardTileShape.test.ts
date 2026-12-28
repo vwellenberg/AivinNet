@@ -1,6 +1,8 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
+import { ref } from "vue";
 
+vi.mock("@/helpers/useCardGridColumns", () => ({ default: () => ref(3) }));
 vi.mock("@/helpers/contextMenuHandler", () => ({
   showArtistContextMenu: () => {},
   showFolderContextMenu: () => {},
@@ -8,6 +10,7 @@ vi.mock("@/helpers/contextMenuHandler", () => ({
 }));
 
 import ArtistCard from "@/components/shared/ArtistCard.vue";
+import CardScroller from "@/components/shared/CardScroller.vue";
 import FolderCard from "@/components/shared/FolderCard.vue";
 import TrackCard from "@/components/shared/TrackCard.vue";
 import { cssOf } from "./compiledCss";
@@ -52,22 +55,27 @@ describe("tile shape", () => {
       expect(plate[own], own).toBeUndefined();
   });
 
-  it("lets no type and no row size or move its plate", () => {
-    // Only the components that say something about a plate: compiling the whole app takes seconds.
-    const files = Object.keys(SOURCES).filter(file => SOURCES[file].slice(SOURCES[file].indexOf("<style")).includes("card-plate"));
-    expect(files.length).toBeGreaterThan(5);
+  // A plate or a label under its shared name or under one a card gives it.
+  const PARTS = /\.(card-plate|overlay|tinfo|card-type-label)$/;
+  const SIZE_OR_PLACE = /^((min|max)-)?(height|width)$|^margin|^padding|^justify-self|^align-(self|items)|^text-align/;
+
+  it("lets no type size or move its plate or its label", () => {
+    // Only the files that say something about them: compiling the whole app takes seconds.
+    const files = Object.keys(SOURCES).filter(file => /card-(plate|type-label)/.test(SOURCES[file]) && /^<style/m.test(SOURCES[file]));
+    expect(files.length).toBeGreaterThan(8);
 
     const own = [global, ...files.map(file => cssOf(file.slice(1)))]
       .flatMap(sheet => sheet.rules)
-      .filter(rule => /\.card-plate$/.test(rule.selector) && rule.selector !== ".card-plate")
-      .filter(rule => Object.keys(rule.declarations).some(prop => /^((min|max)-)?(height|width)$|^margin|^justify-self|^align-items|^text-align/.test(prop)));
+      .filter(rule => PARTS.test(rule.selector) && TYPES.some(type => rule.selector.includes(type)))
+      .filter(rule => Object.keys(rule.declarations).some(prop => SIZE_OR_PLACE.test(prop)));
     expect(own.map(rule => rule.selector)).toEqual([]);
   });
 
-  it.each(TYPES)("%s: label at the left edge, one distance above and below the picture", type => {
-    expect(global.of(`${type} > .card-type-label`)["justify-self"]).toBeUndefined();
-    expect(cssOf("src/components/shared/CardTypeLabel.vue").of(".card-type-label")["justify-self"]).toBeUndefined();
-    expect(length(global.of(type).gap)).toBe(gap);
+  it("starts the label at the left edge, one distance above and below the picture", () => {
+    const label = cssOf("src/components/shared/CardTypeLabel.vue").of(".card-type-label");
+    expect(label.width).toBe("fit-content");
+    expect(label["justify-self"]).toBeUndefined();
+    for (const type of TYPES) expect(length(global.of(type).gap), type).toBe(gap);
   });
 
   it("lets a stamp hang no further than the label's distance", () => {
@@ -87,6 +95,27 @@ describe("tile shape", () => {
 });
 
 describe("help text and time", () => {
+  const row = (items: object[]) =>
+    mount(CardScroller, {
+      props: { title: "Row", items: items as never },
+      global: { stubs: { AlbumCard: true, ArtistCard: true, RouterLink: true, SeeAll: true } },
+    });
+
+  it("makes every plate of the row three lines tall, an artist's too", () => {
+    const album = (help_text?: string) => ({ type: "album", item: { albumhash: "al", help_text } });
+    const singer = { type: "artist", item: { artisthash: "ar", help_text: "NEW ARTIST" } };
+
+    expect(row([singer, album("NEW ALBUM")]).classes()).toContain("row-has-help");
+    // Two lines at most: artists only, the type spelled out again, or a tile
+    // that never shows its help text.
+    expect(row([{ type: "favorite", item: { count: 3, help_text: "PLAYLIST" } }, album()]).classes()).not.toContain("row-has-help");
+    expect(row([singer]).classes()).not.toContain("row-has-help");
+    expect(row([singer, album("ALBUM"), album()]).classes()).not.toContain("row-has-help");
+
+    const floor = length(global.of(".cardscroller.row-has-help .card-plate")["min-height"]);
+    expect(floor - length(plate["min-height"])).toBeCloseTo(1);
+  });
+
   it("take turns in a row without changing the plate's height", () => {
     const line = ".cardscroller .hlistitem";
     const [help, time] = [".help", ".time"].map(name => scroller.of(`${line} .rhelp ${name}`));
