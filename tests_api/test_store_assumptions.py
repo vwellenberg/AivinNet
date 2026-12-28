@@ -364,7 +364,9 @@ def test_a_rescan_rebuilds_the_folder_map_right_behind_the_track_store(monkeypat
     def step(name):
         return lambda *a, **k: calls.append(name)
 
-    scan = SimpleNamespace(remapped={}, covers=[], extract_thumb_with_overwrite=step("covers"))
+    scan = SimpleNamespace(
+        remapped={}, renamed_albums={"old": "new"}, covers=[], extract_thumb_with_overwrite=step("covers")
+    )
     monkeypatch.setattr(index, "IndexTracks", lambda: calls.append("scan") or scan)
     monkeypatch.setattr(index.TrackStore, "load_all_tracks", step("tracks"))
     monkeypatch.setattr(index.FolderStore, "load_filepaths", step("folders"))
@@ -372,14 +374,16 @@ def test_a_rescan_rebuilds_the_folder_map_right_behind_the_track_store(monkeypat
     monkeypatch.setattr(index.ArtistStore, "load_artists", step("artists"))
     for name in ("RecentlyAdded", "map_album_colors", "map_artist_colors", "map_scrobble_data", "map_favorites"):
         monkeypatch.setattr(index, name, step(name))
+    monkeypatch.setattr(index, "inherit_album_cover", step("kept cover"))
     monkeypatch.setattr(index, "CordinateMedia", step("media"))
 
     index._index_everything()
 
     assert calls[:3] == ["scan", "tracks", "folders"]
     # Minutes after a big retag, and until the load the server knows none of
-    # the new hashes the playlists already hold.
-    assert calls[-2:] == ["covers", "media"]
+    # the new hashes the playlists already hold. The cover of a renamed album
+    # does not wait for them: after a stop nothing knows its old name any more.
+    assert calls[-3:] == ["kept cover", "covers", "media"]
 
 
 class _GrowsWhenRead:
