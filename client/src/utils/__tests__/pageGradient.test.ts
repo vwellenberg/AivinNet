@@ -1,5 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { shallowMount } from '@vue/test-utils'
+import postcss from 'postcss'
 
 // pageGradient reads the settings store, which drags in requests, the router,
 // the player and device sync. None of that matters for the gradient string.
@@ -10,11 +12,23 @@ vi.mock('@/stores/devicesync', () => ({ default: () => ({ joined: false, applyin
 vi.mock('@/stores/player', () => ({ usePlayer: () => ({ setVolume: vi.fn(), setMute: vi.fn() }) }))
 vi.mock('@/context_menus/hashing', () => ({ getLastFmApiSig: vi.fn() }))
 vi.mock('@/router', () => ({ router: { currentRoute: { value: { name: 'other' } } }, Routes: {} }))
+vi.mock('vue-router', async importOriginal => ({
+    ...(await importOriginal<object>()),
+    useRoute: () => ({ name: 'album', path: '/', params: { pid: '1', albumhash: 'a', hash: 'a' }, query: {} }),
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+    onBeforeRouteLeave: vi.fn(),
+    onBeforeRouteUpdate: vi.fn(),
+}))
 
-import { readFileSync } from 'node:fs'
-
+import { compileScss, cssOf } from '@/components/__tests__/compiledCss'
+import useAlbumStore from '@/stores/pages/album'
+import useArtistStore from '@/stores/pages/artist'
+import usePlaylistStore from '@/stores/pages/playlist'
 import useSettings from '@/stores/settings'
 import { brandGradient, pageTint } from '@/utils/colortools/pageGradient'
+import AlbumView from '@/views/AlbumView/index.vue'
+import ArtistView from '@/views/ArtistView/Main.vue'
+import PlaylistView from '@/views/PlaylistView/index.vue'
 
 // A dominant cover colour as setColorsToStore stores it (hex, already darkened).
 const COVER_BG = '#3a5f8a'
@@ -63,34 +77,52 @@ describe('pageTint', () => {
 // ---------------------------------------------------------------------------
 
 describe('the cover veil fades between two pages', () => {
-    const GRID = readFileSync('src/assets/scss/Global/app-grid.scss', 'utf-8')
-    const rule = GRID.slice(GRID.indexOf('.v-scroll-page {'), GRID.indexOf('.scroller {', GRID.indexOf('.v-scroll-page {')))
+    const GRID = cssOf('src/assets/scss/Global/app-grid.scss')
+    const veil = GRID.of('.v-scroll-page')
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+    })
 
     it('registers --page-tint as a colour, so it can transition', () => {
-        expect(GRID).toMatch(/@property --page-tint \{\s*syntax: "<color>";\s*inherits: false;\s*initial-value: transparent;\s*\}/)
+        const registered: Record<string, string>[] = []
+        postcss.parse(GRID.css).walkAtRules('property', rule => {
+            if (rule.params !== '--page-tint') return
+            registered.push(Object.fromEntries((rule.nodes ?? []).map(n => (n.type === 'decl' ? [n.prop, n.value] : ['', '']))))
+        })
+        expect(registered).toEqual([{ syntax: '"<color>"', inherits: 'false', 'initial-value': 'transparent' }])
     })
 
     it('draws the fade from the colour, with the look tokens as strength', () => {
-        expect(rule).toContain('var(--page-tint) calc(var(--look-veil-top, 0.72) * 100%)')
-        expect(rule).toContain('var(--page-tint) calc(var(--look-veil-mid, 0.42) * 100%)')
-        expect(rule).toContain('var(--page-tint) calc(var(--look-veil-end, 0) * 100%)')
-        expect(rule).not.toContain('--page-gradient')
+        for (const [token, strength] of [['top', '0.72'], ['mid', '0.42'], ['end', '0']]) {
+            expect(veil['background-image']).toContain(`var(--page-tint) calc(var(--look-veil-${token}, ${strength}) * 100%)`)
+        }
+        expect(veil['background-image']).not.toContain('--page-gradient')
     })
 
     it('transitions the colour on the motion scale', () => {
-        expect(rule).toMatch(/transition: --page-tint \$motion-veil \$motion-curve;/)
-        expect(readFileSync('src/assets/scss/_motion.scss', 'utf-8')).toMatch(/\$motion-veil: 0\.4s;/)
+        const scale = compileScss('.probe { duration: $motion-veil; transition: --page-tint $motion-veil $motion-curve; }').of('.probe')
+        expect(veil.transition).toBe(scale.transition)
+        expect(scale.duration).toBe('0.4s')
     })
 
+    // Now Playing is the fourth: views/__tests__/nowPlayingGradient.test.ts.
     it.each([
-        ['src/views/AlbumView/index.vue', 'album.colors.bg'],
-        ['src/views/ArtistView/Main.vue', 'store.colors.bg'],
-        ['src/views/PlaylistView/index.vue', 'playlist.colors.bg'],
-        ['src/views/NowPlaying/main.vue', 'colors.bg'],
-    ])('%s puts the colour on --page-tint, not a gradient string', (file, colour) => {
-        const view = readFileSync(file, 'utf-8')
-        expect(view).toContain(`'--page-tint': pageTint(${colour})`)
-        expect(view).not.toContain('--page-gradient')
+        ['the album page', AlbumView, useAlbumStore],
+        ['the artist page', ArtistView, useArtistStore],
+        ['the playlist page', PlaylistView, usePlaylistStore],
+    ])('%s puts the colour on --page-tint, not a gradient string', (_name, view, useStore) => {
+        const store = useStore() as unknown as { colors: { bg: string }; info: Record<string, unknown> }
+        store.colors.bg = COVER_BG
+        // The album page sorts its rows by the album's artists while it renders.
+        if (useStore === useAlbumStore) store.info = { albumartists: [], genres: [] }
+
+        const page = shallowMount(view, { global: { stubs: { DynamicScroller: { render: () => null } } } })
+            .find('.v-scroll-page').element as HTMLElement
+
+        expect(page.style.getPropertyValue('--page-tint')).toBe('rgb(58, 95, 138)')
+        expect(page.style.getPropertyValue('--page-gradient')).toBe('')
+        expect(page.style.backgroundImage).toBe('')
     })
 })
 

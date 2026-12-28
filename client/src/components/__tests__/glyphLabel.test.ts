@@ -1,6 +1,14 @@
 import { readdirSync, readFileSync, statSync } from "fs";
 import { join } from "path";
+import { parse } from "@vue/compiler-sfc";
+import type { ElementNode, TemplateChildNode } from "@vue/compiler-core";
 import { describe, expect, it } from "vitest";
+
+import { compileScss, cssOf } from "./compiledCss";
+
+// Which element of which component wears a label role by a mixin can
+// only be seen by mounting every component in every state; the pattern itself is
+// compiled below.
 
 // ---------------------------------------------------------------------------
 // A glyph beside a word in a label button has ONE pattern (2026-12-12, the
@@ -36,39 +44,35 @@ function vueFiles(dir: string): string[] {
 
 const norm = (path: string) => path.replace(/\\/g, "/");
 
-// An attribute list that may hold `>` inside quotes (`@click="a => b"`).
-const ATTRS = `(?:"[^"]*"|'[^']*'|[^>"'])*`;
-const OPEN = new RegExp(`<(button|RouterLink|router-link|a|div|span)(?=[\\s>/])(${ATTRS})>`, "g");
-const TAG = new RegExp(`<[^>"']*(?:(?:"[^"]*"|'[^']*')[^>"']*)*>`, "g");
 const WORD_ROLE = /^btn-(?:pill|pill--wrap|primary|action)$/;
 const MIXIN_ROLE = /@include\s+(btn-primary|btn-pill|btn-action)\b/g;
-const ICON = /<[A-Za-z]\w*Svg\b/;
 const GLYPH_LABEL = /(?<![\w-])btn-glyph-label(?![\w-])/;
 
-function words(inner: string): string {
-  return inner.replace(TAG, "").replace(/\s+/g, " ").trim();
+// The templates are read by Vue's parser; only the style block is scanned as
+// text, for the `@include` that hands an element its role.
+function elements(nodes: TemplateChildNode[]): ElementNode[] {
+  return nodes.flatMap(node => (node.type === 1 ? [node, ...elements(node.children)] : []));
 }
 
-function split(src: string) {
-  const at = src.indexOf("<style");
-  const tpl = (at === -1 ? src : src.slice(0, at)).replace(/<!--[\s\S]*?-->/g, "");
+/** The words an element shows: its text and its expressions, without the tags. */
+function words(element: ElementNode): string {
+  const read = (node: TemplateChildNode): string => {
+    if (node.type === 1) return ` ${node.children.map(read).join("")} `;
+    if (node.type === 2) return node.content;
+    if (node.type === 5 && node.content.type === 4) return `{{ ${node.content.content.trim()} }}`;
+    return "";
+  };
+  return element.children.map(read).join("").replace(/\s+/g, " ").trim();
+}
+
+function split(file: string) {
+  const { descriptor } = parse(readFileSync(file, "utf-8"), { filename: file });
   // Comments out of the style block: they quote `svg { width }` and `@include`.
-  const style = (at === -1 ? "" : src.slice(at)).replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/[^\n]*/g, "$1");
-  return { tpl, style };
-}
-
-// The text of an element from the end of its open tag to its matching close
-// tag (same-name tags nested inside are counted, so a <div> in a <div> works).
-function inner(tpl: string, tag: string, from: number): string {
-  const re = new RegExp(`<(/?)${tag}(?=[\\s>/])(${ATTRS})>`, "g");
-  re.lastIndex = from;
-  let depth = 1;
-  for (let m = re.exec(tpl); m; m = re.exec(tpl)) {
-    if (m[1]) depth--;
-    else if (!m[2].endsWith("/")) depth++;
-    if (depth === 0) return tpl.slice(from, m.index);
-  }
-  return "";
+  const style = descriptor.styles
+    .map(block => block.content)
+    .join("\n")
+    .replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/[^\n]*/g, "$1");
+  return { nodes: elements(descriptor.template?.ast?.children ?? []), style };
 }
 
 type Rule = { selector: string; body: string; direct: string };
@@ -99,8 +103,14 @@ function rules(style: string): Rule[] {
 }
 
 // Class names out of `class="…"` and `:class="…"` (string, array, object).
-const classesOf = (attrs: string) =>
-  [...attrs.matchAll(/(?:^|\s):?class\s*=\s*"([^"]*)"/g)].flatMap(m => m[1].match(/[A-Za-z][\w-]*/g) ?? []);
+const classesOf = (element: ElementNode) =>
+  element.props.flatMap(prop => {
+    let value = "";
+    if (prop.type === 6 && prop.name === "class") value = prop.value?.content ?? "";
+    else if (prop.type === 7 && prop.name === "bind" && prop.arg?.type === 4 && prop.arg.content === "class")
+      value = prop.exp?.type === 4 ? prop.exp.content : "";
+    return value.match(/[A-Za-z][\w-]*/g) ?? [];
+  });
 const hasClass = (selector: string, cls: string) => new RegExp(`\\.${cls}(?![\\w-])`).test(selector);
 // `svg { width: … }` nested in a rule.
 const OWN_SVG = /(?:^|[\s,>}])svg\b[^{};]*\{[^{}]*\b(?:width|height)\s*:/;
@@ -109,19 +119,21 @@ const WORD_TAG = /^(?:button|RouterLink|router-link|a)$/;
 type Host = { path: string; via: "template" | "mixin"; cls: string; label: string; pass: boolean; ownSvg: boolean };
 
 function hostsOf(path: string): Host[] {
-  const { tpl, style } = split(readFileSync(path, "utf-8"));
+  const { nodes, style } = split(path);
   const all = rules(style);
   const roleRules = all.filter(r => !r.selector.startsWith("@") && new RegExp(MIXIN_ROLE.source).test(r.direct));
   const found: Host[] = [];
-  for (const m of tpl.matchAll(OPEN)) {
-    if (m[2].endsWith("/")) continue;
-    const mine = classesOf(m[2]);
+  for (const element of nodes) {
+    const tag = element.tag;
+    if (!/^(?:button|RouterLink|router-link|a|div|span)$/.test(tag) || element.isSelfClosing) continue;
+    const mine = classesOf(element);
     const own = all.filter(r => mine.some(c => hasClass(r.selector, c)));
-    const templateRole = WORD_TAG.test(m[1]) && mine.some(c => WORD_ROLE.test(c));
+    const templateRole = WORD_TAG.test(tag) && mine.some(c => WORD_ROLE.test(c));
     const mixinRule = roleRules.find(r => mine.some(c => hasClass(r.selector, c)));
     if (!templateRole && !mixinRule) continue;
-    const content = inner(tpl, m[1], (m.index ?? 0) + m[0].length);
-    if (!ICON.test(content) || !words(content)) continue;
+    const icon = elements(element.children).some(child => child.tag.endsWith("Svg"));
+    const label = words(element);
+    if (!icon || !label) continue;
     const pattern =
       mine.includes("btn-glyph-label") ||
       own.some(r => /@include\s+btn-glyph-label\b/.test(r.direct) || /\$glyph:\s*\$glyph-label\b/.test(r.direct));
@@ -129,7 +141,7 @@ function hostsOf(path: string): Host[] {
       path: norm(path),
       via: templateRole ? "template" : "mixin",
       cls: mine.find(c => mixinRule && hasClass(mixinRule.selector, c)) ?? mine.find(c => own.some(r => hasClass(r.selector, c))) ?? mine[0] ?? "",
-      label: words(content),
+      label,
       pass: pattern,
       ownSvg: own.some(r => OWN_SVG.test(r.body)),
     });
@@ -203,11 +215,16 @@ describe("glyph + word in a label button", () => {
   });
 
   it("the pattern sizes the glyph from one token, on every label role", () => {
-    const buttons = readFileSync("src/assets/scss/Global/_buttons.scss", "utf-8");
-    const classes = readFileSync("src/assets/scss/Global/_button-classes.scss", "utf-8");
-    expect(buttons).toMatch(/\$glyph-label:\s*\$glyph-lone;/);
-    expect(buttons).toMatch(/@mixin btn-glyph-label\(\$glyph: \$glyph-label\) \{\s*--btn-primary-veil: #\{\$btn-primary-label-veil\};/);
-    expect(classes).toMatch(/:is\(\.btn-primary, \.btn-pill, \.btn-pill--wrap, \.btn-action\)\.btn-glyph-label \{\s*@include btn-glyph-label;/);
+    const tokens = compileScss(".probe { width: $glyph-label; height: $glyph-lone; }").of(".probe");
+    expect(tokens.width).toBe(tokens.height);
+
+    const classes = cssOf("src/assets/scss/index.scss");
+    const host = ":is(.btn-primary, .btn-pill, .btn-pill--wrap, .btn-action).btn-glyph-label";
+    expect(classes.of(`${host} svg`).width).toBe(tokens.width);
+    // The veil of a label: the glyph's one would leave the texture running under the word.
+    const veils = compileScss(".probe { label: #{$btn-primary-label-veil}; glyph: #{$btn-primary-glyph-veil}; }").of(".probe");
+    expect(veils.label).not.toBe(veils.glyph);
+    expect(classes.of(host)["--btn-primary-veil"]).toBe(veils.label);
   });
 });
 
@@ -217,14 +234,14 @@ describe("glyph + word in a label button", () => {
 describe("the save, share, video and link glyphs", () => {
   for (const name of ["save", "share", "video", "link"]) {
     it(`${name}.svg strokes every path in currentColor at 2.4`, () => {
-      const svg = readFileSync(`src/assets/icons/${name}.svg`, "utf-8");
-      expect(svg).toMatch(/viewBox="0 0 24 24"/);
-      const paths = [...svg.matchAll(/<path\b[^>]*>/g)].map(m => m[0]);
+      const svg = new DOMParser().parseFromString(readFileSync(`src/assets/icons/${name}.svg`, "utf-8"), "image/svg+xml");
+      expect(svg.documentElement.getAttribute("viewBox")).toBe("0 0 24 24");
+      const paths = [...svg.querySelectorAll("path")];
       expect(paths.length).toBeGreaterThan(0);
-      for (const p of paths) {
-        expect(p).toMatch(/stroke="currentColor"/);
-        expect(p).toMatch(/stroke-width="2\.4"/);
-        expect(p).not.toMatch(/fill="(?!none)/);
+      for (const path of paths) {
+        expect(path.getAttribute("stroke")).toBe("currentColor");
+        expect(path.getAttribute("stroke-width")).toBe("2.4");
+        expect(path.getAttribute("fill") ?? "none").toBe("none");
       }
     });
   }

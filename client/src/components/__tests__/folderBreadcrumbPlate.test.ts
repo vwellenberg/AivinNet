@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vitest";
 
-import { blocks, ownDeclarations, styleBlock } from "./scssBlocks";
+import { compileScss, cssOf } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // The breadcrumb is ONE plate, and its crumbs are text on it.
@@ -16,46 +14,40 @@ import { blocks, ownDeclarations, styleBlock } from "./scssBlocks";
 // height), the current folder is marked by weight, and the crumbs take the
 // shared hover token. The crumbs themselves stay flat: they are text
 // navigation on that plate, not plates of their own.
-//
-// Read off disk, relative to the runner's cwd, like the other anatomy tests. A
-// parser that breaks goes silently green, so every expectation sits next to a
-// guard over its own input (.claude/rules/testing.md).
 // ---------------------------------------------------------------------------
-const FOLDER = styleBlock(readFileSync("src/components/nav/Titles/Folder.vue", "utf-8"));
-const CRUMBS = styleBlock(readFileSync("src/components/FolderView/BreadCrumbNav.vue", "utf-8"));
+const folder = cssOf("src/components/nav/Titles/Folder.vue");
+const crumbs = cssOf("src/components/FolderView/BreadCrumbNav.vue");
 
 describe("folder breadcrumb plate", () => {
-  // `.fname` occurs three times in Folder.vue (the allPhones grid override, the
-  // plate itself, the global scrollbar hiding). Only the plate has a justify.
-  const plate = blocks(FOLDER, ".fname").map(ownDeclarations).find(own => /justify-self/.test(own));
-
-  it("finds the plate and the active crumb it claims to check", () => {
-    expect(plate, ".fname plate block not found in Folder.vue").toBeTruthy();
-    expect(CRUMBS, "BreadCrumbNav.vue has no styles").toMatch(/\.inthisfolder\s*>\s*\.text/);
-  });
+  const plate = folder.of("#folder-nav-title .fname");
+  const role = compileScss(
+    ".probe { @include candy-box($mem-panel, $candy-radius-sm); @include candy-shadow(3px, 3px); } .old { color: $gray5; }",
+  );
 
   it("is a framed, shadowed plate — the same role as the sort dropdowns", () => {
-    expect(plate).toMatch(/@include\s+candy-box\(/);
-    expect(plate).toMatch(/@include\s+candy-shadow\(/);
-    expect(plate).toMatch(/height:\s*2\.75rem/);
+    expect(plate).toMatchObject(role.of(".probe"));
+    expect(plate.border).toBeTruthy();
+    expect(plate["box-shadow"]).toBeTruthy();
+    expect(plate.height).toBe("2.75rem");
   });
 
   it("paints no bare tint of its own", () => {
     // The pink tint was the whole plate. Reintroducing a `$gray5` fill here is
     // exactly the frameless box this test exists for.
-    expect(plate).not.toMatch(/\$gray5/);
+    expect(role.of(".old").color).toBeTruthy();
+    expect(plate["background-color"]).not.toBe(role.of(".old").color);
   });
 
   it("marks the current crumb by weight, not by a fill", () => {
-    const active = CRUMBS.match(/\.inthisfolder\s*>\s*\.text\s*\{([^}]*)\}/);
-    expect(active, "the active crumb block was not found").toBeTruthy();
-    expect(active?.[1]).toMatch(/font-weight:\s*700/);
-    expect(active?.[1]).not.toMatch(/background/);
+    const active = crumbs.of(".breadcrumb-nav .inthisfolder > .text");
+    expect(active["font-weight"]).toBe("700");
+    expect(Object.keys(active).filter((prop) => prop.startsWith("background"))).toEqual([]);
   });
 
   it("gives the crumb hover the shared token, not the retired tint", () => {
-    expect(CRUMBS).toMatch(/background-color:\s*var\(--mem-hover\)/);
-    expect(CRUMBS).toMatch(/color:\s*var\(--mem-hover-text\)/);
-    expect(CRUMBS).not.toMatch(/\$gray\b/);
+    expect(crumbs.of(".breadcrumb-nav .path:hover .text")).toMatchObject({
+      "background-color": "var(--mem-hover)",
+      color: "var(--mem-hover-text)",
+    });
   });
 });

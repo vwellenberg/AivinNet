@@ -1,8 +1,13 @@
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 
+import { NodeTypes, type ElementNode, type TemplateChildNode } from "@vue/compiler-core";
+import { parse } from "@vue/compiler-sfc";
 import { describe, expect, it } from "vitest";
 
-import { block } from "./scssBlocks";
+import { compileScss, cssOf } from "./compiledCss";
+
+// The heads' text block is a census over every component with a
+// `.dh-body`, read from parsed templates; jsdom has no layout to measure them.
 
 // ---------------------------------------------------------------------------
 // The detail heads (album, artist, playlist, smart playlist) have ONE height,
@@ -17,53 +22,64 @@ import { block } from "./scssBlocks";
 // head's text is the same block (`.dh-stack`: type, title, meta).
 // ---------------------------------------------------------------------------
 
-const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-const scss = readFileSync("src/assets/scss/Global/detail-head.scss", "utf8");
-const template = (src: string) => src.slice(src.indexOf("<template"), src.lastIndexOf("</template>"));
+const anatomy = cssOf("src/assets/scss/index.scss");
+const HEADS = [".a-header", ".artist-page-header", ".p-header"];
+const probe = (scss: string) => compileScss(`.probe { ${scss} }`).of(".probe");
+
+/** The static classes of every element in a component's template. */
+function classLists(file: string): string[][] {
+  const lists: string[][] = [];
+  const walk = (nodes: TemplateChildNode[]) => {
+    for (const node of nodes) {
+      if (node.type !== NodeTypes.ELEMENT) continue;
+      const attr = (node as ElementNode).props.find(prop => prop.type === NodeTypes.ATTRIBUTE && prop.name === "class");
+      if (attr?.type === NodeTypes.ATTRIBUTE) lists.push((attr.value?.content ?? "").split(/\s+/));
+      walk((node as ElementNode).children);
+    }
+  };
+  walk(parse(readFileSync(file, "utf-8")).descriptor.template?.ast?.children ?? []);
+  return lists;
+}
+
+const BODIES = globSync("src/**/*.vue")
+  .map(file => ({ file: file.replaceAll("\\", "/"), classes: classLists(file) }))
+  .filter(({ classes }) => classes.some(list => list.includes("dh-body")));
 
 describe("detail heads: one height, square art, one text block", () => {
   it("the plate has the token's height and the cell is that wide", () => {
-    const heads = scss.match(/\n#\{\$detail-heads\}\s*\{[^]*?\n\}/)?.[0] ?? "";
-    expect(heads).toMatch(/height:\s*\$detail-head-h;/);
+    const height = probe("height: $detail-head-h;").height;
+    for (const head of HEADS) expect(anatomy.of(head).height, head).toBe(height);
     // Square inside the frame: the plate's height less its top and bottom border.
-    expect(block(scss, ".dh-art").body).toMatch(/width:\s*calc\(#\{\$detail-head-h\} - 2 \* #\{\$candy-border-w\}\);/);
+    expect(anatomy.of(".dh-art").width).toBe(probe("width: calc(#{$detail-head-h} - 2 * #{$candy-border-w});").width);
   });
 
   it("the body does not set a height of its own", () => {
-    // The rule itself, not `.dh-art + .dh-body` (the dividing rule) above it.
-    const body = block(scss, ".dh-body", scss.indexOf("\n.dh-body {")).body;
-    expect(body).not.toMatch(/min-height:\s*[\d.]+rem/);
-    expect(body).toMatch(/overflow:\s*hidden/);
+    const body = anatomy.of(".dh-body");
+    expect(body["min-height"]).not.toMatch(/[\d.]+rem/);
+    expect(body.overflow).toBe("hidden");
   });
 
   it("the text block has one rhythm, not the body's gap", () => {
-    const stack = block(scss, ".dh-stack").body;
-    expect(stack).toMatch(/gap:\s*\$smaller/);
+    expect(anatomy.of(".dh-stack").gap).toBe(probe("gap: $smaller;").gap);
   });
 
   it("the meta line is one line", () => {
-    const meta = block(scss, ".dh-meta").body;
-    expect(meta).toMatch(/white-space:\s*nowrap/);
-    expect(meta).toMatch(/text-overflow:\s*ellipsis/);
+    expect(anatomy.of(".dh-body .dh-meta")).toMatchObject({ "white-space": "nowrap", "text-overflow": "ellipsis" });
   });
-
-  const bodies = Object.entries(SOURCES).filter(([, src]) => /\bclass="[^"]*\bdh-body\b/.test(template(src)));
 
   it("finds the four heads", () => {
-    expect(bodies.length).toBeGreaterThanOrEqual(4);
+    expect(BODIES.length).toBeGreaterThanOrEqual(4);
   });
 
-  it.each(bodies.map(([p]) => p))("%s: its text is the shared block", (path) => {
-    const tpl = template(SOURCES[path]);
-    expect(tpl).toMatch(/class="[^"]*\bdh-text\b[^"]*\bdh-stack\b|class="[^"]*\bdh-stack\b[^"]*\bdh-text\b/);
+  it.each(BODIES)("$file: its text is the shared block", ({ classes }) => {
+    expect(classes.some(list => list.includes("dh-text") && list.includes("dh-stack"))).toBe(true);
     // One title line everywhere; a two-line title is a taller head.
-    expect(tpl).not.toMatch(/ellip2/);
+    expect(classes.flat()).not.toContain("ellip2");
   });
 
   it("no head sizes its meta line itself", () => {
-    const stats = SOURCES["/src/components/AlbumView/Header/Stats.vue"];
-    const style = stats.slice(stats.indexOf("<style"));
-    expect(style).not.toMatch(/font-size:/);
+    const sized = cssOf("src/components/AlbumView/Header/Stats.vue").rules.filter(rule => rule.declarations["font-size"]);
+    expect(sized.map(rule => rule.selector)).toEqual([]);
   });
 });
 
@@ -71,9 +87,12 @@ describe("detail heads: one height, square art, one text block", () => {
 // room left beside the other actions, 194px on the artist, 142px elsewhere.
 describe("detail heads: Play has one size", () => {
   it("the phone strip does not stretch it", () => {
-    const strip = scss.slice(scss.indexOf("> .dh-body > .header-actions {"));
-    const body = block(strip, "> .dh-body > .header-actions").body;
-    expect(body).not.toBe("");
-    expect(body).not.toMatch(/\.playbtnrect\s*\{[^}]*flex:\s*1/);
+    const strips = anatomy.rules.filter(rule => HEADS.some(head => rule.selector === `${head} > .dh-body > .header-actions`));
+    expect(strips.length).toBeGreaterThanOrEqual(HEADS.length);
+
+    const stretched = anatomy.rules.filter(
+      rule => rule.selector.includes("header-actions") && rule.selector.endsWith(".playbtnrect") && /^1\b/.test(rule.declarations.flex ?? "")
+    );
+    expect(stretched.map(rule => rule.selector)).toEqual([]);
   });
 });

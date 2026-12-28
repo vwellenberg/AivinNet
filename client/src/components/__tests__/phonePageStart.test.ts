@@ -1,7 +1,8 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { shallowMount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { describe, expect, it } from "vitest";
+import { compileScss, cssOf } from './compiledCss'
 
 // ---------------------------------------------------------------------------
 // EVERY PAGE STARTS AT THE SAME HEIGHT ON A PHONE.
@@ -12,63 +13,53 @@ import { describe, expect, it } from "vitest";
 // margin, and Favorites added 1rem on top. Home has no GenericHeader, so it was
 // the only page that started where it should.
 //
-// jsdom applies no stylesheet, so a rendered test cannot see any of this. The
-// census reads the source instead: one token, and the places that must use it.
+// jsdom applies no stylesheet, so this reads the compiled rules: one token, and
+// the places that must use it.
 // ---------------------------------------------------------------------------
 
-const read = (rel: string) => readFileSync(join("src", rel), "utf-8");
+vi.mock('@/router', () => ({ Routes: {} }))
 
-/** The body of the first `@include <mixin> { … }` in `source`, braces balanced. */
-function includeBlock(source: string, mixin: string): string {
-  const start = source.indexOf(`@include ${mixin} {`);
-  expect(start, `no @include ${mixin} block`).toBeGreaterThan(-1);
-  let depth = 0;
-  for (let i = source.indexOf("{", start); i < source.length; i++) {
-    if (source[i] === "{") depth++;
-    else if (source[i] === "}" && --depth === 0) return source.slice(start, i + 1);
-  }
-  throw new Error(`unbalanced @include ${mixin}`);
-}
+import Charts from '@/components/Stats/Charts.vue'
 
-/** The body of the rule for `selector` inside `block` (first match). */
-function ruleBody(block: string, selector: string): string {
-  const match = block.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^{}]*)\\}`));
-  expect(match, `no rule for ${selector}`).not.toBeNull();
-  return match![1];
-}
+const PHONE = 'only screen and (max-width: 900px)'
+const START = compileScss('.probe { padding-top: $phone-page-start; }').of('.probe')['padding-top']
 
-describe("phone page start", () => {
-  it("is one token", () => {
-    expect(read("assets/scss/_variables.scss")).toMatch(/^\$phone-page-start:/m);
-  });
+beforeEach(() => setActivePinia(createPinia()))
 
-  it("is owned by the head on Home too — the Browse block stands down", () => {
-    // Home gained the page head every other page has (#212), and on a phone
-    // that head owns the start. The Browse block's own 24px would otherwise
-    // stack on top of it to 48 — the drift this token was introduced to end.
-    const style = read("components/HomeView/Browse.vue");
-    expect(style).toMatch(/\.homebrowse\s*\{[^}]*padding:\s*\$phone-page-start\b/);
-    const browse = style.slice(style.indexOf(".homebrowse {"));
-    expect(includeBlock(browse, "allPhones")).toMatch(/padding-top:\s*0;/);
-  });
+describe('phone page start', () => {
+    it('is one token', () => {
+        expect(START).toMatch(/^[\d.]+rem$/)
+    })
 
-  it("is the only height the phone GenericHeader adds above the page", () => {
-    const phone = includeBlock(read("components/shared/GenericHeader.vue"), "allPhones");
-    expect(phone).toMatch(/^\s*padding-top:\s*\$phone-page-start;/m);
-    expect(phone).toMatch(/^\s*padding-bottom:\s*0;/m);
-    expect(ruleBody(phone, ".after")).toMatch(/margin-top:\s*0;/);
-  });
+    it('is owned by the head on Home too — the Browse block stands down', () => {
+        // Home gained the page head every other page has (#212), and on a phone
+        // that head owns the start. The Browse block's own 24px would otherwise
+        // stack on top of it to 48 — the drift this token was introduced to end.
+        const browse = cssOf('src/components/HomeView/Browse.vue')
 
-  it("is not topped up by Favorites' first row", () => {
-    const style = read("views/Favorites.vue");
-    const recent = style.slice(style.indexOf(".recent-favs {"));
-    expect(includeBlock(recent, "allPhones")).toMatch(/padding-top:\s*0;/);
-  });
+        expect(browse.of('.homebrowse').padding.split(' ')[0]).toBe(START)
+        expect(browse.of('.homebrowse', PHONE)['padding-top']).toBe('0')
+    })
 
-  it("is not topped up by a <br> or the grid margin on the charts", () => {
-    const source = read("components/Stats/Charts.vue");
-    expect(source).not.toMatch(/<\/GenericHeader>\s*<br\s*\/?>/);
-    const grid = source.slice(source.indexOf(".chartitemgroupsgrid {"));
-    expect(includeBlock(grid, "allPhones")).toMatch(/margin-top:\s*0;/);
-  });
-});
+    it('is the only height the phone GenericHeader adds above the page', () => {
+        const head = cssOf('src/components/shared/GenericHeader.vue')
+        const phone = head.of('.generichead', PHONE)
+
+        expect(phone['padding-top']).toBe(START)
+        expect(phone['padding-bottom']).toBe('0')
+        expect(head.of('.generichead .after', PHONE)['margin-top']).toBe('0')
+    })
+
+    it("is not topped up by Favorites' first row", () => {
+        expect(cssOf('src/views/Favorites.vue').of('.favorites-page .recent-favs', PHONE)['padding-top']).toBe('0')
+    })
+
+    it('is not topped up by a <br> or the grid margin on the charts', () => {
+        const w = shallowMount(Charts, { global: { renderStubDefaultSlot: true } })
+        expect(w.find('.chartitemgroupsgrid').exists()).toBe(true)
+        expect(w.find('br').exists()).toBe(false)
+
+        const charts = cssOf('src/components/Stats/Charts.vue')
+        expect(charts.of('.stats-charts .chartitemgroupsgrid', PHONE)['margin-top']).toBe('0')
+    })
+})

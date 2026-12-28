@@ -1,40 +1,85 @@
-import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import useHome from '@/stores/home'
+import { compileScss, cssOf } from '../../__tests__/compiledCss'
 
 // The ✕ on a Home card is a bare glyph at rest and a FRAMED plate under the
 // pointer (user, 2026-11-26: "the box has no border on hover"). `btn-quiet`
 // hovers with a fill and hatch but no frame; `btn-action($rest: bare)` brings
 // the frame and the offset shadow with the plate.
-const sources = import.meta.glob('/src/components/HomeView/*.vue', {
-    query: '?raw',
-    import: 'default',
-    eager: true,
-}) as Record<string, string>
+
+vi.mock('@/requests/album', () => ({ getAlbumTracks: vi.fn(() => new Promise(() => {})) }))
+vi.mock('@/requests/playlists', () => ({ getPlaylist: vi.fn() }))
+vi.mock('@/requests/home', () => ({ dismissWeeklyRecap: vi.fn() }))
+vi.mock('@/helpers/usePlayFrom', () => ({ playAlbumAt: vi.fn(), playPlaylistAt: vi.fn(), resumeIndex: () => 0 }))
+vi.mock('@/helpers/continueDismiss', () => ({ removeFromContinue: vi.fn() }))
+vi.mock('@/stores/settings', () => ({ default: () => ({ look: 'memphis' }) }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('@/router', () => ({ Routes: {} }))
+
+import ContinueCard from '@/components/HomeView/ContinueCard.vue'
+import WeeklyRecap from '@/components/HomeView/WeeklyRecap.vue'
+
+const entry = {
+    type: 'album',
+    item: { albumhash: 'a0000000000000pr', title: 'Album', image: 'a.webp?pathhash=1f3c9d', track_index: 1, track_total: 5 },
+    dismiss: { type: 'album', hash: 'a0000000000000pr' },
+}
+
+const stubs = { RouterLink: { template: '<a><slot /></a>' } }
 
 const cards = [
-    ['ContinueCard', 'continue-dismiss'],
-    ['WeeklyRecap', 'recap-close'],
+    {
+        name: 'ContinueCard',
+        button: 'continue-dismiss',
+        selector: '.continue-card .continue-dismiss',
+        mountCard: () => mount(ContinueCard, { props: { entry }, global: { stubs } }),
+    },
+    {
+        name: 'WeeklyRecap',
+        button: 'recap-close',
+        selector: '.recap-card .recap-close',
+        mountCard: () => {
+            useHome().recap = {
+                key: 'week:2026-10-19',
+                kind: 'week',
+                plays: 6,
+                listened: '24 mins',
+                top_artist: { artisthash: 'a1', name: 'Dream.Corp' },
+                new_albums: 3,
+                top_track: null,
+                days: [],
+            } as any
+            return mount(WeeklyRecap, { global: { stubs } })
+        },
+    },
 ]
 
-describe('the dismiss button of a Home card', () => {
-    it.each(cards)('%s: grows a framed plate on hover, bare at rest', (file, name) => {
-        const source = sources[`/src/components/HomeView/${file}.vue`]
-        const style = source.slice(source.indexOf('<style')).replace(/\/\/[^\n]*/g, '')
-        // The last rule of that name that opens a block with the role: the phone
-        // strip restates the position only.
-        const blocks = [...style.matchAll(new RegExp(`\\.${name} \\{([^}]*)\\}`, 'g'))].map(m => m[1])
-        const block = blocks.find(b => b.includes('@include btn-action'))
+beforeEach(() => setActivePinia(createPinia()))
 
-        expect(block).toBeDefined()
-        expect(block).toContain('$rest: bare')
+describe('the dismiss button of a Home card', () => {
+    it.each(cards)('$name: grows a framed plate on hover, bare at rest', ({ name, selector }) => {
+        const sheet = cssOf(`src/components/HomeView/${name}.vue`)
+        const rest = sheet.of(selector)
+        const hover = sheet.of(`${selector}:hover`, '(hover: hover)')
+        const role = compileScss('.probe { @include btn-action($rest: bare); }')
+
+        expect(rest.border).toBe(role.of('.probe').border)
+        expect(rest.border).toContain('transparent')
+        expect(rest['box-shadow']).toBe('none')
+        expect(hover['border-color']).toBe(role.of('.probe:hover', '(hover: hover)')['border-color'])
+        expect(hover['border-color']).not.toContain('transparent')
+        expect(hover['box-shadow']).toBe(role.of('.probe:hover', '(hover: hover)')['box-shadow'])
         // Printed on the card: it arrives with it, no pop of its own.
-        expect(block).toContain('animation: none')
+        expect(rest.animation).toBe('none')
     })
 
-    it.each(cards)('%s: does not also wear the quiet role', (file, name) => {
-        const source = sources[`/src/components/HomeView/${file}.vue`]
-        const tag = source.match(new RegExp(`class="([^"]*\\b${name}\\b[^"]*)"`))
+    it.each(cards)('$name: does not also wear the quiet role', ({ button, mountCard }) => {
+        const found = mountCard().find(`.${button}`)
 
-        expect(tag?.[1]).toBeDefined()
-        expect(tag?.[1]).not.toContain('btn-quiet')
+        expect(found.exists()).toBe(true)
+        expect(found.classes()).not.toContain('btn-quiet')
     })
 })

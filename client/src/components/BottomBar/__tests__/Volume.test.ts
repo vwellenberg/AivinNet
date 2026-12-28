@@ -161,6 +161,18 @@ describe('volume bar click', () => {
         expect(settings.setVolume).not.toHaveBeenCalled()
     })
 
+    it('the speaker mutes and brings the sound back at the same level', async () => {
+        const speaker = mountBar().find('.speaker-icon')
+
+        await speaker.trigger('click')
+        expect(settings.is_silent).toBe(true)
+        expect(speaker.classes()).toContain('silent')
+
+        await speaker.trigger('click')
+        expect(settings.is_silent).toBe(false)
+        expect(settings.volume).toBe(0.4)
+    })
+
     it('unmutes when a level is set from the muted state, and shows 0 while muted', async () => {
         settings.mute = true
         const w = mountBar()

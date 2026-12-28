@@ -1,11 +1,39 @@
-import { existsSync, readFileSync } from "node:fs";
+import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { reactive } from "vue";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+const { route, search, EMPTY } = vi.hoisted(() => ({
+  route: { value: null as any },
+  search: { value: null as any },
+  EMPTY: { props: [], template: "<div />" },
+}));
 
+vi.mock("@/stores/search", () => ({ default: () => search.value }));
+vi.mock("@/stores/online", () => ({
+  default: () => ({ found: 0, settings: { enabled: false }, ready: vi.fn(), search: vi.fn() }),
+}));
+vi.mock("@/stores/settings", () => ({ default: () => ({ look: "memphis", is_alt_layout: false, use_sidebar: false }) }));
+vi.mock("@/stores/modal", () => ({ default: () => ({}) }));
+vi.mock("@/stores/content-width", async () => {
+  const { ref } = await import("vue");
+  return { isMobile: ref(false), content_width: ref(1200) };
+});
+vi.mock("@/utils/updatePageTitle", () => ({ default: vi.fn() }));
+vi.mock("@/router", () => ({ Routes: { Home: "Home", search: "SearchView", playlists: "PlaylistList" } }));
+vi.mock("vue-router", () => ({ useRoute: () => route.value, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("@/components/RightSideBar/Search/FolderResults.vue", () => ({ default: EMPTY }));
+vi.mock("@/views/SearchView/CardGridPage.vue", () => ({ default: EMPTY }));
+vi.mock("@/views/SearchView/GenreFilter.vue", () => ({ default: EMPTY }));
+vi.mock("@/views/SearchView/OnlineResults.vue", () => ({ default: EMPTY }));
+vi.mock("@/views/SearchView/TopResults.vue", () => ({ default: EMPTY }));
+vi.mock("@/views/SearchView/tracks.vue", () => ({ default: EMPTY }));
+
+import NavBar from "@/components/nav/NavBar.vue";
 import TabsWrapper from "@/components/RightSideBar/Search/TabsWrapper.vue";
+import SearchPage from "@/views/SearchView/main.vue";
 
-import { block, blocks, ownDeclarations, styleBlock } from "./scssBlocks";
+import { compileScss, cssOf, type CssRule } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // The search filter chips: footprint, the box they are painted in, and the
@@ -23,48 +51,33 @@ import { block, blocks, ownDeclarations, styleBlock } from "./scssBlocks";
 //   - the selected chip was carried by colour alone: six `<button>`s with no
 //     role and no `aria-selected`, indistinguishable to a screen reader.
 //
-// ⚠️ This test parses source, so it goes quietly GREEN when its parser breaks
-// (see `.claude/rules/testing.md`). Every check therefore guards its own
-// input first.
+// The chips are mounted and their compiled styles read (compiledCss.ts).
 // ---------------------------------------------------------------------------
-const ROLES_FILE = "src/assets/scss/Global/_buttons.scss";
-const CHIPS_FILE = "src/assets/scss/Global/search-tabheaders.scss";
-const VIEW_FILE = "src/views/SearchView/main.vue";
-const RECENTS_FILE = "src/views/SearchView/RecentSearches.vue";
-const WRAPPER_FILE = "src/components/RightSideBar/Search/TabsWrapper.vue";
-
-const read = (file: string) => readFileSync(file, "utf8");
-
-/** `@include btn-pill(…)` with its argument list, or "" if the call is absent. */
-function pillCall(css: string): string {
-  return /@include btn-pill\s*(\([^)]*\))?/.exec(css)?.[0] ?? "";
-}
-
-/**
- * The body of `@mixin <name>(…) { … }`.
- *
- * `block()` cannot be used here: it anchors on `selector {`, and a mixin
- * carries an argument list in between. It would return "" — silently, which is
- * exactly the quiet-green failure this file has to avoid.
- */
-function mixinBody(css: string, name: string): string {
-  const start = css.indexOf(`@mixin ${name}(`);
-  if (start === -1) return "";
-
-  const open = css.indexOf("{", start);
-  let depth = 1;
-  let i = open + 1;
-  while (i < css.length && depth > 0) {
-    if (css[i] === "{") depth++;
-    else if (css[i] === "}") depth--;
-    i++;
-  }
-  return css.slice(open + 1, i - 1);
-}
-
 const TABS = ["top", "tracks", "albums", "artists", "playlists", "folders"];
 
+const directives = { "auto-animate": {}, tooltip: {} };
+
+async function openSearchPage(query: string) {
+  route.value = reactive({ name: "SearchView", path: "/search/top", params: { page: "top" }, query: { q: query } });
+  search.value = reactive({ query: "", topSettled: true, switchTab: vi.fn() });
+  const view = mount(SearchPage, { global: { mocks: { $route: route.value }, directives } });
+  await flushPromises();
+  return view;
+}
+
+/** The height, in any condition, that a sheet states for the elements of `selector`. */
+const heights = (rules: CssRule[], selector: string) =>
+  rules
+    .filter((r) => r.selector.split(" ").pop()!.split(":")[0] === selector)
+    .flatMap((r) => ["height", "min-height", "max-height"].map((p) => r.declarations[p]).filter(Boolean));
+
+const probe = (body: string) => compileScss(`.probe { ${body} }`).of(".probe");
+
 describe("search filter chips", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
   describe("the chip row lives in the page, not the chrome", () => {
     // The desktop layout used to render a SECOND copy of this switcher in the
     // top bar (nav/Titles/SearchTitle.vue): four hardcoded tabs, so the
@@ -72,39 +85,28 @@ describe("search filter chips", () => {
     // the chips sat in the chrome even in the empty state, where there is
     // nothing to filter.
     it("renders no search tabs in the top bar", () => {
-      // The per-route title block the switcher used to live in is gone too: it
-      // only ever rendered in the layout the "Use no sidebar layout" setting
-      // turned off, and that setting no longer exists.
-      const nav = read("src/components/nav/NavBar.vue");
-      expect(nav, "NavBar.vue could not be read").toContain("<template>");
-      expect(nav, "the top bar imports the search-tab switcher again").not.toContain(
-        "SearchTitle"
-      );
-      for (const gone of [
-        "src/components/nav/Titles/SearchTitle.vue",
-        "src/components/nav/NavTitles.vue",
-      ]) {
-        expect(existsSync(gone), `${gone}: the top-bar title block is back`).toBe(false);
-      }
+      route.value = { name: "SearchView", path: "/search/top", params: { page: "top" }, query: { q: "m83" } };
+      search.value = { query: "m83" };
+      const bar = mount(NavBar, {
+        global: { stubs: { SearchInput: true, AvatarWithDropdown: true, RouterLink: true }, directives },
+      });
+
+      expect(bar.find(".topnav .right").exists()).toBe(true);
+      expect(bar.findAll("[role=tab], [role=tablist]")).toHaveLength(0);
+      expect(bar.findComponent(TabsWrapper).exists()).toBe(false);
     });
 
-    it("gates the in-page chip row on a non-empty query", () => {
-      const view = read(VIEW_FILE);
-      const buttonsArea = /<div v-if="([^"]*)" class="buttons-area">/.exec(view);
-      expect(buttonsArea, "no gated .buttons-area in the search view").not.toBeNull();
-      expect(
-        buttonsArea![1],
-        `the chip row must hang on the query, not on the layout — with no query the ` +
-          `page shows recent searches and the chips have nothing to filter.`
-      ).toBe("has_query");
+    // With no query the page shows recent searches, and the chips have nothing
+    // to filter: the row hangs on the query, not on the layout.
+    it("gates the in-page chip row on a non-empty query", async () => {
+      expect((await openSearchPage("")).find(".buttons-area").exists()).toBe(false);
+      expect((await openSearchPage("   ")).find(".buttons-area").exists()).toBe(false);
+      expect((await openSearchPage("m83")).find(".buttons-area [role=tablist]").exists()).toBe(true);
     });
 
-    it("offers every tab, including playlists and folders", () => {
-      const view = read(VIEW_FILE);
-      expect(view, "the search view could not be read").toContain("buttons-area");
-      for (const tab of TABS) {
-        expect(view, `tab "${tab}" is missing from the search view`).toContain(`"${tab}"`);
-      }
+    it("offers every tab, including playlists and folders", async () => {
+      const view = await openSearchPage("m83");
+      expect(view.findAll("[role=tab]").map((t) => t.text().toLowerCase())).toEqual(TABS);
     });
   });
 
@@ -112,28 +114,24 @@ describe("search filter chips", () => {
     // Both rows of chips are on screen together in the empty state, so a
     // height stated at one of them is a difference you can see side by side.
     it.each([
-      [CHIPS_FILE, ".tab", "the filter chips"],
-      [RECENTS_FILE, ".recent-chip", "the recent-search chips"],
+      ["src/assets/scss/Global/search-tabheaders.scss", ".tabheaders .tab", "the filter chips"],
+      ["src/views/SearchView/RecentSearches.vue", ".recent-searches .recent-chip", "the recent-search chips"],
     ])("%s › %s (%s) takes btn-pill without shrinking it", (file, selector, what) => {
-      const source = read(file);
-      const css = file.endsWith(".vue") ? styleBlock(source) : source;
+      const sheet = cssOf(file);
+      const chip = sheet.of(selector);
+      const pill = probe("@include btn-pill($radius: $candy-radius-pill);");
 
-      const found = blocks(css, selector);
-      expect(found.length, `${what}: no ${selector} block to read`).toBeGreaterThan(0);
-
-      const call = pillCall(ownDeclarations(found[0]));
-      expect(call, `${what} does not take the pill role at all`).toContain("btn-pill");
-      expect(
-        call,
-        `${what} passes $h to btn-pill. The role is 2.75rem = the 44px touch target; ` +
-          `a call site that shrinks it is how the app's only search navigation ended up at 32px.`
-      ).not.toMatch(/\$h\s*:/);
+      for (const property of ["height", "border-radius", "box-shadow", "cursor", "animation"]) {
+        expect(chip[property], `${what} does not take the pill role: ${property}`).toBe(pill[property]);
+      }
+      // The role is 2.75rem = the 44px touch target; a call site that shrinks
+      // it is how the app's only search navigation ended up at 32px.
+      const stated = heights(sheet.rules, selector.split(" ").pop()!);
+      expect(stated).toEqual(stated.map(() => "2.75rem"));
     });
 
     it("keeps the pill role itself at the 44px target", () => {
-      const css = read(ROLES_FILE);
-      expect(css, "the role file no longer declares btn-pill").toMatch(/@mixin btn-pill\(/);
-      expect(css).toMatch(/@mixin btn-pill\(\$h:\s*2\.75rem/);
+      expect(probe("@include btn-pill;").height).toBe("2.75rem");
     });
   });
 
@@ -141,59 +139,36 @@ describe("search filter chips", () => {
     // #355: 2px hit three elements against 1186 at 3px/4px, two of them this
     // role. A pill is not a different kind of raised thing.
     it("gives the pill role the app's shadow offset", () => {
-      const body = mixinBody(read(ROLES_FILE), "btn-pill");
-      expect(body, "the btn-pill body could not be read").toContain("border-radius");
-      expect(body, "btn-pill still writes the 2px outlier offset").not.toMatch(
-        /candy-raised\(\s*2px/
-      );
-      expect(body).toMatch(/candy-raised\(\s*3px,\s*3px/);
+      const raised = probe("@include candy-raised(3px, 3px);");
+      expect(raised["box-shadow"]).toContain("3px 3px");
+      expect(probe("@include btn-pill;")["box-shadow"]).toBe(raised["box-shadow"]);
     });
 
+    // The row's scroll box is `mem-seg-scroll`, shared with the charts header
+    // and the discography tabs. The box clips ink overflow, so it has to book
+    // room for the chips' offset shadow. The chips ALSO grow 1.04 under the
+    // pointer, which is why this caller passes $small instead of the 4px
+    // default.
     it("reserves room for that shadow in the scrolling row", () => {
-      const css = styleBlock(read(VIEW_FILE));
+      const view = cssOf("src/views/SearchView/main.vue");
+      const reserve = probe("@include mem-seg-scroll($reserve: $small);");
+      expect(reserve["padding-bottom"]).toBe("0.5rem");
+      expect(view.of(".search-view .buttons-area .tabheaders")).toMatchObject(reserve);
 
-      const row = block(css, ".tabheaders").body;
-      // The row's scroll box is `mem-seg-scroll` now, shared with the charts
-      // header and the discography tabs — it was the third hand-rolled copy of
-      // that anatomy. What this census is about did not change: the box clips
-      // ink overflow, so it has to book room for the chips' offset shadow. The
-      // chips ALSO grow 1.04 under the pointer, which is why this caller is
-      // the one that passes a reserve instead of taking the 4px default.
-      expect(row, "no .tabheaders block in the search view").toContain("@include mem-seg-scroll");
-      expect(
-        /mem-seg-scroll\(\s*\$reserve:\s*\$small\s*\)/.test(ownDeclarations(row)),
-        `.tabheaders clips ink overflow and has to reserve the offset shadow on the ` +
-          `bottom and right, or the hard shadow is cut off flush — $small, because ` +
-          `the chips overhang by their hover scale on top of the 4px offset.`
-      ).toBe(true);
-
-      const withQuery = block(css, "&.has_query").body;
-      expect(withQuery, "no .has_query block in the search view").toContain("grid-template-rows");
-      expect(
-        withQuery,
-        `the chip row is pinned to a literal height again. It has to follow its content — ` +
-          `a fixed row equal to the chip height is what cropped the shadow.`
-      ).toMatch(/grid-template-rows:\s*max-content/);
+      // The chip row follows its content: a fixed row equal to the chip height
+      // is what cropped the shadow.
+      expect(view.of(".search-view.has_query")["grid-template-rows"]).toMatch(/^max-content /);
     });
 
     it("keeps the absolute clip box on the tab-CONTENT case only", () => {
-      const css = styleBlock(read(WRAPPER_FILE));
+      const sheet = cssOf("src/components/RightSideBar/Search/TabsWrapper.vue");
 
-      const base = ownDeclarations(block(css, "#right-tabs").body);
-      expect(base, "no #right-tabs block to read").toContain("display");
-      expect(
-        base,
-        `#right-tabs is absolutely positioned for every caller again. The search view ` +
-          `renders the chip row with no tab content, and there the box is a crop frame.`
-      ).not.toMatch(/position\s*:\s*absolute/);
-      expect(base).not.toMatch(/overflow\s*:\s*hidden/);
+      const base = sheet.of("#right-tabs");
+      expect(base.display).toBe("grid");
+      expect(base.position).toBeUndefined();
+      expect(base.overflow).toBeUndefined();
 
-      const withContent = block(css, "#right-tabs.tabContent").body;
-      expect(withContent, "the sidebar case lost its filling box").toMatch(
-        /position\s*:\s*absolute/
-      );
-      expect(withContent).toMatch(/overflow\s*:\s*hidden/);
-      expect(withContent).toMatch(/height\s*:\s*100%/);
+      expect(sheet.of("#right-tabs.tabContent")).toMatchObject({ position: "absolute", overflow: "hidden", height: "100%" });
     });
   });
 

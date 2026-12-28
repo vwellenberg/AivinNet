@@ -1,39 +1,61 @@
-import { readFileSync } from 'node:fs'
+import { mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
 
-import { describe, expect, it } from 'vitest'
+const { searchState, EMPTY } = vi.hoisted(() => ({
+    searchState: { value: null as unknown },
+    // Every child that is not about this is a bare stub.
+    EMPTY: { props: [], template: '<div />' },
+}))
+
+vi.mock('@/stores/search', () => ({ default: () => searchState.value }))
+vi.mock('@/stores/online', () => ({ default: () => ({ settings: { canEnable: false } }) }))
+vi.mock('@/stores/searchBrowse', () => ({ default: () => ({ artists: [], loading: false, failed: false }) }))
+vi.mock('@/router', () => ({ Routes: { genre: 'GenreView' } }))
+vi.mock('@/components/RightSideBar/Search/Top/TopItem.vue', () => ({ default: EMPTY }))
+vi.mock('@/components/RightSideBar/Search/Top/TopTracks.vue', () => ({ default: EMPTY }))
+vi.mock('@/components/SearchView/ServerCard.vue', () => ({ default: EMPTY }))
+vi.mock('@/components/shared/CardScroller.vue', () => ({
+    default: { props: ['title'], template: '<h3 class="row-title">{{ title }}</h3>' },
+}))
+
+import TopResults from '@/views/SearchView/TopResults.vue'
 
 // ---------------------------------------------------------------------------
 // Die Toptreffer stehen oben, nicht hinter der Playlist-Reihe.
 //
 // Auf dem Handy (390×844) stand bei einer Suche zuerst die Playlist-Reihe mit
 // großen Karten; „Top Result" und die ersten Titel begannen erst bei y≈590 und
-// lagen damit hinter der Player-Leiste. Der Test liest den Quelltext, weil die
-// Reihenfolge der Blöcke im Template die ganze Aussage ist — ein Render-Test
-// würde denselben Stand über Stores und Mocks prüfen, ohne den Fehler zu sehen.
+// lagen damit hinter der Player-Leiste.
 // ---------------------------------------------------------------------------
 
-const SOURCE = readFileSync('src/views/SearchView/TopResults.vue', 'utf8')
-
-// Die Blöcke sind über ihren Inhalt eindeutig; die Wächter unten sorgen dafür,
-// dass der Test nicht still grün wird, wenn ein Marker umbenannt wird.
-const TOP_RESULT = 'Top Result'
-const PLAYLISTS = "title=\"'Playlists'\""
-const ARTISTS = "title=\"'Artists'\""
-const ALBUMS = "title=\"'Albums'\""
+/** The captions of the page, in the order a reader meets them. */
+function captions() {
+    searchState.value = {
+        query: 'rock',
+        top_results: {
+            top_result: { type: 'album' },
+            tracks: [{}],
+            albums: [{}],
+            artists: [{}],
+            playlists: [{}],
+            genres: [],
+            saved_online: [],
+        },
+    }
+    return mount(TopResults, { global: { stubs: { RouterLink: true } } })
+        .findAll('h3')
+        .map(h => h.text())
+}
 
 describe('TopResults: Reihenfolge', () => {
-    it('findet jeden Block im Template (Wächter)', () => {
-        for (const marker of [TOP_RESULT, PLAYLISTS, ARTISTS, ALBUMS]) {
-            expect(SOURCE.includes(marker), `${marker} fehlt`).toBe(true)
-        }
-    })
-
     it('stellt die Toptreffer vor die Playlists', () => {
-        expect(SOURCE.indexOf(TOP_RESULT)).toBeLessThan(SOURCE.indexOf(PLAYLISTS))
+        const order = captions()
+
+        expect(order.indexOf('Top Result')).toBe(0)
+        expect(order.indexOf('Playlists')).toBeGreaterThan(order.indexOf('Tracks'))
     })
 
     it('behält Artists und Albums hinter den Toptreffern', () => {
-        expect(SOURCE.indexOf(TOP_RESULT)).toBeLessThan(SOURCE.indexOf(ARTISTS))
-        expect(SOURCE.indexOf(TOP_RESULT)).toBeLessThan(SOURCE.indexOf(ALBUMS))
+        expect(captions()).toEqual(['Top Result', 'Tracks', 'Playlists', 'Artists', 'Albums'])
     })
 })

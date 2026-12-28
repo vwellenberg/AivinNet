@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
@@ -41,6 +39,21 @@ vi.mock('vue-virtual-scroller', async (importOriginal) => {
     })
     return { ...real, RecycleScroller }
 })
+
+// The app around main.ts: it hands over what main.ts registered, and nothing else.
+const registered = vi.hoisted(() => ({} as Record<string, unknown>))
+vi.mock('@/App.vue', async () => {
+    const { defineComponent, getCurrentInstance } = await import('vue')
+    return {
+        default: defineComponent({
+            setup() {
+                Object.assign(registered, getCurrentInstance()!.appContext.components)
+                return () => null
+            },
+        }),
+    }
+})
+vi.mock('@/router', () => ({ router: { install: () => undefined } }))
 
 const Header = { name: 'Header' }
 const SongItem = { name: 'SongItem' }
@@ -129,9 +142,9 @@ describe('TypedDynamicScroller', () => {
         expect(last.attrs['type-field']).toBe('type')
     })
 
-    it('is what the app registers as DynamicScroller', () => {
-        const main = readFileSync('src/main.ts', 'utf8')
-        expect(main).toMatch(/app\.component\("DynamicScroller", TypedDynamicScroller\)/)
-        expect(main).toMatch(/import TypedDynamicScroller from "\.\/components\/shared\/TypedDynamicScroller\.vue"/)
+    it('is what the app registers as DynamicScroller', async () => {
+        document.body.innerHTML = '<div id="app"></div>'
+        await import('@/main')
+        expect(registered.DynamicScroller).toBe(TypedDynamicScroller)
     })
 })

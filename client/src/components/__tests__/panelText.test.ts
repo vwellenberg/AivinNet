@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { appSheets, compileScss } from './compiledCss'
+
 // ---------------------------------------------------------------------------
 // A plate in the theme's panel colour takes the panel's text colour.
 //
@@ -12,75 +14,40 @@ import { describe, expect, it } from 'vitest'
 // Continue card carried the same pair.
 // ---------------------------------------------------------------------------
 
-const SOURCES = import.meta.glob('/src/**/*.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+// Dark mode is a variable the browser fills in; the rule is for every plate in the app.
 
-/** The declarations of every style rule, own level only, with comments stripped. */
-function rules(source: string): { selector: string; body: string }[] {
-    const at = source.indexOf('<style')
-    if (at < 0) return []
-    const css = source
-        .slice(source.indexOf('>', at) + 1)
-        .replace(/\/\*[\s\S]*?\*\//g, '')
-        .replace(/\/\/[^\n]*/g, '')
-    const out: { selector: string; body: string }[] = []
-    const stack: { selector: string; body: string }[] = []
-    let token = ''
-    for (let i = 0; i < css.length; i++) {
-        const c = css[i]
-        // `#{...}` is Sass interpolation, not a block: copy it whole.
-        if (c === '#' && css[i + 1] === '{') {
-            const end = css.indexOf('}', i)
-            token += css.slice(i, end + 1)
-            i = end
-            continue
-        }
-        if (c === '{') {
-            stack.push({ selector: token.trim(), body: '' })
-            token = ''
-        } else if (c === '}') {
-            const rule = stack.pop()
-            if (rule) {
-                rule.body += token
-                out.push(rule)
-            }
-            token = ''
-        } else if (c === ';') {
-            if (stack.length) stack[stack.length - 1].body += token + ';'
-            token = ''
-        } else {
-            token += c
-        }
-    }
-    return out
-}
+const { panel, ink } = compileScss('.probe { panel: $mem-panel; ink: $mem-ink; }').of('.probe')
 
-const PANEL_FILL = /--row-fill:\s*#\{\$mem-panel\}|background(-color)?:\s*\$mem-panel\s*;|candy-box\(\s*\$mem-panel\b/
-const INK_TEXT = /(^|;)\s*color:\s*\$mem-ink\s*;/
+const PLATES = [...appSheets()].flatMap(([file, sheet]) =>
+    sheet.rules
+        .filter(({ declarations }) =>
+            ['--row-fill', 'background', 'background-color'].some(prop => declarations[prop]?.split(' !')[0] === panel)
+        )
+        // The colour may stand in a rule of its own: Sass splits a block at its first nested rule.
+        .map(({ selector, conditions }) => {
+            const { color } = { ...sheet.of(selector), ...sheet.of(selector, conditions.join(' and ') || undefined) }
+            return { file, selector, color: color?.split(' !')[0] }
+        })
+)
 
 describe('a panel-coloured plate takes the panel text', () => {
-    const offenders: string[] = []
-    let panelRules = 0
-    for (const [path, source] of Object.entries(SOURCES)) {
-        for (const { selector, body } of rules(source)) {
-            if (!PANEL_FILL.test(body)) continue
-            panelRules++
-            if (INK_TEXT.test(body)) offenders.push(`${path} → ${selector}`)
-        }
-    }
-
-    it('finds the panel-coloured plates (parser guard)', () => {
-        // One plate known to be there; a parser that stops matching would
-        // otherwise pass with nothing to check.
-        expect(panelRules).toBeGreaterThanOrEqual(2)
-        const find = rules(SOURCES['/src/components/shared/ListFind.vue'])
-        expect(find.some((r) => r.selector === '.list-find' && PANEL_FILL.test(r.body))).toBe(true)
+    it('finds the panel-coloured plates (guard)', () => {
+        // One plate known to be there, so a check with nothing to look at fails.
+        expect(PLATES.length).toBeGreaterThanOrEqual(2)
+        expect(PLATES.some(p => p.file.endsWith('/ListFind.vue') && p.selector === '.list-find')).toBe(true)
     })
 
     it('never pairs the panel fill with $mem-ink text (dark on dark in dark mode)', () => {
+        // The theme toggle leaves its fill to its role and never renders on it: the template
+        // always adds `to-dark` or `to-light`, both a static pastel (chartNoticeAnatomy.test.ts).
+        const exempt = 'src/components/nav/ThemeToggle.vue → .theme-toggle'
+        const offenders = PLATES.filter(p => p.color === ink)
+            .map(p => `${p.file} → ${p.selector}`)
+            .filter(found => found !== exempt)
         expect(
             offenders,
             'these rules fill with $mem-panel (dark in dark mode) and write $mem-ink (dark in both modes). ' +
-                'Use $mem-text, the panel\'s own text colour.'
+                "Use $mem-text, the panel's own text colour."
         ).toEqual([])
     })
 })

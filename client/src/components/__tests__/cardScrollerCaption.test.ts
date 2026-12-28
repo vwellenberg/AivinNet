@@ -1,6 +1,10 @@
+import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 
-import { block, styleBlock } from "./scssBlocks";
+import MarqueeText from "@/components/shared/MarqueeText.vue";
+import CardScroller from "@/components/shared/CardScroller.vue";
+
+import { compileScss, cssOf } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // The caption of a Home row: entity colour and the hatch of a link.
@@ -16,57 +20,86 @@ import { block, styleBlock } from "./scssBlocks";
 // and no rule ever read it. The rule belongs on the row root.
 // ---------------------------------------------------------------------------
 
-const SOURCES = import.meta.glob("/src/components/shared/CardScroller.vue", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-}) as Record<string, string>;
-const SOURCE = SOURCES["/src/components/shared/CardScroller.vue"];
-const STYLE = styleBlock(SOURCE);
+const css = cssOf("src/components/shared/CardScroller.vue");
+
+const TITLE = ".cardscroller .rinfo .rtitle > b";
+const DESCRIPTION = ".cardscroller .rinfo .rdesc > a";
+const LINKED_TITLE = ".cardscroller.has-route .rinfo .rtitle > b";
+const LINKED_DESCRIPTION = ".cardscroller.has-route .rinfo .rdesc > a";
+const ENTITIES = ["album", "artist", "track", "playlist", "folder", "favorite"];
+
+const DotSvg = { template: '<svg class="caption-icon-probe" />' };
+
+const album = (albumhash: string) => ({
+  type: "album",
+  item: { albumhash, title: "One", image: "a.webp?pathhash=1", artists: [], versions: [] },
+});
+
+function mountRow(props: Record<string, unknown> = {}) {
+  return mount(CardScroller, {
+    props: { title: "Top albums", description: "Because you listen", items: [album("a1"), album("a2")], ...props },
+    global: {
+      stubs: {
+        AlbumCard: true,
+        ArtistCard: true,
+        RouterLink: { template: "<a><slot /></a>" },
+        SeeAll: true,
+      },
+    },
+  });
+}
 
 describe("the entity tint of a row caption", () => {
-  it("is written on the row root, not behind a second .cardscroller", () => {
-    const title = block(STYLE, ".rtitle").body;
-    expect(title, "the .rtitle block was not found").not.toBe("");
-    // The broken spelling, anywhere in the file.
-    expect(STYLE).not.toMatch(/\.cardscroller\.row-is-[^{]*&/);
-    expect(title).not.toMatch(/mem-entity-tint/);
-    expect(STYLE).toMatch(/&\.row-is-#\{\$name\} \.rinfo \.rtitle > b\s*\{/);
+  it("names the row's one type on the row root, and no type when they are mixed", () => {
+    expect(mountRow().classes()).toContain("row-is-album");
+
+    const mixed = mountRow({
+      items: [album("a1"), { type: "artist", item: { artisthash: "r1", name: "Someone", image: "r1.webp" } }],
+    });
+    expect(mixed.classes().filter(name => name.startsWith("row-is-"))).toEqual([]);
   });
 
-  it("swaps the hatch to the static ink sprite, because the fill is a static pastel", () => {
-    const tint = STYLE.slice(STYLE.indexOf("&.row-is-#{$name}"));
-    expect(tint).toMatch(/@include mem-entity-tint\(\$name\)/);
-    expect(tint).toMatch(/--label-hatch:\s*var\(--mem-hatch-accent\)/);
+  it("paints the caption of every type, from a rule on the row root", () => {
+    const fills = ENTITIES.map(name => css.of(`.cardscroller.row-is-${name} .rinfo .rtitle > b`)["background-color"]);
+
+    expect(fills.every(Boolean)).toBe(true);
+    expect(new Set(fills).size).toBe(ENTITIES.length);
+    // The broken spelling: a second `.cardscroller` behind the first.
+    expect(css.rules.filter(rule => /row-is-.*\.cardscroller/.test(rule.selector))).toEqual([]);
   });
 
-  it("comes after the hatch, so the sprite swap wins at equal specificity", () => {
-    expect(STYLE.indexOf("mem-label-hatch(")).toBeGreaterThan(-1);
-    expect(STYLE.indexOf("&.row-is-#{$name}")).toBeGreaterThan(STYLE.indexOf("mem-label-hatch("));
+  it("swaps the hatch to the static ink sprite, after the hatch so it wins at equal specificity", () => {
+    const tinted = ".cardscroller.row-is-artist .rinfo .rtitle > b";
+    expect(css.of(tinted)["--label-hatch"]).toBe("var(--mem-hatch-accent)");
+    expect(css.of(LINKED_TITLE)["--label-hatch"]).toBe("var(--mem-hatch)");
+
+    const at = (selector: string) => css.rules.findIndex(rule => rule.selector === selector && rule.declarations["--label-hatch"]);
+    expect(at(tinted)).toBeGreaterThan(at(LINKED_TITLE));
   });
 });
 
 describe("the caption link carries the hatch", () => {
   it("only when the row has a route to go to", () => {
-    expect(SOURCE).toMatch(/'has-route':\s*!!route/);
-    expect(STYLE).toMatch(/&\.has-route \.rinfo\s*\{/);
+    expect(mountRow({ route: "/albums" }).classes()).toContain("has-route");
+    expect(mountRow().classes()).not.toContain("has-route");
+    // No hatch without it.
+    expect(css.rules.filter(rule => rule.selector.includes(".rtitle > b::before") && !rule.selector.includes(".has-route"))).toEqual([]);
   });
 
   it("hatches the caption and the description as a ring around the words", () => {
-    const rule = block(STYLE, "&.has-route .rinfo").body;
-    expect(rule).toMatch(/\.rtitle > b/);
-    expect(rule).toMatch(/\.rdesc > a/);
-    expect(rule).toMatch(/@include mem-label-hatch\(/);
+    for (const link of [LINKED_TITLE, LINKED_DESCRIPTION]) {
+      expect(css.of(`${link}::before`)["background-image"], link).toBe("var(--label-hatch)");
+    }
   });
 
   it("keeps the ring narrower than the vertical padding it sits in", () => {
     // A ring as tall as the padding would run the strokes through the letters.
-    const rule = block(STYLE, "&.has-route .rinfo").body;
-    const ringY = /\$ring-y:\s*([\d.]+)rem/.exec(rule);
-    const padY = /\$row-caption-pad-y:\s*([\d.]+)rem;/.exec(STYLE);
-    expect(ringY, "no $ring-y given").not.toBeNull();
-    expect(padY, "no $row-caption-pad-y defined").not.toBeNull();
-    expect(Number(ringY![1])).toBeLessThan(Number(padY![1]));
+    const ring = /transparent min\(([\d.]+)rem, 50%\)/.exec(css.of(`${LINKED_TITLE}::before`)["mask-image"]);
+    const padding = /^([\d.]+)rem$/.exec(css.of(TITLE)["padding-block"]);
+
+    expect(ring, "no vertical ring in the mask").not.toBeNull();
+    expect(padding, "no vertical padding on the caption").not.toBeNull();
+    expect(Number(ring![1])).toBeLessThan(Number(padding![1]));
   });
 });
 
@@ -75,19 +108,16 @@ describe("the caption link carries the hatch", () => {
 // padding came with the hatch, inside `&.has-route`, and a plain caption kept
 // the sticker's 0.3rem. The height is the caption's; only the ring is the link's.
 describe("every row caption is equally tall, linked or not", () => {
-  it("pads the caption and the description in their own blocks", () => {
-    const caption = block(STYLE, "> b").body;
-    const description = block(block(STYLE, ".rdesc").body, "> a").body;
-    expect(caption, "the caption block was not found").toMatch(/mem-sticker/);
-    expect(description, "the description link block was not found").toMatch(/mem-sticker/);
-    expect(caption).toMatch(/padding-block:\s*\$row-caption-pad-y;/);
-    expect(description).toMatch(/padding-block:\s*\$row-caption-pad-y;/);
+  it("pads the caption and the description in their own rules", () => {
+    expect(css.of(TITLE)["padding-block"]).toBeDefined();
+    expect(css.of(DESCRIPTION)["padding-block"]).toBe(css.of(TITLE)["padding-block"]);
   });
 
   it("leaves the linked rows no padding of their own", () => {
-    const rule = block(STYLE, "&.has-route .rinfo").body;
-    expect(rule, "the linked-row block was not found").toMatch(/mem-label-hatch/);
-    expect(rule).not.toMatch(/padding/);
+    const padded = css.rules.filter(
+      rule => rule.selector.includes(".has-route") && Object.keys(rule.declarations).some(prop => prop.startsWith("padding"))
+    );
+    expect(padded.map(rule => rule.selector)).toEqual([]);
   });
 });
 
@@ -96,39 +126,38 @@ describe("every row caption is equally tall, linked or not", () => {
 // the ellipsis for text that fits; a second one on the sticker would cut the
 // box before the marquee can measure it overflowing.
 describe("a caption that does not fit scrolls", () => {
-  const TEMPLATE = SOURCE.slice(0, SOURCE.indexOf("<script"));
-
   it("runs the title and the description through MarqueeText", () => {
-    expect(TEMPLATE).toMatch(/<MarqueeText :text="title">\{\{ title \}\}<\/MarqueeText>/);
-    expect(TEMPLATE).toMatch(/<MarqueeText :text="description">\{\{ description \}\}<\/MarqueeText>/);
+    const texts = mountRow().findAllComponents(MarqueeText);
+
+    expect(texts.map(text => text.props("text"))).toEqual(["Top albums", "Because you listen"]);
+    expect(texts.map(text => text.text())).toEqual(["Top albums", "Because you listen"]);
   });
 
   it("leaves the ellipsis to the marquee", () => {
-    const caption = block(STYLE, "> b").body;
-    const description = block(STYLE, ".rdesc").body;
-    expect(caption, "the caption block was not found").toMatch(/mem-sticker/);
-    expect(description, "the description block was not found").toMatch(/mem-sticker/);
-    expect(caption).not.toMatch(/text-overflow/);
-    expect(description).not.toMatch(/text-overflow/);
+    for (const sticker of [TITLE, DESCRIPTION]) {
+      expect(css.of(sticker).overflow, sticker).toBe("hidden");
+      expect(css.of(sticker)["text-overflow"], sticker).toBeUndefined();
+    }
   });
 
   it("lets the caption link shrink below its text, so the marquee gets a narrower box", () => {
-    const link = block(STYLE, "> a").body;
-    expect(link).toMatch(/display: flex;/);
-    expect(link).toMatch(/min-width: 0;/);
+    expect(css.of(`${TITLE} > a`)).toMatchObject({ display: "flex", "min-width": "0" });
   });
 
   it("lets the running marquee's soft edge stand in for the gap to the glyph", () => {
     // MarqueeText pads running text by 12px; with the gap on top the words sat
     // 20px off the glyph (measured at 390px), against 8px at rest.
-    expect(block(STYLE, "&:has(> .marquee.is-running)").body).toMatch(/gap: 0;/);
+    expect(css.of(`${TITLE} > a:has(> .marquee.is-running)`).gap).toBe("0");
   });
 
   it("draws the row glyph before the words, at the lone-glyph size", () => {
-    expect(TEMPLATE).toMatch(/<component :is="icon" v-if="icon" class="caption-icon" aria-hidden="true" \/>\s*<MarqueeText/);
-    const icon = block(STYLE, ".caption-icon").body;
-    expect(icon).toMatch(/width: \$glyph-lone;/);
-    expect(icon).toMatch(/height: \$glyph-lone;/);
+    const icon = mountRow({ icon: DotSvg }).find(".rtitle .caption-icon");
+
+    expect(icon.attributes("aria-hidden")).toBe("true");
+    expect(icon.element.nextElementSibling?.textContent).toBe("Top albums");
+
+    const size = compileScss(".probe { width: $glyph-lone; }").of(".probe").width;
+    expect(css.of(".cardscroller .rinfo .rtitle .caption-icon")).toMatchObject({ width: size, height: size });
   });
 });
 
@@ -136,19 +165,23 @@ describe("a caption that does not fit scrolls", () => {
 // pointer, while the "See all" pill beside it flipped to the hover plate
 // (user, 2026-11-28: "no hover colouring on some of the buttons").
 describe("a linked caption answers the pointer", () => {
-  const linked = block(STYLE, "&.has-route .rinfo").body;
-  const hover = block(linked, "@media (hover: hover)").body;
+  const POINTER = "(hover: hover)";
 
   it("flips fill, text and hatch together, on pointer devices only", () => {
-    expect(hover, "no pointer-gated hover block in the linked-row rule").not.toBe("");
-    const rule = block(hover, ".rdesc > a:hover").body;
-    expect(hover).toMatch(/\.rtitle > b:hover,\s*\.rdesc > a:hover\s*\{/);
-    expect(rule).toMatch(/background-color:\s*\$mem-hover;/);
-    expect(rule).toMatch(/color:\s*var\(--mem-hover-text\);/);
-    expect(rule).toMatch(/--label-hatch:\s*var\(--mem-hatch-hover\);/);
+    const hover = compileScss(".probe { background-color: $mem-hover; }").of(".probe")["background-color"];
+
+    for (const link of [LINKED_TITLE, LINKED_DESCRIPTION]) {
+      expect(css.of(`${link}:hover`, POINTER), link).toMatchObject({
+        "background-color": hover,
+        color: "var(--mem-hover-text)",
+        "--label-hatch": "var(--mem-hatch-hover)",
+      });
+      expect(css.of(`${link}:hover`), "outside the pointer gate").toEqual({});
+    }
   });
 
   it("lifts like the See all pill", () => {
-    expect(block(hover, ".rdesc > a:hover").body).toMatch(/@include candy-shadow\(4px, 4px\)/);
+    const lifted = compileScss(".probe { @include candy-shadow(4px, 4px); }").of(".probe")["box-shadow"];
+    expect(css.of(`${LINKED_DESCRIPTION}:hover`, POINTER)["box-shadow"]).toBe(lifted);
   });
 });

@@ -1,3 +1,4 @@
+// source-only: a compiled rule carries only a colour value, which $red shares with other ink; the rule is about the token
 import { readdirSync, readFileSync, statSync } from "fs";
 import { join } from "path";
 import { describe, expect, it } from "vitest";

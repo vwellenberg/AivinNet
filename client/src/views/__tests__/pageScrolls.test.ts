@@ -1,7 +1,9 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { globSync, readFileSync } from 'node:fs'
 
+import { parse, type ElementNode } from '@vue/compiler-dom'
 import { describe, expect, it } from 'vitest'
+
+import { cssOf } from '../../components/__tests__/compiledCss'
 
 // ---------------------------------------------------------------------------
 // `#acontent` clips (`overflow: hidden`, Global/app-grid.scss), and a
@@ -17,43 +19,41 @@ import { describe, expect, it } from 'vitest'
 // own classes or its id.
 // ---------------------------------------------------------------------------
 
+// jsdom has no layout, so a page that cannot scroll only shows in its stylesheet; every view is checked.
+
 // The lyrics page scrolls INSIDE: its root is the full-height frame, and the
 // nested `#lyricscontent` is the scroller (LyricsView/main.vue).
 const SCROLLS_INSIDE = new Set(['LyricsView/main.vue'])
 
-function vueFiles(dir: string): string[] {
-    return readdirSync(dir).flatMap(name => {
-        const path = join(dir, name)
-        if (statSync(path).isDirectory()) return name === '__tests__' ? [] : vueFiles(path)
-        return name.endsWith('.vue') ? [path] : []
-    })
+const attribute = (node: ElementNode, name: string) => {
+    const prop = node.props.find(p => p.type === 6 && p.name === name)
+    return (prop?.type === 6 && prop.value?.content) || ''
 }
 
-/** The root element's opening tag: the first tag inside the outer <template>. */
-function rootTag(source: string): string | null {
-    const start = source.indexOf('<template>')
-    if (start < 0) return null
-    const match = /<(?!!--)[a-zA-Z][^>]*>/.exec(source.slice(start + '<template>'.length))
-    return match ? match[0] : null
-}
-
-/** The body of the top-level style rule `selector {`, braces balanced. */
-function ruleBody(style: string, selector: string): string | null {
-    const match = new RegExp(`^${selector.replace(/[.#]/g, '\\$&')}\\s*\\{`, 'm').exec(style)
-    if (!match) return null
-    let depth = 0
-    for (let i = match.index + match[0].length - 1; i < style.length; i++) {
-        if (style[i] === '{') depth++
-        if (style[i] === '}' && --depth === 0) return style.slice(match.index, i)
-    }
-    return null
+/** The root element of the outer <template>. */
+function rootOf(source: string): ElementNode | undefined {
+    const template = parse(source, { parseMode: 'sfc' }).children.find(n => n.type === 1 && n.tag === 'template')
+    return (template as ElementNode | undefined)?.children.find(n => n.type === 1) as ElementNode | undefined
 }
 
 const ROOT = 'src/views'
-const pages = vueFiles(ROOT)
-    .map(path => ({ path, name: path.slice(ROOT.length + 1).replace(/\\/g, '/'), source: readFileSync(path, 'utf8') }))
-    .map(page => ({ ...page, root: rootTag(page.source) }))
-    .filter(page => page.root && /class="[^"]*\bcontent-page\b/.test(page.root))
+const pages = globSync(`${ROOT}/**/*.vue`)
+    .map(path => path.replaceAll('\\', '/'))
+    .map(path => ({ path, name: path.slice(ROOT.length + 1), root: rootOf(readFileSync(path, 'utf8')) }))
+    .filter(page => page.root && attribute(page.root, 'class').split(/\s+/).includes('content-page'))
+
+/** What the root declares: its inline style over the rules for its own classes and id. */
+function declared(path: string, root: ElementNode): Record<string, string> {
+    const classes = attribute(root, 'class').split(/\s+/).filter(c => c && c !== 'content-page')
+    const id = attribute(root, 'id')
+    const selectors = [...classes.map(c => `.${c}`), ...(id ? [`#${id}`] : [])]
+    const inline = attribute(root, 'style')
+        .split(';')
+        .map(part => part.split(':').map(s => s.trim()))
+        .filter(part => part.length === 2)
+    const sheet = /^<style/m.test(readFileSync(path, 'utf8')) ? cssOf(path) : undefined
+    return Object.assign({}, ...selectors.map(s => sheet?.of(s)), Object.fromEntries(inline))
+}
 
 describe('every content-page view scrolls itself', () => {
     it('finds the content-page views (guard)', () => {
@@ -63,19 +63,13 @@ describe('every content-page view scrolls itself', () => {
         expect(names.length).toBeGreaterThanOrEqual(7)
     })
 
-    it.each(pages.filter(p => !SCROLLS_INSIDE.has(p.name)).map(p => [p.name, p] as const))(
-        '%s',
-        (_, page) => {
-            const root = page.root!
-            const inline = /style="([^"]*)"/.exec(root)?.[1] ?? ''
-            const style = page.source.slice(page.source.indexOf('<style'))
-            const classes = (/class="([^"]*)"/.exec(root)?.[1] ?? '').split(/\s+/).filter(c => c && c !== 'content-page')
-            const id = /\bid="([^"]+)"/.exec(root)?.[1]
-            const selectors = [...classes.map(c => `.${c}`), ...(id ? [`#${id}`] : [])]
-            const declared = [inline, ...selectors.map(s => ruleBody(style, s) ?? '')].join('\n')
-
-            expect(declared, 'height: 100%').toMatch(/height:\s*100%/)
-            expect(declared, 'overflow: auto').toMatch(/overflow:\s*auto/)
-        }
-    )
+    it('every view declares height: 100% and overflow: auto on its root', () => {
+        const stuck = pages
+            .filter(page => !SCROLLS_INSIDE.has(page.name))
+            .filter(page => {
+                const own = declared(page.path, page.root!)
+                return own.height !== '100%' || (own.overflow ?? own['overflow-y']) !== 'auto'
+            })
+        expect(stuck.map(p => p.name)).toEqual([])
+    })
 })

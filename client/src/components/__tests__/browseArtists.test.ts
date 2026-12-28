@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import BrowseArtists from "@/components/SearchView/BrowseArtists.vue";
 import useBrowseStore, { LETTERS } from "@/stores/searchBrowse";
 
-import { blocks, ownDeclarations, styleBlock } from "./scssBlocks";
+import { compileScss, cssOf } from "./compiledCss";
 
 vi.mock("@/requests/useAxios", () => ({ default: vi.fn() }));
 
@@ -136,31 +134,34 @@ describe("the letter band", () => {
 // written and quietly lost later.
 // ---------------------------------------------------------------------------
 describe("the band's geometry", () => {
-  const STYLE = styleBlock(readFileSync("src/components/SearchView/BrowseArtists.vue", "utf-8"));
+  const STYLE = cssOf("src/components/SearchView/BrowseArtists.vue");
+  const probe = (body: string) => compileScss(`.probe { ${body} }`).of(".probe");
 
   it("takes the pill role for its keys", () => {
-    const key = ownDeclarations(blocks(STYLE, ".band-key")[0] ?? "");
-    expect(key, "no .band-key block to read").toContain("min-width");
-    expect(key).toMatch(/@include btn-pill/);
+    const key = STYLE.of(".browse-artists .band-key");
+    const pill = probe("@include btn-pill($h: 2.25rem, $radius: $candy-radius-pill, $fill: $candy-pink-soft);");
+    // The key's own type and spacing sit on top of the role.
+    for (const own of ["padding", "gap", "color", "font-size"]) delete pill[own];
+
+    expect(Object.keys(pill).length).toBeGreaterThan(8);
+    expect(key).toMatchObject(pill);
+    expect(key["min-width"]).toBe("2.25rem");
   });
 
+  // Gated on the POINTER, not the width: a narrow desktop window is not a touch
+  // device, and a touch tablet is not narrow (styling.md).
   it("grows the key to the 44px floor on touch, gated on POINTER not width", () => {
-    expect(
-      STYLE,
-      "the touch branch is gated on a width breakpoint — a narrow desktop window is " +
-        "not a touch device, and a touch tablet is not narrow (styling.md)"
-    ).toMatch(/@media\s*\(hover:\s*none\)/);
-
-    const touch = /@media\s*\(hover:\s*none\)\s*\{([\s\S]*?)\n {2}\}/.exec(STYLE)?.[1] ?? "";
-    expect(touch, "nothing inside the touch branch").toContain("band-key");
-    expect(touch).toMatch(/height:\s*2\.75rem/);
-    expect(touch).toMatch(/min-width:\s*2\.75rem/);
+    expect(STYLE.of(".browse-artists .band-key", "(hover: none)")).toMatchObject({
+      height: "2.75rem",
+      "min-width": "2.75rem",
+    });
   });
 
   it("puts the band on a veil plate, because bare controls on the ground do not read", () => {
-    const plate = ownDeclarations(blocks(STYLE, ".band-plate")[0] ?? "");
-    expect(plate, "no .band-plate block to read").toContain("border-radius");
-    expect(plate).toContain("var(--mem-veil)");
-    expect(plate).toMatch(/border:\s*\$candy-border/);
+    const plate = STYLE.of(".browse-artists .band-plate");
+    const frame = probe("border: $candy-border; border-radius: $candy-radius;");
+
+    expect(plate["background-color"]).toBe("var(--mem-veil)");
+    expect(plate).toMatchObject(frame);
   });
 });

@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, watch } from 'vue'
 
+import { cssOf } from '@/components/__tests__/compiledCss'
+import { router } from '@/router'
 import { PAGE_ENTER_ATTR, pageEnters, playPageEnter } from '@/utils/pageEnter'
 
 // The page enters on a page change and holds still on a switch between
@@ -66,7 +68,8 @@ describe('playPageEnter', () => {
 // The ground (#acontent's own background) never moves on a navigation: it
 // drifted against the entrance and read as the whole background wobbling.
 describe('the page ground holds still', () => {
-    const CSS = readFileSync('src/assets/scss/Global/_button-classes.scss', 'utf-8')
+    const CLASSES = cssOf('src/assets/scss/Global/_button-classes.scss')
+    const APP = cssOf('src/assets/scss/index.scss')
 
     // Keyframes that may move a background layer, each with its reason. The
     // guard used to forbid `background-position` anywhere in the file, which
@@ -74,28 +77,36 @@ describe('the page ground holds still', () => {
     const MOVES_A_LAYER: Record<string, string> = {
         'mem-marker-in': "the active nav entry's zigzag layer slides in from under its frame (mem-row-marker)",
     }
+    const moves = (declarations: Record<string, string>) =>
+        Object.keys(declarations).some(property => property.startsWith('background-position'))
 
     it('has no drift keyframes and no animation on #acontent itself', () => {
-        expect(CSS).not.toMatch(/mem-ground-drift/)
-        const code = CSS.replace(/\/\/[^\n]*/g, '')
-        const moving = [...code.matchAll(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g)]
-            .filter(([, , body]) => /background-position/.test(body))
-            .map(([, name]) => name)
-        // Guard over the parser: the one known mover is found.
+        expect(Object.keys(APP.keyframes)).not.toContain('mem-ground-drift')
+        const moving = Object.entries(CLASSES.keyframes)
+            .filter(([, steps]) => Object.values(steps).some(moves))
+            .map(([name]) => name)
+        // Guard: the one known mover is found.
         expect(moving).toContain('mem-marker-in')
-        expect(moving.filter((name) => !(name in MOVES_A_LAYER))).toEqual([])
-        // Outside keyframes, nothing here sets a background position at all.
-        const outside = code.replace(/@keyframes\s+[\w-]+\s*\{(?:[^{}]|\{[^{}]*\})*\}/g, '')
-        expect(outside).not.toMatch(/background-position/)
-        // Only the marked page inside #acontent animates on a page change.
-        expect(code).not.toMatch(/#acontent[^\s>{]*\s*\{\s*animation/)
-        expect(CSS).toContain(`#acontent > [${PAGE_ENTER_ATTR}] {\n  animation: mem-page-enter`)
+        expect(moving.filter(name => !(name in MOVES_A_LAYER))).toEqual([])
+        // Only the marked page inside #acontent animates on a page change, and
+        // the ground itself glides nowhere.
+        const ground = APP.rules.filter(r => r.selector.endsWith('#acontent'))
+        expect(ground.length).toBeGreaterThan(0)
+        expect(ground.flatMap(r => Object.keys(r.declarations)).filter(p => /^(animation|transition)/.test(p))).toEqual([])
+        expect(APP.of(`#acontent > [${PAGE_ENTER_ATTR}]`).animation).toMatch(/^mem-page-enter /)
     })
 
-    it('the router still plays the entrance, once the new page stands', () => {
-        const ROUTER = readFileSync('src/router/index.ts', 'utf-8')
-        expect(ROUTER).toContain('pageEnters(to, from)')
-        // Before the tick #acontent still holds the page that is being left.
-        expect(ROUTER).toMatch(/nextTick\(\(\) => \{[^}]*playPageEnter\(content\)/)
+    it('the router still plays the entrance, once the new page stands', async () => {
+        document.body.innerHTML = '<div id="acontent"><div class="old"></div></div>'
+        const content = document.getElementById('acontent')!
+        // Stands for the render that puts the new page there on the next tick.
+        const stop = watch(router.currentRoute, () => (content.innerHTML = '<div class="new"></div>'))
+
+        await router.push('/no-such-page')
+        await nextTick()
+
+        expect(content.querySelector('.new')?.hasAttribute(PAGE_ENTER_ATTR)).toBe(true)
+        stop()
+        document.body.innerHTML = ''
     })
 })

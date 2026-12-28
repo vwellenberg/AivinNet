@@ -1,6 +1,8 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
+
+import { appSheets, compileScss } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // A SELECTED FILL TAKES THE INK FALLBACK — in both modes.
@@ -21,37 +23,40 @@ import { describe, expect, it } from "vitest";
 // So this census reads every `var(--look-selected-text, …)` in the app
 // (.vue and .scss) and holds each fallback to `$mem-ink`. A new selected-fill
 // element copying the wrong token goes red here, not in a screenshot.
-//
-// ⚠️ A source scan goes quietly green when its parser breaks
-// (.claude/rules/testing.md), so it also has to find the uses that exist today.
 // ---------------------------------------------------------------------------
+// The looks fill in the variable at runtime; the rule is for every stylesheet, also one not written yet.
 
-function sourceFiles(dir: string): string[] {
-  const files: string[] = [];
-  for (const entry of readdirSync(dir)) {
-    const path = `${dir}/${entry}`;
-    if (statSync(path).isDirectory()) files.push(...sourceFiles(path));
-    else if (entry.endsWith(".vue") || entry.endsWith(".scss")) files.push(path);
-  }
-  return files;
-}
-
-const USE = /var\(\s*--look-selected-text\s*,\s*([^)]*)\)/g;
-
-function fallbacks(path: string): { path: string; fallback: string }[] {
-  const source = readFileSync(path, "utf8");
-  return [...source.matchAll(USE)].map(match => ({ path, fallback: match[1].trim() }));
-}
+const USE = "var(--look-selected-text";
 
 describe("selected text: the fallback is the ink", () => {
-  const uses = sourceFiles("src").flatMap(fallbacks);
+  const ink = compileScss(".probe { color: $mem-ink; }").of(".probe").color;
+  const uses = [...appSheets()].flatMap(([file, sheet]) =>
+    sheet.rules.flatMap((rule) =>
+      Object.values(rule.declarations)
+        .filter((value) => value.includes(USE))
+        .map((value) => ({ where: `${file} ${rule.selector}: ${value}`, value })),
+    ),
+  );
 
   it("finds the existing selected-fill uses (the scan is not blind)", () => {
     expect(uses.length).toBeGreaterThanOrEqual(5);
   });
 
   it("every var(--look-selected-text, …) falls back to $mem-ink", () => {
-    const wrong = uses.filter(use => use.fallback !== "#{$mem-ink}" && use.fallback !== "$mem-ink");
-    expect(wrong.map(use => `${use.path}: var(--look-selected-text, ${use.fallback})`)).toEqual([]);
+    const wrong = uses.filter(
+      (use) => use.value.split(USE).length !== use.value.split(`${USE}, ${ink})`).length,
+    );
+    expect(wrong.map((use) => use.where)).toEqual([]);
+  });
+
+  it("no template or script reads the variable past the stylesheets", () => {
+    const sources = globSync("src/**/*.{vue,ts}").filter((file) => !file.includes("__tests__"));
+    expect(sources.length).toBeGreaterThan(200);
+    const outside = sources.filter((file) =>
+      readFileSync(file, "utf8")
+        .replace(/<style[\s\S]*?<\/style>/g, "")
+        .includes(USE),
+    );
+    expect(outside).toEqual([]);
   });
 });

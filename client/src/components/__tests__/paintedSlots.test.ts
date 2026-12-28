@@ -1,7 +1,7 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-
-import { describe, expect, it } from "vitest";
+// source-only: a lint over every template for what goes into a slot; jsdom applies no stylesheet, so a mount cannot tell
+import { globSync, readFileSync } from 'node:fs'
+import { parse } from '@vue/compiler-sfc'
+import { describe, expect, it } from 'vitest'
 
 // ---------------------------------------------------------------------------
 // NOTHING INTERACTIVE GOES IN A SLOT THAT IS NEVER PAINTED.
@@ -26,81 +26,55 @@ import { describe, expect, it } from "vitest";
 // the whole file back. A test is what survives that; a comment did not.
 // ---------------------------------------------------------------------------
 
-/** Every `.vue` under the given roots, relative to `src/`. */
-function vueFiles(root: string, prefix = ""): string[] {
-  const out: string[] = [];
-  for (const entry of readdirSync(join("src", root, prefix), { withFileTypes: true })) {
-    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) out.push(...vueFiles(root, rel));
-    else if (entry.name.endsWith(".vue")) out.push(`${root}/${rel}`);
-  }
-  return out;
-}
-
 /**
  * Slots that render into a box the app never paints, and where that is
  * established rather than accidental.
  */
-const UNPAINTED_SLOTS = ["description"];
+const UNPAINTED_SLOTS = ['description']
 
 /** Anything a user can click, type into, or tab to. */
-const INTERACTIVE = /<(input|textarea|select|button|form|RouterLink|router-link|a)\b/i;
+const INTERACTIVE = /^(input|textarea|select|button|form|RouterLink|router-link|a)$/i
 
-/**
- * The body of `<template #name>` … `</template>`, one entry per occurrence.
- *
- * Vue allows `#name`, `v-slot:name` and `#name="props"`; all three are matched
- * so a rename of the syntax does not quietly empty this census.
- */
-function slotBodies(source: string, slot: string): string[] {
-  const opener = new RegExp(`<template\\s+(?:#${slot}|v-slot:${slot})(?:="[^"]*")?\\s*>`, "g");
-  const out: string[] = [];
-
-  for (const match of source.matchAll(opener)) {
-    // Walk to the matching </template>, counting nested ones.
-    let depth = 1;
-    let i = match.index! + match[0].length;
-    const start = i;
-    while (i < source.length && depth > 0) {
-      const next = source.slice(i).search(/<\/?template\b/);
-      if (next === -1) break;
-      i += next;
-      if (source.slice(i).startsWith("</template")) depth--;
-      else depth++;
-      i += 9;
+/** The tags of what a file puts into an unpainted slot, one list per occurrence. */
+function slotTags(source: string): { slot: string; tags: string[] }[] {
+    const out: { slot: string; tags: string[] }[] = []
+    const tagsOf = (node: any): string[] => [
+        ...(node.type === 1 ? [node.tag] : []),
+        ...(node.children ?? []).flatMap(tagsOf),
+    ]
+    const walk = (node: any) => {
+        const slot = node.tag === 'template' && node.props.find((p: any) => p.name === 'slot')?.arg?.content
+        if (UNPAINTED_SLOTS.includes(slot)) out.push({ slot, tags: node.children.flatMap(tagsOf) })
+        node.children?.forEach(walk)
     }
-    out.push(source.slice(start, i - 9));
-  }
-  return out;
+    const ast = parse(source).descriptor.template?.ast
+    if (ast) walk(ast)
+    return out
 }
 
-const HOSTS = [...vueFiles("views"), ...vueFiles("components")].map(path => ({
-  path,
-  source: readFileSync(join("src", path), "utf-8"),
-}));
+const HOSTS = globSync('src/{views,components}/**/*.vue')
+    .map(file => file.replaceAll('\\', '/'))
+    .map(path => ({ path, slots: slotTags(readFileSync(path, 'utf-8')) }))
 
-describe("an unpainted slot holds no controls", () => {
-  // A source scan that stops matching goes quietly green, so the parser is
-  // asserted against a slot that definitely exists.
-  it("finds the description slots", () => {
-    const withSlot = HOSTS.filter(host => slotBodies(host.source, "description").length > 0);
-    expect(withSlot.length, "no #description slot found at all — the parser broke").toBeGreaterThan(2);
-  });
+describe('an unpainted slot holds no controls', () => {
+    // A source scan that stops matching goes quietly green, so the parser is
+    // asserted against slots that definitely exist.
+    it('finds the description slots', () => {
+        const withSlot = HOSTS.filter(host => host.slots.length > 0)
+        expect(withSlot.length, 'no #description slot found at all — the parser broke').toBeGreaterThan(2)
+    })
 
-  it("holds nothing to click in a slot that is never painted", () => {
-    const offenders = HOSTS.flatMap(({ path, source }) =>
-      UNPAINTED_SLOTS.flatMap(slot =>
-        slotBodies(source, slot)
-          .map(body => INTERACTIVE.exec(body)?.[0])
-          .filter(Boolean)
-          .map(found => `${path} puts \`${found}\` in the #${slot} slot`)
-      )
-    );
+    it('holds nothing to click in a slot that is never painted', () => {
+        const offenders = HOSTS.flatMap(({ path, slots }) =>
+            slots.flatMap(({ slot, tags }) =>
+                tags.filter(tag => INTERACTIVE.test(tag)).map(tag => `${path} puts \`<${tag}\` in the #${slot} slot`)
+            )
+        )
 
-    expect(
-      offenders,
-      "GenericHeader never paints it: it will sit in the DOM at zero size and nobody will be able to " +
-        "reach it. Move it to a slot that is rendered (#after, #right), or drop it."
-    ).toEqual([]);
-  });
-});
+        expect(
+            offenders,
+            'GenericHeader never paints it: it will sit in the DOM at zero size and nobody will be able to ' +
+                'reach it. Move it to a slot that is rendered (#after, #right), or drop it.'
+        ).toEqual([])
+    })
+})

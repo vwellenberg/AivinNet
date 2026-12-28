@@ -1,7 +1,8 @@
-import { readFileSync } from "fs";
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
-import { stripPointerGates } from "./scssBlocks";
+import { appSheets, compileScss, cssOf, type CssRule, type Sheet } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // Hover on a list row is ONE decision: `candy-row-base` + `candy-row-hover` in
@@ -17,21 +18,16 @@ import { stripPointerGates } from "./scssBlocks";
 // finished at the call site; only the neighbouring row reveals it isn't.
 // ---------------------------------------------------------------------------
 
-// Read through Vite rather than `fs`, so the test sees exactly the files the
-// build sees. (`.scss` would come back EMPTY through this glob — see
-// .claude/rules/testing.md — hence every row host here is a .vue file.)
-const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-
-/** Every FLAT row list in the app, as file + the selector that owns the row. */
+/** Every FLAT row list in the app, as file + the selector that owns the row (as compiled). */
 const ROWS = [
-  { file: "/src/components/FolderView/FolderList.vue", selector: ".f-item" },
-  { file: "/src/components/shared/SongItem.vue", selector: ".songlist-item" },
+  { file: "src/components/FolderView/FolderList.vue", selector: ".f-item" },
+  { file: "src/components/shared/SongItem.vue", selector: ".songlist-item" },
   // The sort menus (Folders, Playlists, Albums, Artists): its options hovered
   // as a frameless pink bar (user, 2026-11-26).
-  { file: "/src/components/shared/DropDown.vue", selector: ".option" },
-  { file: "/src/views/Rewind/main.vue", selector: ".rewind-entity-row" },
+  { file: "src/components/shared/DropDown.vue", selector: ".option" },
+  { file: "src/views/Rewind/main.vue", selector: ".rewind-entity-row" },
   // A song of the online search (#1138): the song list's look, without its play.
-  { file: "/src/components/Online/OnlineRow.vue", selector: ".songlist-item.online-row" },
+  { file: "src/components/Online/OnlineRow.vue", selector: ".songlist-item.online-row" },
 ];
 
 /**
@@ -45,13 +41,13 @@ const ROWS = [
  * therefore not listed here.
  */
 const PLATES = [
-  { file: "/src/components/LeftSidebar/index.vue", selector: ".sidebar-playlist-item", hatch: true },
-  { file: "/src/components/LeftSidebar/index.vue", selector: ".sidebar-folder", hatch: true },
-  { file: "/src/components/LeftSidebar/NavButtons.vue", selector: ".nav-item", hatch: true },
+  { file: "src/components/LeftSidebar/index.vue", selector: ".sidebar-playlist-item", hatch: true },
+  { file: "src/components/LeftSidebar/index.vue", selector: ".sidebar-folder", hatch: true },
+  { file: "src/components/LeftSidebar/NavButtons.vue", selector: ".nav-item", hatch: true },
   // Quick play (Ctrl/Cmd+P): the result rows are plates in a box of their own, on
   // a panel that is not the page. No texture: the list is a full-width run of rows
   // that are all controls, so the hatch would mark nothing (the chart rule above).
-  { file: "/src/components/QuickPlay.vue", selector: ".qp-row", hatch: false },
+  { file: "src/components/QuickPlay.vue", selector: ".qp-row", hatch: false },
   // Charts rows are navigating plates too — they keep the veil fill through
   // the plate's own `--row-fill` indirection instead of the panel fill.
   //
@@ -59,8 +55,8 @@ const PLATES = [
   // non-controls, and a full-width content list where every row is a control
   // has nothing for it to mark. Recorded here so the exception stays a decision
   // instead of becoming the new default — the sidebar plates must keep it.
-  { file: "/src/components/Stats/ChartItem.vue", selector: ".chartitem", hatch: false },
-  { file: "/src/views/Rewind/main.vue", selector: ".rewind-track", hatch: false },
+  { file: "src/components/Stats/ChartItem.vue", selector: ".chartitem", hatch: false },
+  { file: "src/views/Rewind/main.vue", selector: ".rewind-track", hatch: false },
   // The settings modal: its tab list navigates and its setting rows toggle, so
   // both are buttons by the #378 reading. They were the last flat rows in the
   // app, and the settings row was additionally the last place with 1px grey
@@ -70,184 +66,85 @@ const PLATES = [
   // the texture separates something. The setting rows are the chart-row case:
   // a 490px-wide list in which EVERY row is a control, two lines of type per
   // row, nothing for the texture to distinguish.
-  { file: "/src/components/modals/settings/Sidebar.vue", selector: ".gitem", hatch: true },
-  { file: "/src/components/SettingsView/Group.vue", selector: ".setting-item", hatch: false },
+  { file: "src/components/modals/settings/Sidebar.vue", selector: ".gitem", hatch: true },
+  { file: "src/components/SettingsView/Group.vue", selector: ".setting-item", hatch: false },
   // Home's Continue card: its "Up next" rows are small song rows, and every
   // row plays, so each one is a pressable plate and wears the texture (user,
   // 2026-10-11: without it the rows read as dead). Its words and glyph take
   // covers, so the strokes stay off the letters and icons. The fill is the
   // static panel because the card under it is a static pastel.
-  { file: "/src/components/HomeView/ContinueCard.vue", selector: ".next-row", hatch: true },
+  { file: "src/components/HomeView/ContinueCard.vue", selector: ".next-row", hatch: true },
   // The "where do you want to look for music?" choices: two lines of type per
   // row and every row a choice — the setting rows' case. They were `candy-box`
   // plus a pointer, without a shadow (handDrawnPlates.test.ts).
-  { file: "/src/components/modals/RootDirsPrompt.vue", selector: ".option", hatch: false },
-  { file: "/src/components/modals/EditTrack.vue", selector: ".match", hatch: false },
+  { file: "src/components/modals/RootDirsPrompt.vue", selector: ".option", hatch: false },
+  { file: "src/components/modals/EditTrack.vue", selector: ".match", hatch: false },
   // The login screen's user choices: the same case as the root-dirs prompt, and
   // they had only a grey hover tint with no frame (#424).
-  { file: "/src/components/shared/LoginUserCard.vue", selector: ".loginuser", hatch: false },
+  { file: "src/components/shared/LoginUserCard.vue", selector: ".loginuser", hatch: false },
   // The online search's sheets (#1138): the videos to pick from and the editions
   // of an album. Lists in which every row is a choice, two lines of type each.
-  { file: "/src/components/modals/OnlineListen.vue", selector: ".online-hit", hatch: false },
-  { file: "/src/components/modals/OnlineEditions.vue", selector: ".online-edition", hatch: false },
+  { file: "src/components/modals/OnlineListen.vue", selector: ".online-hit", hatch: false },
+  { file: "src/components/modals/OnlineEditions.vue", selector: ".online-edition", hatch: false },
 ];
 
 /** The static light fills a hovered/marked row is allowed to wear. */
-const ROW_FILLS = ["$candy-pink-soft", "$mem-panel-static", "$mem-blush-soft-static"];
+const ROW_FILLS = Object.values(
+  compileScss(".probe { a: $candy-pink-soft; b: $mem-panel-static; c: $mem-blush-soft-static; }").of(".probe")
+);
 
-/**
- * The `<style>` blocks of an SFC, with comments removed.
- *
- * Scanning the whole file first looked fine and broke on the longest one: a
- * selector's preamble runs back to the previous `{`, `}` or `;`, and the last
- * statement of `<script setup>` carries no semicolon — so the first style rule
- * in SongItem.vue came out with the entire script tail glued to its selector
- * list and matched nothing.
- */
-function styleSource(source: string): string {
-  const styles = source.match(/<style[^>]*>([\s\S]*?)<\/style>/gi) ?? [];
-  return styles
-    .join("\n")
-    .replace(/<\/?style[^>]*>/gi, "\n")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    // `[^:]` guards `https://` — a line comment never follows a colon here.
-    .replace(/(^|[^:])\/\/.*$/gm, "$1");
-}
+/** What each half of the shared treatment comes to once compiled. */
+const probe = (mixin: string) => compileScss(`.probe { @include ${mixin}; }`);
+const ROW_BASE = probe("candy-row-base").of(".probe");
+const ROW_HOVER = probe("candy-row-hover").of(".probe");
+const PLATE = probe("mem-row-plate").of(".probe");
+const PLATE_HOVER = probe("mem-row-plate-hover").of(".probe");
+const PLATE_ACTIVE = probe("mem-row-plate-active").of(".probe");
+const SURFACE_HATCH = PLATE["background-image"];
+const ACCENT_HATCH = PLATE_ACTIVE["background-image"];
 
-/** The rule starting at `start`, from its selector to its matching brace. */
-function blockFrom(clean: string, start: number, firstBrace: number): string | null {
-  let depth = 0;
-  for (let i = firstBrace; i < clean.length; i++) {
-    if (clean[i] === "{") depth++;
-    else if (clean[i] === "}" && --depth === 0) return clean.slice(start, i);
-  }
-  return null;
-}
+// Compiled while the file loads: inside a test the first pass can outrun the timeout.
+const APP = appSheets();
 
-interface Rule {
-  selectors: string[];
-  body: string;
-}
+/** The element a selector draws: its last compound, the states taken off. */
+const subject = (selector: string) =>
+  (selector.split(/(?<![(])\s*[\s>+~]\s*(?![^(]*\))/).pop() ?? "").replace(/:(hover|focus-visible|active|enabled|any-link)|:not\([^)]*\)/g, "");
 
-/**
- * Every rule in the source, nested ones included: for each opening brace, the
- * preamble back to the previous structural character is the selector list.
- *
- * Matching a selector with a line-anchored regex instead looked equivalent and
- * was not — `.sidebar-folder-header` is the second line of a two-selector list
- * higher up in the same file (`position: relative` for the drop markers), so a
- * regex found THAT rule and the check silently ran against four declarations
- * of unrelated CSS.
- */
-function rules(clean: string): Rule[] {
-  const found: Rule[] = [];
+/** `.songlist-item.online-row` is another row than `.songlist-item`: the whole compound. */
+const draws = (rule: CssRule, selector: string) => subject(rule.selector) === selector;
 
-  for (let i = 0; i < clean.length; i++) {
-    if (clean[i] !== "{") continue;
+/** A rule under the pointer that paints the row the way `candy-row-hover` does. */
+const rowHovers = (rule: CssRule) =>
+  rule.selector.includes(":hover") &&
+  Object.entries(ROW_HOVER).every(([property, value]) => property === "background-color" || rule.declarations[property] === value) &&
+  !rule.declarations["box-shadow"] &&
+  !rule.declarations.transform;
 
-    let start = i - 1;
-    while (start >= 0 && !"{};".includes(clean[start])) start--;
+/** A rule that draws a row plate at rest: the mixin's own frame, offset and motion. */
+const isPlate = (rule: CssRule) =>
+  rule.declarations["background-color"] === PLATE["background-color"] &&
+  rule.declarations.transition === PLATE.transition;
 
-    const body = blockFrom(clean, i, i);
-    if (!body) continue;
+const isPlateHover = (rule: CssRule) =>
+  rule.declarations["--row-fill"] === PLATE_HOVER["--row-fill"] && rule.declarations["box-shadow"] === PLATE_HOVER["box-shadow"];
 
-    found.push({
-      selectors: clean
-        .slice(start + 1, i)
-        .split(",")
-        .map(part => part.trim())
-        .filter(Boolean),
-      body,
-    });
-  }
+/** `mem-row-plate-tint` / `-active`: a STATIC accent fill with its accent hatch. */
+const isTint = (rule: CssRule) => "--row-fill-rest" in rule.declarations;
 
-  return found;
-}
+const hostsOf = (test: (_rule: CssRule) => boolean) =>
+  [...APP].filter(([, sheet]) => sheet.rules.some(test)).map(([file]) => file).sort();
 
-/**
- * A rule's own declarations, with every nested block removed.
- *
- * `rules()` hands back each body verbatim, nested rules included — which is
- * correct for finding rules but wrong for asking "what does THIS selector
- * declare". Without this, every ancestor inherits the text of everything below
- * it, and a check for two strings appearing together fires on the outermost
- * wrapper of the file.
- */
-function ownDeclarations(body: string): string {
-  let depth = 0;
-  let own = "";
-
-  for (let i = 0; i < body.length; i++) {
-    const char = body[i];
-    if (char === "{") {
-      // The first brace opens this rule itself; deeper ones open nested rules.
-      depth++;
-      if (depth === 1) continue;
-    } else if (char === "}") {
-      depth--;
-      continue;
-    }
-    if (depth <= 1) own += char;
-  }
-
-  return own;
-}
-
-/** The rules that style `selector` itself — its bare form and its pseudo states. */
-function rulesFor(source: string, selector: string): Rule[] {
-  return rules(styleSource(source)).filter(rule =>
-    rule.selectors.some(part => part === selector || part.startsWith(`${selector}:`))
-  );
-}
-
-/** Hover rules for a row: `.row:hover` at any level, or `&:hover` inside it. */
-function hoverRulesFor(source: string, selector: string): Rule[] {
-  return rulesFor(source, selector).flatMap(rule => [
-    ...(rule.selectors.some(part => part.startsWith(`${selector}:hover`)) ? [rule] : []),
-    ...rules(rule.body).filter(nested => nested.selectors.some(part => part.startsWith("&:hover"))),
-  ]);
-}
-
-/** Every `:hover` rule in a file, whatever it is nested under. */
-function hoverBodies(source: string): string[] {
-  const clean = styleSource(source);
-  const bodies: string[] = [];
-  const opener = /[^\n{}]*:hover[^{}]*\{/g;
-
-  for (let match = opener.exec(clean); match; match = opener.exec(clean)) {
-    const body = blockFrom(clean, match.index, match.index + match[0].length - 1);
-    if (body) bodies.push(body);
-  }
-  return bodies;
-}
+const unique = (files: string[]) => [...new Set(files)].sort();
 
 describe("list row hover", () => {
-  // A source-scanning test goes silently GREEN when its parser breaks, so it
-  // needs guards over its own inputs first (.claude/rules/testing.md).
-  it("reads the row sources it claims to check", () => {
-    for (const { file, selector } of ROWS) {
-      expect(SOURCES[file], `${file} not readable`).toBeTruthy();
-
-      // A row is a rule with real declarations in it, not the two-liner that
-      // only sets `position` for the drop markers — hence the length floor.
-      const bodies = rulesFor(SOURCES[file], selector).map(rule => rule.body);
-      expect(bodies.length, `${selector} not found in ${file}`).toBeGreaterThan(0);
-      expect(Math.max(...bodies.map(body => body.length))).toBeGreaterThan(200);
-
-      expect(hoverRulesFor(SOURCES[file], selector).length, `${selector} has no hover rule`).toBeGreaterThan(0);
-    }
-  });
-
   it.each(ROWS)("$selector takes both halves from the shared mixins", ({ file, selector }) => {
+    const rules = cssOf(file).rules.filter(rule => draws(rule, selector));
     // The base half reserves the frame. Without it the row's content jumps by
     // the border width the moment the frame appears.
-    const takesBase = rulesFor(SOURCES[file], selector).some(rule => /@include\s+candy-row-base/.test(rule.body));
-    expect(takesBase, `${selector} does not @include candy-row-base`).toBe(true);
+    expect(ROW_BASE.border).toContain("transparent");
+    expect(rules.some(rule => rule.declarations.border === ROW_BASE.border)).toBe(true);
 
-    const drawsFrame = hoverRulesFor(SOURCES[file], selector).some(rule =>
-      /@include\s+candy-row-hover/.test(rule.body)
-    );
-    expect(drawsFrame, `${selector} hovers without @include candy-row-hover`).toBe(true);
+    expect(rules.some(rowHovers), `${selector} hovers without the frame`).toBe(true);
   });
 
   // The regression the user reported: a sidebar row that fills on hover without
@@ -255,33 +152,29 @@ describe("list row hover", () => {
   // non-row hover (the resize handle's deep pink, the play overlay's black
   // scrim) is out of scope without needing to be named in an exception list.
   it("never fills a sidebar row on hover without the frame", () => {
-    const offenders: string[] = [];
+    const sidebar = [...APP].filter(([file]) => file.startsWith("src/components/LeftSidebar/"));
+    expect(sidebar.length).toBeGreaterThan(1);
 
-    for (const [file, source] of Object.entries(SOURCES)) {
-      if (!file.startsWith("/src/components/LeftSidebar/")) continue;
-
-      for (const hover of hoverBodies(source)) {
-        const fills = ROW_FILLS.some(fill => hover.includes(fill));
-        if (fills && !/@include\s+candy-row-hover/.test(hover)) {
-          offenders.push(`${file}: ${hover.split("\n")[0].trim()}`);
-        }
-      }
-    }
+    const offenders = sidebar.flatMap(([file, sheet]) =>
+      sheet.rules
+        .filter(rule => rule.selector.includes(":hover") && ROW_FILLS.includes(rule.declarations["background-color"]))
+        .filter(rule => rule.declarations["border-color"] !== ROW_HOVER["border-color"])
+        .map(rule => `${file}: ${rule.selector}`)
+    );
 
     expect(offenders).toEqual([]);
   });
 
-  // Same idea as the header-action row census: a new row that uses either half
-  // of the treatment has to be listed above, and is then checked for both.
+  // Same idea as the header-action row census: a new row that uses the
+  // treatment has to be listed above, and is then checked for both halves.
   // (A row that hand-rolls the whole thing still escapes — the sidebar guard
   // above is what catches that where it has actually happened.)
   it("knows about every row that uses the shared treatment", () => {
-    const found = Object.entries(SOURCES)
-      .filter(([, source]) => /@include\s+candy-row-(base|hover)/.test(styleSource(source)))
-      .map(([file]) => file)
-      .sort();
-
-    expect(found).toEqual([...new Set(ROWS.map(row => row.file))].sort());
+    // The base half compiles to a transparent border like many others, so who takes it is
+    // asked of the source: a row with the base and a hover of its own is the drift.
+    const based = [...APP.keys()].filter(file => /@include\s+candy-row-base\b/.test(readFileSync(file, "utf-8")));
+    expect(based.length).toBeGreaterThan(2);
+    expect(unique([...hostsOf(rowHovers), ...based])).toEqual(unique(ROWS.map(row => row.file)));
   });
 });
 
@@ -297,26 +190,30 @@ describe("list row hover", () => {
 // the dark theme, which is exactly the kind of miss that no screenshot of the
 // light theme would ever show.
 // ---------------------------------------------------------------------------
-describe("sidebar plate anatomy", () => {
-  it("reads the plate sources it claims to check", () => {
-    for (const { file, selector } of PLATES) {
-      expect(SOURCES[file], `${file} not readable`).toBeTruthy();
-      expect(rulesFor(SOURCES[file], selector).length, `${selector} not found in ${file}`).toBeGreaterThan(0);
-    }
-  });
+/** Every declaration the sheet makes for this element or state, in any breakpoint but not a theme's. */
+function declared(sheet: Sheet, selector: string, state: (_rule: CssRule) => boolean): CssRule[] {
+  return sheet.rules.filter(rule => draws(rule, selector) && !rule.selector.includes("body.theme") && state(rule));
+}
 
+/** The selected (or entry-tinted) states of a plate, which wear the accent fill. */
+const tinted = (sheet: Sheet, selector: string) =>
+  sheet.rules.filter(rule => isTint(rule) && subject(rule.selector).replace(/\.(active|selected|tint-\w+)$/, "") === selector);
+
+describe("sidebar plate anatomy", () => {
   it.each(PLATES)("$selector takes the shared plate", ({ file, selector }) => {
-    const takesPlate = rulesFor(SOURCES[file], selector).some(rule => /@include\s+mem-row-plate\b/.test(rule.body));
-    expect(takesPlate, `${selector} does not @include mem-row-plate`).toBe(true);
+    const sheet = cssOf(file);
+    const plates = declared(sheet, selector, isPlate);
+    expect(plates.length, `${selector} is no row plate`).toBeGreaterThan(0);
+    for (const rule of plates) {
+      for (const property of ["border", "box-shadow"]) expect(rule.declarations[property], property).toBe(PLATE[property]);
+    }
+    expect(declared(sheet, selector, rule => rule.declarations.transform === probe("mem-row-plate").of(".probe:active").transform).length).toBeGreaterThan(0);
   });
 
   it("knows about every host of the plate mixins", () => {
-    const found = Object.entries(SOURCES)
-      .filter(([, source]) => /@include\s+mem-row-plate(-hover|-active)?\b/.test(styleSource(source)))
-      .map(([file]) => file)
-      .sort();
-
-    expect(found).toEqual([...new Set(PLATES.map(plate => plate.file))].sort());
+    expect(hostsOf(rule => isPlate(rule) || isPlateHover(rule) || isTint(rule))).toEqual(
+      unique(PLATES.map(plate => plate.file))
+    );
   });
 
   // THE HATCH IS A DECISION PER PLATE (#468), and the census records which way
@@ -325,90 +222,90 @@ describe("sidebar plate anatomy", () => {
   //     its rows apart from the headings and dividers they sit among;
   //   · the charts row must not quietly regain it — at ~1900px the tile ran
   //     ~50 times across, straight through the title.
-  it.each(PLATES)("$selector states its hatch answer once", ({ file, selector, hatch }) => {
-    const own = rulesFor(SOURCES[file], selector)
-      .map(rule => ownDeclarations(rule.body))
-      .join("\n");
+  // All three halves have to agree: a plate that dropped the texture but hovered
+  // with it would GROW one under the pointer, and `mem-row-plate-active` brings
+  // its own — Quick play's selected result ran the hatch straight through title
+  // and artist (user, 2026-11-22) while the two other checks were green.
+  it.each(PLATES)("$selector rests, hovers and is selected with one hatch answer", ({ file, selector, hatch }) => {
+    const sheet = cssOf(file);
+    const images = (state: (_rule: CssRule) => boolean) =>
+      declared(sheet, selector, state).map(rule => rule.declarations["background-image"] ?? "none");
 
-    // Assert the include is in the plate's OWN declarations before reading its
-    // argument. Without this the regex below finds nothing on a plate that
-    // moved its include into a nested rule, reports `optedOut: false`, and
-    // passes for every `hatch: true` entry — green while checking nothing.
-    expect(/@include\s+mem-row-plate\(/.test(own), `${selector} states no mem-row-plate of its own`).toBe(true);
-
-    const optedOut = /@include\s+mem-row-plate\([^)]*\$hatch:\s*false/.test(own);
-    expect(optedOut, `${selector} expected hatch=${hatch}`).toBe(!hatch);
+    expect(images(isPlate)).toContain(hatch ? SURFACE_HATCH : "none");
+    for (const image of images(isPlate)) expect(image === "none").toBe(!hatch);
+    for (const image of images(isPlateHover)) expect(image !== "none", "hover").toBe(hatch);
+    for (const rule of tinted(sheet, selector)) {
+      expect((rule.declarations["background-image"] ?? "none") !== "none", "selected").toBe(hatch);
+    }
   });
-
-  // A plate that dropped the texture but hovered with it would GROW one under
-  // the pointer. `mem-row-plate-hover` takes the same `$hatch` argument for
-  // exactly this reason, and the two halves have to agree.
-  //
-  // Scanned over the plate's OWN rule body (nested rules included, which is how
-  // `rulesFor` returns it), so the `&:hover` inside it is the one being read —
-  // not some other plate's hover that happens to live in the same file.
-  it.each(PLATES)("$selector hovers with the same hatch answer", ({ file, selector, hatch }) => {
-    const body = rulesFor(SOURCES[file], selector)
-      .map(rule => rule.body)
-      .join("\n");
-    if (!/@include\s+mem-row-plate-hover\b/.test(body)) return; // hover lives elsewhere
-
-    const optedOut = /mem-row-plate-hover\([^)]*\$hatch:\s*false/.test(body);
-    expect(optedOut, `${selector} hover disagrees with its plate (hatch=${hatch})`).toBe(!hatch);
-  });
-
-  // The third half. `mem-row-plate-active` paints the blush fill AND its hatch,
-  // so a plate that opted out still got the texture back on its selected row:
-  // Quick play's selected result ran the hatch straight through title and
-  // artist (user, 2026-11-22) while both checks above were green.
-  const bodyOf = (file: string, selector: string) =>
-    rulesFor(SOURCES[file], selector)
-      .map(rule => rule.body)
-      .join("\n");
-  // The others have no selected state of their own.
-  const SELECTABLE = PLATES.filter(({ file, selector }) =>
-    /@include\s+mem-row-plate-active\b/.test(bodyOf(file, selector))
-  );
 
   it("finds the plates with a selected state", () => {
-    expect(SELECTABLE.length).toBeGreaterThan(1);
-  });
-
-  it.each(SELECTABLE)("$selector is selected with the same hatch answer", ({ file, selector, hatch }) => {
-    const body = bodyOf(file, selector);
-    const optedOut = /mem-row-plate-active\([^)]*\$hatch:\s*false/.test(body);
-    expect(optedOut, `${selector} selected state disagrees with its plate (hatch=${hatch})`).toBe(!hatch);
+    const selectable = PLATES.filter(({ file, selector }) => tinted(cssOf(file), selector).length > 0);
+    expect(selectable.length).toBeGreaterThan(1);
   });
 
   // The pairing that cannot be seen in the light theme: a hatch whose stroke
   // colour does not match the fill it is drawn on.
   it("never hatches a static accent fill with the theme-aware token", () => {
+    expect(SURFACE_HATCH).not.toBe(ACCENT_HATCH);
+    let seen = 0;
     const offenders: string[] = [];
-
-    for (const [file, source] of Object.entries(SOURCES)) {
-      const clean = styleSource(source);
-      // `mem-row-plate-active` sets the blush fill AND its accent hatch in one
-      // mixin, so a call site that adds its own surface hatch next to it is
-      // painting ink-on-panel over a static accent.
-      for (const rule of rules(clean)) {
-        // `-active` and `-tint` both set a STATIC accent fill together with the
-        // accent hatch. A surface hatch stated next to either one paints
-        // ink-on-panel over that accent — invisible in light, blank in dark.
-        //
-        // Checked against the rule's OWN declarations. `rules()` returns each
-        // body with its nested rules still inside, so scanning the raw body
-        // matched any ancestor that happened to contain both strings anywhere
-        // below it — `.sidebar-library` and `.sidebar-folder` were both
-        // reported that way, neither of which states either include itself.
-        const own = ownDeclarations(rule.body);
-        if (!/@include\s+mem-row-plate-(active|tint)/.test(own)) continue;
-        if (/@include\s+mem-hatch(-ring)?\([^)]*surface/.test(own)) {
-          offenders.push(`${file}: ${rule.selectors.join(", ")}`);
-        }
+    for (const [file, sheet] of APP) {
+      for (const rule of sheet.rules.filter(isTint)) {
+        seen++;
+        const image = sheet.of(rule.selector, rule.conditions.join(" and ") || undefined)["background-image"];
+        if (image === SURFACE_HATCH) offenders.push(`${file}: ${rule.selector}`);
       }
     }
 
+    expect(seen).toBeGreaterThan(5);
     expect(offenders).toEqual([]);
+  });
+});
+
+// A playlist inside a folder is the same object as a playlist one line above
+// it, so under the pointer it has to look the same. It did not: the folder's
+// flat-at-rest rule outranks the row's own `:hover`, and its hover restated
+// only half of the treatment — fill and text flipped, while the hatch
+// (`background-image: none` from the rest rule), the frame and the offset
+// stayed off. Reported as "the hover is different in a folder".
+describe("folder rows hover like playlist rows", () => {
+  const sheet = cssOf("src/components/LeftSidebar/index.vue");
+  const ITEMS = ".sidebar-library .sidebar-folder .sidebar-folder-items";
+  const ROW = `${ITEMS} .sidebar-playlist-item`;
+
+  it("takes the full plate hover and switches none of it back off", () => {
+    const hover = sheet.of(`${ROW}:hover`);
+    for (const [property, value] of Object.entries(PLATE_HOVER)) expect(hover[property], property).toBe(value);
+  });
+
+  // The selected playlist inside a folder used to drop frame and offset and
+  // keep only the blush fill — a frameless pastel bar next to rows that rise
+  // into a full plate under the pointer (reported 2026-11-04: "sollte hier
+  // nicht ein Rahmen drum sein?"). Selected reads like the top-level row:
+  // fill, accent hatch, ink frame AND offset.
+  it("keeps the full plate on the selected row too", () => {
+    const active = sheet.of(`${ROW}.active`);
+    expect(active["background-image"]).toBe(ACCENT_HATCH);
+    expect(active["border-color"]).toBe(PLATE_ACTIVE["border-color"]);
+    // The resting row switches the offset off; the selected row must bring
+    // it back, the same 3px every plate rests on.
+    expect(active["box-shadow"]).toBe(PLATE["box-shadow"]);
+  });
+
+  // A background tile starts at its own element's corner: with the hatch on
+  // each resting row, every playlist in a folder printed the identical strokes
+  // (reported 2026-10-05). The body carries ONE sheet; resting rows are windows
+  // onto it and must not paint a tile of their own.
+  it("paints the resting hatch once on the body, not once per row", () => {
+    expect(sheet.of(ITEMS)["background-image"]).toBe(SURFACE_HATCH);
+
+    const rest = sheet.of(ROW);
+    expect(rest["background-image"]).toBe("none");
+    expect(rest["background-color"]).toBe("transparent");
+    // …and the hover brings its own fill back, or it would be a pill around
+    // the name only.
+    expect(sheet.of(`${ROW}:hover`)["background-color"]).toBe("var(--row-fill)");
   });
 });
 
@@ -436,98 +333,19 @@ describe("sidebar plate anatomy", () => {
 // tilt.
 // ---------------------------------------------------------------------------
 const POINTER_GATED = [
-  "/src/components/shared/SongItem.vue",
-  "/src/components/shared/SongItem/TrackTitle.vue",
+  "src/components/shared/SongItem.vue",
+  "src/components/shared/SongItem/TrackTitle.vue",
 ];
 
-// A playlist inside a folder is the same object as a playlist one line above
-// it, so under the pointer it has to look the same. It did not: the folder's
-// flat-at-rest rule outranks the row's own `:hover`, and its hover restated
-// only half of the treatment — fill and text flipped, while the hatch
-// (`background-image: none` from the rest rule), the frame and the offset
-// stayed off. Reported as "the hover is different in a folder".
-describe("folder rows hover like playlist rows", () => {
-  const sidebar = SOURCES["/src/components/LeftSidebar/index.vue"];
-
-  function folderRowHover(): string {
-    // `rules()` already walks every nesting level, so each step is one find.
-    const items = rules(styleSource(sidebar)).find(rule => rule.selectors.includes(".sidebar-folder-items"));
-    const row = items && rules(items.body).find(rule => rule.selectors.includes(".sidebar-playlist-item"));
-    const hover = row && rules(row.body).find(rule => rule.selectors.includes("&:hover"));
-    return hover ? ownDeclarations(hover.body) : "";
-  }
-
-  it("finds the folder row's hover rule", () => {
-    expect(folderRowHover()).not.toBe("");
-  });
-
-  it("takes the full plate hover and switches none of it back off", () => {
-    const hover = folderRowHover();
-    expect(hover).toMatch(/@include\s+mem-row-plate-hover\b/);
-    expect(hover).not.toMatch(/\b(border-color|box-shadow|background-image)\s*:/);
-  });
-
-  // The selected playlist inside a folder used to drop frame and offset and
-  // keep only the blush fill — a frameless pastel bar next to rows that rise
-  // into a full plate under the pointer (reported 2026-11-04: "sollte hier
-  // nicht ein Rahmen drum sein?"). Selected reads like the top-level row:
-  // fill, accent hatch, ink frame AND offset.
-  it("keeps the full plate on the selected row too", () => {
-    const items = rules(styleSource(sidebar)).find(rule => rule.selectors.includes(".sidebar-folder-items"));
-    const row = items && rules(items.body).find(rule => rule.selectors.includes(".sidebar-playlist-item"));
-    const active = row && rules(row.body).find(rule => rule.selectors.includes("&.active"));
-    const own = active ? ownDeclarations(active.body) : "";
-
-    expect(own).toMatch(/@include\s+mem-row-plate-active\b/);
-    expect(own).not.toMatch(/border-color\s*:\s*transparent/);
-    expect(own).not.toMatch(/box-shadow\s*:\s*none/);
-    // The resting row switches the offset off; the selected row must bring
-    // it back, the same 3px every plate rests on.
-    expect(own).toMatch(/box-shadow\s*:\s*mem-shadow\(3px,\s*3px\)/);
-  });
-
-  // A background tile starts at its own element's corner: with the hatch on
-  // each resting row, every playlist in a folder printed the identical strokes
-  // (reported 2026-10-05). The body carries ONE sheet; resting rows are windows
-  // onto it and must not paint a tile of their own.
-  it("paints the resting hatch once on the body, not once per row", () => {
-    const items = rules(styleSource(sidebar)).find(rule => rule.selectors.includes(".sidebar-folder-items"));
-    const row = items && rules(items.body).find(rule => rule.selectors.includes(".sidebar-playlist-item"));
-    expect(items && ownDeclarations(items.body)).toMatch(/@include\s+mem-hatch\(/);
-
-    const rest = row ? ownDeclarations(row.body) : "";
-    expect(rest).toMatch(/background-image\s*:\s*none/);
-    expect(rest).toMatch(/background-color\s*:\s*transparent/);
-    // …and the hover brings its own fill back, or it would be a pill around
-    // the name only.
-    expect(folderRowHover()).toMatch(/background-color\s*:\s*var\(--row-fill\)/);
-  });
-});
+const GATE = "(hover: hover)";
+const hovering = (sheet: Sheet) => sheet.rules.filter(rule => rule.selector.includes(":hover"));
+const ungated = (rule: CssRule) => !rule.conditions.includes(GATE);
 
 describe("track row hover is pointer-gated", () => {
-  // Guards over the scan's own inputs first (.claude/rules/testing.md): a
-  // parser that breaks must not go silently green.
-  it("finds the gates and hover rules it claims to check", () => {
-    for (const file of POINTER_GATED) {
-      expect(SOURCES[file], `${file} not readable`).toBeTruthy();
-      const clean = styleSource(SOURCES[file]);
-      expect(/@media\s*\(\s*hover\s*:\s*hover\s*\)/.test(clean), `${file} has no pointer gate`).toBe(true);
-      expect(/:hover/.test(clean), `${file} has no hover rules at all`).toBe(true);
-      expect(stripPointerGates(clean).length, `${file}: stripping removed nothing`).toBeLessThan(clean.length);
-    }
-
-    // The gated SongItem block still carries the shared row treatment — the
-    // gate must not have detached the census above from what it checks.
-    expect(/@include\s+candy-row-hover/.test(styleSource(SOURCES[POINTER_GATED[0]]))).toBe(true);
-  });
-
   it.each(POINTER_GATED)("%s declares no hover outside the gate", file => {
-    const leaks = stripPointerGates(styleSource(SOURCES[file]))
-      .split("\n")
-      .filter(line => /:hover/.test(line))
-      .map(line => line.trim());
-
-    expect(leaks).toEqual([]);
+    const rules = hovering(cssOf(file));
+    expect(rules.length, `${file} has no hover rules at all`).toBeGreaterThan(0);
+    expect(rules.filter(ungated).map(rule => rule.selector)).toEqual([]);
   });
 
   // The half-measure the gate replaces: a width-keyed `:hover { background:
@@ -541,21 +359,13 @@ describe("track row hover is pointer-gated", () => {
   // stripped the row's anatomy with nothing painting in its place. The
   // exclusion is a pointer-gated rule of its own now.
   it("keeps ungated hover tests out of the app-grid row layers", () => {
-    const grid = readFileSync("src/assets/scss/Global/app-grid.scss", "utf8")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/(^|[^:])\/\/.*$/gm, "$1");
+    const grid = cssOf("src/assets/scss/Global/app-grid.scss");
+    expect(grid.rules.some(rule => rule.selector.includes(".songlist-item"))).toBe(true);
 
-    // Input guards: the file still styles the rows, and still paints the
-    // layers this rule is about.
-    expect(grid).toMatch(/\.songlist-item/);
-    expect(grid).toMatch(/\$songlist-band-w/);
-
-    expect(grid).not.toMatch(/:hover[^{}]*\{[^{}]*background(-color)?\s*:\s*unset/);
-
-    const ungated = stripPointerGates(grid)
-      .split("\n")
-      .filter(line => /:not\(\s*:hover\s*\)/.test(line))
-      .map(line => line.trim());
-    expect(ungated).toEqual([]);
+    const unset = hovering(grid).filter(rule =>
+      [rule.declarations.background, rule.declarations["background-color"]].some(value => value?.startsWith("unset"))
+    );
+    expect(unset.map(rule => rule.selector)).toEqual([]);
+    expect(grid.rules.filter(rule => /:not\(\s*:hover\s*\)/.test(rule.selector) && ungated(rule)).map(rule => rule.selector)).toEqual([]);
   });
 });

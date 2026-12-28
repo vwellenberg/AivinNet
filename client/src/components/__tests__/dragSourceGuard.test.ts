@@ -1,5 +1,33 @@
-import { readFileSync } from "fs";
-import { describe, expect, it } from "vitest";
+import { mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, nextTick } from "vue";
+
+const { showDragStart, movePlaylistTrackTo } = vi.hoisted(() => ({
+    showDragStart: vi.fn(),
+    movePlaylistTrackTo: vi.fn(),
+}));
+vi.mock("vue-router", async () => ({
+    ...((await vi.importActual("vue-router")) as object),
+    useRoute: () => ({ params: { pid: "1", tab: "home" }, query: {}, name: "PlaylistView", path: "/" }),
+    onBeforeRouteLeave: vi.fn(),
+}));
+vi.mock("@/helpers/playlistTrackEdits", async () => ({
+    ...((await vi.importActual("@/helpers/playlistTrackEdits")) as object),
+    movePlaylistTrackTo,
+}));
+vi.mock("@/utils/songItemMethods", async () => ({
+    ...((await vi.importActual("@/utils/songItemMethods")) as object),
+    showDragStart,
+}));
+
+import SongItem from "@/components/shared/SongItem.vue";
+import TrackTitle from "@/components/shared/SongItem/TrackTitle.vue";
+import { dropSources } from "@/enums";
+import usePlaylistStore from "@/stores/pages/playlist";
+import useTracklist from "@/stores/queue/tracklist";
+import NowPlaying from "@/views/NowPlaying/main.vue";
+import PlaylistView from "@/views/PlaylistView/index.vue";
 
 // ---------------------------------------------------------------------------
 // A drag carries an index, and an index only means something inside the list it
@@ -17,74 +45,110 @@ import { describe, expect, it } from "vitest";
 // Together they were a path to silent data loss in a playlist — the class of
 // bug this repo has already paid for twice (.claude/rules/playlist-writes.md).
 //
-// This is a source census rather than a behaviour test because the failure is
-// an ABSENCE: nothing throws, nothing logs, the playlist just ends up in an
-// order nobody asked for.
+// Nothing throws and nothing logs when this is wrong: the playlist just ends up
+// in an order nobody asked for.
 // ---------------------------------------------------------------------------
 
-const read = (path: string) => readFileSync(path, "utf-8");
+const track = (n: number) => ({
+    trackhash: `h${n}`,
+    filepath: `/music/${n}.mp3`,
+    title: `Track ${n}`,
+    album: "An album",
+    albumhash: "a1",
+    image: "a1.webp?pathhash=1f3c9d",
+    artists: [],
+    albumartists: [],
+    duration: 100,
+});
 
-const SONG_ITEM = "src/components/shared/SongItem.vue";
-const TRACK_TITLE = "src/components/shared/SongItem/TrackTitle.vue";
-
-/** Views that take a `trackDropped` and act on its indices. */
-const DROP_TARGETS = ["src/views/NowPlaying/main.vue", "src/views/PlaylistView/index.vue"];
+beforeEach(() => {
+    setActivePinia(createPinia());
+    showDragStart.mockClear();
+    movePlaylistTrackTo.mockClear();
+});
 
 describe("a drag cannot start where it was never allowed", () => {
     it("marks the cover as not draggable", () => {
         // The row's own `draggable` binding does not reach a child that is
         // draggable by nature.
-        const img = /<img[^>]*class="[^"]*album-art[^"]*"[^>]*>/.exec(read(TRACK_TITLE))?.[0];
+        const title = mount(TrackTitle, { props: { track: track(1) as never, is_current: false }, shallow: true });
 
-        expect(img, "the cover <img> was not found — did its class change?").toBeTruthy();
-        expect(img).toMatch(/draggable="false"/);
+        expect(title.find("img.album-art").attributes("draggable")).toBe("false");
     });
 
-    it("gates the dragstart handler on the same flag as the draggable binding", () => {
-        const source = read(SONG_ITEM);
-        const handler = /function onDragStart\([^)]*\)\s*\{([\s\S]*?)\n\}/.exec(source)?.[1];
+    // Anything draggable that lands in this row later is covered by the guard on
+    // the emitter, not by remembering to mark it.
+    // ⚠️ And it CANCELS the event. A bare `return` withholds the payload while
+    // the native drag runs on: rows paint their insertion line and the drop is
+    // discarded — indistinguishable from a working drag until you let go.
+    it.each([
+        [false, true, 0],
+        [true, false, 1],
+    ])("droppable=%s: dragstart cancelled=%s", (droppable, cancelled, payloads) => {
+        const row = mount(SongItem, {
+            props: { track: track(1), index: 1, droppable, source: dropSources.album } as never,
+            shallow: true,
+        });
+        const event = new Event("dragstart", { bubbles: true, cancelable: true });
 
-        expect(handler, "onDragStart was not found").toBeTruthy();
-        // Anything draggable that lands in this row later is covered by the
-        // guard on the emitter, not by remembering to mark it.
-        expect(handler).toMatch(/if\s*\(!props\.droppable\)\s*\{/);
+        row.element.dispatchEvent(event);
 
-        // ⚠️ And it CANCELS the event. A bare `return` withholds the payload
-        // while the native drag runs on: rows paint their insertion line and
-        // the drop is discarded — indistinguishable from a working drag until
-        // you let go.
-        const guard = /if\s*\(!props\.droppable\)\s*\{([\s\S]*?)\}/.exec(handler!)?.[1];
-        expect(guard, "the droppable guard is not a block").toBeTruthy();
-        expect(guard).toMatch(/e\.preventDefault\(\)/);
+        expect(event.defaultPrevented).toBe(cancelled);
+        expect(showDragStart).toHaveBeenCalledTimes(payloads);
     });
 });
 
+/** Every row as it is: the real scroller measures, and jsdom has no layout. */
+const Scroller = defineComponent({
+    name: "DynamicScroller",
+    props: ["items"],
+    template: '<div><slot v-for="(item, index) in items" :item="item" :index="index" :active="true" /></div>',
+});
+
+const stubs = {
+    DynamicScroller: Scroller,
+    DynamicScrollerItem: { template: "<div><slot /></div>" },
+    SongItem: true,
+    Header: true,
+    AfterHeader: true,
+    QueueCaption: true,
+};
+
 describe("a drop target refuses an index from another list", () => {
-    it.each(DROP_TARGETS)("%s checks the source before it moves anything", path => {
-        const source = read(path);
-        const handler = /function onTrackDropped\([\s\S]*?\n\}/.exec(source)?.[0];
+    const foreign = [dropSources.search, dropSources.album, dropSources.folder];
 
-        expect(handler, `onTrackDropped was not found in ${path}`).toBeTruthy();
+    async function playlistRow() {
+        const playlist = usePlaylistStore();
+        vi.spyOn(playlist, "fetchAll").mockResolvedValue(undefined as never);
+        const view = mount(PlaylistView, { global: { stubs } });
+        playlist.info = { id: 1, name: "Road trip" } as never;
+        playlist.allTracks = [track(1), track(2), track(3)] as never;
+        await nextTick();
+        return view.findComponent({ name: "SongItem" });
+    }
 
-        // The check has to come before the first mutation, not after it — a
-        // guard below the move is a guard that already happened.
-        const guard = /if\s*\(source\s*!==\s*dropSources\.\w+\)\s*return/.exec(handler!);
-        expect(guard, `${path} does not reject a foreign drop source`).toBeTruthy();
+    it("the playlist page moves only what was dragged out of the playlist", async () => {
+        const row = await playlistRow();
 
-        const move = handler!.search(/resolveMove|resolveQueueMove|moveTrack/);
-        if (move > -1) {
-            expect(guard!.index, `${path} checks the source AFTER moving`).toBeLessThan(move);
-        }
+        for (const source of [...foreign, dropSources.queue]) row.vm.$emit("trackDropped", source, track(1), 2, 0);
+        expect(movePlaylistTrackTo).not.toHaveBeenCalled();
+
+        row.vm.$emit("trackDropped", dropSources.playlist, track(1), 2, 0);
+        expect(movePlaylistTrackTo).toHaveBeenCalledExactlyOnceWith(0, 2);
     });
 
-    it("names the argument, so an unused one cannot hide behind an underscore", () => {
-        // `_source` is how this went unnoticed: the parameter was received and
-        // the leading underscore made "unused" look deliberate to both the
-        // linter and the reader.
-        for (const path of DROP_TARGETS) {
-            expect(read(path), `${path} still takes the drop source as _source`).not.toMatch(
-                /function onTrackDropped\(\s*_source/
-            );
-        }
+    it("the Now Playing queue moves only what was dragged out of the queue", async () => {
+        const queue = useTracklist();
+        queue.tracklist = [track(1), track(2), track(3)] as never;
+        const move = vi.spyOn(queue, "moveTrack").mockImplementation(() => {});
+        const view = mount(NowPlaying, { global: { stubs, mocks: { $route: { params: { tab: "home" } } } } });
+        await nextTick();
+        const row = view.findComponent({ name: "SongItem" });
+
+        for (const source of [...foreign, dropSources.playlist]) row.vm.$emit("trackDropped", source, track(1), 2, 0);
+        expect(move).not.toHaveBeenCalled();
+
+        row.vm.$emit("trackDropped", dropSources.queue, track(1), 2, 0);
+        expect(move).toHaveBeenCalledExactlyOnceWith(0, 2);
     });
 });

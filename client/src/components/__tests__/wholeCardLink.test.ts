@@ -1,8 +1,17 @@
 import { readFileSync } from 'node:fs'
 
-import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
 
-import { namedRules, sourceFiles, styleBlock } from './scssBlocks'
+import { appSheets, compileScss, cssOf, type Sheet } from './compiledCss'
+
+vi.mock('@/router', () => ({ Routes: { weekly: 'Weekly' } }))
+vi.mock('@/helpers/usePlayFrom', () => ({ playFromPlaylist: vi.fn() }))
+
+import WeeklyCard from '@/components/WeeklyPlaylist/WeeklyCard.vue'
+
+// A census over every component with a link laid over its whole
+// card, read compiled; jsdom lays nothing out, so no card can be pressed.
 
 // ---------------------------------------------------------------------------
 // A CARD THAT IS ONE LINK LOOKS LIKE IT.
@@ -14,61 +23,74 @@ import { namedRules, sourceFiles, styleBlock } from './scssBlocks'
 // had no role.
 // ---------------------------------------------------------------------------
 
-/** Texture on the plate. A button's role does not count: it is the button's own. */
-const TEXTURE = /@include (mem-hatch|mem-bacterio|mem-label-hatch|mem-row-plate|mem-sprinkle)/
-
 /** Cards that go without one of the two, each with its reason. */
 const EXEMPT: Record<string, string> = {}
 
-/** The class of the link that covers its card, or null. */
-function coveringLink(source: string): string | null {
-    const css = styleBlock(source)
-    const template = source.slice(0, source.indexOf('<script'))
-    for (const tag of template.matchAll(/<(?:RouterLink|router-link)\b[^>]*?\sclass="([\w-]+)/g)) {
-        const own = namedRules(css)
-            .filter(rule => rule.selector.endsWith(`.${tag[1]}`))
-            .map(rule => rule.own)
-            .join(';')
-        if (/position:\s*absolute/.test(own) && /inset:\s*0\s*(;|$)/.test(own)) return tag[1]
+const covers = (declarations: Record<string, string>) => declarations.position === 'absolute' && declarations.inset === '0'
+
+/** The class of the router link that covers its card, or null. */
+function coveringLink(file: string, sheet: Sheet): string | null {
+    const source = readFileSync(file, 'utf8')
+    for (const tag of source.matchAll(/<(?:RouterLink|router-link)\b[^>]*?\sclass="([\w-]+)/g)) {
+        const own = sheet.rules.filter(rule => rule.selector.endsWith(`.${tag[1]}`))
+        if (covers(Object.assign({}, ...own.map(rule => rule.declarations)))) return tag[1]
     }
     return null
 }
 
-function faults(source: string): string[] {
-    const css = styleBlock(source)
-    const missing = []
-    if (!TEXTURE.test(css)) missing.push('no texture')
-    if (!/&:hover/.test(css)) missing.push('no hover')
-    return missing
+/** Texture on the plate. A button's role does not count: it is the button's own.
+ *  Every role presses with this scale, so its wearer is told apart by it. */
+function textured(sheet: Sheet) {
+    const buttons = sheet.rules
+        .filter(rule => rule.selector.endsWith(':active') && rule.declarations.transform === 'scale(0.98)')
+        .map(rule => rule.selector.replace(/:active$/, ''))
+    return sheet.rules.some(
+        rule =>
+            !buttons.includes(rule.selector.replace(/(:hover)?(::before)?$/, '')) &&
+            /--(mem-hatch|label-hatch|shape-sprinkle)|--mem-bacterio/.test(JSON.stringify(rule.declarations)),
+    )
 }
 
-const CARDS = sourceFiles('src')
-    .filter(file => file.endsWith('.vue'))
-    .map(file => ({ file, source: readFileSync(file, 'utf8') }))
-    .filter(({ source }) => source.includes('<style') && coveringLink(source))
+const faults = (sheet: Sheet) => [
+    ...(textured(sheet) ? [] : ['no texture']),
+    ...(sheet.rules.some(rule => rule.selector.includes(':hover')) ? [] : ['no hover']),
+]
+
+const CARDS = [...appSheets()].filter(([file, sheet]) => file.endsWith('.vue') && coveringLink(file, sheet))
 
 describe('a card that is one link', () => {
     it('finds the cards it claims to sweep', () => {
-        expect(CARDS.map(card => card.file)).toContain('src/components/WeeklyPlaylist/WeeklyCard.vue')
+        expect(CARDS.map(([file]) => file)).toContain('src/components/WeeklyPlaylist/WeeklyCard.vue')
     })
 
     it('has a texture and answers the pointer', () => {
-        const offenders = CARDS.filter(card => !(card.file in EXEMPT)).flatMap(({ file, source }) =>
-            faults(source).map(fault => `${file}: ${fault}`),
+        const offenders = CARDS.filter(([file]) => !(file in EXEMPT)).flatMap(([file, sheet]) =>
+            faults(sheet).map(fault => `${file}: ${fault}`),
         )
         expect(offenders).toEqual([])
+    })
+
+    it('covers the weekly card with a link to that week', () => {
+        const card = mount(WeeklyCard, {
+            props: { list: { id: 'weeklyjams', name: 'Weekly Jams', total: 50, in_library: 20, artists: [] } as any },
+            global: { stubs: { RouterLink: { props: ['to'], template: '<a :data-to="to.name"><slot /></a>' }, WeeklyDial: true } },
+        })
+        const link = card.get('a')
+
+        expect(covers(cssOf('src/components/WeeklyPlaylist/WeeklyCard.vue').of(`.weekly-card .${link.classes()[0]}`))).toBe(true)
+        expect(link.attributes('data-to')).toBe('Weekly')
     })
 
     // Nothing left under a block of that size reads as a hole in the texture
     // (user, 2026-12-28). A row's small label is the other case: labelHatch.test.ts.
     it('keeps the texture under the title of a weekly card, faint like the Continue card', () => {
-        const info = namedRules(styleBlock(readFileSync('src/components/WeeklyPlaylist/WeeklyCard.vue', 'utf8')))
-            .filter(rule => rule.selector.endsWith('.weekly-info'))
-            .map(rule => rule.own)
-            .join(';')
-        expect(info).toContain('$strength: $mem-veil-strength')
-        const candy = readFileSync('src/assets/scss/_candy.scss', 'utf8')
-        expect(Number(/\$mem-veil-strength: ([\d.]+);/.exec(candy)?.[1])).toBeLessThan(0.9)
-        expect(readFileSync('src/components/HomeView/ContinueCard.vue', 'utf8')).toMatch(/@include mem-dots-veil;/)
+        const strength = compileScss('.probe { opacity: $mem-veil-strength; }').of('.probe').opacity
+
+        expect(cssOf('src/components/WeeklyPlaylist/WeeklyCard.vue').of('.weekly-card .weekly-info::before').opacity).toBe(strength)
+        expect(Number(strength)).toBeLessThan(0.9)
+
+        const dots = compileScss('.probe { @include mem-dots-veil; }').of('.probe::before')
+        const continueCard = cssOf('src/components/HomeView/ContinueCard.vue')
+        expect(continueCard.rules.some(rule => rule.declarations.opacity === dots.opacity && rule.selector.endsWith('::before'))).toBe(true)
     })
 })

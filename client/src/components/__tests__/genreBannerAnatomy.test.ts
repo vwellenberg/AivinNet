@@ -1,86 +1,60 @@
 import { describe, expect, it } from "vitest";
 
-import { blocks, ownDeclarations, styleBlock } from "./scssBlocks";
+import { compileScss, cssOf } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
-// The genre banner's chips, on the album and artist pages.
+// The genre banner's labels, on the album and artist pages.
 //
 // Reported off a screenshot ("die Genres sind vom Stil her nicht korrekt"):
 // they hand-rolled a plate — `border: 1px solid $mem-line`, no offset shadow —
 // so they were the only hairline-framed, flat objects on a screen built from
-// 3px frames and hard shadows. They also hovered, while nothing in the row is
-// clickable: the design's "you can press this" promise on a caption (the sort
-// banner's `.tt` labels made the same call, styling.md).
+// 3px frames and hard shadows. They also hovered, while nothing about a label
+// is clickable: the design's "you can press this" promise on a caption (the
+// sort banner's `.tt` labels made the same call, styling.md). The genre chips
+// that open a page are links since, and wear the pill role
+// (GenreBanner.test.ts); `.genre-chip` is the caption and the decade label.
 //
 // The other half of that report — the row sitting 12px right of the page's
 // leading edge, together with the stat tiles under it — is a rule of its own
 // and lives in `leadingEdge.test.ts`.
-//
-// ⚠️ A source-scanning test goes quietly green when its parser breaks (see
-// .claude/rules/testing.md), so every expectation below is paired with a guard
-// over its own input.
 // ---------------------------------------------------------------------------
-const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
-const BANNER = "/src/components/AlbumView/GenreBanner.vue";
+const css = cssOf("src/components/AlbumView/GenreBanner.vue");
+const CHIP = ".genres-banner .genre-chip";
+const LABEL = ".genres-banner .genre-chip.is-label";
+const probe = (scss: string) => compileScss(`.probe { ${scss} }`).of(".probe");
 
 describe("genre banner anatomy", () => {
-  it("builds its chips from the shared sticker, not by hand", () => {
-    const source = SOURCES[BANNER];
-    expect(source, `${BANNER} not found — did it move?`).toBeTruthy();
+  it("builds its labels from the shared sticker, not by hand", () => {
+    const sticker = probe("@include mem-sticker;");
 
-    const css = styleBlock(source);
-    const [chip] = blocks(css, ".genre-chip");
-    // Guard over the input: no block, and every expectation below asserts
-    // against an empty string.
-    expect(chip, "no `.genre-chip` block — the parser or the file changed").toBeTruthy();
-
-    expect(chip, "a genre chip is a sticker: plate, ink frame, offset shadow").toContain(
-      "@include mem-sticker("
-    );
-    // The two halves the hand-rolled plate got wrong. `mem-sticker` owns both,
-    // so restating either here is the drift coming back.
-    expect(/(^|[\s;])border:/.test(ownDeclarations(chip)), "the frame belongs to `mem-sticker`").toBe(false);
-    expect(/(^|[\s;])box-shadow:/.test(ownDeclarations(chip)), "the offset belongs to `mem-sticker`").toBe(
-      false
-    );
+    expect(sticker.border).toBeDefined();
+    expect(sticker["box-shadow"]).toBeDefined();
+    expect(css.of(CHIP)).toMatchObject({ border: sticker.border, "box-shadow": sticker["box-shadow"] });
   });
 
   it("pairs its static fill with static ink", () => {
-    const css = styleBlock(SOURCES[BANNER]);
-    const chips = [...blocks(css, ".genre-chip"), ...blocks(css, ".genre-chip.is-label")];
-    expect(chips.length, "no chip blocks — the parser or the file changed").toBe(2);
-
     // `mem-sticker` paints a theme-aware panel and writes the matching
     // theme-aware text colour. Overriding the fill with a STATIC accent without
     // moving the text with it is the pairing failure the token note in
     // _candy.scss warns about — paper-on-lavender in the dark theme.
-    //
-    // Since #241 the base chip hands its fill to the mixin (`$fill:`), which
-    // writes the static ink itself and keeps a look's caption paint off it —
-    // so either spelling is the pairing.
-    const fills = chips.filter(chip => /background-color:\s*\$mem-|\$fill:\s*\$mem-/.test(chip));
-    expect(fills.length, "neither chip overrides the sticker's fill any more").toBe(2);
-    expect(
-      blocks(css, ".genre-chip")[0],
-      "a static accent fill needs static ink on it, in both themes"
-    ).toMatch(/color:\s*\$mem-ink|\$fill:\s*\$mem-/);
+    const ink = probe("color: $mem-ink;").color;
 
-    // ⚠️ EVERY chip block, not just the base. The label overrides the fill on
-    // its own line, so a `color: $candy-text` written next to it is the same
-    // failure one rule further down — with the assertion above still green.
-    for (const chip of chips) {
-      for (const [, value] of chip.matchAll(/(?:^|[\s;])color:([^;}]+)/g)) {
-        expect(value.trim(), "a chip on a static fill carries static ink").toBe("$mem-ink");
-      }
-    }
+    expect(css.of(CHIP)["background-color"]).toBe(probe("color: $mem-lavender;").color);
+    expect(css.of(CHIP).color).toBe(ink);
+    expect(css.of(LABEL)["background-color"]).toBe(probe("color: $mem-blush;").color);
+    // ⚠️ The label overrides the fill on its own line, so a theme colour written
+    // next to it is the same failure one rule further down.
+    expect(css.of(LABEL).color ?? ink).toBe(ink);
   });
 
-  it("nothing is styled as if it could be pressed", () => {
-    const css = styleBlock(SOURCES[BANNER]);
-    // Genres are labels: no route, no handler, no click. A hover (or the hatch,
-    // which says the same thing) is a promise the row cannot keep.
-    expect(/:hover/.test(css), "a genre chip is not a control — no hover state").toBe(false);
-    expect(/mem-hatch/.test(css), "the hatch means `you can press this`").toBe(false);
+  it("no label is styled as if it could be pressed", () => {
+    // No route, no handler, no click. A hover (or the hatch, which says the
+    // same thing) is a promise a label cannot keep.
+    const labels = css.rules.filter(rule => /\.genre-chip(?![\w-])/.test(rule.selector));
+
+    expect(labels.length).toBeGreaterThanOrEqual(2);
+    expect(labels.filter(rule => rule.selector.includes(":hover"))).toEqual([]);
+    expect(labels.filter(rule => JSON.stringify(rule.declarations).includes("--mem-hatch"))).toEqual([]);
   });
 });

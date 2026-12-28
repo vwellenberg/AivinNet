@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vitest";
+
+import { compileScss, cssOf } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // Captioned sections keep ONE rhythm, whichever component draws them.
@@ -15,20 +15,21 @@ import { describe, expect, it } from "vitest";
 // number from creeping back into either file.
 // ---------------------------------------------------------------------------
 
-const scroller = readFileSync("src/components/shared/CardScroller.vue", "utf-8");
-const group = readFileSync("src/components/PlaylistsList/PlaylistCardGroup.vue", "utf-8");
+const scroller = cssOf("src/components/shared/CardScroller.vue");
+const group = cssOf("src/components/PlaylistsList/PlaylistCardGroup.vue");
+const token = compileScss(".probe { caption: $section-caption-gap; section: $section-gap; }").of(".probe");
 
 describe("section rhythm", () => {
   it("puts the same gap under every section caption", () => {
-    expect(scroller).toMatch(/\.rinfo \{[^}]*margin-bottom: \$section-caption-gap;/);
-    expect(group).toMatch(/h3 \{[^}]*margin: 0 0 \$section-caption-gap;/);
+    expect(scroller.of(".cardscroller .rinfo")["margin-bottom"]).toBe(token.caption);
+    expect(group.of(".playlistcardgroup h3").margin).toBe(`0 0 ${token.caption}`);
   });
 
   it("puts the same gap between two sections", () => {
     // CardScroller pads half above and half below, so two rows meet at the
     // full gap; the playlist group carries it as a bottom margin.
-    expect(scroller).toMatch(/\.cardscroller \{[^}]*padding: calc\(#\{\$section-gap\} \/ 2\) 0;/);
-    expect(group).toMatch(/\.playlistcardgroup \{[^}]*margin-bottom: \$section-gap;/);
+    expect(scroller.of(".cardscroller").padding).toBe(`calc(${token.section} / 2) 0`);
+    expect(group.of(".playlistcardgroup")["margin-bottom"]).toBe(token.section);
   });
 
   it("spaces the playlist tiles on the phone like the Favorites rows", () => {
@@ -36,7 +37,11 @@ describe("section rhythm", () => {
     // a literal 1rem, so the tiles there were wider and closer than one tab over.
     // Since 2026-11-28 every phone card grid takes the phone column gap (two
     // tiles a row), the Favorites rows included, so this page does too.
-    const page = readFileSync("src/views/PlaylistList.vue", "utf-8");
-    expect(page).toMatch(/@include mediumPhones \{[^}]*gap: \$card-row-gap \$card-col-gap-phone;/);
+    const phone = compileScss(
+      ".probe { @include mediumPhones { gap: $card-row-gap $card-col-gap-phone; } }",
+    ).rules[0];
+    expect(phone.conditions).toHaveLength(1);
+    const page = cssOf("src/views/PlaylistList.vue");
+    expect(page.of("#p-view .grid", phone.conditions[0]).gap).toBe(phone.declarations.gap);
   });
 });

@@ -1,6 +1,30 @@
-import { readFileSync, readdirSync, statSync } from "fs";
-import { join } from "path";
-import { describe, expect, it } from "vitest";
+import { globSync, readFileSync } from "node:fs";
+import { flushPromises, mount } from "@vue/test-utils";
+import { parse } from "@vue/compiler-sfc";
+import { createPinia, setActivePinia } from "pinia";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { cssOf } from "./compiledCss";
+
+import AlbumDiscBar from "@/components/AlbumView/AlbumDiscBar.vue";
+import FolderItem from "@/components/FolderView/FolderItem.vue";
+import FolderTitle from "@/components/nav/Titles/Folder.vue";
+import Profile from "@/components/modals/settings/Profile.vue";
+import List from "@/components/SettingsView/Components/List.vue";
+import Select from "@/components/SettingsView/Components/Select.vue";
+import Switch from "@/components/SettingsView/Components/Switch.vue";
+import HeartSvg from "@/components/shared/HeartSvg.vue";
+import Input from "@/components/shared/Input.vue";
+import TrackDuration from "@/components/shared/SongItem/TrackDuration.vue";
+
+vi.mock("@/stores/auth", () => ({
+  default: () => ({ user: { username: "alice", roles: [], image: "" }, getLoggedInUser: vi.fn() }),
+}));
+vi.mock("@/router", () => ({ router: {}, Routes: { folder: "FolderView" } }));
+vi.mock("vue-router", () => ({
+  useRoute: () => ({ params: {}, query: {} }),
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 // ---------------------------------------------------------------------------
 // A THING YOU CLICK IS A CONTROL — NOT A DIV WITH A HANDLER (#137).
@@ -69,117 +93,156 @@ const TODO: Record<string, string> = {};
  * All three, or it is not a control: a role without a tab stop cannot be
  * reached, and a tab stop without keys does nothing once reached.
  */
-const WIDGET_ROLE =
-  /\brole="(button|menuitem|menuitemcheckbox|menuitemradio|option|switch|tab|checkbox|radio|link|treeitem)"/;
+const WIDGET_ROLE = /^(button|menuitem|menuitemcheckbox|menuitemradio|option|switch|tab|checkbox|radio|link|treeitem)$/;
 
-function isComposedControl(attrs: string): boolean {
-  return WIDGET_ROLE.test(attrs) && /\s:?tabindex=/.test(attrs) && /(?:^|\s)(@keydown|v-on:keydown)\b/.test(attrs);
+const isDirective = (prop: any, name: string, arg: string) => prop.name === name && prop.arg?.content === arg;
+
+function isComposedControl(props: any[]): boolean {
+  const role = props.find(p => p.type === 6 && p.name === "role")?.value?.content;
+  const tabbable = props.some(p => (p.type === 6 && p.name === "tabindex") || isDirective(p, "bind", "tabindex"));
+  return WIDGET_ROLE.test(role ?? "") && tabbable && props.some(p => isDirective(p, "on", "keydown"));
 }
 
-function vueFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) {
-      if (name !== "__tests__") out.push(...vueFiles(path));
-    } else if (name.endsWith(".vue")) out.push(path);
-  }
-  return out;
-}
-
-/** Non-interactive HTML elements carrying a click handler, per file. */
-function offenders(file: string): string[] {
-  const source = readFileSync(file, "utf-8");
-  const scriptAt = source.indexOf("\n<script");
-  const template = scriptAt === -1 ? source : source.slice(0, scriptAt);
+/** Non-interactive HTML elements carrying a click handler. */
+function clickable(source: string): string[] {
   const found: string[] = [];
-  for (const [, tag, attrs] of template.matchAll(/<([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g)) {
-    const name = tag.toLowerCase();
-    if (!HTML.has(name) || INTERACTIVE.has(name)) continue;
-    if (/(?:^|\s)(@click|v-on:click)\b/.test(attrs) && !isComposedControl(attrs)) found.push(name);
-  }
+  const walk = (node: any) => {
+    const name = node.tag?.toLowerCase();
+    if (node.type === 1 && HTML.has(name) && !INTERACTIVE.has(name)) {
+      if (node.props.some((p: any) => isDirective(p, "on", "click")) && !isComposedControl(node.props)) found.push(name);
+    }
+    node.children?.forEach(walk);
+  };
+  const ast = parse(source).descriptor.template?.ast;
+  if (ast) walk(ast);
   return found;
 }
 
-const FILES = vueFiles("src").map((f) => ({ file: f, rel: f.replace(/\\/g, "/").replace(/^src\//, "") }));
+const OFFENDERS = new Map<string, string[]>();
+for (const file of globSync("src/**/*.vue")) {
+  const rel = file.replace(/\\/g, "/").replace(/^src\//, "");
+  if (!rel.includes("__tests__/")) OFFENDERS.set(rel, clickable(readFileSync(file, "utf-8")));
+}
+
+beforeEach(() => setActivePinia(createPinia()));
 
 describe("clickable elements", () => {
   it("are real controls, unless listed as a region or as a tracked gap", () => {
-    const unlisted = FILES.filter(({ file, rel }) => offenders(file).length && !(rel in REGIONS) && !(rel in TODO)).map(
-      ({ rel, file }) => `${rel}: <${offenders(file).join(">, <")}> with @click`
-    );
+    expect(OFFENDERS.size).toBeGreaterThan(150);
+    const unlisted = [...OFFENDERS]
+      .filter(([rel, tags]) => tags.length && !(rel in REGIONS) && !(rel in TODO))
+      .map(([rel, tags]) => `${rel}: <${tags.join(">, <")}> with @click`);
     expect(unlisted).toEqual([]);
   });
 
   it("keeps both lists honest — an entry whose file is clean must go", () => {
-    const stale = [...Object.keys(REGIONS), ...Object.keys(TODO)].filter(
-      (rel) => offenders(join("src", rel)).length === 0
-    );
+    const stale = [...Object.keys(REGIONS), ...Object.keys(TODO)].filter(rel => !OFFENDERS.get(rel)?.length);
     expect(stale).toEqual([]);
-  });
-
-  it("gives the settings controls a role and a state", () => {
-    const sw = readFileSync("src/components/SettingsView/Components/Switch.vue", "utf-8");
-    expect(sw).toMatch(/<button[^>]*role="switch"/s);
-    expect(sw).toMatch(/:aria-checked="!!state"/);
-
-    const select = readFileSync("src/components/SettingsView/Components/Select.vue", "utf-8");
-    expect(select).toMatch(/<button[\s\S]*?:aria-pressed="option\.active"/);
-  });
-
-  it("names the icon-only controls it converted", () => {
-    for (const [file, pattern] of [
-      ["src/components/SettingsView/Components/List.vue", /<button[^>]*:aria-label=/s],
-      ["src/components/shared/Input.vue", /:aria-label="showingPassword \? 'Hide password' : 'Show password'"/],
-      ["src/components/nav/Titles/Folder.vue", /aria-label="Go to the top folder"/],
-      ["src/components/modals/settings/Profile.vue", /aria-label="Change profile picture"/],
-    ] as const) {
-      expect(readFileSync(file, "utf-8")).toMatch(pattern);
-    }
-  });
-
-  it("shows a control that hides until hover when the keyboard focuses it", () => {
-    // `opacity: 0` plus a tab stop is a trap: focus lands on something nobody
-    // can see. Both converted cases answer `:focus-visible`.
-    expect(readFileSync("src/components/AlbumView/AlbumDiscBar.vue", "utf-8")).toMatch(
-      /\.play:focus-visible\s*\{\s*opacity: 1;/
-    );
-    expect(readFileSync("src/components/shared/Input.vue", "utf-8")).toMatch(/\.showpass:focus-visible/);
   });
 
   it("recognises a composed control only with all three parts", () => {
     // The census would go silently green if this predicate broke, so it is
     // checked on its own (testing.md: a source-scanning test guards its input).
-    expect(isComposedControl(' role="button" tabindex="0" @keydown.enter="x"')).toBe(true);
-    expect(isComposedControl(' role="button" @keydown.enter="x"')).toBe(false);
-    expect(isComposedControl(' tabindex="0" @keydown.enter="x"')).toBe(false);
-    expect(isComposedControl(' role="button" tabindex="0"')).toBe(false);
-    expect(isComposedControl(' role="presentation" tabindex="0" @keydown="x"')).toBe(false);
+    const found = (attrs: string) => clickable(`<template><div @click="x" ${attrs}></div></template>`);
+    expect(found('role="button" tabindex="0" @keydown.enter="x"')).toEqual([]);
+    expect(found('role="button" @keydown.enter="x"')).toEqual(["div"]);
+    expect(found('tabindex="0" @keydown.enter="x"')).toEqual(["div"]);
+    expect(found('role="button" tabindex="0"')).toEqual(["div"]);
+    expect(found('role="presentation" tabindex="0" @keydown="x"')).toEqual(["div"]);
   });
 
-  it("keeps the folder picker inside the picker (#137)", () => {
+  it("gives the settings controls a role and a state", () => {
+    const sw = mount(Switch, { props: { state: true } }).find("button");
+    expect(sw.attributes("role")).toBe("switch");
+    expect(sw.attributes("aria-checked")).toBe("true");
+    expect(mount(Switch, { props: { state: false } }).find("button").attributes("aria-checked")).toBe("false");
+
+    const select = mount(Select, {
+      props: {
+        options: [
+          { title: "One", value: "1" },
+          { title: "Two", value: "2" },
+        ],
+        source: () => "2",
+        setterFn: () => {},
+      },
+    });
+    expect(select.findAll("button").map(b => b.attributes("aria-pressed"))).toEqual(["false", "true"]);
+  });
+
+  it("names the icon-only controls it converted", async () => {
+    const list = mount(List, { props: { icon: "folder", items: [{ title: "/music", action: () => {} }] } });
+    expect(list.find("button").attributes("aria-label")).toBe("Remove /music");
+
+    const input = mount(Input, { props: { type: "password" } });
+    const eye = input.find("button");
+    expect(eye.attributes("aria-label")).toBe("Show password");
+    await eye.trigger("click");
+    expect(eye.attributes("aria-label")).toBe("Hide password");
+
+    const title = mount(FolderTitle, { shallow: true });
+    expect(title.find("#folder-nav-title button").attributes("aria-label")).toBe("Go to the top folder");
+
+    const profile = mount(Profile, { global: { stubs: { Avatar: true, Input: true }, directives: { "auto-animate": {} } } });
+    expect(profile.find("button.avatar-wrap").attributes("aria-label")).toBe("Change profile picture");
+  });
+
+  it("shows a control that hides until hover when the keyboard focuses it", () => {
+    // `opacity: 0` plus a tab stop is a trap: focus lands on something nobody
+    // can see. Both converted cases answer `:focus-visible`.
+    const focused = (file: string, control: string) =>
+      cssOf(file).rules.filter(r => r.selector.endsWith(`${control}:focus-visible`) && r.declarations.opacity === "1");
+    expect(focused("src/components/AlbumView/AlbumDiscBar.vue", ".play")).not.toEqual([]);
+    expect(focused("src/components/shared/Input.vue", ".showpass")).not.toEqual([]);
+    const bar = mount(AlbumDiscBar, {
+      props: { album_disc: { is_album_disc_number: true, album_page_disc_number: 1 } as any },
+    });
+    expect(bar.find("button.play").exists()).toBe(true);
+  });
+
+  it("keeps the folder picker inside the picker (#137)", async () => {
     // Inside the router-link, Enter reached the <a> instead of the row's click
     // handler: the keyboard LEFT the dialog for the folder page. And the tick
     // was a hover-only <div>. Picker rows are two real buttons now, and no link.
-    const item = readFileSync("src/components/FolderView/FolderItem.vue", "utf-8");
-    const picker = item.slice(item.indexOf('class="f-item is-picker"'));
-    expect(picker).toMatch(/<button type="button" class="f-open"/);
-    expect(picker).toMatch(/class="check"\s+:aria-pressed="is_checked"/);
-    expect(picker.slice(0, picker.indexOf("</template>"))).not.toMatch(/router-link/);
+    const picker = mount(FolderItem, {
+      props: { folder: { name: "Rock", path: "/music/Rock", trackcount: 3 } as any },
+      global: { directives: { "auto-animate": {} }, stubs: { RouterLink: { template: "<a><slot /></a>" } } },
+    });
+    expect(picker.find("a").exists()).toBe(false);
+
+    await picker.find("button.f-open").trigger("click");
+    expect(picker.emitted("navigate")).toHaveLength(1);
+
+    const tick = picker.find("button.check");
+    expect(tick.attributes("aria-pressed")).toBe("false");
+    await tick.trigger("click");
+    expect(picker.emitted("check")).toHaveLength(1);
+
     // The tick shows on focus, not just on hover — or it is an invisible tab stop.
-    expect(picker).toMatch(/mouse_over \|\| check_focus/);
-    // A declaration, not the word: the comment above `.check` explains why the
-    // declaration went, and must not fail its own rule.
-    expect(item).not.toMatch(/^\s*outline:\s*none/m);
+    expect(tick.find("*").exists()).toBe(false);
+    await tick.trigger("focus");
+    expect(tick.find("*").exists()).toBe(true);
+
+    // And nothing takes the focus ring of either button away again.
+    const hidden = cssOf("src/components/FolderView/FolderItem.vue").rules.filter(
+      r => /^(none|0)\b/.test(r.declarations.outline ?? r.declarations["outline-width"] ?? "")
+    );
+    expect(hidden.map(r => r.selector)).toEqual([]);
   });
 
-  it("does not put a control inside a control", () => {
+  it("does not put a control inside a control", async () => {
     // HeartSvg IS a button; the row used to wrap it in a click-catching div.
-    const duration = readFileSync("src/components/shared/SongItem/TrackDuration.vue", "utf-8");
-    expect(duration).toMatch(/<HeartSvg :state="is_fav" @handle-fav=/);
-    // The PROP, not the word — the comment above the markup explains it and
-    // would otherwise fail its own rule.
-    expect(duration).not.toMatch(/:no_emit=/);
-    expect(duration).not.toMatch(/class="heart-icon"[^>]*@click/s);
+    const row = mount(TrackDuration, {
+      props: { duration: 61, trackhash: "t1", rating: null, is_fav: false, highlightFavoriteTracks: true },
+      global: { stubs: { TrackRating: true } },
+    });
+    expect(row.findComponent(HeartSvg).props("no_emit")).toBeFalsy();
+
+    await row.find(".heart-icon").trigger("click");
+    await flushPromises();
+    expect(row.emitted("toggleFav")).toBeUndefined();
+
+    await row.find(".heart-icon button").trigger("click");
+    expect(row.emitted("toggleFav")).toHaveLength(1);
   });
 });

@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { shallowMount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { ref } from 'vue'
 
 // ---------------------------------------------------------------------------
 // Every item type a Home row can receive needs a card (#227).
@@ -22,44 +25,56 @@ import { describe, expect, it } from 'vitest'
 // for the time in between.
 // ---------------------------------------------------------------------------
 
-const SERVER_HOME_TYPES = ['album', 'artist', 'favorite', 'folder', 'playlist', 'track']
+vi.mock('@/helpers/useCardGridColumns', () => ({ default: () => ref(6) }))
 
-const SOURCES = import.meta.glob('/src/components/shared/CardScroller.vue', { query: '?raw', import: 'default', eager: true }) as Record<
-    string,
-    string
->
-const SCROLLER = SOURCES['/src/components/shared/CardScroller.vue']
+import AlbumCard from '@/components/shared/AlbumCard.vue'
+import ArtistCard from '@/components/shared/ArtistCard.vue'
+import CardScroller from '@/components/shared/CardScroller.vue'
+import FavoriteCard from '@/components/shared/FavoriteCard.vue'
+import FolderCard from '@/components/shared/FolderCard.vue'
+import TrackCard from '@/components/shared/TrackCard.vue'
+import PlaylistCard from '@/components/PlaylistsList/PlaylistCard.vue'
 
-/** The body of a named function in the <script> block. */
-function functionBody(name: string): string {
-    const start = SCROLLER.indexOf(`function ${name}(`)
-    expect(start, `${name}() not found in CardScroller.vue`).toBeGreaterThan(-1)
-    const next = SCROLLER.indexOf('\nfunction ', start + 1)
-    return SCROLLER.slice(start, next === -1 ? undefined : next)
+const CARDS = {
+    album: AlbumCard,
+    artist: ArtistCard,
+    favorite: FavoriteCard,
+    folder: FolderCard,
+    playlist: PlaylistCard,
+    track: TrackCard,
 }
+const items = Object.keys(CARDS).map((type, i) => ({ type, item: { trackhash: `x${i}`, albumhash: `x${i}`, id: i } }))
+const unknown = { type: 'podcast', item: {} }
+
+const row = (list: { type: string; item?: any }[]) =>
+    shallowMount(CardScroller, { props: { title: 'Recently played', items: list } })
+
+const tiles = (w: ReturnType<typeof row>) => w.findAll('.hlistitem')
+
+beforeEach(() => setActivePinia(createPinia()))
 
 describe('Home rows', () => {
-    it.each(SERVER_HOME_TYPES)('draw a card for "%s"', type => {
-        expect(functionBody('getComponent')).toContain(`case '${type}':`)
-        expect(functionBody('getProps')).toContain(`case '${type}':`)
+    it.each(Object.entries(CARDS))('draw a card for "%s"', (type, card) => {
+        const w = row(items.filter(i => i.type === type))
+
+        expect(w.findComponent(card as any).exists()).toBe(true)
     })
 
     it('give a column only to items they can draw', () => {
         // Slicing the raw list is exactly the bug: an undrawable item eats a
-        // slot and the row comes up short. The slice must run on the filtered
-        // list.
-        expect(SCROLLER).toMatch(/const visible = computed\(\(\) => renderable\.value\.slice\(0, columns\.value\)\)/)
-        // What is drawn is that slice, or in a sideways row the start of it.
-        expect(SCROLLER).toMatch(/v-for="\(i, n\) in rendered"/)
-        const rendered = SCROLLER.match(/const rendered = computed\(\(\) => \{([\s\S]*?)\n\}\)/)?.[1] ?? ""
-        expect(rendered.match(/return visible\.value\b/g)).toHaveLength(2)
-        expect(rendered).not.toMatch(/itemlist|renderable/)
-        expect(SCROLLER).not.toMatch(/v-for="[^"]*\bitemlist\.slice\(/)
+        // slot and the row comes up short.
+        const w = row([unknown, ...items, ...items])
+
+        expect(tiles(w)).toHaveLength(6)
+        expect(w.findComponent(TrackCard).exists()).toBe(true)
     })
 
     it('still report the position in the list the page handed over', () => {
         // Filtering shifts indices. `playThis` tells the page which item to
         // play by position, so it has to be the position in THAT list.
-        expect(SCROLLER).toMatch(/\$emit\('playThis', itemlist\.indexOf\(i\)\)/)
+        const w = row([unknown, ...items])
+
+        w.findComponent(TrackCard).vm.$emit('playThis')
+        expect(w.emitted('playThis')).toEqual([[1 + items.findIndex(i => i.type === 'track')]])
     })
 })

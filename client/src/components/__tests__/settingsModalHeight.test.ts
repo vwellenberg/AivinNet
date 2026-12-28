@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vitest";
 
-import { block, ownDeclarations, styleBlock } from "./scssBlocks";
+import { compileScss, cssOf } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // The settings modal has ONE height for every pane.
@@ -26,45 +24,26 @@ import { block, ownDeclarations, styleBlock } from "./scssBlocks";
 // at 390 and 360 wide.
 // ---------------------------------------------------------------------------
 
-const read = (path: string) => readFileSync(path, "utf-8");
-
-const VARIABLES = read("src/assets/scss/_variables.scss");
-const MODAL = styleBlock(read("src/components/modal.vue"));
-const SETTINGS = styleBlock(read("src/components/modals/Settings.vue"));
-
-/**
- * A rule's OWN declarations (breakpoint overrides kept, child blocks dropped),
- * with a guard so a broken parse fails loudly instead of quietly green.
- *
- * Own declarations, not the whole body: `.settingsmodal` contains an `.h2` that
- * declares `flex: 1` itself, so a body-wide match would keep passing after the
- * `flex: 1` this test is about was deleted.
- */
-function rule(css: string, selector: string): string {
-  const { body } = block(css, selector);
-  expect(body, `${selector} not found`).not.toBe("");
-  return ownDeclarations(body);
-}
+const MODAL = cssOf("src/components/modal.vue");
+const SETTINGS = cssOf("src/components/modals/Settings.vue");
+const PHONES = compileScss("@include allPhones { .probe { color: red; } }").rules[0].conditions.join(" and ");
 
 describe("the settings modal keeps one height", () => {
-  it("declares that height as a token", () => {
-    expect(VARIABLES).toMatch(/^\$settings-modal-h:\s*\d+(\.\d+)?rem;/m);
-  });
-
   it("sizes the modal from the token, not from its content", () => {
-    const settings = rule(MODAL, ".m-content.settings");
-    // `height`, anchored, and BOTH of them: the desktop rule and the phone
-    // override. Counting one match let a mutation slip through — flipping the
-    // desktop declaration to `max-height` (the content sizing this replaced)
-    // still found the phone one and passed.
-    const heights = settings.match(/(?:^|[\s;{])height:\s*min\([^;]*\$settings-modal-h[^;]*;/g);
-    expect(heights?.length, "both breakpoints state the height from the token").toBe(2);
-    // The other half of the same statement: a cap is not a height.
-    expect(settings).not.toMatch(/max-height:/);
+    const token = compileScss(".probe { height: $settings-modal-h; }").of(".probe").height;
+    expect(token).toMatch(/^\d+(\.\d+)?rem$/);
+
+    // BOTH breakpoints, and `height`: a `max-height` is the content sizing this
+    // replaced.
+    for (const condition of [undefined, PHONES]) {
+      expect(MODAL.of(".modal .m-content.settings", condition).height).toContain(`min(${token},`);
+    }
+    const capped = MODAL.rules.filter(rule => rule.selector === ".modal .m-content.settings" && "max-height" in rule.declarations);
+    expect(capped).toEqual([]);
   });
 
   it("lets the panes fill that height", () => {
-    expect(rule(SETTINGS, ".settingsmodal")).toMatch(/flex:\s*1;/);
+    expect(SETTINGS.of(".settingsmodal").flex).toBe("1");
   });
 
   it("measures the viewport the way the phone sees it", () => {
@@ -73,8 +52,7 @@ describe("the settings modal keeps one height", () => {
     // would sit under the address bar. It used to be `100vh` + `100dvh`; both
     // units can keep a pre-rotation value on Android, so the box is now pinned
     // by its edges (viewportShell.test.ts holds the no-units half).
-    const modal = rule(MODAL, ".modal");
-    expect(modal).toMatch(/position:\s*fixed;/);
-    expect(modal).toMatch(/(?:^|[\s;{])inset:\s*0;/);
+    expect(MODAL.of(".modal").position).toBe("fixed");
+    expect(MODAL.of(".modal").inset).toBe("0");
   });
 });

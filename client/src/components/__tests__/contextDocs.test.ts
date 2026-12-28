@@ -1,3 +1,4 @@
+// source-only: it checks the repo's documentation (globs, links, tables); there is no code to run
 import { existsSync, readFileSync, readdirSync, statSync } from "fs";
 import { dirname, join, posix } from "path";
 import { describe, expect, it } from "vitest";

@@ -1,6 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
-import { readFileSync } from 'fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---------------------------------------------------------------------------
@@ -45,7 +44,10 @@ vi.mock('@/components/shared/CardScroller.vue', async () => {
     }
 })
 
+import { compileScss, cssOf } from '@/components/__tests__/compiledCss'
 import HomeView from '@/views/HomeView/main.vue'
+
+const STYLE = cssOf('src/views/HomeView/main.vue')
 
 const answer = {
     rows: [
@@ -150,40 +152,38 @@ describe('Never played genre filter', () => {
     })
 })
 
-// The disc itself is CSS, which jsdom does not lay out: read the phone block of
-// main.vue's style instead. It must hide the words and give the button the
+// The disc itself is CSS, which jsdom does not lay out: read the compiled rules of
+// main.vue's phone block instead. It must hide the words and give the button the
 // round primary role at the 44px target.
 describe('Home row actions on a phone (style)', () => {
-    const source = readFileSync('src/views/HomeView/main.vue', 'utf8')
-    const at = source.indexOf('@include largePhones {', source.indexOf('<style'))
-    const phone = source.slice(at)
-
-    it('finds the phone block', () => {
-        expect(at).toBeGreaterThan(-1)
-    })
+    const PHONE = compileScss('.probe { @include largePhones { top: 0; } }').rules[0].conditions[0]
+    const ours = (end: string) =>
+        Object.assign(
+            {},
+            ...STYLE.rules.filter(r => r.conditions.join(' and ') === PHONE && r.selector.endsWith(end)).map(r => r.declarations)
+        ) as Record<string, string>
 
     it('hides the label and makes the button a round primary disc', () => {
-        expect(phone).toMatch(/\.row-action-label\s*\{\s*display:\s*none/)
-        expect(phone).toMatch(
-            /\.row-action\s*\{\s*@include btn-primary\(\$w: 2\.75rem, \$h: 2\.75rem, \$radius: \$candy-radius-pill/
-        )
+        expect(ours(' .row-action-label').display).toBe('none')
+
+        const disc = compileScss('.probe { @include btn-primary($w: 2.75rem, $h: 2.75rem, $radius: $candy-radius-pill); }').of('.probe')
+        expect(disc.width).toBe('2.75rem')
+        expect(disc.height).toBe('2.75rem')
+        const button = ours(' .row-action')
+        for (const property of ['width', 'height', 'border-radius', 'border']) {
+            expect(button[property], property).toBe(disc[property])
+        }
     })
 })
 
 // The chevron was the text character ▾ at the pill's 0.85rem: about 8px of ink
 // next to 20px glyphs everywhere else (reported 2026-11-28).
 describe('the genre select chevron (style)', () => {
-    const source = readFileSync('src/views/HomeView/main.vue', 'utf8')
-    const style = source.slice(source.indexOf('<style'))
-    const arrow = style.slice(style.indexOf('.row-select-arrow {'))
-
-    it('finds the chevron rule', () => {
-        expect(style.indexOf('.row-select-arrow {')).toBeGreaterThan(-1)
-    })
-
     it('is a glyph at the lone-glyph size, not a text character', () => {
-        expect(style).not.toMatch(/content:\s*'\\25BE'/)
-        expect(arrow).toMatch(/width:\s*\$glyph-lone/)
-        expect(arrow).toMatch(/height:\s*\$glyph-lone/)
+        const glyph = compileScss('.probe { width: $glyph-lone; }').of('.probe').width
+        const arrow = STYLE.rules.filter(r => r.selector.endsWith(' .row-select-arrow'))
+        expect(Object.assign({}, ...arrow.map(r => r.declarations))).toMatchObject({ width: glyph, height: glyph })
+        expect(STYLE.css).not.toContain('\u25BE')
+        expect(STYLE.css).not.toContain('\\25BE')
     })
 })

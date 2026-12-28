@@ -1,6 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 
+import { parse, type TemplateChildNode } from '@vue/compiler-dom'
 import { describe, expect, it } from 'vitest'
+
+import { compileScss, cssOf } from '../../__tests__/compiledCss'
 
 // ---------------------------------------------------------------------------
 // Every meter on Stats wears the same ink ring. The skip rankings drew their
@@ -12,50 +15,38 @@ import { describe, expect, it } from 'vitest'
 // width from the data.
 // ---------------------------------------------------------------------------
 
-const DIR = 'src/components/Stats'
-const FILES = readdirSync(DIR)
-    .filter(name => name.endsWith('.vue'))
-    .map(name => ({ name, source: readFileSync(`${DIR}/${name}`, 'utf8') }))
+// A rule for every meter on Stats, also one added tomorrow; jsdom has no layout to show a missing frame.
 
-// Attribute order free: lint puts `v-if` before `class`.
-const TRACK = /<div\b[^>]*?\bclass="([\w-]+)"[^>]*>\s*<(?:i|span) :style="\{ width:/g
+const FILES = globSync('src/components/Stats/*.vue').map(file => file.replaceAll('\\', '/'))
 
-/** The declarations of every style rule whose selector ends in `.cls`. */
-function declarations(source: string, cls: string) {
-    const style = source
-        .slice(source.indexOf('>', source.indexOf('<style')) + 1, source.lastIndexOf('</style>'))
-        .replace(/\/\/.*$/gm, '')
-        .replace(/#\{([^{}]*)\}/g, '$1')
-
-    const ends = new RegExp(`\\.${cls}$`)
-    const open: { matches: boolean; own: string }[] = []
-    let pending = ''
-    let found = ''
-
-    for (const char of style) {
-        if (char === '{') {
-            const matches = pending.split(',').some(s => ends.test(s.trim()))
-            open.push({ matches, own: '' })
-            pending = ''
-        } else if (char === ';' || char === '}') {
-            const rule = open[open.length - 1]
-            if (rule) rule.own += `${pending.trim()};`
-            pending = ''
-            if (char === '}' && open.pop()?.matches) found += rule!.own
-        } else {
-            pending += char
+/** The class of every element whose direct `<i>`/`<span>` child gets its width from the data. */
+function meterClasses(source: string): string[] {
+    const found: string[] = []
+    const walk = (nodes: TemplateChildNode[]) => {
+        for (const node of nodes) {
+            if (node.type !== 1) continue
+            const cls = node.props.find(p => p.type === 6 && p.name === 'class')
+            const fill = node.children.some(
+                child =>
+                    child.type === 1 &&
+                    ['i', 'span'].includes(child.tag) &&
+                    child.props.some(p => p.type === 7 && p.arg?.type === 4 && p.arg.content === 'style' && p.exp?.type === 4 && /^\{\s*width:/.test(p.exp.content))
+            )
+            if (fill && node.tag === 'div' && cls?.type === 6 && cls.value) found.push(cls.value.content)
+            walk(node.children)
         }
     }
+    walk(parse(source).children)
     return found
 }
 
-const METERS = FILES.flatMap(({ name, source }) =>
-    [...source.matchAll(TRACK)].map(m => ({ where: `${name} .${m[1]}`, body: declarations(source, m[1]) })),
+const METERS = FILES.flatMap(file =>
+    meterClasses(readFileSync(file, 'utf8')).map(cls => ({ file, cls }))
 )
 
 describe('Stats: every meter is framed', () => {
     it('finds the meters (guard over the parser)', () => {
-        expect(METERS.map(m => m.where).sort()).toEqual([
+        expect(METERS.map(m => `${m.file.split('/').pop()} .${m.cls}`).sort()).toEqual([
             'ChartItem.vue .meter',
             'ListeningDevices.vue .devices-bar',
             'SkipRate.vue .skip-bar',
@@ -63,7 +54,14 @@ describe('Stats: every meter is framed', () => {
         ])
     })
 
-    it.each(METERS)('$where draws the ink ring', ({ body }) => {
-        expect(body).toMatch(/(^|;)border: \$mem-ring-w solid \$mem-line;/)
+    it('every meter draws the ink ring', () => {
+        const ring = compileScss('.probe { border: $mem-ring-w solid $mem-line; }').of('.probe').border
+        const bare = METERS.filter(({ file, cls }) => {
+            const own = cssOf(file).rules.filter(
+                rule => !rule.conditions.length && new RegExp(`\\.${cls}$`).test(rule.selector)
+            )
+            return !own.some(rule => rule.declarations.border === ring)
+        })
+        expect(bare.map(m => `${m.file} .${m.cls}`)).toEqual([])
     })
 })

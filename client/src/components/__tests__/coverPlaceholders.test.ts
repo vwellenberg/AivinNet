@@ -1,6 +1,13 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { posix } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { shallowMount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/utils/useVisibility', () => ({ default: vi.fn() }))
+
+import AlbumHead from '@/components/AlbumView/main.vue'
+import useAlbumStore from '@/stores/pages/album'
+
+import { appSheets, compileScss, cssOf } from './compiledCss'
 
 // ---------------------------------------------------------------------------
 // PLACEHOLDER COVERS TAKE THEIR TILE FROM THE PAGE (#395).
@@ -15,30 +22,27 @@ import { describe, expect, it } from 'vitest'
 //     higher specificity. The album head did exactly that (a letterbox for
 //     wide scans) and showed the placeholder black-on-black in dark mode —
 //     the census below found it.
-// Read with readFileSync (testing.md: a raw glob of .scss comes back empty).
 // ---------------------------------------------------------------------------
 
-const RULES = readFileSync('src/assets/scss/Global/cover-placeholders.scss', 'utf-8')
+/** The tint `mem-pastel` mixes for an entity, as the browser gets it. */
+const tint = (entity: string) =>
+    compileScss(`.probe { background-color: mem-pastel(map-get($mem-entities, "${entity}")); }`).of('.probe')[
+        'background-color'
+    ]
 
-function sources(dir: string): string[] {
-    return readdirSync(dir).flatMap((name) => {
-        const path = posix.join(dir, name)
-        if (statSync(path).isDirectory()) return name === '__tests__' ? [] : sources(path)
-        return /\.(vue|scss)$/.test(name) ? [path] : []
-    })
-}
+const GLOBAL = 'src/assets/scss/index.scss'
+
+// Compiled while the file loads: inside a test the first pass can outrun the timeout.
+const APP = appSheets()
 
 describe('placeholder covers follow the colour scheme', () => {
-    it('is imported into the global stylesheet', () => {
-        expect(readFileSync('src/assets/scss/Global/index.scss', 'utf-8')).toMatch(/"\.\/cover-placeholders\.scss"/)
-    })
-
     it.each([
-        ['album', /img\[src\*="\/img\/thumbnail\/"\] \{\s*background-color: mem-pastel\(map-get\(\$mem-entities, "album"\)\);/],
-        ['track', /&\[src\*="fb=track"\] \{\s*background-color: mem-pastel\(map-get\(\$mem-entities, "track"\)\);/],
-        ['artist', /img\[src\*="\/img\/artist\/"\] \{\s*background-color: mem-pastel\(map-get\(\$mem-entities, "artist"\)\);/],
-    ])('paints the %s tile behind its placeholder', (_entity, rule) => {
-        expect(RULES).toMatch(rule)
+        ['album', 'img[src*="/img/thumbnail/"]'],
+        ['track', 'img[src*="/img/thumbnail/"][src*="fb=track"]'],
+        ['artist', 'img[src*="/img/artist/"]'],
+    ])('paints the %s tile behind its placeholder, app-wide', (entity, selector) => {
+        expect(tint(entity)).toContain('color-mix(')
+        expect(cssOf(GLOBAL).of(selector)['background-color']).toBe(tint(entity))
     })
 
     // Images that never come from a cover route, so the placeholder rule does
@@ -48,28 +52,42 @@ describe('placeholder covers follow the colour scheme', () => {
     }
 
     it('no component covers the tile with a background of its own, unless it tints the placeholder too', () => {
-        // Any `img { … background … }` outside the rule file outranks the tile
-        // for the placeholder as well. Allowed only where the same block also
+        // A background on an `img` outside the rule file outranks the tile for
+        // the placeholder as well. Allowed only where the same element also
         // gives `.is-placeholder` the entity tint back.
-        const hits: string[] = []
-        for (const path of sources('src')) {
-            if (path.endsWith('cover-placeholders.scss') || path in NOT_A_COVER) continue
-            const text = readFileSync(path, 'utf-8')
-            for (const m of text.matchAll(/\bimg\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g)) {
-                const block = m[1]
-                if (!/background(-color)?\s*:/.test(block.replace(/&\.is-placeholder\s*\{[^}]*\}/, ''))) continue
-                if (/&\.is-placeholder\s*\{\s*background-color: mem-pastel\(map-get\(\$mem-entities, "album"\)\);/.test(block)) continue
-                hits.push(path)
+        const offenders: string[] = []
+        const answered: string[] = []
+        for (const [file, sheet] of APP) {
+            if (file in NOT_A_COVER) continue
+            for (const rule of sheet.rules) {
+                // The tiles themselves (cover-placeholders.scss).
+                if (file === GLOBAL && rule.selector.startsWith('img[src*="/img/')) continue
+                const subject = rule.selector.split(/[\s>+~]+/).pop() ?? ''
+                if (!/^img(?![\w-])/.test(subject) || subject.includes('.is-placeholder')) continue
+                if (!rule.declarations.background && !rule.declarations['background-color']) continue
+                const condition = rule.conditions.join(' and ') || undefined
+                const back = sheet.of(`${rule.selector}.is-placeholder`, condition)['background-color']
+                if (back === tint('album')) answered.push(`${file}: ${rule.selector}`)
+                else offenders.push(`${file}: ${rule.selector}`)
             }
         }
-        expect(hits).toEqual([])
+        // Guard over the census: the one known override has to be seen.
+        expect(answered).toContain('src/components/AlbumView/main.vue: .a-header .dh-art img')
+        // The artist disc of "Playing from" was one: ink on navy in the dark theme.
+        expect(offenders).toEqual([])
     })
 
-    it('the census sees the album head (guard over its own parser)', () => {
-        // The one known override; if the regex stopped matching it, the test
-        // above would pass on an empty set.
-        const album = readFileSync('src/components/AlbumView/main.vue', 'utf-8')
-        expect([...album.matchAll(/\bimg\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g)].length).toBeGreaterThan(0)
-        expect(album).toMatch(/:class="\{ 'is-placeholder': store\.colors\.placeholder \}"/)
+    it('marks the album head cover as a placeholder when it is one', async () => {
+        setActivePinia(createPinia())
+        const store = useAlbumStore()
+        store.info.image = 'abc123.webp?pathhash=def456'
+        store.colors.placeholder = true
+        const wrapper = shallowMount(AlbumHead)
+
+        expect(wrapper.get('.dh-art img').classes()).toContain('is-placeholder')
+
+        store.colors.placeholder = false
+        await wrapper.vm.$nextTick()
+        expect(wrapper.get('.dh-art img').classes()).not.toContain('is-placeholder')
     })
 })

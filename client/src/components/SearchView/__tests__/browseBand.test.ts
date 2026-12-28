@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs'
-
 import { describe, expect, it } from 'vitest'
+
+import { cssOf } from '../../__tests__/compiledCss'
 
 // ---------------------------------------------------------------------------
 // Der A–Z-Block der Such-Startseite ist EINE Zeile, die seitlich scrollt.
@@ -12,27 +12,25 @@ import { describe, expect, it } from 'vitest'
 // reserviert die Zeile rechts und unten Platz.
 // ---------------------------------------------------------------------------
 
-const SOURCE = readFileSync('src/components/SearchView/BrowseArtists.vue', 'utf8')
-
-// Der Block `.band { … }` der Styles, ohne die Unterregeln (`.band-key`).
-const BAND_RULE = SOURCE.match(/\n {2}\.band \{([\s\S]*?)\n {2}\}/)
+const band = cssOf('src/components/SearchView/BrowseArtists.vue').of('.browse-artists .band')
 
 describe('BrowseArtists: Buchstabenblock', () => {
-    it('findet die .band-Regel (Wächter)', () => {
-        expect(BAND_RULE, '.band-Regel fehlt').not.toBeNull()
-    })
-
     it('läuft in einer Zeile statt umzubrechen', () => {
-        expect(BAND_RULE![1]).toMatch(/flex-wrap:\s*nowrap/)
+        expect(band['flex-wrap']).toBe('nowrap')
     })
 
     it('scrollt seitlich, wenn die Tasten nicht passen', () => {
-        expect(BAND_RULE![1]).toMatch(/overflow-x:\s*auto/)
+        expect(band['overflow-x']).toBe('auto')
     })
 
     it('reserviert Platz für den Schatten der letzten Taste', () => {
         // Der Schatten fällt nach rechts und unten (candy-shadow), ein
         // overflow-Kasten ohne Reserve schneidet ihn ab.
-        expect(BAND_RULE![1]).toMatch(/padding:[^;]*\bsmall\b|padding-right|padding-bottom/)
+        const sides = (band.padding ?? '').split(' ')
+        const right = band['padding-right'] ?? sides[1] ?? sides[0]
+        const bottom = band['padding-bottom'] ?? sides[2] ?? sides[0]
+
+        expect(parseFloat(right)).toBeGreaterThan(0)
+        expect(parseFloat(bottom)).toBeGreaterThan(0)
     })
 })

@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vitest";
+
+import { cssOf } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // The detail head (album, artist, playlist) ends on the same edges as the
@@ -11,67 +11,37 @@ import { describe, expect, it } from "vitest";
 // 1440px on all three pages: head 319..1377, list 303..1393, 16px short on each
 // side; 8px on each side at phone width, where the override said `$small`.
 //
-// The census reads EVERY margin the anatomy file gives the heads, breakpoints
-// included — the phone override is exactly where a side margin came back once
-// the base rule was fixed.
+// EVERY margin the heads get is read, breakpoints included — the phone override
+// is exactly where a side margin came back once the base rule was fixed.
 // ---------------------------------------------------------------------------
 
-const SCSS = "src/assets/scss/Global/detail-head.scss";
-const SELECTOR = "#{$detail-heads} {";
-
-/** The bodies of every `#{$detail-heads} { … }` block, braces balanced. */
-function headBlocks(css: string): string[] {
-    const bodies: string[] = [];
-    let at = css.indexOf(SELECTOR);
-    while (at !== -1) {
-        let depth = 0;
-        let i = at + SELECTOR.length - 1;
-        const start = i + 1;
-        for (; i < css.length; i++) {
-            if (css[i] === "{") depth++;
-            else if (css[i] === "}" && --depth === 0) break;
-        }
-        bodies.push(css.slice(start, i));
-        at = css.indexOf(SELECTOR, i);
-    }
-    return bodies;
-}
+const HEADS = [".a-header", ".artist-page-header", ".p-header"];
 
 /** Left and right of a `margin` shorthand, CSS rules for 1–4 values. */
 function sides(value: string): [string, string] {
-    const v = value.trim().split(/\s+/);
+    const v = value.replace(/ !important$/, "").split(/\s+/);
     if (v.length === 1) return [v[0], v[0]];
     if (v.length === 4) return [v[3], v[1]];
     return [v[1], v[1]];
 }
 
 describe("the detail head's side edges", () => {
-    // Comments stripped: the prose explains the old value.
-    const css = readFileSync(SCSS, "utf8").replace(/\/\/[^\n]*/g, "");
-    const blocks = headBlocks(css);
-    // Only the head's OWN declarations, not those of nested rules — innermost
-    // first, repeated until no brace is left, so any depth is stripped.
-    const stripNested = (body: string): string => {
-        let prev = "";
-        while (prev !== body) {
-            prev = body;
-            body = body.replace(/[^;{}]*\{[^{}]*\}/g, "");
-        }
-        return body;
-    };
-    const own = blocks.map(stripNested);
+    const rules = cssOf("src/assets/scss/index.scss").rules.filter(rule => HEADS.includes(rule.selector));
 
     it("finds the base rule and the phone override", () => {
-        expect(blocks.length).toBeGreaterThanOrEqual(2);
-        expect(own.join("\n")).toMatch(/margin\s*:/);
+        for (const head of HEADS) {
+            const margins = rules.filter(rule => rule.selector === head && rule.declarations.margin);
+            expect(margins.map(rule => rule.conditions.length), head).toEqual([0, 1]);
+        }
     });
 
     it("never insets the head from the content column", () => {
-        for (const body of own) {
-            for (const [, value] of body.matchAll(/(?:^|[;\s])margin\s*:\s*([^;]+);/g)) {
-                expect(sides(value), `margin: ${value.trim()}`).toEqual(["0", "0"]);
+        for (const { selector, declarations } of rules) {
+            if (declarations.margin) {
+                expect(sides(declarations.margin), `${selector} margin: ${declarations.margin}`).toEqual(["0", "0"]);
             }
-            expect(body).not.toMatch(/margin-(left|right|inline)[\w-]*\s*:\s*(?!0\b)/);
+            const insets = Object.entries(declarations).filter(([prop, value]) => /^margin-(left|right|inline)/.test(prop) && value !== "0");
+            expect(insets, selector).toEqual([]);
         }
     });
 });

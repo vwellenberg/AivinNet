@@ -1,6 +1,4 @@
-import { readFileSync } from 'node:fs'
-
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount, shallowMount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -17,9 +15,19 @@ vi.mock('@/stores/search', async () => {
     return { default: () => store }
 })
 
+const { route } = vi.hoisted(() => ({ route: { params: { page: 'top' }, query: {} as Record<string, string> } }))
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({}) }))
+vi.mock('@/router', () => ({ Routes: { search: 'SearchView' } }))
+vi.mock('@/stores/online', () => ({ default: () => ({ found: 0, settings: {}, ready: vi.fn(), search: vi.fn() }) }))
+vi.mock('@/stores/settings', () => ({ default: () => ({}) }))
+vi.mock('@/stores/content-width', () => ({ content_width: { value: 1200 } }))
+vi.mock('@/utils/updatePageTitle', () => ({ default: vi.fn() }))
+
+import { cssOf } from '@/components/__tests__/compiledCss'
 import useSearchStore from '@/stores/search'
 import { invalidateGenreList } from '@/composables/useGenreList'
 import GenreFilter from '@/views/SearchView/GenreFilter.vue'
+import SearchPage from '@/views/SearchView/main.vue'
 
 enableAutoUnmount(afterEach)
 const store = useSearchStore()
@@ -100,18 +108,35 @@ describe('GenreFilter', () => {
     // stays on this menu, not on DropDown, where it would also cut the
     // nine-row album sort menu.
     it('scrolls a long list inside the menu, without capping every DropDown', () => {
-        const own = readFileSync('src/views/SearchView/GenreFilter.vue', 'utf8')
-        const shared = readFileSync('src/components/shared/DropDown.vue', 'utf8')
-        expect(own).toMatch(/\.options \{[^}]*max-height: 20rem;[^}]*overflow-y: auto;/)
-        expect(shared).not.toMatch(/max-height/)
+        const own = cssOf('src/views/SearchView/GenreFilter.vue')
+        const list = own.rules.filter(r => r.selector.endsWith(' .options'))
+        expect(Object.assign({}, ...list.map(r => r.declarations))).toMatchObject({ 'max-height': '20rem', 'overflow-y': 'auto' })
+
+        const shared = cssOf('src/components/shared/DropDown.vue')
+        expect(shared.rules.length).toBeGreaterThan(5)
+        expect(shared.rules.filter(r => 'max-height' in r.declarations)).toEqual([])
     })
 })
 
 describe('search page: where the genre filter stands', () => {
-    const page = readFileSync('src/views/SearchView/main.vue', 'utf8')
+    function filterOn(page: string, query: Record<string, string> = {}) {
+        setActivePinia(createPinia())
+        Object.assign(route, { params: { page }, query: { q: 'm83', ...query } })
+        Object.assign(store, { query: '', switchTab: vi.fn(), albums: {}, artists: {} })
+        const view = shallowMount(SearchPage, {
+            global: { mocks: { $route: route }, directives: { 'auto-animate': {} } },
+        })
+        return flushPromises().then(() => ({ row: view.find('.buttons-area').exists(), filter: view.findComponent(GenreFilter).exists() }))
+    }
 
-    it('stands beside the tabs the server narrows, not playlists or folders', () => {
-        expect(page).toMatch(/<GenreFilter v-if="!online_tab && genreTabs\.includes\(\$route\.params\.page as string\)" \/>/)
-        expect(page).toContain('const genreTabs = ["top", "tracks", "albums", "artists"];')
+    it('stands beside the tabs the server narrows, not playlists or folders', async () => {
+        for (const page of ['top', 'tracks', 'albums', 'artists']) {
+            expect(await filterOn(page), page).toEqual({ row: true, filter: true })
+        }
+        for (const page of ['playlists', 'folders']) {
+            expect(await filterOn(page), page).toEqual({ row: true, filter: false })
+        }
+        // Nor beside the online results, which the library's genres do not narrow.
+        expect(await filterOn('top', { online: 'songs' })).toEqual({ row: true, filter: false })
     })
 })

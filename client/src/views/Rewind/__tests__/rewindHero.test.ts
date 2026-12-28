@@ -1,99 +1,155 @@
-import { readFileSync } from 'fs'
-import { describe, expect, it } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
+
+const { push, getRewind } = vi.hoisted(() => ({ push: vi.fn(), getRewind: vi.fn() }))
+vi.mock('vue-router', () => ({
+    useRoute: () => ({ name: 'RewindView', params: {}, query: {} }),
+    useRouter: () => ({ push, replace: vi.fn(), back: vi.fn() }),
+}))
+vi.mock('@/router', () => ({ Routes: { artist: 'ArtistView', album: 'AlbumView', Rewind: 'RewindView' } }))
+vi.mock('@/requests/stats', () => ({ getRewind, markRewindSeen: vi.fn() }))
+vi.mock('@/utils/updatePageTitle', () => ({ default: vi.fn() }))
+vi.mock('@/composables/useStorySound', () => ({ default: () => ({ available: { value: true }, on: { value: false }, off() {}, close() {} }) }))
+vi.mock('@/utils/rewindSlides', () => ({ storySlides: () => [{ id: 'start' }, { id: 'end' }] }))
+
+import RewindPlayFace from '@/components/shared/RewindPlayFace.vue'
+import RewindStripes from '@/components/shared/RewindStripes.vue'
+import RewindView from '@/views/Rewind/main.vue'
+import { compileScss, cssOf } from '../../../components/__tests__/compiledCss'
 
 // The play triangle disappeared against cool stripes, and clipping the whole
 // plate cut off the arriving sticker. jsdom can't show either regression.
-const source = readFileSync('src/views/Rewind/main.vue', 'utf-8').replace(/<!--[\s\S]*?-->/g, '')
-const print = readFileSync('src/components/shared/RewindStripes.vue', 'utf-8')
-const face = readFileSync('src/components/shared/RewindPlayFace.vue', 'utf-8')
-const styles = [source, print, face].map(s => s.split('<style')[1].replace(/\/\/[^\n]*/g, '')).join('\n')
+// The page's door into the story is also checked in rewindView.test.ts.
 
-// Collect repeated rules (including animation delays) and comma-separated
-// selectors. Look ahead to the matching indent so nested rules stay in reach.
-function rules(selector: string, scss = styles) {
-    const blocks: string[] = []
-    const pattern = /^([ \t]*)([.@][^{};]+?)\s*\{(?=([\s\S]*?)^\1\})/gm
-    for (const match of scss.matchAll(pattern)) {
-        if (match[2].split(',').some(part => part.trim() === selector)) blocks.push(match[3])
-    }
-    const body = blocks.join('\n')
-    expect(body.trim(), selector).not.toBe('')
-    return body
+const page = cssOf('src/views/Rewind/main.vue')
+const print = cssOf('src/components/shared/RewindStripes.vue')
+const face = cssOf('src/components/shared/RewindPlayFace.vue')
+const PHONE = 'container rewind-page (max-width: 34rem)'
+
+/** Every declaration, under any condition, of the rules for this element itself. */
+const declarationsFor = (cls: string) =>
+    [page, print, face]
+        .flatMap(sheet => sheet.rules)
+        .filter(rule => new RegExp(`\\${cls}(\\.[\\w-]+|\\[[^\\]]*\\]|:[\\w-]+)*$`).test(rule.selector))
+        .flatMap(rule => Object.entries(rule.declarations))
+
+// As GET /logger/rewind sends it (#527), cut to what the hero reads.
+const year = {
+    year: 2026,
+    years: [2026],
+    plays: 4567,
+    seconds: 740_700,
+    days: 241,
+    top_artists: [],
+    top_albums: [],
+    top_tracks: [],
+    summer_track: null,
+    first_track: null,
+    busiest_day: null,
+    new_artists: 0,
+    new_artists_top: [],
+    listener: null,
+    time_of_day: null,
+}
+
+async function hero() {
+    getRewind.mockResolvedValue({ status: 200, data: year })
+    const w = mount(RewindView, {
+        global: { stubs: { RouterLink: true, ShareLink: true, ShareVideo: true } },
+    })
+    await flushPromises()
+    return w
 }
 
 describe('Rewind cassette label', () => {
-    it('prints four warm Memphis colours even in a cool scheme', () => {
-        expect(source).toContain('<RewindStripes class="rewind-hero-stripes" />')
-        expect(print).toMatch(/<i v-for="stripe in 4" :key="stripe"><\/i>/)
-        const stripes = rules('.rewind-stripes')
-        const fills = [...stripes.matchAll(/i:nth-child\((\d+)\)\s*\{\s*background-color: map-get\(\$mem-palette-static, "(\w+)"\);/g)]
-        expect(fills.map(m => m.slice(1))).toEqual([['1', 'yellow'], ['2', 'coral'], ['3', 'pink'], ['4', 'kraft']])
-        expect(stripes).not.toMatch(/var\(--mem-|\$mem-(teal|blue|sea|lavender)/)
+    it('prints four warm Memphis colours even in a cool scheme', async () => {
+        expect((await hero()).find('.rewind-hero-stripes.rewind-stripes').exists()).toBe(true)
+        expect(mount(RewindStripes).findAll('i')).toHaveLength(4)
+
+        const fixed = compileScss(
+            ['yellow', 'coral', 'pink', 'kraft']
+                .map((name, i) => `.c${i + 1} { color: map-get($mem-palette-static, "${name}"); }`)
+                .join(' ')
+        )
+        for (const n of [1, 2, 3, 4]) {
+            const fill = fixed.of(`.c${n}`).color
+            expect(fill).toMatch(/^#/)
+            expect(print.of(`.rewind-stripes i:nth-child(${n})`)['background-color']).toBe(fill)
+        }
+        const cool = print.rules
+            .flatMap(rule => Object.values(rule.declarations))
+            .filter(value => /var\(--mem-(teal|blue|sea|lavender)/.test(value))
+        expect(cool).toEqual([])
     })
 
     it('only hides the stripes in a look without motifs', () => {
-        expect(rules('.rewind-stripes')).toMatch(/display:\s*var\(--shape-motif,\s*grid\)/)
-        const play = rules('.rewind-play')
-        expect(play).not.toContain('@include btn-primary')
-        expect(play).not.toContain('--shape-motif')
-        expect(rules('.rewind-hero-disc')).not.toContain('--shape-motif')
-        expect(rules('.rewind-hero-art')).not.toContain('--shape-motif')
+        expect(print.of('.rewind-stripes').display).toBe('var(--shape-motif, grid)')
+        // The button is no `btn-primary` plate, and neither it nor its ground goes with the motifs.
+        expect(face.of('.rewind-play').background).toBe('none')
+        for (const cls of ['.rewind-play', '.rewind-hero-disc', '.rewind-hero-art']) {
+            const own = declarationsFor(cls)
+            expect(own.length, cls).toBeGreaterThan(0)
+            expect(own.filter(([, value]) => value.includes('--shape-motif'))).toEqual([])
+        }
     })
 
     it('clips the art and leaves room for the sticker to fly in', () => {
-        expect(rules('.rewind-hero-art')).toMatch(/overflow:\s*hidden/)
-        const plate = rules('.rewind-hero.has-art')
-        expect(plate).toMatch(/display:\s*grid/)
-        for (const body of [plate, rules('.rewind-plate'), rules('.rewind-hero')]) {
-            expect(body).not.toMatch(/overflow(?:-[xy])?:\s*(hidden|clip)/)
+        expect(page.of('.rewind .rewind-hero-art').overflow).toBe('hidden')
+        expect(page.of('.rewind .rewind-hero.has-art').display).toBe('grid')
+        for (const cls of ['.has-art', '.rewind-plate', '.rewind-hero']) {
+            const clipping = declarationsFor(cls).filter(
+                ([prop, value]) => prop.startsWith('overflow') && /hidden|clip/.test(value)
+            )
+            expect(clipping, cls).toEqual([])
         }
     })
 
-    it('opens the story from both the triangle and its caption under one name', () => {
-        const button = source.match(/<button\b([^>]*\sclass="rewind-play"[^>]*)>([\s\S]*?)<\/button>/)
-        expect(button, 'play button').not.toBeNull()
-        expect(button![1]).toContain('type="button"')
-        expect(button![1]).toContain('aria-label="Play the story"')
-        expect(button![1]).toContain('@click="openStory"')
-        expect(button![2]).toContain('<RewindPlayFace />')
-        expect(face).toContain('<PlaySvg viewBox="6 5 14 14" />')
-        expect(face).toContain('<span class="rewind-play-caption" aria-hidden="true">Play the story</span>')
-        expect(rules('.rewind-play-mark')).toContain('@include mem-sprinkle(')
-        expect(rules('.rewind-play-caption')).not.toMatch(/transform:|pointer-events:\s*none/)
+    it('opens the story from both the triangle and its caption under one name', async () => {
+        const door = (await hero()).get('button.rewind-play')
+        expect(door.attributes('type')).toBe('button')
+        expect(door.attributes('aria-label')).toBe('Play the story')
+
+        for (const part of ['.rewind-play-mark', '.rewind-play-caption']) {
+            push.mockClear()
+            await door.get(part).trigger('click')
+            expect(push, part).toHaveBeenCalledWith(expect.objectContaining({ query: { story: '1' } }))
+        }
+
+        const drawn = mount(RewindPlayFace)
+        expect(drawn.get('.rewind-play-caption').text()).toBe('Play the story')
+        expect(drawn.get('.rewind-play-caption').attributes('aria-hidden')).toBe('true')
+        expect(drawn.get('.rewind-play-mark svg').attributes('viewBox')).toBe('6 5 14 14')
+
+        expect(face.of('.rewind-play .rewind-play-mark::after')['background-image']).toContain('var(--shape-sprinkle,')
+        const caption = declarationsFor('.rewind-play-caption')
+        expect(caption.filter(([prop, value]) => prop === 'transform' || (prop === 'pointer-events' && value === 'none'))).toEqual([])
     })
 
     it('keeps focus and pointer feedback on the illustrated button', () => {
-        const play = rules('.rewind-play')
-        expect(play).toContain('@include focus-ring;')
-        expect(play).toContain('color: var(--look-play-fill, #{$mem-teal});')
-        expect(play).toMatch(/@media \(hover: hover\)\s*\{\s*&:hover\s*\{\s*color: var\(--mem-hover\);/)
-        expect(play).toContain('vector-effect: non-scaling-stroke;')
+        const ring = compileScss('.probe { @include focus-ring; }').of('.probe:focus-visible')
+        expect(ring.outline).toBeTruthy()
+        expect(face.of('.rewind-play:focus-visible')).toMatchObject(ring)
+        expect(face.of('.rewind-play').color).toBe('var(--look-play-fill, var(--mem-teal))')
+        expect(face.of('.rewind-play:hover', '(hover: hover)').color).toBe('var(--mem-hover)')
+        expect(face.of('.rewind-play svg path')['vector-effect']).toBe('non-scaling-stroke')
     })
 
     it('returns the art to the single column on a phone', () => {
-        const phone = rules('@container rewind-page (max-width: 34rem)')
-        expect(rules('.rewind-hero-art', phone)).toMatch(/grid-area:\s*auto;/)
+        expect(page.of('.rewind .rewind-hero-art', PHONE)['grid-area']).toBe('auto')
     })
 
     it('lays the stripes entirely inside the band on a phone', () => {
-        const angle = (body: string) => {
-            const match = body.match(/rotate\((-?[\d.]+)deg\)/)
-            expect(match, 'rotation').not.toBeNull()
-            return Math.abs(Number(match![1]))
-        }
-        const desktop = rules('.rewind-hero-stripes')
-        const phone = rules('.rewind-hero-stripes', rules('@container rewind-page (max-width: 34rem)'))
+        const desktop = page.of('.rewind .rewind-hero-stripes')
+        const phone = page.of('.rewind .rewind-hero-stripes', PHONE)
+        const angle = (rule: Record<string, string>) =>
+            Math.abs(Number(/^rotate\((-?[\d.]+)deg\)$/.exec(rule.transform ?? '')?.[1]))
         expect(angle(desktop)).toBeGreaterThan(0)
         expect(angle(phone)).toBeGreaterThan(0)
         expect(angle(phone)).toBeLessThan(angle(desktop))
-        const inset = phone.match(/inset:\s*([^;]+);/)
-        expect(inset, 'phone inset').not.toBeNull()
-        const [top, , bottom = top] = inset![1].trim().split(/\s+/)
-        for (const side of [top, bottom]) {
-            expect(side).not.toMatch(/^-\s*[1-9.]/)
-            expect(side).not.toMatch(/^-0?\.\d*[1-9]/)
-        }
-        expect(phone).toMatch(/gap:/)
-        expect(phone).toMatch(/height:\s*[\d.]+rem/)
+
+        const [top, , bottom = top] = phone.inset.split(/\s+/)
+        for (const side of [top, bottom]) expect(parseFloat(side)).toBeGreaterThanOrEqual(0)
+        expect(phone.gap).toBeTruthy()
+        expect(page.of('.rewind .rewind-hero-stripes i', PHONE).height).toMatch(/^[\d.]+rem$/)
     })
 })

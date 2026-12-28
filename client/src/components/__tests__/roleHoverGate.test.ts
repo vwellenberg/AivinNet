@@ -1,7 +1,13 @@
-import { readFileSync } from "fs";
+import { readFileSync } from "node:fs";
+
+import { NodeTypes, type ElementNode, type TemplateChildNode } from "@vue/compiler-core";
+import { parse } from "@vue/compiler-sfc";
 import { describe, expect, it } from "vitest";
 
-import { sourceFiles, stripPointerGates } from "./scssBlocks";
+import { appSheets, compileScss, type CssRule } from "./compiledCss";
+
+// A census over every stylesheet and template of the app; jsdom
+// matches neither `:hover` nor `@media (hover: hover)`, so no tap can be run.
 
 // ---------------------------------------------------------------------------
 // THE BUTTON ROLES HOVER ONLY UNDER A POINTER (Global/_buttons.scss, "HOVER IS
@@ -21,22 +27,18 @@ import { sourceFiles, stripPointerGates } from "./scssBlocks";
 //
 // 2. Every element that WEARS a role states its own hovers inside the gate
 //    too. Collected over the common feature — "an element that wears a role",
-//    by `@include btn-*` or by the global `btn-*` class in its template — not
-//    over a list of call sites (CLAUDE.md, "die letzte Stelle"). The instance
-//    that slips through is the half-conforming one: a call site restating only
-//    the hover TEXT colour (the dimmed shuffle/repeat glyphs did) latches on
-//    its own once the role is gated, and a tap then shows paper text on the
-//    resting white plate — a glyph that vanished.
-//
-// Sources are read with `readFileSync`; the raw glob comes back empty for
-// `.scss` (.claude/rules/testing.md).
+//    by the press the role gives it or by the global `btn-*` class in its
+//    template — not over a list of call sites (CLAUDE.md, "die letzte
+//    Stelle"). The instance that slips through is the half-conforming one: a
+//    call site restating only the hover TEXT colour (the dimmed shuffle/repeat
+//    glyphs did) latches on its own once the role is gated, and a tap then
+//    shows paper text on the resting white plate — a glyph that vanished.
 // ---------------------------------------------------------------------------
 
 const ROLES = ["btn-primary", "btn-action", "btn-quiet", "btn-pill", "btn-toggle-on"];
-const WEARS_ROLE = /@include\s+btn-(?:action|primary|pill|quiet|toggle-on)\b/;
 // The global role classes of `_button-classes.scss`, modifiers (`btn-pill--wrap`) included.
 const ROLE_CLASS = /^btn-(?:action|primary|pill|quiet)(?:--[\w-]+)?$/;
-const POINTER_GATE = /^@media[^{]*\(\s*hover\s*:\s*hover\s*\)/;
+const PRESS = "scale(0.98)";
 
 /**
  * Hovers on a role wearer that may stay ungated, each with its reason. Both
@@ -60,124 +62,50 @@ const ALLOWED: { file: string; selector: RegExp; why: string }[] = [
   },
 ];
 
-/** Comments out, interpolation flattened — `#{…}` braces are not blocks. */
-function code(source: string): string {
-  let out = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
-  while (/#\{[^{}]*\}/.test(out)) out = out.replace(/#\{[^{}]*\}/g, "_i_");
-  return out;
-}
-
-function mixin(css: string, name: string): string {
-  const start = css.indexOf(`@mixin ${name}(`);
-  const next = css.indexOf("\n@mixin ", start + 1);
-  return start < 0 ? "" : css.slice(start, next === -1 ? undefined : next);
-}
-
-const BUTTONS = code(readFileSync("src/assets/scss/Global/_buttons.scss", "utf8"));
-const CANDY = code(readFileSync("src/assets/scss/_candy.scss", "utf8"));
+const gated = (rule: CssRule) => rule.conditions.some(condition => condition.includes("(hover: hover)"));
+const role = (name: string) => compileScss(`.probe { @include ${name}; }`).rules;
+const hovering = (rules: CssRule[]) => rules.filter(rule => rule.selector.includes(":hover"));
+const pressed = (rules: CssRule[]) =>
+  rules.filter(rule => rule.selector.endsWith(":active") && rule.declarations.transform === PRESS);
 
 describe("the roles gate their hover at the source", () => {
-  it.each(ROLES)("%s states its hover inside the pointer gate", role => {
-    const body = mixin(BUTTONS, role);
-    expect(body, `@mixin ${role} not found`).not.toBe("");
+  it.each(ROLES)("%s states its hover inside the pointer gate", name => {
+    const hovers = hovering(role(name));
     // Self-check: the hover is still THERE, only gated.
-    expect(body).toMatch(/@media \(hover: hover\) \{\s*&:hover \{/);
-    expect(stripPointerGates(body)).not.toMatch(/:hover/);
+    expect(hovers.length).toBeGreaterThan(0);
+    expect(hovers.filter(rule => !gated(rule))).toEqual([]);
   });
 
-  it.each(ROLES)("%s keeps its press ungated, for touch", role => {
-    expect(stripPointerGates(mixin(BUTTONS, role))).toMatch(/&:active \{\s*transform: scale\(0\.98\);/);
+  it.each(ROLES)("%s keeps its press ungated, for touch", name => {
+    const press = pressed(role(name));
+    expect(press.length).toBeGreaterThan(0);
+    expect(press.filter(gated)).toEqual([]);
   });
 
   it("candy-raised, the hover shadow of three roles, is gated the same way", () => {
-    const body = mixin(CANDY, "candy-raised");
-    expect(body).toMatch(/@media \(hover: hover\) \{\s*&:hover \{\s*@include candy-shadow/);
-    const ungated = stripPointerGates(body);
-    expect(ungated).not.toMatch(/:hover/);
-    expect(ungated).toMatch(/@if \$press \{\s*&:active \{/);
+    const rules = role("candy-raised");
+    const hovers = hovering(rules);
+
+    expect(hovers.some(rule => rule.declarations["box-shadow"])).toBe(true);
+    expect(hovers.filter(rule => !gated(rule))).toEqual([]);
+    expect(rules.filter(rule => rule.selector.endsWith(":active") && !gated(rule)).length).toBeGreaterThan(0);
   });
 
   it("nothing in the roles file hovers outside the gate", () => {
-    // The whole file, so the next role written there is covered too.
-    expect(BUTTONS).toMatch(/:hover/);
-    expect(stripPointerGates(BUTTONS)).not.toMatch(/:hover/);
+    // Every mixin of the file, so the next role written there is covered too.
+    const names = [...readFileSync("src/assets/scss/Global/_buttons.scss", "utf8").matchAll(/^@mixin ([\w-]+)/gm)].map(m => m[1]);
+    expect(names).toEqual(expect.arrayContaining(ROLES));
+
+    const hovers = names.flatMap(name => hovering(role(name)).map(rule => ({ name, rule })));
+    expect(hovers.length).toBeGreaterThan(0);
+    expect(hovers.filter(({ rule }) => !gated(rule)).map(({ name, rule }) => `${name}: ${rule.selector}`)).toEqual([]);
   });
 });
 
 // ---------------------------------------------------------------------------
-// The call sites. A small SCSS flattener: nested rules are resolved against
-// their parents (`&` replaced, otherwise a descendant), `@media (hover: hover)`
-// marks what it contains as gated, other at-rules (breakpoint mixins, `@if`)
-// are transparent, and mixin/keyframe bodies are skipped — they are not rules.
+// The call sites, read from the compiled stylesheets (nesting resolved, mixins
+// filled in) and the parsed templates.
 // ---------------------------------------------------------------------------
-interface Rule {
-  selectors: string[];
-  own: string;
-  gated: boolean;
-}
-
-/** A selector list split on its top-level commas (`:not(.a, .b)` stays whole). */
-function splitList(header: string): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let current = "";
-  for (const char of header) {
-    if (char === "(") depth++;
-    else if (char === ")") depth--;
-    if (char === "," && depth === 0) {
-      parts.push(current);
-      current = "";
-    } else current += char;
-  }
-  parts.push(current);
-  return parts.map(part => part.replace(/\s+/g, " ").trim()).filter(Boolean);
-}
-
-function resolve(header: string, parents: string[]): string[] {
-  return splitList(header).flatMap(part =>
-    parents.map(parent =>
-      (part.includes("&") ? part.replace(/&/g, parent) : parent ? `${parent} ${part}` : part).trim()
-    )
-  );
-}
-
-function flatten(css: string, parents: string[] = [""], gated = false, out: Rule[] = []): Rule[] {
-  let own = "";
-  let start = 0;
-  let i = 0;
-  while (i < css.length) {
-    const char = css[i];
-    if (char === "{") {
-      const header = css.slice(start, i).trim();
-      let depth = 1;
-      let j = i + 1;
-      while (j < css.length && depth > 0) {
-        if (css[j] === "{") depth++;
-        else if (css[j] === "}") depth--;
-        j++;
-      }
-      const inner = css.slice(i + 1, j - 1);
-      if (/^@(?:mixin|function|keyframes|font-face)\b/.test(header)) {
-        // not rules
-      } else if (header.startsWith("@")) {
-        flatten(inner, parents, gated || POINTER_GATE.test(header), out);
-      } else {
-        flatten(inner, resolve(header, parents), gated, out);
-      }
-      i = j;
-      start = j;
-      continue;
-    }
-    if (char === ";") {
-      own += css.slice(start, i + 1);
-      start = i + 1;
-    }
-    i++;
-  }
-  own += css.slice(start);
-  out.push({ selectors: parents, own, gated });
-  return out;
-}
 
 /** The compound selectors of a complex selector (combinators dropped). */
 function compounds(selector: string): string[] {
@@ -238,26 +166,25 @@ function wears(wearer: Subject, element: Subject): boolean {
   return wearer.classes.every(name => element.classes.includes(name));
 }
 
-function styles(file: string, source: string): string {
-  if (!file.endsWith(".vue")) return source;
-  return [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join("\n");
-}
-
 /** The class names of every element in a template: static `class` and the literals in `:class`. */
-function templateClassLists(source: string): string[][] {
-  const template = source.match(/<template>([\s\S]*)<\/template>/)?.[1] ?? "";
-  // Attribute values may hold a `>` (`@click="() => …"`), so the tag is
-  // matched attribute by attribute; a value in single quotes must not drop
-  // the whole tag (and its classes) out of the census.
-  const tag = /<[a-zA-Z][\w-]*((?:\s+[^\s=>"'/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'))?)*)\s*\/?>/g;
+function templateClassLists(file: string): string[][] {
   const lists: string[][] = [];
-  for (const [, attrs] of template.matchAll(tag)) {
-    const statics = attrs.match(/(?:^|\s)class=(?:"([^"]*)"|'([^']*)')/);
-    const names = (statics?.[1] ?? statics?.[2] ?? "").split(/\s+/).filter(Boolean);
-    const bound = attrs.match(/\s:class="([^"]*)"/)?.[1] ?? "";
-    names.push(...[...bound.matchAll(/'([\w-]+)'/g)].map(m => m[1]));
-    if (names.length) lists.push(names);
-  }
+  const walk = (nodes: TemplateChildNode[]) => {
+    for (const node of nodes) {
+      if (node.type !== NodeTypes.ELEMENT) continue;
+      const names: string[] = [];
+      for (const prop of (node as ElementNode).props) {
+        if (prop.type === NodeTypes.ATTRIBUTE && prop.name === "class") names.push(...(prop.value?.content ?? "").split(/\s+/));
+        if (prop.type === NodeTypes.DIRECTIVE && prop.arg?.type === NodeTypes.SIMPLE_EXPRESSION && prop.arg.content === "class") {
+          const expression = prop.exp?.type === NodeTypes.SIMPLE_EXPRESSION ? prop.exp.content : "";
+          names.push(...[...expression.matchAll(/'([\w-]+)'/g)].map(m => m[1]));
+        }
+      }
+      if (names.length) lists.push(names.filter(Boolean));
+      walk((node as ElementNode).children);
+    }
+  };
+  walk(parse(readFileSync(file, "utf-8")).descriptor.template?.ast?.children ?? []);
   return lists;
 }
 
@@ -268,15 +195,13 @@ function templateClassLists(source: string): string[][] {
  * second half the dimmed shuffle glyph in HotKeys.vue (`.aux-off:hover`) was
  * invisible to this census: its selector never names `.aux`.
  */
-function templateWearers(source: string, styleWearers: Subject[]): Subject[] {
-  const found: Subject[] = [];
-  for (const names of templateClassLists(source)) {
+function templateWearers(file: string, styleWearers: Subject[]): Subject[] {
+  return templateClassLists(file).flatMap(names => {
     const wearsRole =
       names.some(name => ROLE_CLASS.test(name)) ||
       styleWearers.some(w => !w.tag && w.classes.length > 0 && w.classes.every(c => names.includes(c)));
-    if (wearsRole) for (const name of names) found.push({ tag: "", classes: [name] });
-  }
-  return found;
+    return wearsRole ? names.map(name => ({ tag: "", classes: [name] })) : [];
+  });
 }
 
 interface Found {
@@ -285,48 +210,37 @@ interface Found {
   gated: boolean;
   pair: boolean;
   /** The rule's own declarations. */
-  own: string;
+  declarations: Record<string, string>;
 }
 
-/** Every hover rule on a role wearer, gated or not, across the app — one entry per occurrence. */
+/** Every hover rule on a role wearer, gated or not, across the app. */
 function wearerHovers(): { files: number; wearers: number; found: Found[] } {
-  const files = sourceFiles("src");
+  const sheets = appSheets();
   let wearerCount = 0;
   const found: Found[] = [];
 
-  for (const file of files) {
-    // The definitions are checked above; their bodies are mixins, not rules.
-    if (/\/_(buttons|candy)\.scss$/.test(file)) continue;
-    const source = readFileSync(file, "utf8");
-    const rules = flatten(code(styles(file, source)));
-
-    const styleWearers: Subject[] = rules
-      .filter(rule => WEARS_ROLE.test(rule.own))
-      .flatMap(rule =>
-        rule.selectors.map(selector => {
-          const parts = compounds(selector);
-          return subject(parts[parts.length - 1] ?? "");
-        })
-      );
-    const wearers = [...styleWearers, ...(file.endsWith(".vue") ? templateWearers(source, styleWearers) : [])];
+  for (const [file, sheet] of sheets) {
+    const styleWearers = pressed(sheet.rules).map(rule => {
+      const parts = compounds(rule.selector.replace(/:active$/, ""));
+      return subject(parts[parts.length - 1] ?? "");
+    });
+    const wearers = [...styleWearers, ...(file.endsWith(".vue") ? templateWearers(file, styleWearers) : [])];
     wearerCount += wearers.length;
     if (wearers.length === 0) continue;
 
-    for (const rule of rules) {
-      if (!rule.own.trim()) continue;
-      for (const selector of rule.selectors) {
-        const onWearer = compounds(selector).some(
-          compound => hovers(compound) && wearers.some(wearer => wears(wearer, subject(compound)))
-        );
-        if (!onWearer) continue;
-        // `X, X:hover { … }`: the hover restates its own rest state, so a
-        // latched tap cannot show anything the rest state does not.
-        const pair = rule.selectors.includes(selector.replace(/:hover\b/g, ""));
-        found.push({ file, selector, gated: rule.gated, pair, own: rule.own });
-      }
+    for (const rule of sheet.rules) {
+      const onWearer = compounds(rule.selector).some(
+        compound => hovers(compound) && wearers.some(wearer => wears(wearer, subject(compound)))
+      );
+      if (!onWearer) continue;
+      // `X, X:hover { … }`: the hover restates its own rest state, so a latched
+      // tap cannot show anything the rest state does not.
+      const rest = rule.selector.replace(/:hover\b/g, "");
+      const pair = sheet.rules.some(other => other.selector === rest && other.block === rule.block);
+      found.push({ file, selector: rule.selector, gated: gated(rule), pair, declarations: rule.declarations });
     }
   }
-  return { files: files.length, wearers: wearerCount, found };
+  return { files: sheets.size, wearers: wearerCount, found };
 }
 
 describe("role wearers gate their own hovers too", () => {
@@ -334,17 +248,17 @@ describe("role wearers gate their own hovers too", () => {
   const isAllowed = (hit: Found) => ALLOWED.some(a => a.file === hit.file && a.selector.test(hit.selector));
 
   it("finds the files, the wearers and the hovers it claims to check", () => {
-    // A source-scanning test goes silently green when its parser breaks
-    // (.claude/rules/testing.md), so it proves it can see each kind of case.
+    // A census goes silently green when it stops seeing, so it proves it can
+    // see each kind of case.
     expect(files).toBeGreaterThan(100);
     expect(wearers).toBeGreaterThan(40);
     const has = (file: string, tail: RegExp) => found.find(hit => hit.file === file && tail.test(hit.selector));
 
     // A gated hover on an `@include` wearer…
-    expect(has("src/components/nav/ThemeToggle.vue", /^\.theme-toggle:hover$/)?.gated).toBe(true);
+    expect(has("src/components/nav/ThemeToggle.vue", /\.theme-toggle:hover$/)?.gated).toBe(true);
     // …one on a wearer inside a selector list with `:not()`…
     // The state rules nest inside the plate (`> button:not(…)…` + `&.aux.aux-off`), so the
-    // flattened selector carries the plate's `:not()` between the tag and the state classes.
+    // compiled selector carries the plate's `:not()` between the tag and the state classes.
     expect(has("src/components/BottomBar/Right.vue", /button:not\(\.heart-button\).*\.aux\.aux-off:hover$/)?.gated).toBe(true);
     // …one on a template-class wearer…
     expect(has("src/components/modals/ConfirmModal.vue", /\.confirm:hover$/)?.gated).toBe(true);
@@ -368,7 +282,7 @@ describe("role wearers gate their own hovers too", () => {
     // hovered on a soft pink while the role, later in the bundle at the same
     // specificity, flipped its text to paper — unreadable in both themes.
     const offenders = found
-      .filter(hit => /(^|[;\s])background(-color)?\s*:/.test(hit.own) && !/(^|[;\s{])color\s*:/.test(hit.own))
+      .filter(hit => (hit.declarations.background || hit.declarations["background-color"]) && !hit.declarations.color)
       .map(hit => `${hit.file} → ${hit.selector}`);
     expect([...new Set(offenders)]).toEqual([]);
   });

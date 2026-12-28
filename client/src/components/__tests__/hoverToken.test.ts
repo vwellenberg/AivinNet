@@ -1,7 +1,10 @@
-import { readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
 
-import { sourceFiles } from "./scssBlocks";
+import { appSheets, compileScss, mixinRules } from "./compiledCss";
+
+// A census over what every mixin of the two role files and every
+// stylesheet of the app compile to; jsdom matches no `:hover`, so nothing here
+// can be run under a pointer.
 
 // ---------------------------------------------------------------------------
 // THE POINTER SIGNAL HAS ONE SOURCE: `--mem-hover` (#418).
@@ -12,24 +15,15 @@ import { sourceFiles } from "./scssBlocks";
 // hover colour therefore meant finding all three — and the question "is hover
 // centralised?" had the answer "half".
 //
-// This test makes the answer permanent. It scans the two stylesheets that own
-// hover treatments and fails when a hover rule paints a fill from anything but
-// the token.
-//
-// Read with `readFileSync`, not `import.meta.glob`: the raw glob comes back
-// EMPTY for `.scss` because Vite routes stylesheets through a CSS pipeline that
-// is stubbed under test — no error, no undefined, just a silently green test.
-// See .claude/rules/testing.md.
+// This test makes the answer permanent. It compiles every mixin of the two
+// files that own hover treatments and fails when a hover rule paints a fill
+// from anything but the token.
 // ---------------------------------------------------------------------------
 const FILES = ["src/assets/scss/_candy.scss", "src/assets/scss/Global/_buttons.scss"];
 
-/**
- * Fills that a hover rule may NOT set — every one of them is an accent.
- *
- * Matched on a WORD BOUNDARY, not as a substring: `$candy-pink` otherwise also
- * matches `$candy-pink-deep`, which would report the right rule for the wrong
- * reason (that one is yellow, not pink).
- */
+const value = (token: string) => compileScss(`.probe { color: ${token}; }`).of(".probe").color;
+
+/** Fills that a hover rule may NOT set — every one of them is an accent. */
 const FORBIDDEN = [
   "$mem-blush",
   "$mem-blush-soft-static",
@@ -39,80 +33,37 @@ const FORBIDDEN = [
   "$mem-panel-static",
   "$mem-soft",
   "$mem-yellow",
-];
+].map(value);
+const HOVER = value("$mem-hover");
 
-/** Source with comments stripped, so prose about blush does not trip the scan. */
-function code(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
-}
+const fills = (declarations: Record<string, string>) =>
+  [declarations["background-color"], declarations["--row-fill"], declarations.background].filter(Boolean);
 
-/**
- * The bodies of every rule whose selector mentions `:hover`, nested rules
- * removed — a `&:hover { … }` block, not everything that surrounds it.
- */
-function hoverBodies(source: string): { name: string; body: string }[] {
-  const clean = code(source);
-  const found: { name: string; body: string }[] = [];
-  const opener = /([^\n{}]*(?::hover|-hover)[^{}]*)\{/g;
-
-  for (let match = opener.exec(clean); match; match = opener.exec(clean)) {
-    let depth = 0;
-    let body = "";
-    for (let i = match.index + match[0].length - 1; i < clean.length; i++) {
-      const char = clean[i];
-      if (char === "{") depth++;
-      else if (char === "}") {
-        depth--;
-        if (depth === 0) break;
-      }
-      if (depth === 1 && char !== "{") body += char;
-    }
-    found.push({ name: match[1].trim(), body });
-  }
-  return found;
-}
+const MIXINS = FILES.flatMap(mixinRules);
+const HOVERS = MIXINS.filter(({ rule }) => rule.selector.includes(":hover"));
 
 describe("hover has one source", () => {
-  // A source-scanning test goes silently green when its parser breaks, so it
-  // checks its own inputs first (.claude/rules/testing.md).
   it("finds the hover rules it claims to check", () => {
-    const all = FILES.flatMap(file => hoverBodies(readFileSync(file, "utf8")));
-    expect(all.length).toBeGreaterThanOrEqual(3);
-
-    const names = all.map(rule => rule.name).join(" | ");
-    expect(names).toMatch(/mem-row-plate-hover|candy-row-hover/);
-    expect(names).toMatch(/:hover/);
+    expect(HOVERS.map(({ mixin }) => mixin)).toEqual(
+      expect.arrayContaining(["candy-row-hover", "btn-primary", "btn-action", "btn-quiet", "btn-pill"])
+    );
   });
 
-  it.each(FILES)("%s paints no hover fill outside the token", file => {
-    const offenders: string[] = [];
-
-    for (const { name, body } of hoverBodies(readFileSync(file, "utf8"))) {
-      // `--row-fill` is the plate's indirection for the same token; it counts
-      // as reading it, not as a second source.
-      const fill = body.match(/(?:background-color|--row-fill)\s*:\s*([^;]+);/g) ?? [];
-      for (const decl of fill) {
-        const hit = FORBIDDEN.find(bad =>
-          // `\$` for the sigil, `(?![\w-])` so `$candy-pink` does not swallow
-          // `$candy-pink-deep` — a substring match names the wrong token.
-          new RegExp(`\\${bad}(?![\\w-])`).test(decl)
-        );
-        if (hit) offenders.push(`${name}: ${decl.trim()} (${hit})`);
-      }
-    }
-
+  it("paints no hover fill outside the token", () => {
+    const offenders = HOVERS.flatMap(({ mixin, rule }) =>
+      fills(rule.declarations)
+        .filter(fill => FORBIDDEN.some(accent => fill.includes(accent)))
+        .map(fill => `${mixin}: ${rule.selector} paints ${fill}`)
+    );
     expect(offenders).toEqual([]);
   });
 
-  it("keeps the text and hatch tokens beside the fill", () => {
-    // The fill went dark in the light theme, so a hover that swaps the surface
-    // without swapping what sits on it leaves ink on ink. Both mixins that own
-    // a hover surface have to name the text token.
-    const candy = readFileSync("src/assets/scss/_candy.scss", "utf8");
-    for (const mixin of ["candy-row-hover", "mem-row-plate-hover"]) {
-      const body = hoverBodies(candy).find(rule => rule.name.includes(mixin))?.body ?? "";
-      expect(body, `${mixin} does not set --mem-hover-text`).toMatch(/--mem-hover-text/);
-    }
+  // The fill went dark in the light theme, so a hover that swaps the surface
+  // without swapping what sits on it leaves ink on ink. Both mixins that own a
+  // hover surface have to name the text token.
+  it.each(["candy-row-hover", "mem-row-plate-hover"])("%s keeps the text token beside the fill", mixin => {
+    const rules = compileScss(`.probe { @include ${mixin}; }`).rules;
+    expect(rules.some(rule => JSON.stringify(rule.declarations).includes("var(--mem-hover-text)"))).toBe(true);
   });
 });
 
@@ -123,78 +74,32 @@ describe("hover has one source", () => {
 // When #422 made the hover fill the CONTRAST surface, five call sites kept
 // painting the token fill without flipping what sits on it — the home page's
 // browse tiles, the SEE-ALL sticker and every cover tile's plates went solid
-// ink with invisible ink text on hover. All five were outside the two files
-// the census read.
+// ink with invisible ink text on hover.
 //
-// So: in EVERY stylesheet of the app, a rule under a `:hover` selector that
-// paints the token fill must name `--mem-hover-text` in the same block (or
-// include one of the two row mixins, which carry it). Stating the text token
-// where the fill is stated is the convention — even where a role would supply
-// it anyway — because "the two only ever move together" is the entire lesson
-// of this round.
+// So: in EVERY stylesheet of the app, a `:hover` rule that paints the token
+// fill states the text token too. Stating it where the fill is stated is the
+// convention — even where a role would supply it anyway — because "the two only
+// ever move together" is the entire lesson of this round.
 // ---------------------------------------------------------------------------
-/**
- * Every rule whose selector mentions `:hover`, with its FULL body — nested
- * rules included, and selector lists that span lines (`&:hover,\n&.open {`)
- * recognised. The narrower `hoverBodies` above deliberately excludes nested
- * content to attribute a declaration to one rule; this scan needs the opposite,
- * because a tile's hover block restyles its child plates.
- */
-function hoverBlocksDeep(source: string): { name: string; body: string }[] {
-  const clean = code(source);
-  const found: { name: string; body: string }[] = [];
-
-  for (let i = 0; i < clean.length; i++) {
-    if (clean[i] !== "{") continue;
-    // The selector is everything since the previous `{`, `}` or `;`.
-    const start = Math.max(...[...";{}"].map(stop => clean.lastIndexOf(stop, i - 1)));
-    const selector = clean.slice(start + 1, i).trim();
-    if (!/:hover/.test(selector)) continue;
-
-    let depth = 0;
-    let end = i;
-    for (let j = i; j < clean.length; j++) {
-      if (clean[j] === "{") depth++;
-      else if (clean[j] === "}") {
-        depth--;
-        if (depth === 0) {
-          end = j;
-          break;
-        }
-      }
-    }
-    found.push({ name: selector.replace(/\s+/g, " "), body: clean.slice(i + 1, end) });
-  }
-  return found;
-}
-
 describe("hover call sites keep the text token beside the fill", () => {
-  const files = sourceFiles("src");
+  const painted = [...appSheets()].flatMap(([file, sheet]) =>
+    sheet.rules
+      .filter(rule => rule.selector.includes(":hover") && fills(rule.declarations).includes(HOVER))
+      // Everything this sheet says about the selector: an include and its host's own lines alike,
+      // a later line that takes the fill back included.
+      .map(rule => ({ file, rule, all: sheet.of(rule.selector, rule.conditions.join(" and ") || undefined) }))
+      .filter(({ all }) => fills(all).includes(HOVER))
+  );
 
-  it("finds the files and hover blocks it claims to check", () => {
-    // Self-check first (.claude/rules/testing.md): a walker or parser that
-    // breaks must not go silently green. The two known token call sites stand
-    // in for "the scan reaches vue AND scss files".
-    expect(files.length).toBeGreaterThan(100);
-    const browse = hoverBlocksDeep(readFileSync("src/components/HomeView/Browse.vue", "utf8"));
-    const cards = hoverBlocksDeep(readFileSync("src/assets/scss/Global/cards.scss", "utf8"));
-    expect(browse.some(rule => /background-color/.test(rule.body))).toBe(true);
-    expect(cards.some(rule => /--mem-hover-text/.test(rule.body))).toBe(true);
+  it("finds the hover rules it claims to check", () => {
+    const files = painted.map(({ file }) => file);
+    expect(files).toEqual(expect.arrayContaining(["src/components/HomeView/Browse.vue", "src/assets/scss/index.scss"]));
   });
 
   it("never paints the token fill without flipping the text", () => {
-    const offenders: string[] = [];
-    const fillsToken = /(?:background-color|--row-fill)\s*:[^;]*(?:\$mem-hover(?![\w-])|var\(--mem-hover\))/;
-    const flipsText = /--mem-hover-text|@include\s+(?:candy-row-hover|mem-row-plate-hover)/;
-
-    for (const file of files) {
-      for (const { name, body } of hoverBlocksDeep(readFileSync(file, "utf8"))) {
-        if (fillsToken.test(body) && !flipsText.test(body)) {
-          offenders.push(`${file} → ${name}`);
-        }
-      }
-    }
-
+    const offenders = painted
+      .filter(({ all }) => !all["--mem-hover-text"] && !all.color?.includes("--mem-hover-text"))
+      .map(({ file, rule }) => `${file} → ${rule.selector}`);
     expect(offenders).toEqual([]);
   });
 });
@@ -209,27 +114,22 @@ describe("hover call sites keep the text token beside the fill", () => {
 // all (it is an image swap), so a colour fade is also always out of step with
 // the texture.
 //
-// The rule this pins: in the two stylesheets that own the roles and the row
-// anatomy, no `transition` may name a colour property. Motion (box-shadow,
-// transform) stays eased — the paint switches in one frame.
+// The rule this pins: nothing the role mixins and the row anatomy emit may
+// transition a colour. Motion (box-shadow, transform) stays eased — the paint
+// switches in one frame.
 // ---------------------------------------------------------------------------
 describe("the pointer flip is a cut", () => {
-  it.each(FILES)("%s eases motion only, never paint", file => {
-    const clean = code(readFileSync(file, "utf8"));
-    const offenders: string[] = [];
-    // Multi-line lists: match from `transition:` to the closing semicolon.
-    for (const match of clean.match(/transition\s*:[^;]+;/g) ?? []) {
-      if (/background-color|border-color|[^-]color\s*[, $]|[^-]color\s*;/.test(match)) {
-        offenders.push(match.replace(/\s+/g, " ").trim());
-      }
-    }
+  const transitions = MIXINS.filter(({ rule }) => rule.declarations.transition);
+
+  it("eases motion only, never paint", () => {
+    const offenders = transitions
+      .filter(({ rule }) => /(^|[,\s])(all|background|background-color|border-color|color)(?=[\s,]|$)/.test(rule.declarations.transition))
+      .map(({ mixin, rule }) => `${mixin}: ${rule.declarations.transition}`);
     expect(offenders).toEqual([]);
   });
 
   it("still sees transitions at all", () => {
-    // Parser self-check: if the extraction regex rots, the test above goes
-    // silently green. The roles do declare motion transitions — find them.
-    const buttons = code(readFileSync("src/assets/scss/Global/_buttons.scss", "utf8"));
-    expect((buttons.match(/transition\s*:[^;]+;/g) ?? []).length).toBeGreaterThanOrEqual(4);
+    // The roles do declare motion transitions — find them.
+    expect(transitions.length).toBeGreaterThanOrEqual(4);
   });
 });

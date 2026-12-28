@@ -4,6 +4,10 @@ import { describe, expect, it } from "vitest";
 
 import { namedRules } from "./scssBlocks";
 
+// source-only: the rule is about which declarations a block writes itself and which
+// a role brings; the compiled CSS has merged the two and lost the block, so hover
+// states and hand-drawn plates could no longer be told apart.
+
 // ---------------------------------------------------------------------------
 // A PRESSABLE PLATE TAKES A ROLE — it is never drawn by hand.
 //

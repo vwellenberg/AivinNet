@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, statSync } from "fs";
-import { join } from "path";
-import { describe, expect, it } from "vitest";
+// source-only: a lint over the template of every component for how a btn-primary is written
+import { globSync, readFileSync } from 'node:fs'
+import { parse } from '@vue/compiler-sfc'
+import { describe, expect, it } from 'vitest'
 
 // A `btn-primary` paints its sprinkle texture over the whole button. CSS can
 // lift and cover an ELEMENT above it (`> .text`, `> svg` in btn-primary), but
@@ -14,46 +15,47 @@ import { describe, expect, it } from "vitest";
 // (The other roles — btn-action, btn-pill — draw their texture as a ring
 // around the label and need no wrapper.)
 
-function vueFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap(name => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return name === "__tests__" ? [] : vueFiles(path);
-    return path.endsWith(".vue") ? [path] : [];
-  });
-}
+const isPrimary = (node: any) =>
+    node.props?.some(
+        (p: any) =>
+            (p.type === 6 && p.name === 'class' && /\bbtn-primary\b/.test(p.value?.content)) ||
+            (p.name === 'bind' && p.arg?.content === 'class' && /\bbtn-primary\b/.test(p.exp?.content))
+    )
 
-const BUTTON = /<(button|RouterLink|router-link|a|div|span)\b[^>]*class="[^"]*\bbtn-primary\b[^"]*"[^>]*>([\s\S]*?)<\/\1>/g;
+/** Text written straight into a node; a `<template>` only groups, so its text counts too. */
+const bareText = (node: any): string[] =>
+    (node.children ?? []).flatMap((child: any) => {
+        if (child.type === 2) return child.content.trim() ? [child.content.trim()] : []
+        if (child.type === 5) return [`{{ ${child.content.content} }}`]
+        return child.tag === 'template' ? bareText(child) : []
+    })
 
-function bareText(inner: string): string {
-  return inner
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<([\w-]+)\b[^>]*\/>/g, "")
-    .replace(/<([\w-]+)\b[^>]*>[\s\S]*?<\/\1>/g, "")
-    .trim();
-}
-
-const files = vueFiles("src");
-
-describe("btn-primary labels", () => {
-  it("finds the buttons it claims to check", () => {
-    // Guard over the scan itself: a regex that matches nothing passes forever.
-    const count = files.reduce((n, f) => n + [...readFileSync(f, "utf-8").matchAll(BUTTON)].length, 0);
-    expect(count).toBeGreaterThan(5);
-  });
-
-  it("never leave text bare inside the button", () => {
-    const offenders: string[] = [];
-
-    for (const file of files) {
-      const source = readFileSync(file, "utf-8");
-      const template = source.slice(0, source.indexOf("<script") >= 0 ? source.indexOf("<script") : undefined);
-
-      for (const m of template.matchAll(BUTTON)) {
-        const text = bareText(m[2]);
-        if (text) offenders.push(`${file}: "${text.slice(0, 40)}"`);
-      }
+function buttons(source: string): any[] {
+    const out: any[] = []
+    const walk = (node: any) => {
+        if (node.type === 1 && isPrimary(node)) out.push(node)
+        node.children?.forEach(walk)
     }
+    const ast = parse(source).descriptor.template?.ast
+    if (ast) walk(ast)
+    return out
+}
 
-    expect(offenders).toEqual([]);
-  });
-});
+const BUTTONS = globSync('src/**/*.vue').flatMap(file =>
+    buttons(readFileSync(file, 'utf-8')).map(node => ({ file, node }))
+)
+
+describe('btn-primary labels', () => {
+    it('finds the buttons it claims to check', () => {
+        // Guard over the scan itself: a scan that finds nothing passes forever.
+        expect(BUTTONS.length).toBeGreaterThan(5)
+    })
+
+    it('never leave text bare inside the button', () => {
+        const offenders = BUTTONS.flatMap(({ file, node }) =>
+            bareText(node).map(text => `${file}: "${text.slice(0, 40)}"`)
+        )
+
+        expect(offenders).toEqual([])
+    })
+})

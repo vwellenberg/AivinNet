@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blocks, ownDeclarations, shorthandLeft, styleBlock } from "./scssBlocks";
+import { appSheets, compileScss, type CssRule } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // One leading edge per page.
@@ -33,12 +33,7 @@ import { blocks, ownDeclarations, shorthandLeft, styleBlock } from "./scssBlocks
 // shadow reserve for horizontal scrolling (`.statshead`, the genre banner's
 // scroller). Sweeping the right side would have to carry that exception list;
 // the left side carries none.
-//
-// ⚠️ A source-scanning test goes quietly green when its parser breaks (see
-// .claude/rules/testing.md), so every expectation below is paired with a guard
-// over its own input.
 // ---------------------------------------------------------------------------
-const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 /** The rows that carry the page's leading edge, and the hosts we know reach them. */
 const ROWS = [
@@ -53,12 +48,12 @@ const ROWS = [
   ".chartheader",
 ];
 const KNOWN_HOSTS = [
-  "/src/components/AlbumView/GenreBanner.vue",
-  "/src/components/Stats/ChartItemGroup.vue",
-  "/src/components/Stats/ChartsHeader.vue",
-  "/src/components/Stats/Stats.vue",
-  "/src/views/AlbumView/index.vue",
-  "/src/views/ArtistView/Main.vue",
+  "src/components/AlbumView/GenreBanner.vue",
+  "src/components/Stats/ChartItemGroup.vue",
+  "src/components/Stats/ChartsHeader.vue",
+  "src/components/Stats/Stats.vue",
+  "src/views/AlbumView/index.vue",
+  "src/views/ArtistView/Main.vue",
 ];
 
 /**
@@ -74,46 +69,90 @@ const KNOWN_HOSTS = [
  *
  * Either way the MARGIN always counts — that moves the box itself.
  */
-function paintsItsOwnSurface(declarations: string): boolean {
+function paintsItsOwnSurface(rules: CssRule[]): boolean {
   // The VALUE decides, not the presence of the declaration. `background:
   // transparent` paints nothing — reading it as a plate would hand any row an
   // opt-out of the padding check, which is the #550 regression with a one-line
   // key. `background-image` counts: a hatch or a gradient is a surface too.
-  const painted = [...declarations.matchAll(/(?:^|[\s;{])background(?:-color|-image)?:([^;}]+)/g)].some(
-    ([, value]) => !/^\s*(transparent|none|inherit|initial|unset)\s*$/.test(value)
+  return rules.some(rule =>
+    ["background", "background-color", "background-image"].some(property => {
+      const value = rule.declarations[property];
+      return value !== undefined && !/^(transparent|none|inherit|initial|unset)( !important)?$/.test(value);
+    })
   );
-  return painted || /@include\s+(?:mem-sticker|candy-box)/.test(declarations);
 }
 
-/** Every left inset a block declares, through the shorthand or on its own. */
-function leftInsets(declarations: string): string[] {
-  const out: string[] = [];
-  const properties = paintsItsOwnSurface(declarations) ? ["margin"] : ["padding", "margin"];
-  for (const property of properties) {
-    for (const [, value] of declarations.matchAll(new RegExp(`(?:^|[\\s;{])${property}:([^;}]+)`, "g"))) {
-      const left = shorthandLeft(value);
-      if (left) out.push(left);
-    }
-    for (const [, value] of declarations.matchAll(new RegExp(`(?:^|[\\s;{])${property}-left:([^;}]+)`, "g"))) {
-      out.push(value.trim());
-    }
+/** The left value of a shorthand, keeping `calc(a - b)` whole. */
+function shorthandLeft(value: string): string {
+  const parts: string[] = [];
+  let depth = 0;
+  let part = "";
+  for (const char of `${value.replace(/\s*!important$/, "")} `) {
+    if (char === "(") depth++;
+    else if (char === ")") depth--;
+    if (char === " " && !depth) {
+      if (part) parts.push(part);
+      part = "";
+    } else part += char;
   }
-  return out;
+  return parts[parts.length === 4 ? 3 : parts.length === 1 ? 0 : 1];
+}
+
+/** Every left inset the rules of one row declare, through the shorthand or on its own. */
+function leftInsets(rules: CssRule[]): string[] {
+  const properties = paintsItsOwnSurface(rules) ? ["margin"] : ["padding", "margin"];
+  return rules.flatMap(rule =>
+    properties.flatMap(property =>
+      [
+        rule.declarations[property] && shorthandLeft(rule.declarations[property]),
+        rule.declarations[`${property}-left`]?.replace(/\s*!important$/, ""),
+      ].filter((value): value is string => Boolean(value))
+    )
+  );
 }
 
 const isZero = (value: string) => /^0[a-z%]*$/.test(value);
 
+/** The rules that draw `row` itself, grouped by their selector. */
+function rowRules(rules: CssRule[], row: string): Map<string, CssRule[]> {
+  const subject = new RegExp(`\\${row}(?![\\w-])[^\\s>+~]*$`);
+  const found = new Map<string, CssRule[]>();
+  for (const rule of rules) {
+    if (!subject.test(rule.selector) || rule.selector.includes("::")) continue;
+    found.set(rule.selector, [...(found.get(rule.selector) ?? []), rule]);
+  }
+  return found;
+}
+
+/** `row { inset }` for every row of a stylesheet that does not start on the line. */
+function offEdge(rules: CssRule[]): string[] {
+  return ROWS.flatMap(row =>
+    [...rowRules(rules, row)].flatMap(([selector, own]) =>
+      leftInsets(own)
+        .filter(left => !isZero(left))
+        .map(left => `${selector} by ${left}`)
+    )
+  );
+}
+
+// Compiled while the file loads: inside a test the first pass can outrun the timeout.
+const APP = appSheets();
 
 describe("leading edge", () => {
+  it("tells an inset on a bare row from the padding inside a plate", () => {
+    expect(offEdge(compileScss(".statshead { padding: 1rem; }").rules)).toEqual([".statshead by 1rem"]);
+    expect(offEdge(compileScss(".page .genres-banner { margin-left: 4px; }").rules)).toHaveLength(1);
+    expect(offEdge(compileScss(".statshead { padding: 1rem; background: transparent; }").rules)).toHaveLength(1);
+    expect(offEdge(compileScss(".chartnotice { @include mem-sticker; }").rules)).toEqual([]);
+  });
+
   it("holds for every row, in every host that reaches one", () => {
-    const hosts = Object.entries(SOURCES).filter(([, source]) =>
-      ROWS.some(row => blocks(styleBlock(source), row).length > 0)
-    );
-    // Guard over the sweep: the five files we know about have to be in it, or
-    // the selector match silently stopped working.
+    const hosts = [...APP].filter(([, sheet]) => ROWS.some(row => rowRules(sheet.rules, row).size > 0));
+    // Guard over the sweep: the files we know about have to be in it, or the
+    // selector match silently stopped working.
     for (const known of KNOWN_HOSTS) {
       expect(
-        hosts.some(([path]) => path === known),
+        hosts.some(([file]) => file === known),
         `${known} no longer matches the sweep — did the class names change?`
       ).toBe(true);
     }
@@ -126,23 +165,12 @@ describe("leading edge", () => {
     // `.chartnotice` in the very next change to that file.
     for (const row of ROWS) {
       expect(
-        hosts.some(([, source]) => blocks(styleBlock(source), row).length > 0),
+        hosts.some(([, sheet]) => rowRules(sheet.rules, row).size > 0),
         `no host declares ${row} any more — did it move, or was it renamed?`
       ).toBe(true);
     }
 
-    for (const [path, source] of hosts) {
-      const css = styleBlock(source);
-      for (const row of ROWS) {
-        for (const body of blocks(css, row)) {
-          for (const left of leftInsets(ownDeclarations(body))) {
-            expect(
-              isZero(left),
-              `${path} insets ${row} by ${left} — these rows start on the page's leading edge`
-            ).toBe(true);
-          }
-        }
-      }
-    }
+    const offenders = hosts.flatMap(([file, sheet]) => offEdge(sheet.rules).map(found => `${file}: ${found}`));
+    expect(offenders, "these rows start on the page's leading edge").toEqual([]);
   });
 });

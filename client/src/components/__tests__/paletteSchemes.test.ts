@@ -1,10 +1,12 @@
+import { mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 
 import brandColors from '@/brand-colors.json'
 import { kebab, sassPalettes } from '@/utils/colortools/sassPalettes'
+import StatItem from '@/components/Stats/StatItem.vue'
 import { PALETTES } from '@/utils/theme'
-import { cssOf } from './compiledCss'
+import { compileScss, cssOf } from './compiledCss'
 // @ts-expect-error — a plain node script, no type declarations
 import { recolorDoodle } from '../../../scripts/palette-doodles.mjs'
 
@@ -30,15 +32,25 @@ vi.mock('@/stores/search', () => ({ default: () => ({ query: '' }) }))
 const { menus } = await import('../LeftSidebar/navitems')
 
 type Roles = Record<string, string>
-const CANDY = readFileSync('src/assets/scss/_candy.scss', 'utf-8')
 
-/** `$name: (` … `)` in _candy.scss as `key → $mem-<role>` pairs. */
-function sassMap(name: string): [string, string][] {
-    const start = CANDY.indexOf(`$${name}: (`)
-    expect(start, `$${name} not found in _candy.scss`).toBeGreaterThan(-1)
-    const body = CANDY.slice(start, CANDY.indexOf(');', start))
-    return [...body.matchAll(/"([a-z-]+)":\s*\$mem-([a-z-]+)/g)].map((m) => [m[1], m[2]])
-}
+// The maps of _candy.scss as Sass resolves them, one declaration per entry.
+const TOKENS = compileScss(`.probe {
+    @each $name, $colour in $mem-nav-tints { n-#{$name}: #{$colour}; }
+    @each $name, $colour in $mem-entities { e-#{$name}: #{$colour}; }
+    @each $role, $hex in $mem-palette-static { s-#{$role}: #{$hex}; }
+    mats: $mem-mix-colours;
+    pastel: mem-pastel(red);
+}`).of('.probe')
+const APP = cssOf('src/assets/scss/index.scss')
+
+/** `prefix-<key>` of the probe as `[key, value]`. */
+const entries = (prefix: string): [string, string][] =>
+    Object.entries(TOKENS)
+        .filter(([key]) => key.startsWith(prefix))
+        .map(([key, value]) => [key.slice(prefix.length), value])
+/** `key → role`: a tint is `var(--mem-<role>)`, so the scheme fills it in. */
+const roleMap = (prefix: string): [string, string][] => entries(prefix).map(([key, value]) => [key, value.match(/^var\(--mem-([a-z-]+)\)$/)?.[1] ?? ''])
+const MIX_MATS = TOKENS.mats.split(', ')
 
 /**
  * The light roles of a scheme, keyed by their --mem-* names. Memphis reads its
@@ -61,7 +73,7 @@ const lin = (u: number) => (u <= 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 
  * mem-pastel's default dose: `color-mix(in srgb, colour 55%, paper)`, unless the
  * scheme sets its own (`pastelShare`, emitted as --mem-pastel-share).
  */
-const DEFAULT_SHARE = parseFloat(CANDY.match(/@function mem-pastel\(\$color, \$amount: var\(--mem-pastel-share, ([\d.]+)%\)\)/)?.[1] ?? 'NaN') / 100
+const DEFAULT_SHARE = parseFloat(TOKENS.pastel.match(/var\(--mem-pastel-share, ([\d.]+)%\)/)?.[1] ?? 'NaN') / 100
 function pastelShare(scheme: string, mode: 'light' | 'dark'): number {
     const p = (brandColors.palettes as Record<string, { light: Roles; dark: Roles }>)[scheme]
     // The dark block sits on <body>, so it wins over the light one on <html>.
@@ -88,9 +100,9 @@ function contrast(a: string, b: string) {
 }
 
 const SCHEMES = [...PALETTES]
-const MAP_ROLES = sassMap('mem-palette-static').map(([role]) => role)
-const NAV_TINTS = Object.fromEntries(sassMap('mem-nav-tints'))
-const ENTITIES = sassMap('mem-entities')
+const MAP_ROLES = entries('s-').map(([role]) => role)
+const NAV_TINTS = Object.fromEntries(roleMap('n-'))
+const ENTITIES = roleMap('e-')
 const NAV = menus.filter((m) => !m.separator)
 
 describe('colour schemes: the data (#395)', () => {
@@ -104,6 +116,7 @@ describe('colour schemes: the data (#395)', () => {
         expect(MAP_ROLES).toContain('home')
         expect(NAV.length).toBe(5)
         expect(ENTITIES.length).toBe(6)
+        for (const [name, role] of [...ENTITIES, ...Object.entries(NAV_TINTS)]) expect(MAP_ROLES, name).toContain(role)
         expect(DEFAULT_SHARE).toBe(0.55)
         expect(pastelShare('lagune', 'dark')).toBe(DEFAULT_SHARE)
         expect(pastelShare('kirmes', 'light')).toBe(1)
@@ -175,8 +188,8 @@ describe('colour schemes: the rules Memphis was measured against', () => {
     // `pink` is a deep red in the Christmas scheme: ink on it is 3.3:1. The recap
     // card's album sticker (Home, every Monday of December too) lightens the role.
     it.each(SCHEMES)('%s keeps ink legible on the recap card’s album sticker', (scheme) => {
-        const card = readFileSync('src/components/HomeView/WeeklyRecap.vue', 'utf-8')
-        const share = card.match(/color-mix\(in srgb, #\{\$mem-pink\} (\d+)%, #\{\$mem-panel-static\}\)/)?.[1]
+        const sticker = cssOf('src/components/HomeView/WeeklyRecap.vue').of('.recap-card .recap-facts .fact-albums')['background-color']
+        const share = sticker?.match(/color-mix\(in srgb, var\(--mem-pink\) (\d+)%, #FFFFFF\)/i)?.[1]
         expect(share, 'the sticker mixes the pink role with white').toBeDefined()
 
         const p = lightRoles(scheme)
@@ -202,7 +215,7 @@ describe('colour schemes: the rules Memphis was measured against', () => {
 // can only go a little darker, and this is where that is decided.
 // ---------------------------------------------------------------------------
 
-const INDEX = readFileSync('src/assets/scss/Global/index.scss', 'utf-8')
+const DARK = APP.of('body.theme-dark:not(.theme-stream)')
 const TILE_ROLES = ['blush', 'lavender', 'teal', 'yellow', 'coral', 'sea', 'gold', 'pink', 'kraft', 'blue', 'orchid', 'lime'] // StatItem.vue
 const TINT_ROLES = [...new Set([...Object.values(NAV_TINTS), ...ENTITIES.map(([, role]) => role), 'home'])]
 
@@ -222,7 +235,7 @@ const luminance = (c: number[]) => {
 }
 
 describe('dark mode: darker tones, ink still legible', () => {
-    const tileDepth = parseFloat(INDEX.match(/--mem-tile-depth:\s*([\d.]+)%/)?.[1] ?? 'NaN') / 100
+    const tileDepth = parseFloat(DARK['--mem-tile-depth'] ?? 'NaN') / 100
 
     it('reads its own inputs (guard over the parsers)', () => {
         expect(tileDepth).toBeGreaterThan(0.5)
@@ -233,13 +246,17 @@ describe('dark mode: darker tones, ink still legible', () => {
     })
 
     it('the stylesheet mixes the tints and the tiles toward the dusk tone in Memphis dark only', () => {
-        expect(CANDY).toMatch(/color-mix\(in srgb, #\{\$color\} \$amount, var\(--mem-pastel-base, #\{\$mem-paper\}\)\)/)
-        expect(INDEX).toMatch(/body\.theme-dark:not\(\.theme-stream\) \{[^}]*--mem-pastel-base: #\{color-mix\(in srgb, \$mem-paper \$mem-dark-pastel-paper, var\(--mem-ground\)\)\}/)
-        expect(readFileSync('src/assets/scss/Global/_palettes.scss', 'utf-8')).toMatch(/--mem-pastel-base: #\{color-mix\(in srgb, var\(--mem-paper\) map-get\(\$dark, "pastel-paper"\), var\(--mem-ground\)\)\}/)
+        expect(TOKENS.pastel).toBe('color-mix(in srgb, red var(--mem-pastel-share, 55%), var(--mem-pastel-base, var(--mem-paper)))')
         // Compiled with the header of the build: the share is the one from brand-colors.json.
-        const dusk = cssOf('src/assets/scss/index.scss').of('body.theme-dark:not(.theme-stream)')['--mem-pastel-base']
-        expect(dusk).toBe(`color-mix(in srgb, var(--mem-paper) ${brandColors.memphisDark.pastelPaper}, var(--mem-ground))`)
-        expect(readFileSync('src/components/Stats/StatItem.vue', 'utf-8')).toContain('var(--mem-tile-depth, 100%), var(--mem-pastel-base, var(--mem-paper))')
+        const dusk = (share: string) => `color-mix(in srgb, var(--mem-paper) ${share}, var(--mem-ground))`
+        expect(DARK['--mem-pastel-base']).toBe(dusk(brandColors.memphisDark.pastelPaper))
+        for (const [name, p] of Object.entries(brandColors.palettes as Record<string, { dark: Roles }>)) {
+            expect(APP.of(`html.palette-${name} body.theme-dark:not(.theme-stream)`)['--mem-pastel-base'], name).toBe(dusk(p.dark.pastelPaper))
+        }
+        const bases = APP.rules.filter((r) => '--mem-pastel-base' in r.declarations || '--mem-tile-depth' in r.declarations)
+        for (const rule of bases) expect(rule.selector).toMatch(/body\.theme-dark:not\(\.theme-stream\)$/)
+        const tile = mount(StatItem, { props: { icon: 'streams', value: '12', text: 'streams' } }).attributes('style')
+        expect(tile).toContain('var(--mem-tile-depth, 100%), var(--mem-pastel-base, var(--mem-paper))')
     })
 
     it.each(SCHEMES)('%s keeps ink ≥ 4.5:1 on every dark tint, and every tint is darker than in light', (scheme) => {
@@ -258,7 +275,7 @@ describe('dark mode: darker tones, ink still legible', () => {
     it.each(SCHEMES)('%s keeps the twelve mix mats apart at its own dose, in both modes', (scheme) => {
         // The mats take the dose of every other tint (PlaylistCard.vue), and a
         // paler colour is closer to its neighbour.
-        const mats = CANDY.match(/\$mem-mix-colours:([^;]+);/)?.[1].match(/#[0-9a-f]{6}/g) ?? []
+        const mats = MIX_MATS
         expect(mats).toHaveLength(12)
         const p = lightRoles(scheme)
         const { ground, paperShare } = darkScheme(scheme)
@@ -291,8 +308,6 @@ describe('dark mode: darker tones, ink still legible', () => {
 })
 
 describe('colour schemes: the stylesheet and the doodles', () => {
-    const SCSS = readFileSync('src/assets/scss/Global/_palettes.scss', 'utf-8')
-
     it('the build injects every scheme with the kebab-case role names', () => {
         const injected = sassPalettes(brandColors.palettes)
         for (const scheme of SCHEMES.filter((s) => s !== 'memphis')) expect(injected).toContain(`"${scheme}": (light: (`)
@@ -305,15 +320,16 @@ describe('colour schemes: the stylesheet and the doodles', () => {
         const injected = sassPalettes(brandColors.palettes)
         const kirmes = injected.slice(injected.indexOf('"kirmes"'), injected.indexOf('"halloween"'))
         expect([...kirmes.matchAll(/"pastel-share": (\d+%)/g)].map((m) => m[1])).toEqual(['100%', '86%'])
-        // Light: the role loop turns the key into --mem-pastel-share. Dark names it.
-        expect(SCSS).toMatch(/--mem-#\{\$role\}: #\{\$value\};/)
-        expect(SCSS).toMatch(/@if map-has-key\(\$dark, "pastel-share"\) \{\s*--mem-pastel-share: #\{map-get\(\$dark, "pastel-share"\)\};/)
+        expect(APP.of('html.palette-kirmes')['--mem-pastel-share']).toBe('100%')
+        expect(APP.of('html.palette-kirmes body.theme-dark:not(.theme-stream)')['--mem-pastel-share']).toBe('86%')
     })
 
     it('emits a light block per scheme on <html>, and a dark one that leaves Boring alone', () => {
-        expect(SCSS).toMatch(/html\.palette-#\{\$name\} \{/)
-        expect(SCSS).toMatch(/html\.palette-#\{\$name\} body\.theme-dark:not\(\.theme-stream\) \{/)
-        expect(readFileSync('src/assets/scss/Global/index.scss', 'utf-8')).toMatch(/"\.\/palettes\.scss"/)
+        for (const scheme of SCHEMES.filter((s) => s !== 'memphis')) {
+            const p = (brandColors.palettes as Record<string, { light: Roles; dark: Roles }>)[scheme]
+            expect(APP.of(`html.palette-${scheme}`)['--mem-teal'], scheme).toBe(p.light.teal)
+            expect(APP.of(`html.palette-${scheme} body.theme-dark:not(.theme-stream)`)['--mem-ground'], scheme).toBe(p.dark.ground)
+        }
     })
 
     const MEMPHIS_SVG = readFileSync('src/assets/images/memphis-doodles.svg', 'utf-8')
@@ -349,17 +365,19 @@ describe('colour schemes: the stylesheet and the doodles', () => {
 // plate from the ground, so the grey still has to pass 3:1 against every
 // scheme's dark ground (WCAG 1.4.11). The focus ring keeps paper ($mem-focus).
 describe('dark mode: the frames step back, and stay visible', () => {
-    const share = parseFloat(CANDY.match(/\$mem-dark-line-share:\s*([\d.]+)%/)?.[1] ?? 'NaN') / 100
+    const line = APP.of('body.theme-dark')['--mem-line'] ?? ''
+    const [, paper = '#000000', percent] = line.match(/^color-mix\(in srgb, (#[0-9a-f]{6}) ([\d.]+)%, var\(--mem-ground\)\)$/i) ?? []
+    const share = parseFloat(percent ?? 'NaN') / 100
 
     it('the frame is a grey mixed from paper and the ground', () => {
+        expect(paper.toUpperCase()).toBe((brandColors.memphisDark as Roles).line.toUpperCase())
         expect(share).toBeGreaterThan(0.2)
         expect(share).toBeLessThan(1)
-        expect(INDEX).toMatch(/--mem-line: #\{color-mix\(in srgb, \$mem-dark-line \$mem-dark-line-share, var\(--mem-ground\)\)\};/)
     })
 
     it.each(SCHEMES)('%s: the grey frame keeps 3:1 against the dark ground', (scheme) => {
         const { ground } = darkScheme(scheme)
-        const frame = toHex(mixed(rgb((brandColors.memphisDark as Roles).line), rgb(ground), share))
+        const frame = toHex(mixed(rgb(paper), rgb(ground), share))
         const c = contrast(frame, ground)
         expect(c, `${scheme}: frame ${frame} on ${ground} ${c.toFixed(2)}`).toBeGreaterThanOrEqual(3)
     })

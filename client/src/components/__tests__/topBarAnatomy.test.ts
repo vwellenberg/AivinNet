@@ -1,8 +1,16 @@
-import { readFileSync } from "node:fs";
+import { mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
+import { createMemoryHistory, createRouter } from "vue-router";
 
-import { describe, expect, it } from "vitest";
+vi.mock("@/router", () => ({ Routes: { Stats: "Stats" } }));
+vi.mock("@/stores/auth", () => ({ default: () => ({ user: { username: "Listener" } }) }));
+vi.mock("@/stores/libraryCheck", () => ({ default: () => ({ count: 0 }) }));
+vi.mock("@/stores/modal", () => ({ default: () => ({ showSettingsModal: vi.fn() }) }));
+vi.mock("@/requests/settings/rootdirs", () => ({ triggerScan: vi.fn() }));
 
-import { block as blockOf, ownDeclarations, styleBlock } from "./scssBlocks";
+import AvatarWithDropdown from "@/components/nav/AvatarWithDropdown.vue";
+
+import { compileScss, cssOf } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // Every control in the top bar has ONE footprint, and it comes from
@@ -22,87 +30,71 @@ import { block as blockOf, ownDeclarations, styleBlock } from "./scssBlocks";
 // not on the broken spelling, because the instance that slips through is always
 // the half-conforming one.
 // ---------------------------------------------------------------------------
-const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-
-// `import.meta.glob(..., { query: "?raw" })` hands back an EMPTY STRING for .scss —
-// Vite runs stylesheets through the CSS pipeline, which is stubbed under test.
-// Read it off disk instead, relative to the runner's cwd (the project root).
-const GEOMETRY_FILE = "src/assets/scss/Global/_buttons.scss";
-
-const NAVBAR = "/src/components/nav/NavBar.vue";
-const AVATAR = "/src/components/nav/AvatarWithDropdown.vue";
+const NAVBAR = "src/components/nav/NavBar.vue";
 
 /**
- * The controls that stand in the top bar, with the block that sizes each one.
+ * The controls that stand in the top bar, with the rule that sizes each one.
  * The logo's silhouette shadow and hover orbit live outside the button roles.
  */
 const CONTROLS: [file: string, selector: string, what: string][] = [
-  [NAVBAR, ".nav-logo", "the logo slot"],
-  [NAVBAR, ".nav-home", "the home button"],
-  [NAVBAR, ".mobile-header-action", "the per-route action on phones"],
-  ["/src/components/Logo.vue", ".logo-orbit-wrapper", "the logo artwork"],
-  ["/src/components/nav/ThemeToggle.vue", ".theme-toggle", "the theme toggle"],
-  [AVATAR, ".img", "the avatar / account menu trigger"],
-  ["/src/components/RightSideBar/SearchInput.vue", "#ginner", "the search pill"],
+  [NAVBAR, ".topnav .left .nav-logo", "the logo slot"],
+  [NAVBAR, ".topnav .right .nav-home", "the home button"],
+  [NAVBAR, ".topnav .right .mobile-header-action", "the per-route action on phones"],
+  ["src/components/Logo.vue", ".logo-orbit-wrapper", "the logo artwork"],
+  ["src/components/nav/ThemeToggle.vue", ".theme-toggle", "the theme toggle"],
+  ["src/components/nav/AvatarWithDropdown.vue", ".avatar .img", "the avatar / account menu trigger"],
+  ["src/components/RightSideBar/SearchInput.vue", ".gsearch-input #ginner", "the search pill"],
 ];
 
-/** A component's <style> content, with a guard that the file was found. */
-function styles(file: string): string {
-  const source = SOURCES[file];
-  expect(source, `${file} is not in the component glob`).toBeTruthy();
-  return styleBlock(source);
-}
-
-/** The body of `selector { … }` — the parser itself lives in ./scssBlocks. */
-function block(css: string, selector: string): string {
-  return blockOf(css, selector).body;
-}
-
-const LITERAL_SIZE = /(?:^|[\s;{])(?:width|height)\s*:\s*[\d.]+(?:px|rem|em)\b/;
+const HOVER = "(hover: hover)";
+const role = compileScss(".probe { @include btn-action($size: $bar-control); }");
+const ROLE_TRANSFORMS = [role.of(".probe:hover", HOVER).transform, role.of(".probe:active").transform];
 
 describe("top bar anatomy", () => {
-  it("reads the one geometry token every control has to use", () => {
-    // The guard on this file's own inputs: a renamed or unreadable stylesheet
-    // must fail loudly rather than let every control through against nothing.
-    // 2.75rem is the 44px touch target — the number is asserted here so it has
-    // a single owner, and so lowering it anywhere shows up as this test.
-    expect(readFileSync(GEOMETRY_FILE, "utf8")).toMatch(/\$bar-control:\s*2\.75rem\s*;/);
-  });
+  // 2.75rem is the 44px touch target — the number is asserted here so it has
+  // a single owner, and so lowering it anywhere shows up as this test.
+  const SIZE = compileScss(".probe { width: $bar-control; }").of(".probe").width;
 
-  it.each(CONTROLS)("%s › %s (%s) is one block that a test can read", (file, selector, _what) => {
-    // The second guard. A source-scanning test does not fail when its parser
-    // breaks — it goes quietly green.
-    expect(block(styles(file), selector).length).toBeGreaterThan(40);
+  it("reads the one geometry token every control has to use", () => {
+    expect(SIZE).toBe("2.75rem");
+    expect(ROLE_TRANSFORMS).toEqual(["scale(1.06)", "scale(0.98)"]);
   });
 
   it.each(CONTROLS)("%s › %s (%s) takes its footprint from $bar-control", (file, selector, what) => {
-    const own = ownDeclarations(block(styles(file), selector));
+    const sizes = cssOf(file)
+      .rules.filter(rule => rule.selector === selector)
+      .flatMap(rule => [rule.declarations.width, rule.declarations.height])
+      .filter((value): value is string => value !== undefined);
 
-    expect(own, `${what} does not mention $bar-control — it sizes itself`).toMatch(/\$bar-control/);
-    expect(
-      LITERAL_SIZE.test(own),
-      `${what} states a literal width/height. That is how the row came to hold three sizes at once; ` +
-        `use $bar-control (or a role's $size) so there is one number for the whole chrome.`
-    ).toBe(false);
+    expect(sizes, `${what} does not take $bar-control — it sizes itself`).toContain(SIZE);
+    // A literal of its own is how the row came to hold three sizes at once.
+    expect(sizes.filter(value => /^[\d.]+(px|rem|em)/.test(value) && value !== SIZE)).toEqual([]);
   });
 
+  // Hover (1.06) and press (0.98) belong to the button role in
+  // Global/_buttons.scss; a local one is how this row ended up with three
+  // different presses.
   it.each(CONTROLS)("%s › %s (%s) leaves hover and press to its role", (file, selector, what) => {
-    // Not `ownDeclarations` — a restated press hides in `&:active`, which is
-    // exactly one of the child blocks that helper strips.
-    expect(
-      block(styles(file), selector),
-      `${what} declares a transform. Hover (1.06) and press (0.98) belong to the button role in ` +
-        `Global/_buttons.scss; a local one is how this row ended up with three different presses.`
-    ).not.toMatch(/transform\s*:/);
+    const own = cssOf(file).rules.filter(rule => rule.selector.replace(/:(hover|active|focus-visible)$/, "") === selector);
+    expect(own.length, `${what}: no rule found`).toBeGreaterThan(0);
+    const restated = own
+      .filter(rule => rule.declarations.transform && !ROLE_TRANSFORMS.includes(rule.declarations.transform))
+      .map(rule => `${rule.selector}: ${rule.declarations.transform}`);
+    expect(restated).toEqual([]);
   });
 
-  it("opens the account menu from a real button", () => {
+  it("opens the account menu from a real button", async () => {
     // It was a <div> with @click: unreachable by keyboard, announcing nothing,
     // and with no way to carry the expanded state.
-    const template = SOURCES[AVATAR].slice(0, SOURCES[AVATAR].indexOf("</template>"));
-    const trigger = /<button[^>]*class="img circular"[\s\S]*?>/.exec(template);
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/", component: { render: () => null } }] });
+    const wrapper = mount(AvatarWithDropdown, {
+      global: { plugins: [router], stubs: { Avatar: true, ProfileDropdown: true } },
+    });
+    const trigger = wrapper.get("button.img.circular");
 
-    expect(trigger, "the avatar trigger is not a <button>").toBeTruthy();
-    expect(trigger?.[0]).toMatch(/aria-expanded/);
+    expect(trigger.attributes("aria-expanded")).toBe("false");
+    await trigger.trigger("click");
+    expect(trigger.attributes("aria-expanded")).toBe("true");
+    wrapper.unmount();
   });
 });

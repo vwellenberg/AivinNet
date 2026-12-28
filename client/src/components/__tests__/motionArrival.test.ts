@@ -1,6 +1,18 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 
-import { describe, expect, it } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { describe, expect, it, vi } from 'vitest'
+
+import { CHART_PAGE_SIZES } from '@/utils/chartPager'
+
+import { appSheets, compileScss, cssOf, type Sheet } from './compiledCss'
+
+vi.mock('@/requests/stats', () => ({
+    getChartItem: vi.fn(async () => ({ data: { artists: [{}, {}, {}], total: 3 } })),
+}))
+
+import ChartItemGroup from '@/components/Stats/ChartItemGroup.vue'
 
 // ---------------------------------------------------------------------------
 // Wie Dinge ANKOMMEN (#143) — die drei Entscheidungen, die man beim Lesen der
@@ -25,87 +37,63 @@ import { describe, expect, it } from 'vitest'
 //    der Zeit zu ~85 % durch; die Zwischenschritte bekommen keine Zeit, und
 //    übrig bleibt eine Drehung, die bei 0,2 s niemand sieht. Genau daran ist
 //    die erste Fassung gescheitert — im Filmstreifen nachgemessen.
-//
-// ⚠️ Stylesheets von der Platte, nicht über `import.meta.glob`: `query: "?raw"`
-// liefert für .scss einen leeren String, und alles hier liegt in .scss.
 // ---------------------------------------------------------------------------
 
-function scssFiles(dir: string): string[] {
-    const files: string[] = []
+const SHEETS = appSheets()
+const RULES = [...SHEETS.values()].flatMap(sheet => sheet.rules)
+const KEYFRAMES: Sheet['keyframes'] = Object.assign({}, ...[...SHEETS.values()].map(sheet => sheet.keyframes))
 
-    for (const entry of readdirSync(dir)) {
-        const path = `${dir}/${entry}`
-        if (statSync(path).isDirectory()) files.push(...scssFiles(path))
-        else if (entry.endsWith('.scss')) files.push(path)
+const arrival = (args = '') => compileScss(`.probe { @include mem-arrival${args}; }`)
+const ARRIVAL = arrival().of('.probe')
+const value = (expression: string) => compileScss(`.probe { width: ${expression}; }`).of('.probe').width
+const ms = (time: string) => (time.endsWith('ms') ? parseFloat(time) : parseFloat(time) * 1000)
+
+/** The delays of the single positions, and of everything behind the cap. */
+function stagger(sheet: Sheet, selector: string) {
+    const rules = sheet.rules.filter(rule => rule.selector.startsWith(`${selector}:nth-child(`))
+    return {
+        positions: rules.filter(rule => /nth-child\(\d+\)$/.test(rule.selector)).map(rule => rule.declarations['animation-delay']),
+        beyond: rules.find(rule => /nth-child\(n\s*\+\s*\d+\)$/.test(rule.selector)),
     }
-
-    return files
 }
 
-const SHEETS = Object.fromEntries(scssFiles('src/assets/scss').map(path => [path, readFileSync(path, 'utf8')]))
-const ALL = Object.values(SHEETS).join('\n')
+/** The selectors of a sheet that take the shared arrival. */
+const arriving = (sheet: Sheet) =>
+    sheet.rules.filter(rule => rule.declarations.animation === ARRIVAL.animation).map(rule => rule.selector)
 
 describe('arrival animations', () => {
-    it('reads the stylesheets with content', () => {
-        expect(Object.keys(SHEETS).length).toBeGreaterThan(8)
-        expect(ALL).toContain('mem-step-in')
-    })
-
     it('declares every arrival as an animation, never as a transition', () => {
         // A transition fires whenever the property changes — including when a
         // recycled row swaps its content. An animation fires when the node is
         // created. That difference is the whole reason the list can stagger at
         // all without flickering during every scroll.
-        for (const name of [
-            'mem-step-in',
-            'mem-sticker-slap',
-            'mem-band-drop',
-            'mem-texture-wipe',
-            'mem-plate-rise',
-        ]) {
-            expect(ALL, `${name} has no @keyframes`).toContain(`@keyframes ${name}`)
-
-            const asTransition = new RegExp(`transition:[^;]*${name}`)
-            expect(asTransition.test(ALL), `${name} is used as a transition somewhere`).toBe(false)
+        for (const name of ['mem-step-in', 'mem-sticker-slap', 'mem-band-drop', 'mem-texture-wipe', 'mem-plate-rise']) {
+            expect(KEYFRAMES, `${name} has no @keyframes`).toHaveProperty([name])
+            expect(
+                RULES.filter(rule => rule.declarations.transition?.includes(name)).map(rule => rule.selector),
+                `${name} is used as a transition somewhere`,
+            ).toEqual([])
         }
     })
 
     it('caps the stagger, so row 200 does not wait for its entrance', () => {
-        // Der Deckel steht seit dem gemeinsamen Mixin dort, nicht mehr in
-        // app-grid.scss — die Zeilenliste bindet ihn nur noch ein.
-        const candy = SHEETS['src/assets/scss/_candy.scss']
-        const cap = candy.match(/@mixin mem-arrival\(\$steps: (\d+)/)
+        const { positions } = stagger(arrival(), '.probe')
 
-        expect(cap, 'die Staffelung ist weg').toBeTruthy()
-        expect(Number(cap![1])).toBeLessThanOrEqual(8)
-
-        // Und der Schritt kommt aus dem Token, nicht aus einer frischen Zahl.
-        expect(candy).toMatch(/animation-delay: \$motion-stagger/)
+        expect(positions.length).toBeGreaterThan(1)
+        expect(positions.length).toBeLessThanOrEqual(8)
+        // Und der Schritt kommt aus dem Token.
+        const step = ms(value('$motion-stagger'))
+        expect(positions.map(ms)).toEqual(positions.map((_delay, i) => i * step))
     })
 
-    it('keeps ONE staggered arrival, as a mixin', () => {
-        // Die Staffel stand ausgeschrieben in cards.scss, bis die zweite Reihe
-        // sie brauchte (die Bibliotheks-Kacheln der Startseite). Eine zweite
-        // Kopie ist genau die Drift, gegen die die geteilten Anatomien hier
-        // existieren — also gibt es sie einmal, als `mem-arrival`.
-        const candy = SHEETS['src/assets/scss/_candy.scss']
-        const mixin = candy.slice(candy.indexOf('@mixin mem-arrival'))
-        expect(mixin, 'mem-arrival ist weg').toBeTruthy()
-        // Bis zur schließenden Klammer auf Spaltenposition 0 — die
-        // verschachtelten Blöcke im Mixin sind eingerückt, die eigene nicht.
-        const body = mixin.slice(0, mixin.search(/^}/m) + 1)
-
-        expect(body, 'die Ankunft benutzt nicht mehr die Zeilen-Keyframe').toMatch(/animation: mem-step-in/)
-        expect(body, 'ohne backwards blitzt das Element am Zielort auf').toMatch(/backwards/)
-        // `both` hielte zusätzlich den letzten Frame fest, und dessen
-        // `transform: none` schlüge jedes deklarierte transform (styling.md).
-        //
-        // Geprüft an der DEKLARATION, nicht am Block: der Kommentar darüber
-        // nennt `both` als das Verbotene, und ein Test, der daran scheitert,
-        // verbietet die Begründung statt den Fehler.
-        const declaration = body.match(/animation:[^;]*;/)
-        expect(declaration, 'die Ankunft hat keine animation-Kurzform mehr').toBeTruthy()
-        expect(declaration![0], 'fill-mode both macht Hover und Press still tot').not.toContain('both')
+    it('keeps ONE staggered arrival, on the row keyframe, holding its start frame only', () => {
+        expect(ARRIVAL.animation).toMatch(/^mem-step-in /)
+        // Without `backwards` a delayed row paints at its destination first and
+        // then jumps back to start. `both` hielte zusätzlich den letzten Frame
+        // fest, und dessen `transform: none` schlüge jedes deklarierte transform
+        // (styling.md).
+        expect(ARRIVAL.animation).toMatch(/ backwards$/)
+        expect(ARRIVAL.animation).not.toContain('both')
     })
 
     it('lands whatever stands side by side WITH the wave, not before it', () => {
@@ -114,116 +102,91 @@ describe('arrival animations', () => {
         // unter der Falz, Kachel 9 mitten im Bild (gemessen: 5 Spalten, 10
         // Kacheln im Viewport bei 1440×900). Fällt sie auf 0s, ist sie VOR der
         // Welle da und die Staffel liest sich rückwärts.
-        const candy = SHEETS['src/assets/scss/_candy.scss']
-        const mixin = candy.slice(candy.indexOf('@mixin mem-arrival'))
+        const { positions, beyond } = stagger(arrival(), '.probe')
 
-        expect(mixin, 'hinter dem Deckel fällt die Reihe wieder auf 0s').toMatch(
-            /&:nth-child\(n \+ #\{\$steps \+ 1\}\) \{\s*animation-delay: \$motion-stagger \* \$steps;/
-        )
+        expect(beyond, 'hinter dem Deckel fällt die Reihe wieder auf 0s').toBeDefined()
+        expect(beyond!.selector.replace(/\s/g, '')).toBe(`.probe:nth-child(n+${positions.length + 1})`)
+        expect(ms(beyond!.declarations['animation-delay'])).toBe(positions.length * ms(value('$motion-stagger')))
+        expect(stagger(arrival('($beyond: drop)'), '.probe').beyond).toBeUndefined()
     })
 
+    // Aufrufstellen statt Schreibweisen: wer `mem-step-in` von Hand
+    // ausschreibt, hat die Kopie wieder — und ihm fehlt dann der Deckel.
+    //
+    // Die Hälfte gehört mitgeprüft, weil sie die eine Entscheidung ist, die man
+    // hier falsch treffen kann: `hold` für alles nebeneinander (sonst läuft die
+    // Welle rückwärts), `drop` für alles untereinander (sonst blendet eine
+    // virtualisierte Zeile mitten im Scrollen nach).
     it.each([
-        ['die Kacheln', 'src/assets/scss/Global/cards.scss', 'hold'],
-        ['die Bibliotheks-Kacheln der Startseite', 'src/components/HomeView/Browse.vue', 'hold'],
-        ['die Songzeilen', 'src/assets/scss/Global/app-grid.scss', 'drop'],
+        ['die Kacheln', 'src/assets/scss/index.scss', '.album-card', 'hold'],
+        ['die Bibliotheks-Kacheln der Startseite', 'src/components/HomeView/Browse.vue', '.homebrowse .browseitem', 'hold'],
+        ['die Songzeilen', 'src/assets/scss/index.scss', '.songlist-item', 'drop'],
         // Nicht virtualisiert: eine feste Seite aus zehn Zeilen, alle im Bild.
-        ['die Chart-Zeilen', 'src/components/Stats/ChartItem.vue', 'hold'],
-        ['die Ordner-Wahl beim ersten Start', 'src/components/modals/RootDirsPrompt.vue', 'drop'],
-    ])('%s nehmen die geteilte Ankunft (%s, $beyond: %s)', (_label, file, beyond) => {
-        // Aufrufstellen statt Schreibweisen: wer `mem-step-in` von Hand
-        // ausschreibt, hat die Kopie wieder — und ihm fehlt dann der Deckel.
-        //
-        // Die Hälfte gehört mitgeprüft, weil sie die eine Entscheidung ist, die
-        // man hier falsch treffen kann: `hold` für alles nebeneinander (sonst
-        // läuft die Welle rückwärts), `drop` für alles untereinander (sonst
-        // blendet eine virtualisierte Zeile mitten im Scrollen nach).
-        const source = readFileSync(file, 'utf8')
-        const call = source.match(/@include mem-arrival\(?([^;)]*)\)?;/)
+        ['die Chart-Zeilen', 'src/components/Stats/ChartItem.vue', '.chartitem', 'hold'],
+        ['die Ordner-Wahl beim ersten Start', 'src/components/modals/RootDirsPrompt.vue', null, 'drop'],
+    ])('%s nehmen die geteilte Ankunft (%s, $beyond: %s)', (_label, file, wanted, beyond) => {
+        const sheet = cssOf(file)
+        const found = arriving(sheet).filter(selector => !wanted || selector.endsWith(wanted))
 
-        expect(call, `${file} bindet mem-arrival nicht ein`).toBeTruthy()
-        const usesDrop = /\$beyond:\s*drop/.test(call![0])
-        expect(usesDrop, `${file} sollte $beyond: ${beyond} benutzen`).toBe(beyond === 'drop')
+        expect(found.length, `${file} bindet mem-arrival nicht ein`).toBeGreaterThan(0)
+        for (const selector of found) {
+            const { positions, beyond: behind } = stagger(sheet, selector)
+            expect(positions.length, selector).toBeGreaterThan(0)
+            expect(behind !== undefined, `${selector} sollte $beyond: ${beyond} benutzen`).toBe(beyond === 'hold')
+        }
     })
 
     it('staggers every row of the default chart page, so none stands there before row 1', () => {
         // „1–8 mit Aufbau-Animation, danach direkt schon da": hinter dem Deckel
         // fielen Zeile 9 und 10 der Zehner-Seite auf 0s.
-        const source = readFileSync('src/components/Stats/ChartItem.vue', 'utf8')
-        const steps = Number(source.match(/@include mem-arrival\(\$steps:\s*(\d+)/)?.[1])
-        const pager = readFileSync('src/utils/chartPager.ts', 'utf8')
-        const smallest = Number(pager.match(/CHART_PAGE_SIZES = \[(\d+)/)?.[1])
+        const { positions } = stagger(cssOf('src/components/Stats/ChartItem.vue'), '.chartitem')
 
-        expect(smallest, 'CHART_PAGE_SIZES nicht gefunden').toBeGreaterThan(0)
-        expect(steps).toBe(smallest)
+        expect(positions).toHaveLength(CHART_PAGE_SIZES[0])
     })
 
-    it('gives the chart rows a container that holds nothing else', () => {
+    it('gives the chart rows a container that holds nothing else', async () => {
         // Die eine Falle, die `mem-arrival` mitbringt: `:nth-child` zählt ALLE
         // Geschwister, nicht die gleichartigen. Die Chart-Zeilen standen direkt
         // im `.chartgroup` neben Kopfzeile, `<br>` und Statusmeldung — Zeile 1
         // hätte die Verzögerung von Platz 3 bekommen und Zeile 7 wäre auf Platz
-        // 9 gefallen, also VOR Zeile 1 angekommen. Beim Self-Review im eigenen
-        // Diff gefunden, nicht im Bild: die Zeilen animierten ja alle.
-        const group = readFileSync('src/components/Stats/ChartItemGroup.vue', 'utf8')
-        // `lastIndexOf`, nicht `indexOf`: die Statusmeldung steht in einem
-        // verschachtelten `<template v-if>`, dessen Schluss-Tag sonst den
-        // Ausschnitt vor den Zeilen enden lässt — der Test wäre rot gewesen,
-        // während der Code stimmt.
-        const template = group.slice(0, group.lastIndexOf('</template>'))
-        const rows = template.indexOf('class="chartrows"')
+        // 9 gefallen, also VOR Zeile 1 angekommen.
+        setActivePinia(createPinia())
+        const group = mount(ChartItemGroup, {
+            global: { stubs: { ChartItem: { template: '<div class="row-stub" />' }, ChartsHeader: true } },
+        })
+        await flushPromises()
 
-        expect(rows, 'die Chart-Zeilen haben keinen eigenen Kasten mehr').toBeGreaterThan(-1)
-        expect(
-            template.indexOf('<ChartItem'),
-            'ChartItem steht außerhalb von .chartrows — die Staffel zählt dann wieder Fremdelemente mit'
-        ).toBeGreaterThan(rows)
+        const box = group.get('.chartrows').element
+        expect([...box.children].map(child => child.className)).toEqual(['row-stub', 'row-stub', 'row-stub'])
     })
 
     it('lets the segmented tab plate arrive as ONE object', () => {
         // Eine segmentierte Leiste ist ein Objekt mit Trennlinien, kein Satz
         // Chips: `overflow: hidden` außen herum, Trennstriche statt Spalten.
         // Gestaffelte Segmente würden die Platte beim Auftauchen aufreißen.
-        const candy = SHEETS['src/assets/scss/_candy.scss']
-        const mixin = candy.slice(candy.indexOf('@mixin mem-seg-tabs'))
-        // Bis zur schließenden Klammer auf Spaltenposition 0 — die
-        // verschachtelten Blöcke im Mixin sind eingerückt, die eigene nicht.
-        const body = mixin.slice(0, mixin.search(/^}/m) + 1)
+        const tabs = compileScss('.probe { @include mem-seg-tabs; }')
 
-        expect(body, 'die Tab-Platte kommt nicht an').toMatch(/animation: mem-step-in[^;]*backwards/)
-        expect(body, 'die Platte staffelt ihre Segmente — sie reißt dabei auf').not.toMatch(
-            /@include mem-arrival/
-        )
-    })
-
-    it('holds the start frame during the delay', () => {
-        // Without `backwards` a delayed row paints at its destination first and
-        // then jumps back to start — the flicker reads as a rendering bug.
-        const candy = SHEETS['src/assets/scss/_candy.scss']
-        expect(candy).toMatch(/animation: mem-step-in[^;]*backwards/)
+        expect(tabs.of('.probe').animation).toMatch(/^mem-step-in .* backwards$/)
+        expect(tabs.rules.filter(rule => rule.selector.includes('nth-child'))).toEqual([])
+        expect(tabs.of('.probe button').animation).toBeUndefined()
     })
 
     it('keeps the sticker slap off the settle curve', () => {
-        const classes = SHEETS['src/assets/scss/Global/_button-classes.scss']
-        const candy = SHEETS['src/assets/scss/_candy.scss']
+        const settle = value('$motion-curve-settle')
+        const slap = compileScss('.probe { @include mem-sticker; }').of('.probe').animation
 
-        // The call site: flat curve, shaping in the keyframes.
-        expect(candy).toMatch(/animation: mem-sticker-slap [^;]*ease-out/)
-        expect(candy).not.toMatch(/animation: mem-sticker-slap [^;]*motion-curve-settle/)
-
-        // And the reason travels with it, because the next person will reach
-        // for the settle curve exactly as I did.
-        expect(classes).toMatch(/85 ?%/)
+        // Flat curve at the call site, shaping in the keyframes.
+        expect(slap).toMatch(/^mem-sticker-slap .* ease-out$/)
+        expect(slap).not.toContain(settle)
     })
 
     it('lets the row fill stay a cut', () => {
         // styling.md: paint cuts, it does not fade. The texture wipes ACROSS
         // (translateX) and the teeth drop (scaleY) — neither fades a colour in.
-        const classes = SHEETS['src/assets/scss/Global/_button-classes.scss']
-        const wipe = classes.slice(classes.indexOf('@keyframes mem-texture-wipe'))
-        const wipeBody = wipe.slice(0, wipe.indexOf('}\n}') + 3)
+        const frames = Object.values(KEYFRAMES['mem-texture-wipe'])
 
-        expect(wipeBody).toMatch(/translateX/)
-        expect(wipeBody, 'the texture fades in — that is a paint fade, not motion').not.toMatch(/opacity/)
+        expect(frames.some(frame => frame.transform?.includes('translateX'))).toBe(true)
+        expect(frames.filter(frame => 'opacity' in frame)).toEqual([])
     })
 })
 
@@ -234,23 +197,21 @@ describe('arrival animations', () => {
 // ---------------------------------------------------------------------------
 
 describe('a plate rises', () => {
-    const classes = SHEETS['src/assets/scss/Global/_button-classes.scss']
-    const keyframes = classes.slice(classes.indexOf('@keyframes mem-plate-rise'))
-    const body = keyframes.slice(0, keyframes.search(/^}/m) + 1)
-
     it('rises out of its own shadow and lands on the DECLARED one', () => {
-        expect(body, 'mem-plate-rise ist weg').toMatch(/@keyframes mem-plate-rise/)
+        const frames = KEYFRAMES['mem-plate-rise']
+
         // Startet ohne Schatten — das Gegenstück zum Drücken.
-        expect(body).toMatch(/0% \{[^}]*box-shadow: 0 0 0 var\(--mem-shadow\)/)
+        expect(frames['0%']['box-shadow']).toBe('0 0 0 var(--mem-shadow)')
         // Kein 100-%-Frame: ohne ihn läuft jede Eigenschaft auf den Wert des
         // Elements zu — 4 px an einer Rewind-Platte, 6 px am Modal. Ein fester
         // Endwert hier wäre an einer der beiden Stellen ein Sprung am Ende.
-        expect(body, 'ein fester Endframe springt am Ende auf den deklarierten Schatten').not.toMatch(/100% \{/)
+        expect(Object.keys(frames).filter(step => step === '100%' || step === 'to')).toEqual([])
     })
 
     it('das Modal steigt auf', () => {
-        const source = readFileSync('src/components/modal.vue', 'utf8')
-        expect(source).toMatch(/animation: mem-plate-rise \$motion-settle/)
+        const plate = cssOf('src/components/modal.vue').of('.modal .m-content')
+
+        expect(plate.animation).toMatch(`mem-plate-rise ${value('$motion-settle')} `)
     })
 })
 
@@ -269,87 +230,82 @@ describe('a plate rises', () => {
 // ---------------------------------------------------------------------------
 
 describe('Home is laid down as cards', () => {
-    const style = (file: string) => {
-        const source = readFileSync(file, 'utf8')
-        return source.slice(source.indexOf('<style')).replace(/\/\/[^\n]*/g, '')
-    }
     const HOME = 'src/components/HomeView'
-    const card = style(`${HOME}/ContinueCard.vue`)
+    const card = () => cssOf(`${HOME}/ContinueCard.vue`)
 
     it.each([
         // In a row of their own kind: staggered, left to right.
-        ['die Continue-Karten', `${HOME}/ContinueCard.vue`, /\.continue-wrap \{[^}]*@include mem-arrival;/],
+        ['die Continue-Karten', `${HOME}/ContinueCard.vue`, '.continue-wrap', true],
         // One housing, one plate: the case arrives as a whole, its parts get none of their own.
-        ['das Radio-Gehäuse', `${HOME}/RadioDial.vue`, /\.radio-case \{\s*@include mem-arrival;/],
+        ['das Radio-Gehäuse', `${HOME}/RadioDial.vue`, '.radio-case', true],
         // Alone among siblings of other kinds: the same gesture, no stagger.
-        ['die Recap-Karte', `${HOME}/WeeklyRecap.vue`, /\.recap-card \{\s*@include mem-arrival\(\$steps: 0\);/],
-        ['die Rewind-Karte', `${HOME}/RewindCard.vue`, /\.rewind-card \{\s*@include mem-arrival\(\$steps: 0\);/],
-        ['die Silvester-Karte', `${HOME}/YearInMusicCard.vue`, /\.year-music-card \{\s*@include mem-arrival\(\$steps: 0\);/],
-        ['der Adventskalender', `${HOME}/AdventCalendar.vue`, /\.advent-card \{\s*@include mem-arrival\(\$steps: 0\);/],
-    ])('%s kommen wie die Kacheln an', (_label, file, call) => {
-        expect(style(file as string)).toMatch(call as RegExp)
+        // `$steps: 0`: no `:nth-child` delay at all. The date cards are children
+        // of the page next to the header and each other; counted, their delay
+        // would depend on which card happens to render above them.
+        ['die Recap-Karte', `${HOME}/WeeklyRecap.vue`, '.recap-card', false],
+        ['die Rewind-Karte', `${HOME}/RewindCard.vue`, '.rewind-card', false],
+        ['die Silvester-Karte', `${HOME}/YearInMusicCard.vue`, '.year-music-card', false],
+        ['der Adventskalender', `${HOME}/AdventCalendar.vue`, '.advent-card', false],
+    ])('%s kommen wie die Kacheln an', (_label, file, plate, staggered) => {
+        const sheet = cssOf(file)
+        const selector = arriving(sheet).find(found => found.endsWith(plate))
+
+        expect(selector, `${plate} nimmt mem-arrival nicht`).toBeDefined()
+        expect(stagger(sheet, selector!).positions.length > 0).toBe(staggered)
     })
 
     it('lets nothing ON the Continue card move on its own', () => {
-        // One animation in the whole block, and it is the Up next rows': they
+        // One animation in the whole card, and it is the Up next rows': they
         // need a request of their own and arrive after the card, top-down.
         // `animation: none` switches a role's pop off (the ✕), it moves nothing.
-        const animations =
-            card.match(/animation:(?!\s*none)|@include (mem-arrival|btn-pop|mem-motif-pop)[^;]*;/g) ?? []
-        expect(animations).toEqual(['@include mem-arrival;', '@include mem-arrival($beyond: drop);'])
-        expect(card).toMatch(/> li \{\s*@include mem-arrival\(\$beyond: drop\);/)
+        const sheet = card()
+        const moving = [...new Set(sheet.rules.map(rule => rule.selector))].filter(selector => {
+            // Under a breakpoint too.
+            return sheet.rules
+                .filter(rule => rule.selector === selector)
+                .map(rule => sheet.of(selector, rule.conditions.join(' and ') || undefined).animation)
+                .some(animation => animation && !/^none/.test(animation))
+        })
+        const own = moving.filter(selector => !selector.startsWith('.vue-recycle-scroller'))
+
+        expect(own).toEqual(['.continue-wrap', '.continue-card .up-next > li'])
+        expect(sheet.of('.continue-card .up-next > li').animation).toBe(ARRIVAL.animation)
+        expect(stagger(sheet, '.continue-card .up-next > li').beyond).toBeUndefined()
     })
 
     it('prints the dots on the card: they arrive with it and never move', () => {
         // The dots built up after the plate, each one growing from nothing
         // (`mem-dots-wave`): a whole surface in motion behind the text.
-        const dots = card.match(/&::before \{[^}]*mem-halftone[^}]*\}/)
+        const dots = card().rules.filter(rule => /\.continue-card[^ ]*::before$/.test(rule.selector))
 
-        expect(dots, 'the halftone layer of the Continue card was not found').toBeTruthy()
-        expect(dots![0], 'the dots animate again').not.toMatch(/animation|mem-dots-wave/)
+        expect(dots.length, 'the halftone layer of the Continue card was not found').toBeGreaterThan(0)
+        expect(dots.filter(rule => Object.keys(rule.declarations).some(prop => prop.startsWith('animation')))).toEqual([])
         // The tools of the old choreography are gone, so nothing picks them up.
-        expect(ALL).not.toMatch(/mem-dots-(wave|grow)|mem-fill-grow|\$motion-after-plate/)
-    })
-
-    it('gives a lone plate the gesture without a stagger', () => {
-        // `$steps: 0`: no `:nth-child` delay at all. The date cards are children
-        // of the page next to the header and each other; counted, their delay
-        // would depend on which card happens to render above them.
-        const candy = SHEETS['src/assets/scss/_candy.scss']
-        const mixin = candy.slice(candy.indexOf('@mixin mem-arrival'))
-        // Sass counts `from 1 through 0` DOWN (1, 0) instead of not at all.
-        expect(mixin).toMatch(/@if \$steps > 0 \{\s*@for \$i from 1 through \$steps/)
-        expect(mixin).toMatch(/@if \$beyond == hold and \$steps > 0/)
+        expect(Object.keys(KEYFRAMES).filter(name => /^mem-(dots-(wave|grow)|fill-grow)/.test(name))).toEqual([])
     })
 })
 
+// An import of a motion library anywhere in the app, or one waiting
+// in package.json, is a fact about the sources; no single run would reach it.
 describe('no motion outside the stylesheet', () => {
+    const LIBRARIES = ['@vueuse/motion', 'motion', 'popmotion', 'animejs', 'gsap']
+
     it('animates nothing through @vueuse/motion', () => {
         // Eine JS-Animation schreibt Inline-Styles pro Frame — die pauschale
         // Regel in motion-policy.scss erreicht sie nicht, und ihre Federn und
-        // Dauern kommen nicht aus _motion.scss. Von den drei Direktiven, die es
-        // gab, laufen Modal und Ordner-Wahl jetzt über CSS; das Now-Playing-
-        // Cover hat keine eigene mehr — es kommt mit seiner Seite an
-        // (`mem-page-enter`), wie jedes andere Bild einer Seite.
-        const offenders: string[] = []
-        const walk = (dir: string) => {
-            for (const entry of readdirSync(dir)) {
-                const path = `${dir}/${entry}`
-                if (statSync(path).isDirectory()) {
-                    if (entry !== '__tests__') walk(path)
-                } else if (/\.(vue|ts)$/.test(entry)) {
-                    const source = readFileSync(path, 'utf8')
-                    if (/\bv-motion[\w-]*[\s=>]|from ['"](@vueuse\/motion|motion|popmotion|animejs|gsap)['"]/.test(source))
-                        offenders.push(path)
-                }
-            }
-        }
-        walk('src')
+        // Dauern kommen nicht aus _motion.scss.
+        const files = globSync('src/**/*.{vue,ts}')
+            .map(file => file.replaceAll('\\', '/'))
+            .filter(file => !file.includes('__tests__'))
+        const offenders = files.filter(file =>
+            /\bv-motion[\w-]*[\s=>]|from\s+['"](@vueuse\/motion|motion|popmotion|animejs|gsap)['"]/.test(readFileSync(file, 'utf8')),
+        )
 
+        expect(files.length).toBeGreaterThan(100)
         expect(offenders).toEqual([])
 
         // Und keine solche Bibliothek in den Abhängigkeiten, die nur darauf wartet.
         const deps = Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).dependencies)
-        expect(deps.filter(dep => ['@vueuse/motion', 'motion', 'popmotion', 'animejs', 'gsap'].includes(dep))).toEqual([])
+        expect(deps.filter(dep => LIBRARIES.includes(dep))).toEqual([])
     })
 })
