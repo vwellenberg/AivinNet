@@ -141,7 +141,8 @@ ausgeschriebene Typ-Etikett, 0.5rem darunter das Schild mit Name und einer Zeile
 an der linken Kante, die Schrift ist linksbündig, **keins verdeckt das Bild**. **Alle Schilder sind
 gleich groß:** so breit wie das Bild und zwei Zeilen hoch (3.625rem), in Reihen mit Hilfstext drei.
 **Artists** tragen ein kleineres Schild, mittig unter dem runden Bild: 84 % breit, so hoch wie sein Text;
-nur ein langer Name lässt es bis zur Bildbreite wachsen. Das Etikett bleibt auch dort links. Am Handy trägt die Wischreihe
+nur ein langer Name lässt es bis zur Bildbreite wachsen. Das Etikett bleibt auch dort links.
+Am Handy steht der Top-Treffer der Suche neben seinem Bild, dort linksbündig. Am Handy trägt die Wischreihe
 kein Etikett. Quelle: `Global/cards.scss` (`$card-tile-gap`, `$card-plate-floor`).
 
 ## Play-Scheibe auf Kacheln

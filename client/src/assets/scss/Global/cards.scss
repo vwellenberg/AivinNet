@@ -305,7 +305,8 @@ $card-plate-floor-help: 4.625rem;
 .card-plate {
     overflow: hidden;
     min-width: 0;
-    // Every plate is this tall, on a grid page and in a row that mixes types.
+    // Every square tile's plate is this tall, on a grid page and in a row that
+    // mixes types.
     //
     // ⚠️ A floor, not a height. A third line (the help text of a Home row)
     // makes the plate taller; a fixed height once cut that line off through its
@@ -431,8 +432,12 @@ $card-plate-floor-help: 4.625rem;
 // centred below the disc instead, a bit smaller than the others and one size
 // for every name. Only a name that does not fit lets it grow, up to the disc's
 // width; on a phone that would otherwise cut off names like "Lars Martensen".
+//
+// The search page's top result too, when it is an artist. `:where`, so its
+// sideways phone layout (TopItem.vue) can still set its own columns.
 // ---------------------------------------------------------------------------
-.artist-card {
+.artist-card,
+.top-result-item:where(.is-artist) {
     // The column is the tile's width and never the plate's. An implicit `auto`
     // column takes its minimum from the items, and WebKit counts a
     // `fit-content` item with its whole unbroken name: a long one would widen

@@ -116,6 +116,16 @@ describe("an artist's plate", () => {
     expect(global.of(".artist-card")["grid-template-columns"]).toBe("minmax(0, 1fr)");
   });
 
+  it("is worn by an artist as the search page's top result, except beside the picture on a phone", () => {
+    expect(global.of(".top-result-item:where(.is-artist) > .card-plate")).toEqual(artist);
+    expect(SOURCES["/src/components/RightSideBar/Search/Top/TopItem.vue"]).toContain("'is-artist': res_type === 'artist'");
+
+    const sideways = cssOf("src/components/RightSideBar/Search/Top/TopItem.vue").rules.find(
+      rule => rule.selector === ".top-result-item .card-plate" && rule.conditions.length
+    );
+    expect(sideways?.declarations).toMatchObject({ "justify-self": "stretch", "align-items": "stretch", width: "auto" });
+  });
+
   it("leaves its tile as tall as the others in a mixed row", () => {
     const mixed = ".cardscroller:not(.row-is-artist) .artist-card";
     const room = "var(--plate-room)";
