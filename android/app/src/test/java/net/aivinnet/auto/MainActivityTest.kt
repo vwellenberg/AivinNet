@@ -11,6 +11,7 @@ import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.work.Configuration
 import androidx.work.impl.WorkManagerImpl
 import java.io.File
@@ -225,6 +226,87 @@ class MainActivityTest {
             OfflineEngine.get(app).store.update { it.withOffline(account, "7") }
             OfflineScheduling.syncNow(app, allowMobile = false)
             waitFor("the overview") { activity.isVisible(R.id.offlineOverview) }
+        }
+    }
+
+    /** How often the offline card follows the downloads at this moment. */
+    private fun followers(): Int {
+        val listeners = DownloadManager::class.java.getDeclaredField("listeners").apply { isAccessible = true }
+            .get(OfflineEngine.get(app).downloads) as Collection<*>
+        return listeners.count { it!!.javaClass.name.startsWith(PhoneOffline::class.java.name) }
+    }
+
+    /** Waits for the number, and then a little longer: one too many could come a moment later. */
+    private fun assertFollowers(where: String, expected: Int) {
+        waitFor("$expected followers $where") { followers() == expected }
+        repeat(20) {
+            shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MILLISECONDS)
+            Thread.sleep(5)
+            assertEquals(where, expected, followers())
+        }
+    }
+
+    @Test
+    fun `the offline card is followed once, and only while the screen is visible`() {
+        val running = JsonServer(::library).also { server = it }
+        session.saveLogin("http://127.0.0.1:${running.port}", "alice", "access", "refresh", "home")
+        Robolectric.buildActivity(MainActivity::class.java).use { controller ->
+            controller.setup()
+            assertFollowers("at the start", 1)
+
+            controller.pause()
+            assertFollowers("behind a dialog of the system", 1)
+            controller.stop()
+            assertFollowers("in the background", 0)
+            controller.restart().resume()
+            assertFollowers("back on the screen", 1)
+
+            // What the dark mode switch does.
+            controller.recreate()
+            assertFollowers("after the screen was built anew", 1)
+        }
+        assertFollowers("after the end", 0)
+    }
+
+    @Test
+    fun `the offline card is not followed without a login or during a change of address`() {
+        val running = JsonServer(::library).also { server = it }
+        onScreen { activity ->
+            assertFollowers("signed out", 0)
+            activity.findViewById<EditText>(R.id.username).setText("alice")
+            activity.signIn(running.port)
+            assertFollowers("after the login", 1)
+
+            activity.openAddressChange()
+            assertFollowers("during the change of address", 0)
+            activity.onBackPressedDispatcher.onBackPressed()
+            assertFollowers("after leaving it", 1)
+            activity.openAddressChange()
+            assertFollowers("during the second change of address", 0)
+            activity.signIn(running.port)
+            assertFollowers("after the new login", 1)
+
+            activity.findViewById<View>(R.id.logoutButton).performClick()
+            (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            assertFollowers("after logging out", 0)
+        }
+    }
+
+    @Test
+    fun `a login that ended in the background is noticed on the way back`() {
+        val running = JsonServer(::library).also { server = it }
+        session.saveLogin("http://127.0.0.1:${running.port}", "alice", "access", "refresh", "home")
+        Robolectric.buildActivity(MainActivity::class.java).use { controller ->
+            val activity = controller.setup().get()
+            assertFollowers("at the start", 1)
+            controller.pause().stop()
+            session.expire(session.refreshToken)
+            controller.restart().resume()
+            assertTrue(activity.isVisible(R.id.loginCard))
+            assertFollowers("with the login over", 0)
+
+            activity.signIn(running.port)
+            assertFollowers("after the new login", 1)
         }
     }
 

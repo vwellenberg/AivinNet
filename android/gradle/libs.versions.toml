@@ -7,8 +7,9 @@ coroutines = "1.11.0"
 lifecycle = "2.9.4"
 appcompat = "1.8.0"
 work = "2.12.0"
-# PathParser for the tile glyphs. The version Gradle already resolves (appcompat's graph), pinned here.
-core = "1.13.1"
+# PathParser for the tile glyphs. This line decides the version, the libraries here ask for older ones. It also lifts
+# lifecycle-runtime above `lifecycle`: core 1.20.0 needs 2.10.0 of it.
+core = "1.20.0"
 junit = "4.13.2"
 # Renders the tiles in a JVM test with the real Android graphics (native mode), see TileRendererTest.
 robolectric = "4.18.1"

@@ -31,8 +31,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.DownloadService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -155,7 +158,12 @@ class MainActivity : AppCompatActivity() {
 
     private var serverCheck: Job? = null
     private var listsLoad: Job? = null
-    private var offlineWatch: Job? = null
+
+    /**
+     * Whether the offline card is on the screen, for [watchOffline]. Not a StateFlow: that one keeps quiet when the same
+     * value comes again, but after a new login the card is empty and has to be read anew.
+     */
+    private val offlineCard = MutableSharedFlow<Boolean>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** Tailscale can also be switched in the quick settings, which this screen hears of only through the network. */
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -213,6 +221,7 @@ class MainActivity : AppCompatActivity() {
         UpdateFlow(this, binding.updateCard)
 
         render()
+        watchOffline()
         lifecycleScope.launch { memory.signInState.collect(::showSignIn) }
         lifecycleScope.launch {
             memory.deleting.collect { deleting ->
@@ -315,7 +324,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Signed out: the login card. Signed in: the account, the car and the offline card. */
     private fun render() {
-        offlineWatch?.cancel()
+        offlineCard.tryEmit(false)
         listsLoad?.cancel()
         serverCheck?.cancel()
         keepAddress.isEnabled = api.isLoggedIn && memory.changesAddress
@@ -332,7 +341,7 @@ class MainActivity : AppCompatActivity() {
         screen.showSignedIn(api.store.username.orEmpty(), api.store.baseUrl.orEmpty())
         screen.showServer(memory.server)
         showOffline()
-        watchOffline()
+        offlineCard.tryEmit(true)
         loadCandidates()
     }
 
@@ -448,13 +457,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** While the screen is visible, it follows the downloads and the sync by itself. */
+    /**
+     * While the screen is visible, the offline card follows the downloads and the sync by itself. Started once, in
+     * [onCreate]: [render] also runs from [onResume], and a repeatOnLifecycle started there comes on top of the last one.
+     */
     private fun watchOffline() {
-        offlineWatch = lifecycleScope.launch {
+        lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                phoneOffline.changes().conflate().collect {
-                    refreshOfflineStatus().join()
-                    delay(REFRESH_PAUSE_MS)
+                offlineCard.collectLatest { shown ->
+                    if (!shown) return@collectLatest
+                    phoneOffline.changes().conflate().collect {
+                        refreshOfflineStatus().join()
+                        delay(REFRESH_PAUSE_MS)
+                    }
                 }
             }
         }

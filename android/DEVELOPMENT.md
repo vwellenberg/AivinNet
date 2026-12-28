@@ -324,6 +324,10 @@ been ended completely, hence the advice to use Always-on VPN. To see Tailscale a
 - **Parts:** `PhoneLists.kt` decides which rows there are, `PhoneOffline.kt` reads the state of the downloads,
   `PhoneScreen.kt` puts both into the views, and `MainActivity.kt` does the rest. `PhoneScreen` knows neither server
   nor storage, so a test can draw every state.
+- **Following the downloads:** one collector per activity, started in `onCreate`. `render()` only tells it whether the
+  offline card is there. ⚠️ Never call `repeatOnLifecycle` from anything `onStart` or `onResume` can reach: every return
+  to the screen would add a collector. Lint refuses it (`RepeatOnLifecycleWrongUsage`), but only since lifecycle 2.10:
+  checks of a library that are too old for the Android plugin are skipped with a mere warning (`ObsoleteLintCustomCheck`).
 - **Seeing it without a phone:** `PhoneScreenshotTest` draws every state in English and German (light, dark,
   large type, narrow, keyboard, landscape, dialogs) to `app/build/outputs/screenshots/`. In CI the pictures are
   kept for 7 days as the artifact `aivinnet-auto-screenshots`. A new state goes into `PhoneStates.kt`; the tests for touch targets and cut-off text
