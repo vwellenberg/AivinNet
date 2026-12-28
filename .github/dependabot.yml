@@ -33,6 +33,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # mcp_server/ has its own pip entry below. Without this the uv job reads its
+    # requirements.txt as well: the same update arrives twice, and inside the
+    # python group it would merge at night although no check installs it.
+    exclude-paths:
+      - "mcp_server/**"
     versioning-strategy: increase
     cooldown:
       default-days: 7
