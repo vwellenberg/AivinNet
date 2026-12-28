@@ -93,24 +93,6 @@ einen Hash, den sie nicht auflösen können. **Wer eine neue Stelle baut, die Al
 Artist-Hashes speichert, hängt sie in diese Funktion.** Noch nicht drin: die Quellen `al:`/`ar:`
 der Scrobbles (Recently played, Continue listening).
 
-**Das Cover eines Albums zieht über `coverart.carry_album_covers` mit**, an denselben drei Stellen wie seine
-Favoriten (Edit, Scan, `settle_shared_album_artists` beim Start). Die Bilder heißen nach dem albumhash, und die
-Dateien sind kein Ersatz dafür: Ein online gewähltes Cover steckt in keiner von ihnen. Bis 2026-12-28 war es nach
-jeder Umbenennung weg, für immer. Und trug nur ein Song ein Bild, stand das Album nach einem Edit ohne da, denn
-gefragt wurde nur die eine Datei. Beim Edit gilt:
-- Bekommt das **ganze** Album den neuen Namen (es entscheidet selbst über seinen Album-Interpreten, die Zeilen der
-  anderen warten auf den Scan, `_names_the_whole_album`), geht das alte Cover sofort mit, vor den Bildern der Dateien.
-- Zieht ein Song **weg**, zählt nur sein eigenes Bild. Das alte Cover gehört vielleicht nur zu den anderen. Erst mit
-  der letzten Datei kommt es nach, wenn das neue Album bis dahin keins hat.
-- Ein Album, das es unter dem neuen Namen schon gibt, behält sein Cover. Auch keins: Auf halbem Weg heißt ein Album
-  „Various Artists“, und ein fremder Sampler mit dem Titel hätte sonst für immer das falsche Bild.
-
-Grenze: Wer den **Titel** oder das Album-Interpret-Tag Song für Song ändert, hat danach das Bild aus der Datei, wenn
-die Dateien eins tragen, nicht das online gewählte. Der erste Song legt das neue Album an, und ob der Rest folgt, weiß
-da noch niemand. Ein Cover, das jemand entfernt hat, kommt so ebenfalls aus der Datei zurück.
-⚠️ Der Name des Bildes ist `Track.image`/`Album.image`, nie der `albumhash` der Zeile: Mit `mergeAlbums` ist das ein
-anderer. Test: `tests_api/test_album_cover_follows.py`.
-
 **Wohin ein Artist zieht, entscheidet für Edit und Scan dieselbe Regel**
 (`rescan_remap.remap_artists_by_path`; ein Scan nach einer Änderung **von außen** ließ Artists bis
 2026-12-28 stehen): Keine Datei nennt den alten Namen mehr, mindestens eine sagt es eindeutig (ein Name
@@ -130,6 +112,24 @@ Ein **selbst gewähltes** Artist-Bild kommt bei Scan und Edit mit (`carry_chosen
 Name noch keins hat. Ein online gefundenes nicht: Es gehört zu dem Namen, der gesucht wurde.
 ⚠️ Wie bei Songs und Alben ist die Datei ihr **Pfad**: Bekommt eine andere Datei den Namen einer gelöschten
 (`2.mp3` wird `1.mp3`), hält der Scan sie für dieselbe. Test: `tests_api/test_artist_rename_rescan.py`.
+
+**Ein umbenanntes Album behält sein Cover** (`coverart.inherit_album_cover`, seit 2026-12-28). Cover liegen als
+`<albumhash>.webp`, ein neuer Name ist also ein neuer Dateiname. Vorher kam das Bild nur aus den Dateien: Ein
+online gewähltes, das in keiner steht, war nach jeder Umbenennung weg, und nach einem Edit fehlte es schon, wenn
+nur die eine geschriebene Datei keins trug. Edit, Scan und Start fragen dieselbe Funktion, in dieser Reihenfolge:
+ein Cover, das der neue Name schon hat (oder das jemand dort entfernt hat), bleibt; dann ein Bild aus den Dateien
+des neuen Albums; **erst zuletzt** das alte Cover.
+⚠️ **Das alte Cover nie zuerst nehmen.** Kein Scan ersetzt ein vorhandenes Cover, ein falsches bleibt also für
+immer. Der erste Entwurf kopierte sofort und gab einem Album das Bild eines Songs, der woandershin ging, und einem
+gleichnamigen Sampler das Cover des korrigierten Albums. Deshalb nimmt der Edit es auch nur mit, wenn im alten
+Album niemand zurückbleibt (`track_edit._keep_the_cover`): Wer noch dort steht, muss beim nächsten Scan denselben
+neuen Namen bekommen (`shared_album_artist.album_hashes_to_come`). Und nie auf den Zwischennamen „Various
+Artists“, so heißen zu viele Alben.
+⚠️ Der Scan zieht es **vor** dem minutenlangen Bilder-Schritt um: Danach weiß nur er noch, wie das Album hieß.
+Grenzen: Trägt eine Datei ein eigenes Bild, gewinnt das gegen das online gewählte. Wer Titel oder Album-Interpret
+Song für Song ändert, nimmt das Cover erst mit dem letzten Song mit. Unter `mergeAlbums` heißt das Album im RAM
+anders als in der Zeile; was der Start angleicht, bekommt dort sein Cover wie bisher nur aus den Dateien.
+Test: `tests_api/test_album_cover_follows.py`.
 
 ## ⚠️ Der Server bereinigt Titel und Interpreten beim LADEN — die Dateien bleiben, wie sie sind
 

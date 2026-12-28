@@ -29,7 +29,7 @@ from aivinnet.lib.albumhash import (
     shared_album_artist,
     takes_shared_album_artist,
 )
-from aivinnet.lib.coverart import carry_album_covers
+from aivinnet.lib.coverart import inherit_album_cover
 from aivinnet.lib.reference_migration import migrate_identity_references
 from aivinnet.lib.taglib import extract_thumb
 
@@ -140,8 +140,13 @@ def settle_shared_album_artists() -> int:
 
     log.info("Settled the album artist of %d rows in %d albums", len(writes), len(thumb_source))
 
-    carry_album_covers(mapping)
     _ensure_thumbnails(thumb_source)
+    if mapping:
+        files: dict[str, list[str]] = defaultdict(list)
+        for row in rows:
+            files[writes[row.id]["albumhash"] if row.id in writes else row.albumhash].append(row.filepath)
+        for old, new in mapping.items():
+            inherit_album_cover(old, new, files[new])
     return len(writes)
 
 
@@ -157,8 +162,7 @@ def _ensure_thumbnails(thumb_source: dict[str, str]) -> None:
             log.warning("Could not take the thumbnail of %s: %s", filepath, exc)
 
 
-def takes_part(tags: dict[str, Any]) -> bool:
-    """Whether the album decides on the album artist of the file with this row."""
+def _takes_part(tags: dict[str, Any]) -> bool:
     return takes_shared_album_artist(
         artists=tags["artists"],
         albumartists=tags["albumartists"],
@@ -189,7 +193,7 @@ def _artists_of_the_others(folder: str, album: str, filepath: str) -> list[str]:
                 TrackTable.filepath != filepath,
             )
         ).mappings()
-        return [row["artists"] for row in rows if takes_part(dict(row))]
+        return [row["artists"] for row in rows if _takes_part(dict(row))]
 
 
 def adopt_shared_album_artist(tags: dict[str, Any]) -> None:
@@ -201,7 +205,7 @@ def adopt_shared_album_artist(tags: dict[str, Any]) -> None:
     ⚠️ Not at once: an album corrected song by song is "Various Artists" halfway,
     and one with that title may exist. The favourites of the two would be one.
     """
-    if not takes_part(tags):
+    if not _takes_part(tags):
         return
 
     artists = [tags["artists"], *_artists_of_the_others(tags["folder"], tags["album"], tags["filepath"])]
@@ -233,6 +237,30 @@ def album_artist_to_come(filepath: str, tags: dict[str, Any]) -> str:
 
     folder, album = row
     artists = _artists_of_the_others(folder, album, tags["filepath"])
-    if (tags["folder"], tags["album"]) == (folder, album) and takes_part(tags):
+    if (tags["folder"], tags["album"]) == (folder, album) and _takes_part(tags):
         artists.append(tags["artists"])
     return shared_album_artist(artists, UserConfig())
+
+
+def album_hashes_to_come(folders: Iterable[str]) -> dict[str, str]:
+    """filepath -> the album hash the next scan leaves it with, for the files in `folders` as they are stored."""
+    from sqlalchemy import select
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.libdata import TrackTable
+
+    with DbEngine.manager() as conn:
+        rows = conn.execute(
+            select(
+                TrackTable.filepath,
+                TrackTable.folder,
+                TrackTable.album,
+                TrackTable.artists,
+                TrackTable.albumartists,
+                TrackTable.albumhash,
+                TrackTable.extra,
+            ).where(TrackTable.folder.in_(list(folders)))
+        ).all()
+
+    changes = shared_album_changes(rows)
+    return {row.filepath: changes.get(row.filepath, {}).get("albumhash", row.albumhash) for row in rows}

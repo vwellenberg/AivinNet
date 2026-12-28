@@ -1,5 +1,6 @@
 """Tests for aivinnet.lib.coverart (online cover search)."""
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -524,7 +525,7 @@ class TestRemoveAlbumCover:
         assert tombstone.exists()
 
 
-class TestCarryAlbumCovers:
+class TestInheritAlbumCover:
     @pytest.fixture(autouse=True)
     def folders(self, monkeypatch, tmp_path):
         sizes = {f"{size}_thumb_path": tmp_path / size for size in ("lg", "md", "sm", "xsm")}
@@ -545,28 +546,32 @@ class TestCarryAlbumCovers:
     def test_every_size_is_copied_and_the_old_one_stays(self):
         self._write("old", "mine")
 
-        coverart.carry_album_covers({"old": "new", "without": "other"})
+        coverart.inherit_album_cover("old", "new", [])
+        coverart.inherit_album_cover("without", "other", [])
 
         assert self._read("new") == self._read("old")
         assert None not in self._read("old")
         assert self._read("other") == [None] * 4
 
-    def test_a_cover_that_is_there_stays(self):
+    @pytest.mark.parametrize("size", range(4))
+    def test_a_cover_that_is_there_stays_in_whatever_size(self, size):
         self._write("old", "mine")
         self._write("new", "theirs")
+        for n, path in enumerate(coverart._album_cover_paths("new")):
+            if n != size:
+                path.unlink()
         before = self._read("new")
 
-        coverart.carry_album_covers({"old": "new"})
+        coverart.inherit_album_cover("old", "new", [])
 
         assert self._read("new") == before
 
     def test_an_empty_file_is_no_cover(self):
         """`taglib.extract_thumb` writes over one as well."""
         self._write("old", "mine")
-        small = coverart._album_cover_paths("new")[-1]
-        small.write_bytes(b"")
+        coverart._album_cover_paths("new")[2].write_bytes(b"")
 
-        coverart.carry_album_covers({"old": "new"})
+        coverart.inherit_album_cover("old", "new", [])
 
         assert self._read("new") == self._read("old")
 
@@ -574,25 +579,50 @@ class TestCarryAlbumCovers:
         self._write("old", "mine")
         coverart.remove_album_cover("new")
 
-        coverart.carry_album_covers({"old": "new"})
+        coverart.inherit_album_cover("old", "new", [])
 
         assert self._read("new") == [None] * 4
 
-    def test_a_copy_that_fails_leaves_nothing_behind_and_the_others_go_on(self, monkeypatch):
+    def test_the_files_are_asked_first(self, monkeypatch):
+        from aivinnet.lib import taglib
+
         self._write("old", "mine")
-        self._write("fine", "fine")
-        copy = coverart.shutil.copy2
+        asked = []
 
-        def full(source, target):
-            if source == coverart._album_cover_paths("old")[-1]:
+        def extract(file, name):
+            asked.append((file, name))
+            if file == "broken":
+                raise ValueError("no tags")
+            return file == "has one"
+
+        monkeypatch.setattr(taglib, "extract_thumb", extract)
+        coverart.inherit_album_cover("old", "new", ["has none", "broken", "has one", "not asked"])
+
+        assert asked == [("has none", "new.webp"), ("broken", "new.webp"), ("has one", "new.webp")]
+        assert self._read("new") == [None] * 4, "the one of the file, not the old one"
+
+        coverart.inherit_album_cover("without", "other", ["has one"])
+        assert len(asked) == 3, "no scan found a picture there, or the user took it away"
+
+    @pytest.mark.parametrize("step", ["copy2", "replace"])
+    def test_a_copy_that_fails_leaves_nothing_behind(self, monkeypatch, step):
+        self._write("old", "mine")
+        done = []
+        owner = coverart.shutil if step == "copy2" else Path
+        real = getattr(owner, step)
+
+        def full(*args, **kwargs):
+            if len(done) == 3:
                 raise OSError("No space left on device")
-            return copy(source, target)
+            done.append(args)
+            return real(*args, **kwargs)
 
-        monkeypatch.setattr(coverart.shutil, "copy2", full)
-        coverart.carry_album_covers({"old": "new", "fine": "other"})
+        with monkeypatch.context() as patch:
+            patch.setattr(owner, step, full)
+            coverart.inherit_album_cover("old", "new", [])
 
+        assert len(done) == 3
         assert self._read("new") == [None] * 4
-        assert self._read("other") == self._read("fine")
 
 
 class TestSearchFallback:

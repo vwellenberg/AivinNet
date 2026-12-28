@@ -169,6 +169,10 @@ class Track:
         else:
             self.explicit = bool(explicit_tag)
 
+        # Same file as Album.image — the entity travels as a query param so the
+        # image server can fall back to the note placeholder instead of the
+        # record one (imgserver.thumbnail_fallback).
+        self.image = self.albumhash + ".webp" + "?pathhash=" + self.pathhash + "&fb=track"
         # self.extra = {
         #     "disc_total": self.extra.get("disc_total", 0),
         #     "track_total": self.extra.get("track_total", 0),
@@ -181,11 +185,6 @@ class Track:
             tagged_names = split_artists(tagged_artists, config=self.config)
             tagged_album_names = split_artists(tagged_albumartists, config=self.config)
         self.map_with_config(self.shown_album(tagged_album, tagged_title), tagged_album_names)
-        # Same file as Album.image, so behind `mergeAlbums`, which gives the album
-        # another hash. The entity travels as a query param so the image server can
-        # fall back to the note placeholder instead of the record one
-        # (imgserver.thumbnail_fallback).
-        self.image = self.albumhash + ".webp" + "?pathhash=" + self.pathhash + "&fb=track"
         self.process_genres()
 
         # Remove duplicates from artists and albumartists

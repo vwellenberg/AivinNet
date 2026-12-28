@@ -20,6 +20,7 @@ import os
 import shutil
 import threading
 import time
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from itertools import zip_longest
@@ -431,7 +432,7 @@ def download_cover(url: str) -> bytes | None:
 
 
 def _album_cover_paths(albumhash: str) -> list:
-    """The album's cover file in every size folder, small last: with it, a scan takes the cover for done."""
+    """The album's cover file in every thumbnail size folder."""
     from aivinnet.settings import Paths
 
     filename = f"{albumhash}.webp"
@@ -439,8 +440,8 @@ def _album_cover_paths(albumhash: str) -> list:
     return [
         paths.lg_thumb_path / filename,
         paths.md_thumb_path / filename,
-        paths.xsm_thumb_path / filename,
         paths.sm_thumb_path / filename,
+        paths.xsm_thumb_path / filename,
     ]
 
 
@@ -491,44 +492,59 @@ def album_cover_removed(albumhash: str, paths=None) -> bool:
     return _album_cover_tombstone(albumhash, paths).exists()
 
 
-def carry_album_covers(renamed: dict[str, str]) -> None:
+def inherit_album_cover(old: str, new: str, files: Iterable[str]) -> None:
     """
-    Give an album the cover it had under its old hash, where the new hash has none.
+    The album with the hash `old` has the hash `new` now: let it keep its cover, if it has no other.
 
     The covers are filed under the album's hash, which its title and its album
-    artist make up. Whoever moves an album's favourites to a new hash moves its cover
-    with this. The files of the album cannot replace it: a cover chosen online is in
-    none of them.
+    artist make up. A cover chosen online is in none of the files, so it was gone
+    with the old name.
 
-    Copied, not moved: the old album may still be there. A cover the new hash has, or
-    one the user took away from it, stays. Never raises, neither a scan nor an edit
-    fails over a picture.
+    ⚠️ The last resort. A cover that is there stays, and a picture in one of `files`,
+    those of the new album, comes first: the old cover may be from a song that went
+    elsewhere, and no scan replaces a cover. Copied, not moved, for whoever still
+    asks for the old name (a queue in a browser). Never raises, neither a scan nor an
+    edit fails over a picture.
     """
-    from aivinnet.settings import Paths
+    from aivinnet.lib.taglib import extract_thumb
 
-    for old, new in renamed.items():
-        try:
-            if _has_album_cover(new) or album_cover_removed(new) or not _has_album_cover(old):
-                continue
-            # All sizes or none, as in `taglib.extract_thumb`.
-            with TemporaryDirectory(dir=Paths().thumbs_path) as folder:
-                staged = []
-                for source, target in zip(_album_cover_paths(old), _album_cover_paths(new), strict=True):
-                    if source.exists():
-                        temp = Path(folder) / f"{len(staged)}.webp"
-                        shutil.copy2(source, temp)
-                        staged.append((temp, target))
-                for temp, target in staged:
-                    temp.replace(target)
-        except OSError as error:
-            log.warning("Album %s could not take its cover along to %s: %s", old, new, error)
+    try:
+        if _has_album_cover(new) or album_cover_removed(new) or not _has_album_cover(old):
+            return
+        for file in files:
+            try:
+                if extract_thumb(file, f"{new}.webp"):
+                    return
+            except Exception as error:
+                log.warning("No cover read from %s: %s", file, error)
+        _copy_album_cover(old, new)
+    except OSError as error:
+        log.warning("Album %s could not take its cover along to %s: %s", old, new, error)
 
 
 def _has_album_cover(albumhash: str) -> bool:
+    """In any size: the image server shows another one if a size is missing."""
+    return any(path.exists() and path.stat().st_size > 0 for path in _album_cover_paths(albumhash))
+
+
+def _copy_album_cover(old: str, new: str) -> None:
+    """All sizes or none."""
     from aivinnet.settings import Paths
 
-    small = Paths().sm_thumb_path / f"{albumhash}.webp"
-    return small.exists() and small.stat().st_size > 0
+    with TemporaryDirectory(dir=Paths().thumbs_path) as folder:
+        staged = []
+        for source, target in zip(_album_cover_paths(old), _album_cover_paths(new), strict=True):
+            if source.exists():
+                temp = Path(folder) / f"{len(staged)}.webp"
+                shutil.copy2(source, temp)
+                staged.append((temp, target))
+        try:
+            for temp, target in staged:
+                temp.replace(target)
+        except OSError:
+            for _temp, target in staged:
+                target.unlink(missing_ok=True)
+            raise
 
 
 def backup_album_cover(albumhash: str) -> None:
