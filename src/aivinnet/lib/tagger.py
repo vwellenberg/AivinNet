@@ -145,9 +145,9 @@ def _apply_scan(
 
             relink_favorite_album_links(session)
 
-    # Before the write: a copy too many harms nobody, and after it nothing knows the old name.
-    _carry_chosen_pictures(artist_mapping)
     TrackTable.apply_scan(removed, results, carry, settled or [])
+    # After it: a picture marked as chosen for a name the library does not have yet would stay there.
+    _carry_chosen_pictures(artist_mapping)
     if mapping or album_mapping or artist_mapping:
         log.info(
             "Scan carried references for %d tracks, %d albums and %d artists",

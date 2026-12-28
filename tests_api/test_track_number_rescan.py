@@ -722,6 +722,25 @@ def test_a_new_title_with_a_space_in_front_keeps_its_number(root):
     assert len({track.trackhash for track in _tracks().values()}) == 3
 
 
+def test_a_title_that_names_another_disc_gets_the_one_of_the_file(root):
+    """Without a disc tag the file counts as disc 1, and that took "1-10." off the title of a song on disc 2."""
+    from aivinnet.lib import index
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    paths = {n: root / "Game" / f"2-{n} - File {n}.mp3" for n in (10, 11, 12)}
+    for path in paths.values():
+        _untagged(path)
+    index._index_everything()
+
+    for n, path in paths.items():
+        fields = {"track": n, "title": f"1-{n}. Music Bank", "artists": ["Ada"]}
+        edit_track_tags_by_filepath(path.as_posix(), fields)
+    index._index_everything()
+
+    assert len({track.trackhash for track in _tracks().values()}) == 3
+    assert {_position(path.name) for path in paths.values()} == {(2, 10), (2, 11), (2, 12)}
+
+
 def test_a_new_title_does_not_cost_the_number_when_the_folder_no_longer_counts(root):
     """With two of three files left the names prove nothing any more, and both songs became track 1."""
     from aivinnet.lib import index

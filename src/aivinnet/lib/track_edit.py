@@ -121,11 +121,10 @@ def _retired_identities(
     ):
         moves.append(("album", old_track.albumhash, new_track.albumhash))
 
-    had = artist_names(old_track)
+    had, has = artist_names(old_track), artist_names(new_track)
     if wrote_album_artist:
-        # Typed over the one the album had decided on: that is somebody's word, too.
-        had = had._replace(albumartists=had.albumartists + had.shared, shared=())
-    renamed = remap_artists_by_path({filepath: had}, {filepath: artist_names(new_track)})
+        had, has = had.as_typed(), has.as_typed()
+    renamed = remap_artists_by_path({filepath: had}, {filepath: has})
     for old_artist, new_artist in renamed.items():
         if not any(
             t.filepath != filepath and old_artist in _identity_artist_hashes(t) for t in TrackStore.get_flat_list()
@@ -668,7 +667,7 @@ def _has_to_write_disc(old_track: Track, fields: dict) -> bool:
     The dialog sends what differs, and the disc the file's name gave
     (`taglib.number_from_name`) does not. But it lasts only as long as the file has
     no number tag: once the row is read again, the song is on disc 1. Never over a
-    disc tag, and not where the title names the disc too ("2-10. Music Bank"): the
+    disc tag, and not where the title names that disc too ("2-10. Music Bank"): the
     tag would confirm the number, now or at the next edit, and take it off, and it
     is all that tells the song from the next one of the same name.
     """
@@ -688,7 +687,7 @@ def _has_to_write_disc(old_track: Track, fields: dict) -> bool:
     named = title_from_name(PurePath(old_track.filepath).stem, UserConfig())
     shown = old_track.title if old_track.og_title == named else named
     # A new title is written without the space somebody typed in front of it.
-    return not title_names_disc(str(fields.get("title") or "").strip() or title_tag or shown)
+    return not title_names_disc(str(fields.get("title") or "").strip() or title_tag or shown, old_track.disc)
 
 
 def _edit(
@@ -757,7 +756,7 @@ def _edit(
         # (ReferenceBatch); everything else moves with its row, right here.
         wait = repoint and batch is not None and batch.must_wait(filepath, new_trackhash)
 
-        retired = _retired_identities(old_track, new_track, filepath, "albumartists" in fields)
+        retired = _retired_identities(old_track, new_track, filepath, bool(fields.get("albumartists")))
 
         def also(session) -> None:
             if repoint and not wait:

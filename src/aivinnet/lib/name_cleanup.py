@@ -173,7 +173,8 @@ def _marked_artisthashes(session: Any, hashes: set[str]) -> set[str]:
 
 def copy_artist_images(mapping: dict[str, str]) -> int:
     """
-    Give each renamed artist the picture of its old name, where it has none.
+    Give each renamed artist the picture of its old name, where it has none, or
+    where the old one was chosen by hand and the new one only found online.
 
     Copied, not moved: the old file harms nobody, and a copy cannot lose a
     picture if this is interrupted. A hand-set choice ("user-set" marker, see
@@ -194,10 +195,11 @@ def copy_artist_images(mapping: dict[str, str]) -> int:
         if (marker_dir / new).exists():
             continue
 
+        chosen = (marker_dir / old).exists()
         complete = True
         for folder in folders:
             source, target = folder / f"{old}.webp", folder / f"{new}.webp"
-            if source.exists() and not target.exists():
+            if source.exists() and (chosen or not target.exists()):
                 try:
                     shutil.copy2(source, target)
                     copied += 1
@@ -207,7 +209,7 @@ def copy_artist_images(mapping: dict[str, str]) -> int:
 
         # The marker only once every size is there: it makes later starts skip
         # this artist, and a size that failed now must be tried again then.
-        if complete and (marker_dir / old).exists():
+        if complete and chosen:
             try:
                 (marker_dir / new).touch()
             except OSError:

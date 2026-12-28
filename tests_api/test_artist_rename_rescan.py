@@ -233,6 +233,58 @@ def test_an_album_artist_corrected_in_the_tag_editor_takes_the_favourite_along(r
     assert _favourites() == [f"artist_{ADA}"]
 
 
+@pytest.mark.parametrize(
+    ("frames", "cleared"),
+    [
+        ({"TPE1": "Adda"}, "TPE1"),
+        ({"TPE1": "Adda", "TPE2": "Various Artists"}, "TPE1"),
+        ({"TPE1": "Eve", "TPE2": "Adda"}, "TPE2"),
+    ],
+    ids=["to Unknown", "to Various Artists", "to the artist"],
+)
+def test_a_tag_that_is_deleted_renames_nobody(root, frames, cleared):
+    """The scanner fills the gap with another name, and that is not what the artist is called now."""
+    songs = _album(root / "Best", **frames)
+    _scan()
+    _favourite("artist", ADDA)
+
+    for song in songs:
+        _retag(song, cleared)
+    _scan()
+
+    assert "Adda" not in _artists(), "the premise"
+    assert _favourites() == [f"artist_{ADDA}"]
+
+
+def test_an_album_artist_cleared_in_the_tag_editor_renames_nobody(root):
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    [song] = _album(root / "Best", 1, TPE1="Eve", TPE2="Adda")
+    _scan()
+    _favourite("artist", ADDA)
+
+    edit_track_tags_by_filepath(song.as_posix(), {"albumartists": []})
+
+    assert _artists() == {"Eve"}, "the premise"
+    assert _favourites() == [f"artist_{ADDA}"]
+
+
+def test_names_split_at_the_separators_of_the_user_are_carried(root, monkeypatch):
+    from aivinnet.config import UserConfig
+
+    monkeypatch.setattr(UserConfig(), "artistSeparators", {"|"})
+    songs = _album(root / "Best", TPE1="Adda|Eve", TPE2="Various Artists")
+    _scan()
+    assert "Adda" in _artists(), "the premise"
+    _favourite("artist", ADDA)
+
+    for song in songs:
+        _retag(song, TPE1="Ada|Eve")
+    _scan()
+
+    assert _favourites() == [f"artist_{ADA}"]
+
+
 def _pictures(artisthash: str) -> list:
     from aivinnet.settings import Paths
 
@@ -278,13 +330,36 @@ def test_a_picture_the_user_chose_comes_along(root, pictures, chosen):
     assert is_user_set(ADA) == chosen
 
 
-def test_a_failed_write_moves_neither_the_songs_nor_the_artist(root, monkeypatch):
+def test_a_chosen_picture_wins_over_one_found_online(root, pictures):
+    from aivinnet.lib.artist_image import is_user_set, user_set_dir
+
+    [song] = _album(root / "Best", 1, TPE1="Adda")
+    _album(root / "Other", 1, TPE1="Ada")
+    _scan()
+    for path in _pictures(ADDA):
+        path.write_bytes(b"chosen")
+    (user_set_dir() / ADDA).touch()
+    for path in _pictures(ADA):
+        path.write_bytes(b"found")
+
+    _retag(song, TPE1="Ada")
+    _scan()
+
+    assert [path.read_bytes() for path in _pictures(ADA)] == [b"chosen"] * 3
+    assert is_user_set(ADA)
+
+
+def test_a_failed_write_moves_neither_the_songs_nor_the_artist(root, pictures, monkeypatch):
     """One transaction: the old rows are the only record of the old name."""
     from aivinnet.lib import reference_migration
+    from aivinnet.lib.artist_image import is_user_set, user_set_dir
 
     songs = _album(root / "Best", TPE1="Adda")
     _scan()
     _favourite("artist", ADDA)
+    for path in _pictures(ADDA):
+        path.write_bytes(b"picture")
+    (user_set_dir() / ADDA).touch()
     for song in songs:
         _retag(song, TPE1="Ada")
 
@@ -300,7 +375,9 @@ def test_a_failed_write_moves_neither_the_songs_nor_the_artist(root, monkeypatch
         with pytest.raises(RuntimeError):
             _scan()
     assert _favourites() == [f"artist_{ADDA}"]
+    assert not is_user_set(ADA)
 
     _scan()
 
     assert _favourites() == [f"artist_{ADA}"]
+    assert is_user_set(ADA)
