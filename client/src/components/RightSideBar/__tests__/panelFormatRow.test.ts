@@ -38,22 +38,27 @@ describe('the Format row of the sidebar panel', () => {
 
         expect(row).toBeDefined()
         expect(row?.get('.quality-badge').text()).toBe('Lossless')
-        expect(row?.get('.np-v').text()).toBe('')
+        expect(row?.get('.np-v').text()).toBe('OGG')
         expect(row?.text()).not.toContain('kbps')
     })
 
     it('shows bitrate and badge together when there is both', () => {
         const row = formatRow({ filepath: '/music/a.mp3', bitrate: 319, extra: { samplerate: 44100 } })
 
-        expect(row?.get('.np-v').text()).toBe('319 kbps')
+        expect(row?.get('.np-v').text()).toBe('MP3 319 kbps')
         expect(row?.get('.quality-badge').text()).toBe('HQ')
     })
 
     it('keeps the bitrate when the data gives no badge', () => {
         const row = formatRow({ filepath: '/music/a.wma', bitrate: 192, extra: {} })
 
-        expect(row?.get('.np-v').text()).toBe('192 kbps')
+        expect(row?.get('.np-v').text()).toBe('WMA 192 kbps')
         expect(row?.find('.quality-badge').exists()).toBe(false)
+    })
+
+    it('names no type for a file without an extension', () => {
+        const row = formatRow({ filepath: '/music/Vol. 2/song', bitrate: 192, extra: {} })
+        expect(row?.get('.np-v').text()).toBe('192 kbps')
     })
 
     it('is left out with neither a bitrate nor a badge', () => {

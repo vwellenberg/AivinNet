@@ -185,19 +185,21 @@ class AudioSource {
         this.playingSource.pause()
     }
 
-    async playPlayingSource(trackSilence?: { starting_file: number; ending_file: number }) {
-        const trackDuration = trackSilence
-            ? Math.floor(trackSilence.ending_file / 1000 - trackSilence.starting_file / 1000)
-            : null
-
+    async playPlayingSource() {
         if (this.requiredAPBlockBypass) this.applyAPBlockBypass()
 
         await this.playingSource.play().catch(this.handlers.onPlaybackError)
         navigator.mediaSession.playbackState = 'playing'
-        navigator.mediaSession.setPositionState({
-            duration: trackDuration || this.playingSource.duration,
-            position: this.playingSource.currentTime,
-        })
+
+        // Both of the whole file, the silence at its ends included: the position
+        // is one in the file, and `setPositionState` throws once it passes the
+        // duration, or when that is negative or not known yet. The length between
+        // the silences was all three: after a gapless switch into a track that
+        // starts with silence, its end was still 0 and the length negative, and
+        // the lock screen kept the track before.
+        const { duration, currentTime } = this.playingSource
+        if (!(duration > 0)) return
+        navigator.mediaSession.setPositionState({ duration, position: Math.min(currentTime, duration) })
     }
 
     /**
@@ -589,7 +591,7 @@ export const usePlayer = defineStore('player', () => {
             return
         }
         queue.setDurationFromFile(queue.currenttrack.duration || 0)
-        audioSource.playPlayingSource(currentAudioData.silence)
+        audioSource.playPlayingSource()
     }
 
     const onAudioEnded = () => {
@@ -754,7 +756,7 @@ export const usePlayer = defineStore('player', () => {
         currentAudioData.silence = nextAudioData.silence
         currentAudioData.filepath = nextAudioData.filepath
         maxSeekPercent.value = 0
-        if (!stop) audioSource.playPlayingSource(nextAudioData.silence)
+        if (!stop) audioSource.playPlayingSource()
 
         clearNextAudioData()
         queue.moveForward()
@@ -877,9 +879,8 @@ export const usePlayer = defineStore('player', () => {
         audio.src = uri
         audio.load() // on safari, audio won't play without load()
 
-        // The silence bounds belonged to the track before. Without a preload to
-        // overwrite them (AirPlay has none), the lock screen kept that track's
-        // duration, and `setPositionState` throws once the position passes it.
+        // The silence bounds belonged to the track before, and without a preload
+        // (AirPlay has none) nothing overwrites them.
         currentAudioData = { filepath: track.filepath, silence: { starting_file: 0, ending_file: 0 } }
 
         clearNextAudioData()

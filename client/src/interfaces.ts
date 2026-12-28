@@ -59,7 +59,6 @@ export interface Track extends AlbumDisc {
     disc: number
     index: number
     trackhash: string
-    filetype: string
     is_favorite: boolean
     // This user's personal rating, 1-5, or null when unrated (#777).
     rating?: number | null

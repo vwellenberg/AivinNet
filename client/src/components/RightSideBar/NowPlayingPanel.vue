@@ -183,7 +183,9 @@ const infoRows = computed(() => {
     // badge, which hangs on this row.
     if (t.bitrate || audioQuality(t)) {
         const rate = t.bitrate ? `${t.bitrate} kbps` : ''
-        rows.push({ k: 'Format', v: `${t.filetype?.toUpperCase() || ''} ${rate}`.trim() })
+        // The server sends no file type of its own; the file name has it.
+        const type = /\.([a-z0-9]{2,5})$/i.exec(t.filepath ?? '')?.[1].toUpperCase() ?? ''
+        rows.push({ k: 'Format', v: `${type} ${rate}`.trim() })
     }
     if (t.duration) rows.push({ k: 'Length', v: formatSeconds(t.duration) as string })
     return rows

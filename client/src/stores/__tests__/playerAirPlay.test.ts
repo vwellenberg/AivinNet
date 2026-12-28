@@ -200,6 +200,46 @@ describe('player under AirPlay', () => {
         expect(setPositionState).toHaveBeenLastCalledWith({ duration: 200, position: 0 })
     })
 
+    it('gives the lock screen the whole file after a switch into a track that starts with silence', async () => {
+        const setPositionState = vi.mocked(navigator.mediaSession.setPositionState)
+        const answers: ((e: unknown) => void)[] = []
+        class SilenceWorker {
+            set onmessage(answer: (e: unknown) => void) {
+                answers.push(answer)
+            }
+            postMessage() {}
+            terminate() {}
+        }
+        vi.stubGlobal('Worker', SilenceWorker)
+        settings.use_silence_skip = true
+        try {
+            const el = audioSource.playingSource
+            const next = audioSource.standbySource
+            nearEnd(el)
+            Object.defineProperty(next, 'duration', { value: 240, configurable: true })
+            Object.defineProperty(next, 'currentTime', { value: 0, writable: true, configurable: true })
+            el.ontimeupdate!(new Event('timeupdate'))
+            next.oncanplay!(new Event('canplay'))
+            setPositionState.mockClear()
+            // The next track has 1.5 s of silence before its first note; this one is over.
+            answers[0]({ data: { starting_file: 1500, ending_file: 80_000 } })
+            await vi.advanceTimersByTimeAsync(0)
+
+            expect(audioSource.playingSource).toBe(next)
+            expect(setPositionState).toHaveBeenLastCalledWith({ duration: 240, position: 1.5 })
+        } finally {
+            settings.use_silence_skip = false
+        }
+    })
+
+    it('says nothing to the lock screen while the length is not known', async () => {
+        const setPositionState = vi.mocked(navigator.mediaSession.setPositionState)
+        Object.defineProperty(audioSource.playingSource, 'duration', { value: NaN, configurable: true })
+        setPositionState.mockClear()
+        await audioSource.playPlayingSource()
+        expect(setPositionState).not.toHaveBeenCalled()
+    })
+
     it('refuses the group cut-over while on a target', () => {
         group.joined = true
         const track = { filepath: '/music/2.flac', trackhash: 'hash2', duration: 100 } as any
