@@ -44,7 +44,7 @@ class Shown:
     weekly: WeeklyList
     trackhashes: tuple[str, ...]
     missing: tuple[Item, ...]
-    # The poster on Home, see `weekly_playlists.line_up`.
+    # The names on the card on Home, see `weekly_playlists.line_up`.
     artists: tuple[dict[str, Any], ...] = ()
 
     @property

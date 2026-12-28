@@ -119,7 +119,7 @@ with upstream.
   stand behind it as a quiet skyline, one column each. It opens the statistics of that period.
 - 🆕 **From ListenBrainz** on Home (once ListenBrainz is switched on under Settings → Audio, per
   user) — the two playlists ListenBrainz makes for you every week, Weekly Jams and Weekly
-  Exploration, each a festival poster of who plays in it, with the artists you have marked. The page lists the songs in your library first;
+  Exploration, each a card with who plays in it, the artists you have marked in yellow. The page lists the songs in your library first;
   Play and Shuffle take those. The rest stand under "Not in your library" and can be saved or opened
   outside AivinNet when online results are on. When ListenBrainz does not answer, last week's stay.
   **Send your earlier plays** in the same settings gives ListenBrainz the history AivinNet already has.

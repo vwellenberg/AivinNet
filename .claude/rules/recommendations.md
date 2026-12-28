@@ -406,8 +406,8 @@ Zurück kommen zwei Listen:
   Album und jedes „(with …)“ vom Titel ab. „with“ ist nur ein Gast, wenn ein genannter Interpret folgt. In MP3s steht die ID in einem UFID-Frame, den der Scanner nicht liest: dort zählt der Name.
 - `weeklyjams`/`weeklyexploration` sind zugleich **generierte Playlists** mit den Bibliotheks-Songs (Play, Shuffle,
   Queue und die Quelle eines Plays gehen den üblichen Weg). Die übrigen sind Einträge der Online-Suche, nie Tracks.
-- **Die Kachel ist ein Line-up-Plakat:** `artists` nennt den ersten Interpreten jedes Songs einmal (`line_up`), `here` = ein Song
-  von ihm ist da. Wer aufs Plakat passt, rechnet der Client (`lineUp` in `utils/weeklyPlaylists.ts`), nie mit halben Namen.
+- **Die Karte nennt die Interpreten:** `artists` hat den ersten jedes Songs einmal (`line_up`), `here` = ein Song von ihm ist
+  da. Zwei davon stehen vorn (`namesFor` in `utils/weeklyPlaylists.ts`), was nicht passt, lässt das CSS reihenweise weg.
 - Links dazu sucht `OnlineStore.look_up_songs` beim Öffnen der Seite, nur mit Einwilligung zur Online-Suche und in
   **einer** Anfrage an ListenBrainz. MusicBrainz fragt erst, wer auf „Find“ tippt: 44 Songs wären dort Minuten.
 - **Abschalten, neuer Token und gelöschter User löschen die Listen.** Was noch unterwegs ist, verwirft
