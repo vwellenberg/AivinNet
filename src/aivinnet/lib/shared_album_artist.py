@@ -10,8 +10,8 @@ OST" fell apart into 9 pieces, "World of Warcraft: Burning Crusade" into 12.
 The rule itself lives in `lib/albumhash.py` (pure, testable without a database).
 This module applies it to the library: a scan settles the rows of each (folder,
 album) group before it writes them (`lib/tagger.py`), every start settles what is
-stored, and the album references follow the old hashes. The track edit adopts the decision of
-its siblings for the one file it changes.
+stored, a tag edit settles the album of its file (`lib/track_edit.py`), and the
+album references follow the old hashes.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 from collections import Counter, defaultdict
 from collections.abc import Iterable
+from types import SimpleNamespace
 from typing import Any
 
 from aivinnet import settings
@@ -139,11 +140,11 @@ def settle_shared_album_artists() -> int:
 
     log.info("Settled the album artist of %d rows in %d albums", len(writes), len(thumb_source))
 
-    _ensure_thumbnails(thumb_source)
+    ensure_thumbnails(thumb_source)
     return len(writes)
 
 
-def _ensure_thumbnails(thumb_source: dict[str, str]) -> None:
+def ensure_thumbnails(thumb_source: dict[str, str]) -> None:
     """A new album hash has no picture yet: take one from one of its files, once."""
     paths = settings.Paths()
     for albumhash, filepath in thumb_source.items():
@@ -155,57 +156,26 @@ def _ensure_thumbnails(thumb_source: dict[str, str]) -> None:
             log.warning("Could not take the thumbnail of %s: %s", filepath, exc)
 
 
-def adopt_shared_album_artist(tags: dict[str, Any]) -> None:
+def settle_edited_album(tags: dict[str, Any]) -> list[dict[str, Any]]:
     """
-    Let a file that was just edited take the album artist its siblings decide on.
+    Settle the album a file has just been edited in, and the one the edit took it out of.
 
-    The siblings are not rewritten here. If the edit changes the group's decision
-    (a small group, a new artist), they follow at the next scan or start.
+    `tags` is the new row of that file, not written yet, and is changed in place.
+    Returns the rows of the other files that change with it. They used to wait
+    for the next scan: an artist corrected song by song stayed the album artist
+    of the first songs, and so never went.
     """
-    from sqlalchemy import select
+    from sqlalchemy import or_, select
 
-    from aivinnet.db.engine import DbEngine
     from aivinnet.db.libdata import TrackTable
 
-    if not takes_shared_album_artist(
-        artists=tags["artists"],
-        albumartists=tags["albumartists"],
-        folder=tags["folder"],
-        albumhash=tags["albumhash"],
-        extra=tags.get("extra"),
-    ):
-        return
-
-    with DbEngine.manager() as conn:
-        siblings = conn.execute(
-            select(
-                TrackTable.artists,
-                TrackTable.albumartists,
-                TrackTable.folder,
-                TrackTable.albumhash,
-                TrackTable.extra,
-            ).where(
-                TrackTable.folder == tags["folder"],
-                TrackTable.album == tags["album"],
-                TrackTable.filepath != tags["filepath"],
-            )
-        ).all()
-
-    artists = [tags["artists"]]
-    for sibling in siblings:
-        if takes_shared_album_artist(
-            artists=sibling.artists,
-            albumartists=sibling.albumartists,
-            folder=sibling.folder,
-            albumhash=sibling.albumhash,
-            extra=sibling.extra,
-        ):
-            artists.append(sibling.artists)
-
-    decided = shared_album_artist(artists, UserConfig())
-    if decided == tags["albumartists"]:
-        return
-
-    tags["albumartists"] = decided
-    tags["albumhash"] = album_hash(tags["album"], tags["folder"], decided)
-    tags["extra"] = {**(tags.get("extra") or {}), SHARED_ALBUM_ARTIST_KEY: True}
+    old_album = select(TrackTable.album).where(TrackTable.filepath == tags["filepath"]).scalar_subquery()
+    rows = TrackTable.raw_rows(
+        TrackTable.folder == tags["folder"],
+        TrackTable.filepath != tags["filepath"],
+        or_(TrackTable.album == tags["album"], TrackTable.album == old_album),
+    )
+    # The edited file last: its row is written anew, so a scan reads it last as well.
+    changes = shared_album_changes([SimpleNamespace(**row) for row in (*rows, tags)])
+    tags.update(changes.pop(tags["filepath"], {}))
+    return [row | changes[row["filepath"]] for row in rows if row["filepath"] in changes]
