@@ -539,7 +539,11 @@ def is_chosen_cover(albumhash: str) -> bool:
     Every save takes a snapshot for its undo right before it writes the cover
     (`backup_album_cover`), and nothing else does. A picture from a file that
     replaced a chosen one later is much newer than that snapshot, which stays.
+    A removal takes one as well, and a scan that was reading a file just then can
+    still put its picture there. No choice leaves a tombstone.
     """
+    if album_cover_removed(albumhash):
+        return False
     cover = _album_cover_paths(albumhash)[0]
     taken = max((mark.stat().st_mtime for mark in _cover_snapshot(albumhash) if mark.exists()), default=0)
     return _has_album_cover(albumhash) and cover.exists() and abs(cover.stat().st_mtime - taken) < _SAVED_WITHIN
@@ -690,7 +694,8 @@ def save_album_cover_bytes(albumhash: str, image_bytes: bytes) -> str | None:
 
     try:
         img = Image.open(BytesIO(image_bytes))
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as e:
+        img.load()  # all of it: a broken one must not cost the snapshot below
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as e:
         log.warning("Cover for %s could not be decoded: %s", albumhash, e)
         return None
 

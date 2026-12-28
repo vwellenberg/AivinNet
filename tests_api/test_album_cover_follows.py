@@ -360,6 +360,26 @@ def test_a_scan_leaves_the_undo_alone(root, before):
     assert _covers() == {("Best", "Adda"): BLUE if before == BLUE else None}
 
 
+def test_a_broken_upload_changes_nothing(root):
+    """Its header can be read, the rest is missing. The last choice stays one, and so does its undo."""
+    from aivinnet.lib import coverart
+
+    (song,) = _album(root / "Best", 1, TPE1="Adda")
+    _embed(song, RED)
+    _scan()
+    album, broken = _album_of(song), _picture(GREEN)
+    broken = broken[: len(broken) // 2]
+    assert coverart.save_album_cover_bytes(album, broken) is None
+    assert not coverart.is_chosen_cover(album)
+    assert not coverart.undo_album_cover(album), "there is nothing to undo"
+
+    _choose(BLUE, song)
+    assert coverart.save_album_cover_bytes(album, broken) is None
+    assert coverart.is_chosen_cover(album)
+    assert coverart.undo_album_cover(album)
+    assert _covers() == {("Best", "Adda"): RED}
+
+
 def test_a_song_nobody_edited_leaves_no_picture(root):
     """After the first edit the whole album would become Ada's with the next scan. The later ones change that."""
     songs = [root / "Best" / f"{n}.mp3" for n in range(1, 6)]

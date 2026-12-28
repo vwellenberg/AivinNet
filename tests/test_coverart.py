@@ -601,6 +601,14 @@ class TestCarryChosenAlbumCover:
 
         assert not coverart.is_chosen_cover("new")
 
+    def test_not_one_that_came_in_the_middle_of_a_removal(self):
+        """A scan had read the file already, and its picture was there again right after."""
+        self._write("old", "out of a file", chosen=False)
+        coverart.remove_album_cover("old")
+        self._write("old", "out of a file", chosen=False)
+
+        assert not coverart.is_chosen_cover("old")
+
     def test_only_a_chosen_one(self, tmp_path):
         self._write("old", "out of a file", chosen=False)
         coverart.carry_chosen_album_cover("old", "new")
