@@ -180,8 +180,14 @@ class CarAnswersTest {
         // Opened with the server there, then a dead spot: the kept list has all tracks, the phone only two.
         player.clearMediaItems()
         MiniServer(
-            mapOf("/playlists/7" to PLAYLIST, "/artist/a1/tracks" to ARTIST_TRACKS, "/artist/a2/tracks" to "[]"),
+            mapOf(
+                "/playlists/7" to PLAYLIST,
+                "/artist/a1/tracks" to ARTIST_TRACKS,
+                "/artist/a2/tracks" to "[]",
+                "/artist/a4/tracks" to """{"msg":"Service unavailable"}""",
+            ),
             PORT,
+            statusCodes = mapOf("/artist/a4/tracks" to 503),
         ).use {
             val found = await("the artist folder", browser.getChildren(MediaIds.artist("a1"), 0, 10, null)).value
             val artistIds = listOf("c", "a", "b").map { MediaIds.artistTrack("a1", it) }
@@ -204,6 +210,10 @@ class CarAnswersTest {
                 val missing = await("a missing artist", browser.getChildren(MediaIds.artist(hash), 0, 10, null))
                 assertEquals(app.getString(R.string.search_artist_missing), missing.sessionError?.message)
             }
+
+            val failed = await("the server error", browser.getChildren(MediaIds.artist("a4"), 0, 10, null))
+            assertEquals(SessionError.ERROR_IO, failed.resultCode)
+            assertEquals(app.getString(R.string.search_artist_failed, 503), failed.sessionError?.message)
 
             val online = await("the list", browser.getChildren(MediaIds.playlist("7"), 0, 10, null)).value
             val all = listOf("a", "b", "c").map { MediaIds.track("7", it) }
@@ -243,13 +253,14 @@ class CarAnswersTest {
         waitFor("the list without a login") { player.mediaItemCount == 2 }
         val search = await("the search", browser.search("zebra", null))
         assertEquals(SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED, search.resultCode)
-        assertEquals(AuthExpiredException().message, search.sessionError?.message)
+        assertEquals(app.getString(R.string.error_login_expired), search.sessionError?.message)
         waitFor("the end of the search") { "zebra" to 0 in searched }
 
         // Signed out there is nothing to show.
         SessionStore.of(app).clear()
         val refused = await("the refusal", browser.getLibraryRoot(null))
         assertEquals(SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED, refused.resultCode)
+        assertEquals(app.getString(R.string.error_login_expired), refused.sessionError?.message)
 
         phone.release()
         browser.release()

@@ -118,7 +118,7 @@ class MainActivityTest {
 
             waitFor("the lists") { "Abends" in activity.texts(R.id.rowTitle) }
             assertFalse(activity.isVisible(R.id.loginCard))
-            assertTrue("Favoriten" in activity.texts(R.id.rowTitle))
+            assertTrue("Favorites" in activity.texts(R.id.rowTitle))
             waitFor("the server check") { activity.chip() == activity.getString(R.string.server_reachable) }
             assertEquals("127.0.0.1:${running.port}", activity.findViewById<TextView>(R.id.accountText).text.toString())
             assertEquals("the password does not stay in the field", "", activity.findViewById<EditText>(R.id.password).text.toString())
@@ -184,7 +184,7 @@ class MainActivityTest {
         session.saveLogin("http://127.0.0.1:${running.port}", "alice", "access", "refresh")
         onScreen { activity ->
             waitFor("the lists") { "Abends" in activity.texts(R.id.rowTitle) }
-            activity.row("Favoriten").performClick()
+            activity.row("Favorites").performClick()
             waitFor("the store") { File(app.filesDir, "offline.json").isFile }
             // A folder in the place of the file: there, and not readable.
             File(app.filesDir, "offline.json").apply { delete() }.mkdir()
@@ -196,7 +196,7 @@ class MainActivityTest {
             waitFor("the notice") {
                 activity.findViewById<TextView>(R.id.offlineStatus).text == activity.getString(R.string.offline_status_unreadable)
             }
-            assertTrue("what was on before still shows as on", activity.row("Favoriten").isOn)
+            assertTrue("what was on before still shows as on", activity.row("Favorites").isOn)
         }
     }
 

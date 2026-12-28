@@ -53,13 +53,13 @@ class BrowseGroupsTest {
         val pinned = BrowseGroups.withFavorites(listOf(playlist("Abend", false), playlist("Bach", true)), favorites = 12)
         val groups = BrowseGroups.playlists(pinned) { it.pinned }
         assertEquals(listOf(BrowseGroups.Heading.PINNED, BrowseGroups.Heading.ALL_PLAYLISTS), groups.map { it.heading })
-        assertEquals(listOf("Favoriten", "Bach"), groups[0].items.map { it.name })
+        assertEquals(listOf("Favorites", "Bach"), groups[0].items.map { it.name })
         assertEquals(12, groups[0].items.first().count)
 
         val plain = BrowseGroups.withFavorites(listOf(playlist("Abend", false)), favorites = 12)
         val single = BrowseGroups.playlists(plain) { it.pinned }.single()
         assertEquals("no headings because of the favorites alone", null, single.heading)
-        assertEquals(listOf("Favoriten", "Abend"), single.items.map { it.name })
+        assertEquals(listOf("Favorites", "Abend"), single.items.map { it.name })
     }
 
     @Test

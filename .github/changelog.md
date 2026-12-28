@@ -85,7 +85,7 @@ The Android app arrives, and the queue can go on by itself, on top of
   downloaded to the phone. Plays made without a network are sent later.
 - **Made for dead spots**: it waits out a lost connection, resumes the last queue
   after the app has stopped, and can ask Tailscale to connect.
-- It is a prototype, the app's text is German, and it needs Android 8 or newer.
+- It is a prototype, in English and German, and it needs Android 8 or newer.
   Install it by opening the file on the phone and allowing unknown sources; for
   Android Auto also allow unknown sources in its developer settings.
 - Type your domain as it is and the app signs in encrypted only; without a

@@ -107,7 +107,7 @@ your password manager. The script never overwrites an existing key.
   queue, also after signing out and in again. The app recognises the server by an identity that
   comes with every token (`server`, `utils/auth.py::server_identity`). If it does not know the
   identity yet (signed in before this existed, or an older server), it believes the user:
-  **Adresse ändern** keeps the account. After signing out and in again, a server without an
+  **Change address** keeps the account. After signing out and in again, a server without an
   identity counts as another one under every address.
 - **Accounts** (`SessionStore`): an account is called `<first address>|<user>` and keeps that name;
   requests always go to `baseUrl`. Whatever still carries a former address (waiting downloads, the
@@ -323,13 +323,25 @@ been ended completely, hence the advice to use Always-on VPN. To see Tailscale a
 - **Parts:** `PhoneLists.kt` decides which rows there are, `PhoneOffline.kt` reads the state of the downloads,
   `PhoneScreen.kt` puts both into the views, and `MainActivity.kt` does the rest. `PhoneScreen` knows neither server
   nor storage, so a test can draw every state.
-- **Seeing it without a phone:** `PhoneScreenshotTest` draws every state (light, dark, large type, narrow, keyboard,
-  landscape, dialogs) to `app/build/outputs/screenshots/`. In CI the pictures are kept for 7 days as the artifact
-  `aivinnet-auto-screenshots`. A new state goes into `PhoneStates.kt`; the tests for touch targets and cut-off text
+- **Seeing it without a phone:** `PhoneScreenshotTest` draws every state in English and German (light, dark,
+  large type, narrow, keyboard, landscape, dialogs) to `app/build/outputs/screenshots/`. In CI the pictures are
+  kept for 7 days as the artifact `aivinnet-auto-screenshots`. A new state goes into `PhoneStates.kt`; the tests for touch targets and cut-off text
   then cover it too.
 - **App icon:** only the pixel planet with its steps, no rim, no light plate. Its outermost corners touch the edge of a
   round icon. Between the steps lies a darker purple of the planet; without any ground Android would paint it black.
   All PNGs come from `scripts/icons/render.py`. Change icons there, never one by one.
+
+## App texts
+
+- `res/values/` is the English default and `res/values-de/` is German. Both are complete.
+  `tests/test_android_texts.py` checks resource names, plural quantities and placeholders, alongside
+  Android lint's `MissingTranslation` check.
+- **Failures** carry a `UserText`, which is looked up where it is shown, on the phone or in the car. An exception's
+  `message` is English and only for the log. ⚠️ An `AivinException` without a `UserText` shows a general sentence
+  ("No connection to the server"), so give one to every failure that somebody can run into.
+- `localeFilters` keeps only English and German resources. Library translations would otherwise make
+  Android choose French when the phone lists French first and German second, even though the app has no French texts.
+- The favourites name is resolved by playlist ID when shown. An older offline copy can still carry “Favoriten”.
 
 ## Known limits
 

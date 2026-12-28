@@ -108,7 +108,9 @@ object MediaIds {
      * work as for any other. The server's own ids are numbers or the names above, so it is free.
      */
     const val FAVORITES = "favorites"
-    const val FAVORITES_NAME = "Favoriten"
+
+    /** Only fills the name field of the models. What the user reads is [playlistDisplayName], in their language. */
+    const val FAVORITES_NAME = "Favorites"
 
     private const val PLAYLIST_PREFIX = "pl:"
     private const val OFFLINE_PREFIX = "off:"

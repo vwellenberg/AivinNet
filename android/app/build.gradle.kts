@@ -21,6 +21,11 @@ android {
         }
     }
 
+    androidResources {
+        // Library translations would make Android pick French over a user's second choice, German.
+        localeFilters += listOf("en", "de")
+    }
+
     defaultConfig {
         applicationId = "net.aivinnet.auto"
         minSdk = 26

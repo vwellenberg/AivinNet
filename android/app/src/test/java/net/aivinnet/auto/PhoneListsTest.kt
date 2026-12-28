@@ -80,7 +80,7 @@ class PhoneListsTest {
         val rows = PhoneLists.rows(Catalog(Catalog.Source.UNREACHABLE), copies)
         assertEquals(PhoneRow.Message(PhoneRow.Note.UNREACHABLE), rows.first())
         assertEquals(PhoneRow.Heading(PhoneRow.Group.MARKED), rows[1])
-        assertEquals("readable names even before the first sync", listOf("Abends", "Mix 2", "Favoriten"),
+        assertEquals("readable names even before the first sync", listOf("Abends", "Mix 2", "Favorites"),
             rows.filterIsInstance<PhoneRow.Entry>().map { it.name })
 
         assertEquals(

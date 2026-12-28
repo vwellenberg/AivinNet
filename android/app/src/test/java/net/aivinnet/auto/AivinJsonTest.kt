@@ -116,7 +116,7 @@ class AivinJsonTest {
         val detail = AivinJson.parseFavorites(body)
 
         assertEquals(MediaIds.FAVORITES, detail.id)
-        assertEquals("Favoriten", detail.name)
+        assertEquals("Favorites", detail.name)
         assertEquals(listOf("9f8e7d6c5b4a3210"), detail.tracks.map { it.trackhash })
         assertEquals(311, AivinJson.parseFavoritesCount(body))
         assertEquals(0, AivinJson.parseFavoritesCount("""{"tracks":[],"total":0}"""))
