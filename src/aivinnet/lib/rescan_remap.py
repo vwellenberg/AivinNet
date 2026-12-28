@@ -71,10 +71,12 @@ class ArtistNames(NamedTuple):
     albumartists: tuple[str, ...] = ()
     # Album artists that say nothing of their own (`artist_names`).
     shared: tuple[str, ...] = ()
+    # No artist tag: the scanner took the album artist, or a part of the file name.
+    filled: bool = False
 
     def as_typed(self) -> "ArtistNames":
         """For an edit that writes the album artist: then it is somebody's word, whatever it was before."""
-        return ArtistNames(self.artists, self.albumartists + self.shared)
+        return self._replace(albumartists=self.albumartists + self.shared, shared=())
 
 
 def artist_names(track: Any) -> ArtistNames:
@@ -85,9 +87,11 @@ def artist_names(track: Any) -> ArtistNames:
     """
     artists = tuple(a["artisthash"] for a in track.artists)
     albumartists = tuple(a["artisthash"] for a in track.albumartists)
-    if (track.extra or {}).get(SHARED_ALBUM_ARTIST_KEY) or set(albumartists) <= set(artists):
-        return ArtistNames(artists, shared=albumartists)
-    return ArtistNames(artists, albumartists)
+    extra = track.extra or {}
+    filled = not extra.get("artist")
+    if extra.get(SHARED_ALBUM_ARTIST_KEY) or (not filled and set(albumartists) <= set(artists)):
+        return ArtistNames(artists, shared=albumartists, filled=filled)
+    return ArtistNames(artists, albumartists, filled=filled)
 
 
 def remap_artists_by_path(before: Mapping[str, ArtistNames], after: Mapping[str, ArtistNames]) -> dict[str, str]:
@@ -100,42 +104,45 @@ def remap_artists_by_path(before: Mapping[str, ArtistNames], after: Mapping[str,
     stays, and so does one that is called this here and that there. A file that
     only lost the name says nothing.
 
-    Artist and album artist are compared apart. Together, "Adda" corrected to
-    the "Ada" that was the album artist already looked like a name that only went.
+    The artist tags decide, the album artists only where those say nothing.
+    Together, "Adda" corrected to the "Ada" that was the album artist already
+    looked like a name that only went.
 
     ⚠️ Not every other name is a new one. "Unknown" and "Various Artists" stand for
-    nobody, and a deleted tag is filled up from the other one. The album artist the
+    nobody, and a deleted tag is filled up from elsewhere. The album artist the
     album decided on changes when files of its main artist are deleted, and nobody
     has renamed anything.
     """
-    present = {name for names in after.values() for part in names for name in part}
+    present = {name for n in after.values() for name in (*n.artists, *n.albumartists, *n.shared)}
+    changed = [(old, after[path]) for path, old in before.items() if path in after and after[path] != old]
+
+    by_artist = _successors([(old.artists, new.artists, new) for old, new in changed if not new.filled], present)
+    by_album = _successors([(old.albumartists, new.albumartists, new) for old, new in changed], present)
+    return {old: new for old, new in (by_album | by_artist).items() if new is not None}
+
+
+def _successors(
+    changed: Iterable[tuple[tuple[str, ...], tuple[str, ...], ArtistNames]], present: set[str]
+) -> dict[str, str | None]:
+    """What became of each name that went, by one kind of tag. None where the files disagree or nobody says it."""
     said: dict[str, set[str]] = defaultdict(set)
     possible: dict[str, set[str]] = {}
 
-    for path, old in before.items():
-        new = after.get(path)
-        if new is None or new == old:
+    for had, has, names in changed:
+        gone = set(had) - set(has) - PLACEHOLDER_ARTIST_HASHES
+        came = set(has) - set(had) - PLACEHOLDER_ARTIST_HASHES
+        if not came:
             continue
-
-        successors: dict[str, set[str]] = defaultdict(set)
-        unsure: set[str] = set()
-        for had, has in ((old.artists, new.artists), (old.albumartists, new.albumartists)):
-            gone = set(had) - set(has) - PLACEHOLDER_ARTIST_HASHES
-            came = set(has) - set(had) - PLACEHOLDER_ARTIST_HASHES
-            for name in gone - present:
-                successors[name] |= came
-                if len(gone) > 1:
-                    unsure.add(name)
-
-        for name, came in successors.items():
-            if not came:
-                continue
-            named = {*new.artists, *new.albumartists}
+        named = {*names.artists, *names.albumartists}
+        for name in gone - present:
             possible[name] = possible.get(name, named) & named
-            if len(came) == 1 and name not in unsure:
+            if len(gone) == len(came) == 1:
                 said[name] |= came
 
-    return {name: next(iter(news)) for name, news in said.items() if len(news) == 1 and news <= possible[name]}
+    return {
+        name: next(iter(said[name])) if len(said[name]) == 1 and said[name] <= names else None
+        for name, names in possible.items()
+    }
 
 
 def remap_pairs(logged: Iterable[tuple[str, str]], after: Mapping[str, str]) -> dict[str, str]:

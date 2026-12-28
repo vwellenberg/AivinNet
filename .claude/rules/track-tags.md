@@ -97,16 +97,21 @@ der Scrobbles (Recently played, Continue listening).
 (`rescan_remap.remap_artists_by_path`; ein Scan nach einer Änderung **von außen** ließ Artists bis
 2026-12-28 stehen): Keine Datei nennt den alten Namen mehr, mindestens eine sagt es eindeutig (ein Name
 ging, einer kam), und jede andere, die an seiner Stelle einen anderen hat, nennt den neuen auch. Ein
-Name, der in zwei zerfällt oder hier so und dort anders heißt, bleibt also stehen. Interpret und Album-Interpret werden **getrennt**
-verglichen: Zusammen sah „Adda“ → „Ada“ neben dem Album-Interpreten „Ada“ aus, als wäre nur ein Name
-gegangen, und ein Duo mit dem ersten Namen als Album-Interpret zog zum zweiten.
-⚠️ **Nicht jeder andere Name ist ein neuer.** Ein gelöschtes Tag füllt der Scanner auf: mit „Unknown“, mit
-„Various Artists“ aus dem Album-Interpreten, beim Album-Interpreten mit dem Interpreten. Die beiden
-Platzhalter zählen deshalb nie, und ein Album-Interpret, der nur den Interpreten wiederholt, ist kein Beleg
-(außer jemand tippt ihn im Editor). Der gemeinsame (`albumartist_shared`) auch nicht: Löscht jemand die Songs des Haupt-Interpreten, bekommt der übrige Gast einen anderen
-Album-Interpreten, und dessen Favorit wäre der des Gelöschten geworden, ohne dass jemand etwas umbenannt hat.
-Ein **selbst gewähltes** Artist-Bild kommt beim Scan mit (`_carry_chosen_pictures`), ein online
-gefundenes nicht: Es gehört zu dem Namen, der gesucht wurde. Test: `tests_api/test_artist_rename_rescan.py`.
+Name, der in zwei zerfällt oder hier so und dort anders heißt, bleibt also stehen. Das Interpret-Tag
+entscheidet, der Album-Interpret nur, wo es nichts sagt. Zusammen sah „Adda“ → „Ada“ neben dem
+Album-Interpreten „Ada“ aus, als wäre nur ein Name gegangen, und ein Duo mit dem ersten Namen als
+Album-Interpret zog zum zweiten.
+⚠️ **Nicht jeder andere Name ist ein neuer.** Ein gelöschtes Tag füllt der Scanner auf: mit „Unknown“, dem
+Album-Interpreten oder einem Teil des Dateinamens, beim Album-Interpreten mit dem Interpreten. „Unknown“ und
+„Various Artists“ zählen deshalb nie, ein Interpret ohne Tag (kein `extra["artist"]`) auch nicht, und ein
+Album-Interpret, der nur den Interpreten wiederholt, ist kein Beleg (außer jemand tippt ihn im Editor). Der
+gemeinsame (`albumartist_shared`) auch nicht: Löscht jemand die Songs des Haupt-Interpreten, bekommt der
+übrige Gast einen anderen Album-Interpreten, und der Favorit des Gelöschten wäre dorthin gezogen, ohne dass
+jemand etwas umbenannt hat.
+Ein **selbst gewähltes** Artist-Bild kommt beim Scan mit (`_carry_chosen_pictures`), wenn der neue Name
+noch keins hat. Ein online gefundenes nicht: Es gehört zu dem Namen, der gesucht wurde.
+⚠️ Wie bei Songs und Alben ist die Datei ihr **Pfad**: Bekommt eine andere Datei den Namen einer gelöschten
+(`2.mp3` wird `1.mp3`), hält der Scan sie für dieselbe. Test: `tests_api/test_artist_rename_rescan.py`.
 
 ## ⚠️ Der Server bereinigt Titel und Interpreten beim LADEN — die Dateien bleiben, wie sie sind
 

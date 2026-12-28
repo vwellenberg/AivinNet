@@ -102,13 +102,19 @@ def _carry_chosen_pictures(renamed: dict[str, str]) -> None:
     Give a renamed artist the picture its user chose for the old name.
 
     Only a chosen one: a picture found online belongs to the name that was
-    looked up, and the new name is looked up after this scan. Never raises, a
-    scan does not fail over a picture.
+    looked up, and the new name is looked up after this scan. So is one whose
+    old picture was taken away. A picture the new name has already stays. Never
+    raises, a scan does not fail over a picture.
     """
     from aivinnet.lib.artist_image import is_user_set
 
+    def has_picture(artisthash: str) -> bool:
+        return (settings.Paths().sm_artist_img_path / f"{artisthash}.webp").exists()
+
     try:
-        copy_artist_images({old: new for old, new in renamed.items() if is_user_set(old)})
+        copy_artist_images(
+            {old: new for old, new in renamed.items() if is_user_set(old) and has_picture(old) and not has_picture(new)}
+        )
     except Exception:
         log.exception("Could not carry the pictures of renamed artists")
 

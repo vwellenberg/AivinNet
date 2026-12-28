@@ -120,7 +120,7 @@ def _names(artists: str, albumartists: str = "", shared: str = "") -> ArtistName
     track = SimpleNamespace(
         artists=[{"artisthash": name} for name in artists.split()],
         albumartists=[{"artisthash": name} for name in (albumartists or shared).split()],
-        extra={"albumartist_shared": True} if shared else {},
+        extra={"artist": [artists]} | ({"albumartist_shared": True} if shared else {}),
     )
     return artist_names(track)
 
@@ -167,6 +167,7 @@ class TestRemapArtistsByPath:
             pytest.param(("Adda Eve", "Adda"), ("Ada Eve", "Ada"), {"Adda": "Ada"}, id="both, with a guest"),
             pytest.param(("Duo", "Ada"), ("Ada Eve", "Ada"), {}, id="a split next to one of the two"),
             pytest.param(("Duo", "Duo"), ("Ada Eve", "Ada"), {}, id="a split into both tags"),
+            pytest.param(("Eve Adda", "Ida Adda"), ("Eve", "Ida Ada"), {"Adda": "Ada"}, id="taken off as a guest"),
             pytest.param(("Eve", "", "Adda"), ("Eve", "Eve"), {}, id="the album decided anew"),
             pytest.param(("Adda", "Adda"), ("Ada", "", "Various"), {"Adda": "Ada"}, id="and so it does here"),
             pytest.param(("Eve", "Adda"), ("Eve", "Ada", ""), {"Adda": "Ada"}, id="album artist only"),
@@ -190,11 +191,13 @@ class TestRemapArtistsByPath:
         track = SimpleNamespace(
             artists=[{"name": "Ada", "artisthash": "a"}, {"name": "Eve", "artisthash": "e"}],
             albumartists=[{"name": "Ida", "artisthash": "i"}],
-            extra={},
+            extra={"artist": ["Ada"]},
         )
         assert artist_names(track) == ArtistNames(("a", "e"), ("i",))
-        track.extra = {"albumartist_shared": True}
+        track.extra = {"artist": ["Ada"], "albumartist_shared": True}
         assert artist_names(track) == ArtistNames(("a", "e"), (), ("i",))
         assert artist_names(track).as_typed() == ArtistNames(("a", "e"), ("i",))
-        track.extra, track.albumartists = {}, track.artists[:1]
+        track.extra, track.albumartists = {"artist": ["Ada"]}, track.artists[:1]
         assert artist_names(track) == ArtistNames(("a", "e"), (), ("a",)), "it only repeats the artist"
+        track.extra = {}
+        assert artist_names(track) == ArtistNames(("a", "e"), ("a",), filled=True), "the artist repeats it"

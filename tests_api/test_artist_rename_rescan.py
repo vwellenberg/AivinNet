@@ -238,9 +238,10 @@ def test_an_album_artist_corrected_in_the_tag_editor_takes_the_favourite_along(r
     [
         ({"TPE1": "Adda"}, "TPE1"),
         ({"TPE1": "Adda", "TPE2": "Various Artists"}, "TPE1"),
+        ({"TPE1": "Adda", "TPE2": "Eve"}, "TPE1"),
         ({"TPE1": "Eve", "TPE2": "Adda"}, "TPE2"),
     ],
-    ids=["to Unknown", "to Various Artists", "to the artist"],
+    ids=["to Unknown", "to Various Artists", "to the album artist", "to the artist"],
 )
 def test_a_tag_that_is_deleted_renames_nobody(root, frames, cleared):
     """The scanner fills the gap with another name, and that is not what the artist is called now."""
@@ -254,6 +255,62 @@ def test_a_tag_that_is_deleted_renames_nobody(root, frames, cleared):
 
     assert "Adda" not in _artists(), "the premise"
     assert _favourites() == [f"artist_{ADDA}"]
+
+
+def test_a_deleted_tag_does_not_make_the_file_name_the_new_name(root):
+    song = root / "Best" / "Moon - Night.mp3"
+    _song(song, TPE1="Adda", TIT2="Night", TALB="Best")
+    _scan()
+    _favourite("artist", ADDA)
+
+    _retag(song, "TPE1")
+    _scan()
+
+    assert _artists() == {"Moon"}, "the premise"
+    assert _favourites() == [f"artist_{ADDA}"]
+
+
+def test_a_name_from_the_file_name_follows_the_tag_it_gets(root):
+    song = root / "Best" / "Adda - Night.mp3"
+    _song(song, TIT2="Night", TALB="Best")
+    _scan()
+    assert _artists() == {"Adda"}, "the premise"
+    _favourite("artist", ADDA)
+
+    _retag(song, TPE1="Ada")
+    _scan()
+
+    assert _favourites() == [f"artist_{ADA}"]
+
+
+def test_the_album_artist_is_enough_for_files_without_an_artist(root):
+    songs = _album(root / "Best", TPE2="Adda")
+    _scan()
+    _favourite("artist", ADDA)
+
+    for song in songs:
+        _retag(song, TPE2="Ada")
+    _scan()
+
+    assert _favourites() == [f"artist_{ADA}"]
+
+
+def test_a_song_by_somebody_else_does_not_decide_what_became_of_a_duo(root):
+    """Its album artist went from the duo to the first one. The songs of the duo itself say it became two."""
+    duo = "Ada with Eve"
+    songs = _album(root / "Best", TPE1=duo, TPE2=duo)
+    guest = root / "Best" / "9.mp3"
+    _song(guest, TIT2="Guest", TPE1="Ida", TPE2=duo, TALB="Best")
+    _scan()
+    _favourite("artist", create_hash(duo, decode=True))
+
+    for song in songs:
+        _retag(song, TPE1="Ada; Eve", TPE2="Ada")
+    _retag(guest, TPE2="Ada")
+    _scan()
+
+    assert _artists() == {"Ada", "Eve", "Ida"}, "the premise"
+    assert _favourites() == [f"artist_{create_hash(duo, decode=True)}"]
 
 
 def test_an_album_artist_cleared_in_the_tag_editor_renames_nobody(root):
@@ -330,7 +387,8 @@ def test_a_picture_the_user_chose_comes_along(root, pictures, chosen):
     assert is_user_set(ADA) == chosen
 
 
-def test_a_chosen_picture_wins_over_one_found_online(root, pictures):
+def test_the_picture_an_artist_has_already_stays(root, pictures):
+    """And it is not marked as chosen, or the online lookup would leave it alone for good."""
     from aivinnet.lib.artist_image import is_user_set, user_set_dir
 
     [song] = _album(root / "Best", 1, TPE1="Adda")
@@ -345,8 +403,22 @@ def test_a_chosen_picture_wins_over_one_found_online(root, pictures):
     _retag(song, TPE1="Ada")
     _scan()
 
-    assert [path.read_bytes() for path in _pictures(ADA)] == [b"chosen"] * 3
-    assert is_user_set(ADA)
+    assert [path.read_bytes() for path in _pictures(ADA)] == [b"found"] * 3
+    assert not is_user_set(ADA)
+
+
+def test_a_picture_that_was_taken_away_is_looked_up_for_the_new_name(root, pictures):
+    """The one of the misspelt name was somebody else. That says nothing about the right name."""
+    from aivinnet.lib.artist_image import is_user_set, user_set_dir
+
+    [song] = _album(root / "Best", 1, TPE1="Adda")
+    _scan()
+    (user_set_dir() / ADDA).touch()
+
+    _retag(song, TPE1="Ada")
+    _scan()
+
+    assert not is_user_set(ADA)
 
 
 def test_a_failed_write_moves_neither_the_songs_nor_the_artist(root, pictures, monkeypatch):
