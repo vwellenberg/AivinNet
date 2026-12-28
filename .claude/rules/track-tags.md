@@ -552,15 +552,18 @@ Der Hash **ignoriert Satzzeichen und Groß-/Kleinschreibung** (`create_hash` wir
 Nicht-Alphanumerische weg). Ein fehlender Apostroph ist also harmlos, ein Buchstabendreher
 (`Josjua` vs `Joshua`) nicht.
 
-**Fehlt der Album-Artist-Tag, entscheidet das Album, nicht die Datei** (`lib/shared_album_artist.py`). Der Scanner füllt ihn pro Datei aus dem Interpreten, und so standen bei Seal *Hits* drei Songs mit „Seal feat. …" als eigene Alben da, *EVE Online OST* zerfiel in 9, *WoW Burning Crusade* in 12. Bei jedem Scan und jedem Start bekommen deshalb alle Dateien mit demselben Album-Tag im selben Ordner, deren Album-Artist fehlt oder nur den Interpreten wiederholt, einen gemeinsamen: den Namen, der auf mehr als der Hälfte steht („feat."-Gäste abgezogen), sonst „Various Artists". Die Zeile trägt danach `extra["albumartist_shared"]`, damit sie beim nächsten Mal wieder mitzählt, obwohl Album-Artist und Interpret jetzt verschieden sind. Nicht angefasst werden: ein Album-Artist-Tag, der etwas anderes sagt als der Interpret (der gilt), Dateien ohne Album-Tag (lose Dateien sind kein Album; erkennbar an `albumhash == album_hash(None, folder, albumartists)`) und gleichnamige Alben in verschiedenen Ordnern. 
+**Fehlt der Album-Artist-Tag, entscheidet das Album, nicht die Datei** (`lib/shared_album_artist.py`). Der Scanner füllt ihn pro Datei aus dem Interpreten, und so standen bei Seal *Hits* drei Songs mit „Seal feat. …" als eigene Alben da, *EVE Online OST* zerfiel in 9, *WoW Burning Crusade* in 12. Bei jedem Scan und jedem Start bekommen deshalb alle Dateien mit demselben Album-Tag im selben Ordner, deren Album-Artist fehlt oder nur den Interpreten wiederholt, einen gemeinsamen: den Namen, der auf mehr als der Hälfte steht („feat."-Gäste abgezogen), sonst „Various Artists". Die Zeile trägt danach `extra["albumartist_shared"]`, damit sie beim nächsten Mal wieder mitzählt, obwohl Album-Artist und Interpret jetzt verschieden sind. Nicht angefasst werden: ein Album-Artist-Tag, der etwas anderes sagt als der Interpret (der gilt), Dateien ohne Album-Tag (lose Dateien sind kein Album; erkennbar an `albumhash == album_hash(None, folder, albumartists)`) und gleichnamige Alben in verschiedenen Ordnern. Ein Tag-Edit übernimmt die Entscheidung der Geschwister; ändert er sie (kleine Gruppe, neuer Interpret), ziehen die Geschwister erst beim nächsten Scan oder Start nach.
 
-⚠️ **Ein Tag-Edit gleicht das ganze Album an, nicht nur seine Datei** (`settle_edited_album`), auch das Album, aus
-dem er sie herausnimmt, in derselben Transaktion wie ihre Zeile. Bis 2026-12-28 warteten die Geschwister auf den
-nächsten Scan. Wer einen Interpreten Song für Song korrigierte, behielt ihn deshalb als Album-Interpreten der ersten
-Songs: Er ging nie, sein Favorit blieb am alten Namen, und das Album stand solange doppelt da. Maßstab für jeden
-Schreibpfad, der Zeilen ändert: Danach zeigt die Bibliothek dasselbe wie nach einem Neustart (so prüft es `_edit` in
-`tests_api/test_artist_edit_song_by_song.py` nach jedem Schritt). Ausnahme ist „Merge“: Dort gilt der Album-Interpret,
-den er jeder Datei gibt.
+⚠️ **Eine Datei, die nur auf dieses Nachziehen wartet, nennt den alten Interpreten nicht mehr**
+(`track_edit._still_named`). Wer einen Interpreten Song für Song korrigierte, behielt ihn sonst als Album-Interpreten
+der ersten Songs: Er ging nie, und sein Favorit, seine Karten und sein Bild blieben am alten Namen (bis 2026-12-28).
+Gefragt wird, worauf sich das Album mit diesem Edit einigt (`album_artist_to_come`): auf den neuen Namen, dann zieht
+alles mit dem letzten Song um. Auf jemand anderen, dann bleibt es stehen, denn der alte kann Song für Song auf
+mehrere aufgeteilt worden sein. Grenze: Der Edit sieht nur seinen eigenen Schritt. Hält einer der neuen Namen die
+Mehrheit und kommt zuletzt, oder gibt es keinen gemeinsamen Album-Interpreten, bekommt der zuletzt getippte alles.
+⚠️ **Die Geschwister nicht gleich beim Edit umschreiben**, so naheliegend das ist: Auf halbem Weg heißt das Album
+„Various Artists“, und gibt es eins mit dem Titel schon woanders, hingen danach die Favoriten beider an einem.
+Test: `tests_api/test_artist_edit_song_by_song.py`.
 
 ## Lose Songs in Bibliothekswurzeln und Sammelordnern
 

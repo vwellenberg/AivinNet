@@ -30,15 +30,15 @@ from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
 from aivinnet.db.utils import track_to_dataclass
 from aivinnet.lib import tag_writer
-from aivinnet.lib.albumhash import SHARED_ALBUM_ARTIST_KEY, album_hash
+from aivinnet.lib.albumhash import album_hash
 from aivinnet.lib.filename_meta import leading_number
 from aivinnet.lib.reference_migration import (
     migrate_identity_references,
     migrate_track_references,
     migrate_track_references_many,
 )
-from aivinnet.lib.rescan_remap import artist_names, remap_albums_by_path, remap_artists_by_path
-from aivinnet.lib.shared_album_artist import ensure_thumbnails, settle_edited_album
+from aivinnet.lib.rescan_remap import artist_names, remap_artists_by_path
+from aivinnet.lib.shared_album_artist import adopt_shared_album_artist, album_artist_to_come
 from aivinnet.lib.tagger import carry_chosen_pictures, create_albums, create_artists, parse_file_tags, scan_scope
 from aivinnet.lib.taglib import (
     extract_thumb,
@@ -93,8 +93,35 @@ def _identity_artist_hashes(track: Track) -> set[str]:
     return hashes
 
 
+def _still_named(old_artist: str, new_artist: str, tags: dict) -> bool:
+    """
+    Whether a file other than the edited one still has the old artist, now that this one has the new.
+
+    An album without album artist tags decides on one album artist, and its other
+    files keep that until the next scan (`lib/shared_album_artist.py`). Corrected
+    song by song, the first ones still had the old name after the last one, and
+    the artist never went. Such a file does not count if its album decides on the
+    new artist now. If it decides on anybody else, nobody knows what became of the
+    old one: it may have been split up song by song. `tags` is the row this edit writes.
+    """
+    waiting: dict[tuple[str, str], str] = {}
+    for track in TrackStore.get_flat_list():
+        if track.filepath == tags["filepath"] or old_artist not in _identity_artist_hashes(track):
+            continue
+        names = artist_names(track)
+        if old_artist in names.artists or old_artist in names.albumartists:
+            return True
+        waiting[(track.folder, track.og_album)] = track.filepath
+
+    for filepath in waiting.values():
+        decided = _as_track({**tags, "albumartists": album_artist_to_come(filepath, tags)}, 0)
+        if new_artist not in {a["artisthash"] for a in decided.albumartists}:
+            return True
+    return False
+
+
 def _retired_identities(
-    old_track: Track, new_track: Track, siblings: dict[str, Track], wrote_album_artist: bool = False
+    old_track: Track, new_track: Track, tags: dict, wrote_album_artist: bool = False
 ) -> list[tuple[str, str, str]]:
     """
     ``(kind, old_hash, new_hash)`` for each album or artist this edit takes the
@@ -105,38 +132,35 @@ def _retired_identities(
     an album on its tracks left every user's album favourite on a hash that no
     longer existed: gone from Favorites, still in the count (#296). They move
     with the last file; until then the old album still exists and keeps them.
-    What becomes of either is the same question as in a scan, and has the same
-    answer (`lib/rescan_remap.py`). `siblings` are the files whose album changes
-    with this one, as they will be.
+    What an artist becomes is the same question as in a scan, and has the same
+    answer (`rescan_remap.remap_artists_by_path`). `tags` is the row of `new_track`.
     """
-    after = {**siblings, new_track.filepath: new_track}
-    # The edited file last: an album torn in two equal parts stays with the files that keep its title.
-    before = [*TrackStore.get_tracks_by_filepaths(siblings), old_track]
+    filepath = tags["filepath"]
+    moves: list[tuple[str, str, str]] = []
 
-    albums = remap_albums_by_path(
-        {t.filepath: t.albumhash for t in before}, {path: t.albumhash for path, t in after.items()}
-    )
-    had = {t.filepath: artist_names(t) for t in before}
-    has = {path: artist_names(t) for path, t in after.items()}
+    if (
+        old_track.albumhash
+        and new_track.albumhash
+        and new_track.albumhash != old_track.albumhash
+        and not any(
+            t.filepath != filepath
+            for t in TrackStore.get_tracks_by_albumhash(old_track.albumhash, including_duplicates=True)
+        )
+    ):
+        moves.append(("album", old_track.albumhash, new_track.albumhash))
+
+    had, has = artist_names(old_track), artist_names(new_track)
     if wrote_album_artist:
-        old, new = had[new_track.filepath].as_typed(), has[new_track.filepath].as_typed()
-        # A file without an artist tag takes its artist from there, so that one was typed as well.
-        has[new_track.filepath] = new._replace(filled=new.filled and not old.filled)
-        had[new_track.filepath] = old
-    artists = remap_artists_by_path(had, has)
-    if not albums and not artists:
-        return []
+        had, has = had.as_typed(), has.as_typed()
+    renamed = remap_artists_by_path({filepath: had}, {filepath: has})
+    for old_artist, new_artist in renamed.items():
+        if not _still_named(old_artist, new_artist, tags):
+            moves.append(("artist", old_artist, new_artist))
 
-    rest = [t for t in TrackStore.get_flat_list() if t.filepath not in after]
-    albums_left = {t.albumhash for t in rest}
-    moves = [("album", old, new) for old, new in albums.items() if old not in albums_left]
-    for old, new in artists.items():
-        if not any(old in _identity_artist_hashes(t) for t in rest):
-            moves.append(("artist", old, new))
     return moves
 
 
-def _carry_favourite_users(kind: str, old_entry, new_hash: str) -> None:
+def _carry_favourite_users(kind: str, old_entry, old_hash: str, new_hash: str) -> None:
     """The retired album/artist's favourite users onto its successor in the store."""
     if old_entry is None:
         return
@@ -149,6 +173,9 @@ def _carry_favourite_users(kind: str, old_entry, new_hash: str) -> None:
     for userid in old_item.fav_userids:
         if userid not in new_item.fav_userids:
             new_item.fav_userids.append(userid)
+    # The old name may be listed until the next scan (`_still_named`), without what has moved.
+    if kind == "artist" and old_hash in ArtistStore.artistmap:
+        ArtistStore.artistmap[old_hash].artist.fav_userids = []
 
 
 # State the stores derive at startup from OTHER tables (favorites, scrobbles,
@@ -211,11 +238,13 @@ def _reconcile_artist(artisthash: str) -> None:
         ArtistStore.artistmap.pop(artisthash, None)
 
 
-def _read_tags(filepath: str) -> dict:
+def _read_tags(filepath: str, share_album_artist: bool = True) -> dict:
     """The file's tags as the indexer reads them, or an error if it has no audio."""
     tags = get_tags(filepath, UserConfig())
     if tags is None or tags["bitrate"] == 0 or tags["duration"] == 0:
         raise TrackEditError("Reindexed file has no readable audio stream")
+    if share_album_artist:
+        adopt_shared_album_artist(tags)
     return tags
 
 
@@ -285,14 +314,6 @@ def _store_track(filepath: str, track: Track, carry_references: bool = True) -> 
     # The folder view looks files up by their hash, and the hash may just have
     # changed with the tags.
     FolderStore.index_file(filepath, track.trackhash, track.added)
-
-
-def _store_siblings(siblings: dict[str, Track]) -> None:
-    """The album the other files are in now. The songs stay what they are, with their plays and favourites."""
-    for track in TrackStore.get_tracks_by_filepaths(siblings):
-        now = siblings[track.filepath]
-        track.albumartists, track.albumhash, track.image = now.albumartists, now.albumhash, now.image
-        track.extra = {**(track.extra or {}), SHARED_ALBUM_ARTIST_KEY: True}
 
 
 def _refresh_ratings(trackhash: str) -> None:
@@ -708,6 +729,8 @@ def _edit(
 
     old_trackhash = old_track.trackhash
     filepath = old_track.filepath
+    old_albumhash = old_track.albumhash
+    old_artist_hashes = _identity_artist_hashes(old_track)
 
     if not os.path.exists(filepath):
         raise TrackNotFoundError("Track file not found on disk")
@@ -742,10 +765,7 @@ def _edit(
         tag_writer.write_tags(filepath, fields)
         # In a merge every file of the album gets this album artist, so what the
         # files that are not written yet decided on no longer counts.
-        tags = _read_tags(filepath)
-        # A merge gives every file its album artist, and that one stands.
-        settled = settle_edited_album(tags) if expected_trackhash is None else []
-        siblings = {row["filepath"]: _as_track(row, row["id"]) for row in settled}
+        tags = _read_tags(filepath, share_album_artist=expected_trackhash is None)
         # The write moved the mtime; the file is no newer to the library for it.
         tags["added"] = old_track.added
         _keep_numbers_from_name(old_track, tags, fields)
@@ -765,22 +785,17 @@ def _edit(
         # (ReferenceBatch); everything else moves with its row, right here.
         wait = repoint and batch is not None and batch.must_wait(filepath, new_trackhash)
 
-        retired = _retired_identities(old_track, new_track, siblings, bool(fields.get("albumartists")))
+        retired = _retired_identities(old_track, new_track, tags, bool(fields.get("albumartists")))
 
         def also(session) -> None:
             if repoint and not wait:
                 migrate_track_references(old_trackhash, new_trackhash, session)
             for kind, old_hash, new_hash in retired:
                 migrate_identity_references(kind, {old_hash: new_hash}, session)
-            if settled:
-                from aivinnet.migrations.albumhash_collapse import relink_favorite_album_links
-
-                relink_favorite_album_links(session)
 
         new_track.id = TrackTable.replace_by_filepath(
             tags,
-            also=also if (repoint and not wait) or retired or settled else None,
-            settled=settled,
+            also=also if (repoint and not wait) or retired else None,
         )
     except Exception as exc:
         log.error("Track edit failed for %s: %s", filepath, exc)
@@ -812,7 +827,6 @@ def _edit(
         extract_thumb(filepath, tags["albumhash"] + ".webp", overwrite=False)
     except Exception as exc:
         log.warning("Track edit of %s: could not refresh the thumbnail: %s", filepath, exc)
-    ensure_thumbnails({row["albumhash"]: row["filepath"] for row in settled})
     carry_chosen_pictures({old: new for kind, old, new in retired if kind == "artist"})
 
     # The edit succeeded and is reported as such even if a view fails to
@@ -826,18 +840,14 @@ def _edit(
             )
             for kind, old_hash, new_hash in retired
         }
-        # Reconcile the in-memory album/artist maps for both old and new identities.
-        touched = [old_track, new_track, *TrackStore.get_tracks_by_filepaths(siblings), *siblings.values()]
-        albumhashes = {t.albumhash for t in touched} - {""}
-        artisthashes = set().union(*(_identity_artist_hashes(t) for t in touched))
-        _store_siblings(siblings)
         _store_track(filepath, new_track, carry_references=new_trackhash == old_trackhash or repoint)
-        for albumhash in albumhashes:
+        # Reconcile the in-memory album/artist maps for both old and new identities.
+        for albumhash in {old_albumhash, new_track.albumhash} - {""}:
             _reconcile_album(albumhash)
-        for artisthash in artisthashes:
+        for artisthash in old_artist_hashes | _identity_artist_hashes(new_track):
             _reconcile_artist(artisthash)
-        for (kind, _old_hash, new_hash), old_entry in retiring.items():
-            _carry_favourite_users(kind, old_entry, new_hash)
+        for (kind, old_hash, new_hash), old_entry in retiring.items():
+            _carry_favourite_users(kind, old_entry, old_hash, new_hash)
     except Exception:
         log.exception("Track edit of %s is saved, but the library view is stale until the next scan", filepath)
 

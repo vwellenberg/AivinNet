@@ -2,7 +2,7 @@ import json
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from sqlalchemy import JSON, ColumnElement, Integer, String, bindparam, delete, insert, select, text, update
+from sqlalchemy import JSON, Integer, String, bindparam, delete, insert, select, text, update
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from aivinnet.config import UserConfig
@@ -127,12 +127,7 @@ class TrackTable(Base):
             return result.rowcount
 
     @classmethod
-    def replace_by_filepath(
-        cls,
-        tags: dict[str, Any],
-        also: Callable[[Session], None] | None = None,
-        settled: Sequence[dict[str, Any]] = (),
-    ) -> int:
+    def replace_by_filepath(cls, tags: dict[str, Any], also: Callable[[Session], None] | None = None) -> int:
         """
         Swap the row of ``tags["filepath"]`` for one built from ``tags``, in ONE
         transaction, and return the new row id.
@@ -142,12 +137,10 @@ class TrackTable(Base):
         back with it. Done as a DELETE and an INSERT in separate commits, a
         failure in between (a locked database, live on 2026-09-30) left the
         file on disk and no row for it: the track was gone from the library.
-        `settled` as in `apply_scan`.
         """
         with DbEngine.manager(commit=True) as session:
             session.execute(delete(cls).where(cls.filepath == tags["filepath"]))
             result = session.execute(insert(cls).values(tags))
-            cls._write_settled(session, settled)
             if also is not None:
                 also(session)
             return result.inserted_primary_key[0]
@@ -157,24 +150,10 @@ class TrackTable(Base):
         cls.apply_scan(filepaths, [])
 
     @classmethod
-    def raw_rows(cls, *where: ColumnElement[bool]) -> list[dict[str, Any]]:
-        """Every row (`where`) as it is stored, without what the model makes of it (`get_all`)."""
+    def raw_rows(cls) -> list[dict[str, Any]]:
+        """Every row as it is stored, without what the model makes of it (`get_all`)."""
         with DbEngine.manager() as session:
-            return [dict(row) for row in session.execute(select(cls.__table__).where(*where)).mappings()]
-
-    @classmethod
-    def _write_settled(cls, session: Session, rows: Sequence[dict[str, Any]]) -> None:
-        """Rows that stay, with the album their siblings decided on (`lib/shared_album_artist.py`)."""
-        if not rows:
-            return
-        table = cls.__table__
-        columns = ("albumartists", "albumhash", "extra")
-        session.connection().execute(
-            update(table)
-            .where(table.c.id == bindparam("rowid"))
-            .values({name: bindparam(f"new_{name}") for name in columns}),
-            [{"rowid": row["id"], **{f"new_{name}": row[name] for name in columns}} for row in rows],
-        )
+            return [dict(row) for row in session.execute(select(cls.__table__)).mappings()]
 
     @classmethod
     def apply_scan(
@@ -200,6 +179,14 @@ class TrackTable(Base):
                 conn.execute(delete(TrackTable).where(TrackTable.filepath.in_(chunk)))
             if rows:
                 conn.execute(insert(cls), rows)
-            cls._write_settled(conn, settled)
+            if settled:
+                table = cls.__table__
+                columns = ("albumartists", "albumhash", "extra")
+                conn.connection().execute(
+                    update(table)
+                    .where(table.c.id == bindparam("rowid"))
+                    .values({name: bindparam(f"new_{name}") for name in columns}),
+                    [{"rowid": row["id"], **{f"new_{name}": row[name] for name in columns}} for row in settled],
+                )
             if also is not None:
                 also(conn)

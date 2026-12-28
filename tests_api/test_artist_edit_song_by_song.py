@@ -1,7 +1,7 @@
 """An artist corrected in the tag editor song by song, in an album without album artist tags.
 
 Such an album decides on one album artist itself (`lib/shared_album_artist.py`).
-The edit asked the other files, but left their rows as they were until the next
+An edit asks the other files, but leaves their rows as they are until the next
 scan. The first song kept the old name as its album artist, so the old artist
 never went, and its favourite stayed with it.
 
@@ -9,7 +9,7 @@ Real files, the real scanner and the temporary database from `api_client`.
 """
 
 import pytest
-from sqlalchemy import insert, select, update
+from sqlalchemy import insert, select
 from test_album_merge import _favourite as _favourite_row
 from test_album_merge import _favourites, _retag, _scan, _song, root  # noqa: F401
 from test_artist_rename_rescan import (  # noqa: F401
@@ -29,17 +29,13 @@ VARIOUS = create_hash("Various Artists", decode=True)
 
 
 def _edit(path, **fields):
-    """An edit. The library shows what is in the database, and a start has nothing to repair in there."""
+    """An edit, after which the library shows what is in the database."""
     from aivinnet.lib.track_edit import edit_track_tags_by_filepath
-    from aivinnet.setup.sqlite import run_migrations
 
     track = edit_track_tags_by_filepath(path.as_posix(), fields)
-    shown, links = _library(), _album_links()
+    shown = _library()
     _load()
     assert shown == _library()
-    run_migrations()
-    _load()
-    assert (shown, links) == (_library(), _album_links())
     return track
 
 
@@ -52,13 +48,15 @@ def _load() -> None:
         load_into_mem()
 
 
-def _album_links() -> list:
-    """The album the heart of a song links to."""
-    from aivinnet.db.engine import DbEngine
-    from aivinnet.db.userdata import FavoritesTable
+def _restart() -> None:
+    from aivinnet.setup.sqlite import run_migrations
 
-    with DbEngine.manager() as session:
-        return [extra.get("album") for extra in session.scalars(select(FavoritesTable.extra))]
+    run_migrations()
+    _load()
+
+
+# What settles the rest of the album: whichever comes first.
+later = pytest.mark.parametrize("later", [_scan, _restart], ids=["scan", "restart"])
 
 
 def _favourite(kind: str, item: str) -> None:
@@ -109,9 +107,10 @@ def _album_of(path) -> str:
     return TrackStore.get_tracks_by_filepaths([path.as_posix()])[0].albumhash
 
 
+@later
 @pytest.mark.parametrize("guest", [False, True], ids=["alone", "with a guest"])
 @pytest.mark.parametrize("count", [1, 2, 3, 4])
-def test_the_favourite_follows_with_the_last_song(root, count, guest):
+def test_the_favourite_follows_with_the_last_song(root, count, guest, later):
     songs = _album(root / "Best", count, TPE1="Adda")
     if guest:
         _guest(root / "Best")
@@ -123,12 +122,10 @@ def test_the_favourite_follows_with_the_last_song(root, count, guest):
         assert "Adda" in _artists()
         _edit(song, artists=["Ada"])
 
-    assert _favourites() == [f"artist_{ADA}"]
-    left = _artists()
-    assert left - {"Various Artists"} == {"Ada"} | ({"Eve"} if guest else set())
-    _scan()
+    assert _favourites() == [f"artist_{ADA}"], "at once"
+    later()
     assert _favourites() == [f"artist_{ADA}"], "and it stays there"
-    assert _artists() == left, "the scan had nothing left to settle"
+    assert _artists() - {"Various Artists"} == {"Ada"} | ({"Eve"} if guest else set())
 
 
 @pytest.mark.parametrize("count", [1, 2, 3, 4])
@@ -152,8 +149,10 @@ def test_an_album_artist_that_repeats_the_artist_is_corrected_with_it(root, coun
         assert _favourites() == [f"artist_{ADDA}"], "a file still has the old name"
         _edit(song, **{field: ["Ada"] for field in fields})
 
-    assert _artists() == {"Ada"}
     assert _favourites() == [f"artist_{ADA}"]
+    _scan()
+    assert _favourites() == [f"artist_{ADA}"]
+    assert _artists() == {"Ada"}
 
 
 def test_the_cards_and_marks_of_the_artist_follow(root):
@@ -250,36 +249,66 @@ def test_a_compilation_stays_one(root, tag):
 
     _edit(songs[0], artists=["Ada"])
 
-    assert _albums() == [("Hits", "Various Artists")]
-    assert _favourites() == sorted([f"artist_{ADA}", f"artist_{VARIOUS}", f"album_{album}"])
+    for settle in (lambda: None, _scan):
+        settle()
+        assert _albums() == [("Hits", "Various Artists")]
+        assert _favourites() == sorted([f"artist_{ADA}", f"artist_{VARIOUS}", f"album_{album}"])
 
 
-def test_the_album_stays_one_and_keeps_its_favourite(root):
-    """It was in two parts after the first song, until the next scan."""
-    songs = _album(root / "Best", 4, TPE1="Adda")
-    _scan()
-    _favourite("album", _album_of(songs[0]))
-
-    for song, artist in zip(songs, ("Adda", "Various Artists", "Ada", "Ada"), strict=True):
-        _edit(song, artists=["Ada"])
-        assert _albums() == [("Best", artist)]
-        assert _favourites() == [f"album_{_album_of(songs[0])}"]
-
-
-def test_the_album_a_song_is_taken_out_of_decides_again(root):
-    """The guest had the album artist of the songs that went."""
-    songs = _album(root / "Best", 2, TPE1="Adda")
-    guest = _guest(root / "Best")
+def test_an_artist_corrected_to_somebody_else_in_every_song_keeps_everything(root):
+    """The last song says "Eve", but the album does not."""
+    names = ("Bob", "Cid", "Dan", "Eve")
+    songs = _album(root / "Mix", len(names), TPE1="Adda")
     _scan()
     _favourite("artist", ADDA)
-    _favourite("album", _album_of(guest))
-    assert _albums() == [("Best", "Adda")], "the premise"
+
+    for song, name in zip(songs, names, strict=True):
+        _edit(song, artists=[name])
+    assert _favourites() == [f"artist_{ADDA}"]
+    _scan()
+
+    assert _artists() == {"Various Artists", *names}
+    assert _favourites() == [f"artist_{ADDA}"]
+
+
+@later
+@pytest.mark.parametrize("count", [2, 3, 4])
+def test_the_favourite_of_the_album_does_not_go_to_a_compilation_of_the_same_name(root, count, later):
+    """Halfway the album is "Various Artists", like the other one."""
+    songs = _album(root / "Adda" / "Hits", count, TPE1="Adda")
+    others = [root / "Sampler" / "Hits" / f"{n}.mp3" for n in range(3)]
+    for path, artist in zip(others, ("Bob", "Cid", "Eve"), strict=True):
+        _song(path, TIT2=f"By {artist}", TPE1=artist, TALB="Hits")
+    _scan()
+    old, compilation = _album_of(songs[0]), _album_of(others[0])
+    assert old != compilation, "the premise"
+    _favourite("album", old)
 
     for song in songs:
-        _edit(song, album="Rest", artists=["Ada"])
+        _edit(song, artists=["Ada"])
+        assert _favourites() != [f"album_{compilation}"]
+    later()
 
-    assert _albums() == [("Best", "Eve"), ("Rest", "Ada")]
-    assert _favourites() == sorted([f"artist_{ADA}", f"album_{_album_of(guest)}"]), "the album keeps its title"
+    assert _album_of(others[0]) == compilation
+    assert _favourites() == [f"album_{_album_of(songs[0])}"] != [f"album_{compilation}"]
+
+
+def test_an_album_artist_typed_for_songs_without_an_artist_tag_is_not_their_artist(root):
+    """Their artist is in the file name, and nobody typed over that."""
+    folder = root / "Party"
+    songs = [folder / "Adda - Radio.mp3", folder / "Eve - Dancing.mp3"]
+    for song in songs:
+        _song(song, TIT2=song.stem, TALB="Party")
+    _scan()
+    assert {"Adda", "Eve"} <= _artists(), "the premise"
+    _favourite("artist", ADDA)
+    _favourite("artist", EVE)
+
+    for song in songs:
+        _edit(song, albumartists=["Party Mix"])
+    _scan()
+
+    assert _favourites() == sorted([f"artist_{ADDA}", f"artist_{EVE}"])
 
 
 def test_an_album_artist_somebody_wrote_is_left_alone(root):
@@ -296,80 +325,48 @@ def test_an_album_artist_somebody_wrote_is_left_alone(root):
     assert _favourites() == [f"artist_{ADDA}"], "a file still names it"
 
 
-def test_the_hearts_and_plays_of_the_other_songs_stay(root):
-    """Their album moves with the edit, and the heart of a song links to its album."""
+@pytest.mark.parametrize("fields", [{}, {"album": "Rest"}], ids=["stays", "goes to another album"])
+def test_the_edit_knows_what_the_next_scan_decides(root, fields):
+    """For the album that waits, which is not the one of the edited song if that was taken out of it."""
     from aivinnet.db.engine import DbEngine
-    from aivinnet.db.userdata import FavoritesTable, ScrobbleTable
+    from aivinnet.db.libdata import TrackTable
+    from aivinnet.lib import track_edit
 
-    songs = _album(root / "Best", 2, TPE1="Adda")
-    _scan()
-    track = _track(songs[1])
-    _favourite("track", track.trackhash)
-    with DbEngine.manager(commit=True) as session:
-        link = {"album": track.albumhash, "filepath": track.filepath}
-        session.execute(update(FavoritesTable).values(extra=link))
-        play = {"trackhash": track.trackhash, "duration": 60, "timestamp": 1_700_000_000, "source": "q:", "userid": 1}
-        session.execute(insert(ScrobbleTable).values(**play, extra={}))
-    _load()
-    assert (_track(songs[1]).fav_userids, _track(songs[1]).playcount) == ([1], 1), "the premise"
-
-    _edit(songs[0], artists=["Ada"])
-
-    now = _track(songs[1])
-    assert now.albumhash != track.albumhash, "the premise"
-    assert (now.trackhash, now.fav_userids, now.playcount) == (track.trackhash, [1], 1)
-    assert _album_links() == [now.albumhash]
-
-
-def _track(path):
-    from aivinnet.store.tracks import TrackStore
-
-    return TrackStore.get_tracks_by_filepaths([path.as_posix()])[0]
-
-
-def test_the_album_has_a_cover_under_its_new_hash(root):
-    """Also the one that only stays behind, which no file was edited in."""
-    from io import BytesIO
-
-    from mutagen.id3 import APIC, ID3
-    from PIL import Image
-
-    from aivinnet.settings import Paths
-
-    cover = BytesIO()
-    Image.new("RGB", (300, 300), "red").save(cover, "PNG")
     songs = _album(root / "Best", 2, TPE1="Adda")
     guest = _guest(root / "Best")
-    for path in (*songs, guest):
-        tags = ID3(path)
-        tags.add(APIC(encoding=3, mime="image/png", type=3, data=cover.getvalue()))
-        tags.save(path)
+    _scan()
+    _favourite("artist", ADDA)
+    _edit(songs[0], artists=["Ada"])
+
+    said = {}
+    ask = track_edit.album_artist_to_come
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(track_edit, "album_artist_to_come", lambda path, tags: said.setdefault(path, ask(path, tags)))
+        _edit(songs[1], artists=["Ada"], **fields)
     _scan()
 
-    for song in songs:
-        _edit(song, album="Rest")
+    with DbEngine.manager() as session:
+        row = select(TrackTable.albumartists).where(TrackTable.filepath == guest.as_posix())
+        assert said == {guest.as_posix(): session.scalar(row)}
+    assert said[guest.as_posix()] == ("Various Artists" if fields else "Ada")
 
-    for path in (songs[0], guest):
-        assert (Paths().sm_thumb_path / f"{_album_of(path)}.webp").exists()
 
-
-def test_a_failed_write_leaves_the_other_songs_as_they_were(root, monkeypatch):
+def test_an_edit_that_fails_leaves_the_favourite_where_it_was(root, monkeypatch):
     from aivinnet.lib import track_edit
-    from aivinnet.migrations import albumhash_collapse
 
     songs = _album(root / "Best", 2, TPE1="Adda")
     _scan()
     _favourite("artist", ADDA)
+    _edit(songs[0], artists=["Ada"])
     before, raw = _library(), [song.read_bytes() for song in songs]
 
     def full(*_args):
         raise OSError("disk full")
 
     with monkeypatch.context() as patch, pytest.raises(track_edit.TrackEditError):
-        patch.setattr(albumhash_collapse, "relink_favorite_album_links", full)
-        track_edit.edit_track_tags_by_filepath(songs[0].as_posix(), {"artists": ["Ada"]})
+        patch.setattr(track_edit, "migrate_identity_references", full)
+        track_edit.edit_track_tags_by_filepath(songs[1].as_posix(), {"artists": ["Ada"]})
 
     assert [song.read_bytes() for song in songs] == raw
-    assert _library() == before
-    _load()
+    assert _favourites() == [f"artist_{ADDA}"]
     assert _library() == before
