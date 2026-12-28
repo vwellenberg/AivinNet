@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 
-// "Recently favorited" on Favorites: the last 30, sideways, with "See all".
+// The card rows on Favorites: up to 30 each, sideways, with "See all".
 
 const { getAllFavs, EMPTY } = vi.hoisted(() => ({
     getAllFavs: vi.fn(),
@@ -12,7 +12,6 @@ vi.mock('@/requests/online', () => ({ getSavedOnline: vi.fn(), getOnlineSettings
 vi.mock('@/requests/favorite', () => ({ getAllFavs }))
 vi.mock('@/stores/notification', () => ({ useToast: () => ({ showError: vi.fn() }) }))
 vi.mock('@/stores/modal', () => ({ default: () => ({}) }))
-vi.mock('@/stores/content-width', () => ({ fetchCardCount: { value: 6 } }))
 vi.mock('@/helpers/usePlayFrom', () => ({ playFromFavorites: vi.fn() }))
 vi.mock('@/utils/updatePageTitle', () => ({ default: vi.fn() }))
 vi.mock('@/utils/colortools/pageGradient', () => ({ brandGradient: () => 'none' }))
@@ -38,30 +37,31 @@ vi.mock('@/components/Online/SavedOnline.vue', () => ({ default: EMPTY }))
 import { playSources } from '@/enums'
 import Favorites from '@/views/Favorites.vue'
 
-describe('Favorites: the "Recently favorited" row', () => {
-    it('asks for 30, scrolls on phone and desktop, and leads to all of them', async () => {
+describe('Favorites: the card rows', () => {
+    it('ask for 30, scroll on phone and desktop, and lead to all of them', async () => {
         setActivePinia(createPinia())
         const recents = [{ type: 'track', item: { trackhash: 't1' } }]
         getAllFavs.mockResolvedValue({
             recents,
-            albums: [],
+            albums: [{ albumhash: 'al1' }],
             tracks: [],
-            artists: [],
-            count: { albums: 0, tracks: 1, artists: 0 },
+            artists: [{ artisthash: 'ar1' }],
+            count: { albums: 1, tracks: 1, artists: 1 },
         })
         const page = mount(Favorites)
         await flushPromises()
 
-        expect(getAllFavs).toHaveBeenCalledWith(6, 6, 6, 30)
-        const row = page.findComponent('.row') as any
-        expect(row.props()).toMatchObject({
-            title: 'Recently favorited',
+        expect(getAllFavs).toHaveBeenCalledWith(6, 30, 30, 30)
+        const rows = page.findAllComponents('.row').map((row: any) => row.props())
+        expect(rows.map(r => [r.title, r.route])).toEqual([
+            ['Recently favorited', '/favorites/recent'],
+            ['Favorite albums', '/favorites/albums'],
+            ['Favorite artists', '/favorites/artists'],
+        ])
+        for (const row of rows) expect(row).toMatchObject({ swipe: true, scroll: true, alwaysSeeAll: true })
+        expect(rows[0]).toMatchObject({
             items: recents,
-            route: '/favorites/recent',
             playSource: playSources.favorite,
-            swipe: true,
-            scroll: true,
-            alwaysSeeAll: true,
         })
     })
 })

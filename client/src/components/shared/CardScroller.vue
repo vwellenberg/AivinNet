@@ -134,12 +134,12 @@ const props = defineProps<{
     icon?: Component
     // A phone row swipes sideways: on a phone it renders every item, not the
     // columns' worth (see `visible`), the ones off screen a moment later (see
-    // `rendered`). Home's rows and "Recently favorited" pass it.
+    // `rendered`). Home's and Favorites' rows pass it.
     swipe?: boolean
     // A DESKTOP row scrolls sideways too: above the phone breakpoint it renders
     // every item as a whole tile on the columns of the rows around it, with
     // arrows for the mouse. A phone keeps its swipe row, with or without this.
-    // Every Home row passes it (user, 2026-12-25), and "Recently favorited".
+    // Every row of Home (user, 2026-12-25) and Favorites (2026-12-28) passes it.
     scroll?: boolean
     // Which of the row's selections is shown (the genre chip of "Never played").
     // Another one is another list: the row goes back to its start.
