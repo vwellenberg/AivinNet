@@ -14,6 +14,9 @@
                      below: the group size must match the CSS column count. -->
                 <div ref="gridprobe" aria-hidden="true"></div>
             </template>
+            <template #after>
+                <slot name="footer"></slot>
+            </template>
             <template #default="{ item, index, active }">
                 <DynamicScrollerItem
                     :item="item"
@@ -36,19 +39,28 @@ import { computed, ref } from 'vue'
 
 import useSearchStore from '@/stores/search'
 import useCardGridColumns from '@/helpers/useCardGridColumns'
+import type { playSources } from '@/enums'
 
 import SearchSvg from '@/assets/icons/search.svg'
 import NoItems from '@/components/shared/NoItems.vue'
 import CardRow from '@/components/shared/CardRow.vue'
 import AlbumsFetcher from '@/components/ArtistView/AlbumsFetcher.vue'
 
-const props = defineProps<{
-    page?: 'album' | 'artist' | 'playlist'
-    fetch_callback?: () => Promise<void>
-    items: any[]
-    outside_route?: boolean
-    showNoItemsComponent?: boolean
-}>()
+const props = withDefaults(
+    defineProps<{
+        page?: 'album' | 'artist' | 'playlist'
+        fetch_callback?: () => Promise<void>
+        items: any[]
+        outside_route?: boolean
+        showNoItemsComponent?: boolean
+        // Is there a next page? A host that is not the search says so here;
+        // left out, the search store answers.
+        more?: boolean
+        playSource?: playSources
+    }>(),
+    // Vue reads a missing boolean prop as `false`.
+    { more: undefined }
+)
 
 const search = useSearchStore()
 
@@ -81,12 +93,13 @@ const scrollerItems = computed(() => {
             component: CardRow,
             props: {
                 items: props.items.slice(i * maxCards, (i + 1) * maxCards),
+                playSource: props.playSource,
             },
             key: i,
         })
     }
 
-    const moreItems = props.page === 'album' ? search.albums.more : search.artists.more
+    const moreItems = props.more ?? (props.page === 'album' ? search.albums.more : search.artists.more)
 
     if (props.fetch_callback && moreItems) {
         items.push({

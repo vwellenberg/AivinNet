@@ -35,6 +35,7 @@ const PlaylistView = () => import('@/views/PlaylistView/index.vue')
 const SmartPlaylistView = () => import('@/views/SmartPlaylistView.vue')
 const ArtistDiscographyView = () => import('@/views/ArtistDiscography.vue')
 const FavoriteCardScroller = () => import('@/views/FavoriteCardScroller.vue')
+const RecentFavoritesView = () => import('@/views/RecentFavoritesView.vue')
 const StatsView = () => import('@/views/Stats/main.vue')
 const RewindView = () => import('@/views/Rewind/main.vue')
 const PairView = () => import('@/views/PairView.vue')
@@ -194,6 +195,12 @@ const favoriteTracks = {
     component: FavoriteTracks,
 }
 
+const recentFavorites = {
+    path: '/favorites/recent',
+    name: 'RecentFavoritesView',
+    component: RecentFavoritesView,
+}
+
 const notFound = {
     name: 'NotFound',
     path: '/:pathMatch(.*)',
@@ -309,6 +316,7 @@ const routes = [
     favoriteAlbums,
     favoriteTracks,
     favoriteArtists,
+    recentFavorites,
     NowPlayingView,
     Home,
     AlbumListView,
@@ -341,6 +349,7 @@ const Routes = {
     favoriteAlbums: favoriteAlbums.name,
     favoriteTracks: favoriteTracks.name,
     favoriteArtists: favoriteArtists.name,
+    recentFavorites: recentFavorites.name,
     nowPlaying: NowPlayingView.name,
     Home: Home.name,
     AlbumList: AlbumListView.name,

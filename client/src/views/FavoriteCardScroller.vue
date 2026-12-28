@@ -1,12 +1,12 @@
 <template>
-    <CardGridPage :page="itemtype" :items="items" :fetch_callback="() => loadMore()">
+    <CardGridPage :page="itemtype" :items="items" :more="more" :fetch_callback="() => loadMore()">
         <template #header>
             <GenericHeader :entity="itemtype">
                 <template #name
                     >Favorite <span style="text-transform: capitalize">{{ itemtype }}s</span></template
                 >
                 <template #description
-                    >You have {{ itemtype == 'album' ? albumCount : artistCount }} favorited
+                    >You have {{ pages[itemtype].total }} favorited
                     {{ itemtype + (items.length == 1 ? '' : 's') }}</template
                 >
             </GenericHeader>
@@ -17,7 +17,7 @@
 <script setup lang="ts">
 import { Routes } from '@/router'
 import { useRoute } from 'vue-router'
-import { computed, onMounted, Ref, ref } from 'vue'
+import { computed, onMounted, reactive, Ref, ref } from 'vue'
 
 import { Album, Artist } from '@/interfaces'
 import { getFavAlbums, getFavArtists } from '@/requests/favorite'
@@ -25,15 +25,21 @@ import { getFavAlbums, getFavArtists } from '@/requests/favorite'
 import CardGridPage from './SearchView/CardGridPage.vue'
 import GenericHeader from '@/components/shared/GenericHeader.vue'
 
-let albumCount = 0
-let artistCount = 0
+const PAGE = 50
+
+// Per type: the server's row count and how many rows were asked for. The
+// answer leaves orphaned favorites out, so `items.length` is not the offset.
+const pages = reactive({
+    album: { total: 0, offset: 0 },
+    artist: { total: 0, offset: 0 },
+})
 let waitingForMore = false
 
 const route = useRoute()
 const albums: Ref<Album[]> = ref([])
 const artists: Ref<Artist[]> = ref([])
 
-const itemtype = computed(() => {
+const itemtype = computed<'album' | 'artist'>(() => {
     if (route.name == Routes.favoriteAlbums) {
         return 'album'
     }
@@ -49,36 +55,32 @@ const items = computed(() => {
     return artists.value
 })
 
+const more = computed(() => pages[itemtype.value].offset < pages[itemtype.value].total)
+
 async function loadMore() {
-    let counter: number
+    const type = itemtype.value
+    const page = pages[type]
 
-    if (itemtype.value == 'artist') {
-        counter = artistCount
-    } else {
-        counter = albumCount
-    }
-
-    if (waitingForMore || (counter && counter <= items.value.length)) return
+    if (waitingForMore || (page.offset && page.offset >= page.total)) return
 
     waitingForMore = true
-    const start = items.value.length ? 50 + items.value.length : 0
-    const data = await (itemtype.value == 'artist' ? getFavArtists(start, 50) : getFavAlbums(start, 50))
+    try {
+        const data = await (type == 'artist' ? getFavArtists(page.offset, PAGE) : getFavAlbums(page.offset, PAGE))
+        // `useAxios` does not reject: a failed request has no data.
+        if (!data) return
 
-    if (data.total !== -1) {
-        if (itemtype.value == 'artist') {
-            artistCount = data.total
+        // Only the first page carries the total, the others say -1.
+        if (data.total !== -1) page.total = data.total
+        page.offset += PAGE
+
+        if ('artists' in data) {
+            artists.value.push(...data.artists)
         } else {
-            albumCount = data.total
+            albums.value.push(...data.albums)
         }
+    } finally {
+        waitingForMore = false
     }
-
-    if ('artists' in data) {
-        artists.value.push(...data.artists)
-    } else {
-        albums.value.push(...data.albums)
-    }
-
-    waitingForMore = false
 }
 
 onMounted(async () => {

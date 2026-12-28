@@ -270,7 +270,7 @@ describe('a phone keeps its swipe row', () => {
 describe('the scroll row style', () => {
     const source = readFileSync('src/components/shared/CardScroller.vue', 'utf8')
     const start = source.indexOf('.recentwrap.is-scrolling {')
-    const block = source.slice(start, source.indexOf('// Swipe rows (Home, phones only).'))
+    const block = source.slice(start, source.indexOf('// Swipe rows (phones only).'))
 
     it('finds the block', () => {
         expect(start).toBeGreaterThan(-1)

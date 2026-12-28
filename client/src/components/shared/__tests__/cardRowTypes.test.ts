@@ -44,6 +44,12 @@ describe('CardRow, mixed', () => {
         expect(w.findComponent(stubs.FolderCard).props('folder')).toMatchObject({ path: '/music/Singles' })
     })
 
+    it('plays a track tile from the list the page names', () => {
+        const w = mount(CardRow, { props: { items, playSource: playSources.favorite }, global: { stubs } })
+
+        expect(w.findComponent(stubs.TrackCard).props('playSource')).toBe(playSources.favorite)
+    })
+
     it('draws two tracks of one album as two tiles', () => {
         const two = [
             { type: 'track', trackhash: 't1', albumhash: 'al1', title: 'One' },
