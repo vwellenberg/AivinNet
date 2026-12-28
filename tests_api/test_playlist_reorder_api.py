@@ -122,3 +122,56 @@ def test_another_users_playlist_is_not_reorderable(playlists_api):
 
     playlists_api.userid = 1
     assert _stored(playlist_id) == ["a", "b"]
+
+
+# --- what the caller cannot see in the track list -----------------------------
+
+
+@pytest.fixture()
+def library(monkeypatch):
+    """A library that holds a, b and c. The lookup itself is the real one."""
+    from types import SimpleNamespace
+
+    from aivinnet.api import playlist as playlist_api
+
+    def group(trackhash):
+        track = SimpleNamespace(trackhash=trackhash, duration=60, image="None", albumhash="x")
+        return SimpleNamespace(get_best=lambda: track)
+
+    monkeypatch.setattr(playlist_api.TrackStore, "trackhashmap", {h: group(h) for h in "abc"})
+    monkeypatch.setattr(playlist_api, "serialize_tracks", lambda ts: [{"trackhash": t.trackhash} for t in ts])
+    monkeypatch.setattr(playlist_api.playlistlib, "get_first_4_images", lambda tracks: [])
+
+
+def _with_stored(trackhashes: list[str]) -> int:
+    """Stored as given: `append_to_playlist` would drop the repeats, older lists have them."""
+    playlist_id = _new_playlist([])
+    PlaylistTable.update_one(playlist_id, {"trackhashes": trackhashes})
+    return playlist_id
+
+
+@pytest.mark.parametrize("query", ["?start=0&limit=-1", "?no_tracks=true", "?start=0&limit=1"])
+def test_a_playlist_names_its_dead_entries_and_repeats(playlists_api, library, query):
+    playlist_id = _with_stored(["a", ORPHAN, "b", "a", ORPHAN])
+
+    body = playlists_api.get(f"/playlists/{playlist_id}{query}").get_json()
+
+    assert (body["missing"], body["duplicates"]) == (2, ["a"])
+
+
+def test_songs_repeats_and_dead_entries_add_up_to_the_count(playlists_api, library):
+    playlist_id = _with_stored(["a", ORPHAN, "b", "a", "c", "b"])
+
+    body = playlists_api.get(f"/playlists/{playlist_id}?start=0&limit=-1").get_json()
+
+    assert len(body["tracks"]) + len(body["duplicates"]) + body["missing"] == body["info"]["count"]
+
+
+def test_a_playlist_with_repeats_can_be_reordered_from_what_it_answers(playlists_api, library):
+    playlist_id = _with_stored(["c", "a", "b", "a"])
+    body = playlists_api.get(f"/playlists/{playlist_id}?start=0&limit=-1").get_json()
+
+    ordered = sorted([t["trackhash"] for t in body["tracks"]] + body["duplicates"])
+
+    assert _reorder(playlists_api, playlist_id, ordered).status_code == 200
+    assert _stored(playlist_id) == ["a", "a", "b", "c"]

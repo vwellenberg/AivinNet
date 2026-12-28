@@ -1,6 +1,11 @@
 """Tests for the pure playlist trackhash maintenance helpers."""
 
-from aivinnet.lib.playlist_maintenance import merge_trackhashes, prune_orphan_trackhashes
+from aivinnet.lib.playlist_maintenance import (
+    extra_occurrences,
+    merge_trackhashes,
+    prune_orphan_trackhashes,
+    trackhash_diff,
+)
 
 
 class TestMergeTrackhashes:
@@ -79,3 +84,16 @@ class TestPruneOrphanTrackhashes:
             "6ce880ca4cca6a59",
         ]
         assert len(kept) == 7
+
+
+class TestExtraOccurrences:
+    def test_nothing_repeated(self):
+        assert extra_occurrences(["a", "b"]) == []
+
+    def test_lists_each_repeat_beyond_the_first_in_stored_order(self):
+        assert extra_occurrences(["a", "b", "a", "c", "b", "a"]) == ["a", "b", "a"]
+
+    def test_the_songs_plus_their_repeats_are_a_permutation_of_the_list(self):
+        stored = ["a", "b", "a", "c", "b", "a"]
+
+        assert trackhash_diff([*dict.fromkeys(stored), *extra_occurrences(stored)], stored) == ([], [])

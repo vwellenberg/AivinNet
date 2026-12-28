@@ -426,7 +426,10 @@ Zeilen), die Liste dahinter
 (`lib/discoveries.py`, aus `ScrobbleTable.first_play_by_trackhash_of`, in SQL gruppiert, pro User
 bis zum nächsten Play gecacht). Vorher verglich der Album-Untertitel nur mit dem Vorzeitraum, der
 Artist-Untertitel mit der ganzen Historie: Ein Album von vor einem Monat war diese Woche „neu“.
-Platzhalter („Unknown“, „Various Artists“) zählen nicht als Artist. ⚠️ `first_play_by_trackhash`
+Platzhalter („Unknown“, „Various Artists“) zählen nicht als Artist. Auch der „New“-Sticker in
+den Charts (Songs, Artists, Alben) folgt dieser Regel. Bis Dezember 2026 hieß er „nicht im
+Vorzeitraum“, und eine Woche Pause machte einen seit einem Jahr gehörten Artist wieder „neu“.
+Nur die Trendpfeile vergleichen mit dem Vorzeitraum. Playlists bekommen ihren Sticker noch so. ⚠️ `first_play_by_trackhash`
 (ohne `_of`) ist **jeder** User — das braucht „Hinzugefügt“, nicht die Statistik.
 
 **„How you listened“ (#538) und der Hörer-Typ in Rewind sind EINE Regel** (`lib/listening_sources.py`):

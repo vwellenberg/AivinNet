@@ -1,4 +1,8 @@
-"""Chart badges compare bounded periods. Lifetime has no previous period."""
+"""
+The "New" sticker means heard for the first time ever, the same as the "new"
+tile (#539): an artist missing only from the period before is not new.
+Playlists are still compared with the period before. Lifetime marks nothing.
+"""
 
 from types import SimpleNamespace
 
@@ -6,8 +10,11 @@ import pytest
 
 
 @pytest.mark.parametrize("group", ["tracks", "artists", "albums", "playlists"])
-@pytest.mark.parametrize(("period", "is_new"), [("alltime", False), ("week", True)])
-def test_chart_new_entry_badge(api_client, monkeypatch, group, period, is_new):
+@pytest.mark.parametrize(
+    ("period", "first_ever"),
+    [("alltime", True), ("week", True), ("week", False), ("lastweek", False)],
+)
+def test_chart_new_entry_badge(api_client, monkeypatch, group, period, first_ever):
     from aivinnet.api import scrobble
 
     client = api_client("aivinnet.api.scrobble")
@@ -42,12 +49,20 @@ def test_chart_new_entry_badge(api_client, monkeypatch, group, period, is_new):
     ):
         monkeypatch.setattr(scrobble, serializer, lambda _: {})
     monkeypatch.setattr(scrobble, "get_current_userid", lambda: client.userid)
-    monkeypatch.setattr(scrobble, "discovered_in", lambda *_: ([artist["artisthash"]], [album.albumhash]))
+    found = ([artist["artisthash"]], [album.albumhash]) if first_ever else ([], [])
+    monkeypatch.setattr(scrobble, "discovered_in", lambda *_: found)
+    monkeypatch.setattr(
+        scrobble,
+        "first_track_plays_of",
+        lambda _: {track.trackhash: start if first_ever else start - 30 * 86400},
+    )
 
     res = client.get(f"/logger/top-{group}?duration={period}")
     assert res.status_code == 200
     body = res.get_json()
     (entry,) = body[group]
+    # Nothing was played in the period before, in every bounded case here.
+    is_new = period != "alltime" and (first_ever or group == "playlists")
     assert entry["trend"]["is_new"] is is_new
-    if group == "albums":
-        assert body["scrobbles"]["text"] == ("1 new album played" if is_new else "1 album played")
+    if group == "albums" and period != "alltime":
+        assert body["scrobbles"]["text"] == f"{int(first_ever)} new album{'' if first_ever else 's'} played"

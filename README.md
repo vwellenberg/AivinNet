@@ -138,7 +138,7 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
 <summary>For tinkerers</summary>
 
 - A REST API behind everything the client does.
-- An [MCP server](mcp_server/) so an assistant can manage playlists and fix tags
+- An [MCP server](mcp_server/) so an assistant can build playlists from what you listen to and fix tags
   for you.
 
 </details>

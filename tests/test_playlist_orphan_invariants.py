@@ -109,6 +109,7 @@ class TestMutationRosterIsComplete:
         "record_added_at",  # added_at map, not the trackhash list
         "prune_added_at",  # added_at map, not the trackhash list
         "trackhash_diff",  # read-only comparison
+        "extra_occurrences",  # read-only: which entries are repeats
     }
 
     def test_no_unregistered_mutation_helper(self):

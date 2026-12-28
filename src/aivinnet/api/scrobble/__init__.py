@@ -15,7 +15,7 @@ from aivinnet.db.userdata import DeviceTable, FavoritesTable, PlaylistTable, Scr
 from aivinnet.lib import playlistlib
 from aivinnet.lib.discoveries import first_heard_in
 from aivinnet.lib.extras import get_extra_info
-from aivinnet.lib.first_play_cache import first_plays_of
+from aivinnet.lib.first_play_cache import first_plays_of, first_track_plays_of
 from aivinnet.lib.home.discover import TrackFacts
 from aivinnet.lib.home.homerows import CUSTOM_PLAYLISTS
 from aivinnet.lib.library_stats import LibraryFile, explored, library_file, library_totals
@@ -329,9 +329,16 @@ def max_playduration(durations) -> int:
 # TODO: Refactor, group and clean up
 
 
-# Lifetime has no previous chart. An empty previous chart in a bounded period,
-# in contrast, legitimately marks each current entry as new.
+# Lifetime has no previous chart to compare with.
 _NO_CHART_COMPARISON = {"trend": "stable", "is_new": False}
+
+
+def _with_first_play(trend: dict, first_time: bool) -> dict:
+    """
+    The arrow compares with the period before. "New" does not: it means heard
+    for the first time ever, as in the "new" tile (#539).
+    """
+    return {**trend, "is_new": first_time}
 
 
 @api.get("/top-tracks")
@@ -350,6 +357,8 @@ def get_top_tracks(query: ChartItemsQuery):
         else ("falling" if current_period_scrobbles < previous_period_scrobbles else "stable")
     )
 
+    first_played = {} if query.duration == "alltime" else first_track_plays_of(get_current_userid())
+
     sorted_tracks = sort_tracks(current_period_tracks, query.order_by)
     top_tracks, total = paginate_window(sorted_tracks, query.offset, query.limit)
 
@@ -358,7 +367,10 @@ def get_top_tracks(query: ChartItemsQuery):
         trend = (
             _NO_CHART_COMPARISON
             if query.duration == "alltime"
-            else calculate_track_trend(track, current_period_tracks, previous_period_tracks)
+            else _with_first_play(
+                calculate_track_trend(track, current_period_tracks, previous_period_tracks),
+                start_time <= first_played.get(track.trackhash, -1) <= end_time,
+            )
         )
         serialized = serialize_track(track)
         track = {
@@ -397,7 +409,7 @@ def get_top_artists(query: ChartItemsQuery):
     current_period_artists = get_artists_in_period(start_time, end_time)
     previous_period_artists = get_artists_in_period(previous_start_time, start_time)
 
-    new_artists = len(discovered_in(get_current_userid(), start_time, end_time)[0])
+    new_artists = set(discovered_in(get_current_userid(), start_time, end_time)[0])
     scrobble_trend = calculate_scrobble_trend(len(current_period_artists), len(previous_period_artists))
 
     sorted_artists = sort_artists(current_period_artists, query.order_by)
@@ -420,7 +432,10 @@ def get_top_artists(query: ChartItemsQuery):
         trend = (
             _NO_CHART_COMPARISON
             if query.duration == "alltime"
-            else calculate_artist_trend(artist, current_period_artists, previous_period_artists)
+            else _with_first_play(
+                calculate_artist_trend(artist, current_period_artists, previous_period_artists),
+                artist["artisthash"] in new_artists,
+            )
         )
 
         artist = {
@@ -436,7 +451,7 @@ def get_top_artists(query: ChartItemsQuery):
         "total": total,
         "max_playduration": max_playduration(entry["playduration"] for entry, _ in valid_artists),
         "scrobbles": {
-            "text": f"{new_artists} {'new' if query.duration != 'alltime' else ''} {ngettext('artist', 'artists', new_artists)}",
+            "text": f"{len(new_artists)} {'new' if query.duration != 'alltime' else ''} {ngettext('artist', 'artists', len(new_artists))}",
             "trend": scrobble_trend,
             "dates": format_date(start_time, end_time),
         },
@@ -458,7 +473,7 @@ def get_top_albums(query: ChartItemsQuery):
     current_period_albums = get_albums_in_period(start_time, end_time)
     previous_period_albums = get_albums_in_period(previous_start_time, start_time)
 
-    new_albums = len(discovered_in(get_current_userid(), start_time, end_time)[1])
+    new_albums = set(discovered_in(get_current_userid(), start_time, end_time)[1])
     scrobble_trend = calculate_scrobble_trend(len(current_period_albums), len(previous_period_albums))
 
     sorted_albums = sort_albums(current_period_albums, query.order_by)
@@ -469,7 +484,10 @@ def get_top_albums(query: ChartItemsQuery):
         trend = (
             _NO_CHART_COMPARISON
             if query.duration == "alltime"
-            else calculate_album_trend(album, current_period_albums, previous_period_albums)
+            else _with_first_play(
+                calculate_album_trend(album, current_period_albums, previous_period_albums),
+                album.albumhash in new_albums,
+            )
         )
         album = {
             **serialize_for_album_card(album),
@@ -484,7 +502,7 @@ def get_top_albums(query: ChartItemsQuery):
         "total": total,
         "max_playduration": max_playduration(a.playduration for a in sorted_albums),
         "scrobbles": {
-            "text": f"{new_albums} {'new ' if query.duration != 'alltime' else ''}album{'' if new_albums == 1 else 's'} played",
+            "text": f"{len(new_albums)} {'new ' if query.duration != 'alltime' else ''}album{'' if len(new_albums) == 1 else 's'} played",
             "trend": scrobble_trend,
             "dates": format_date(start_time, end_time),
         },

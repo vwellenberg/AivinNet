@@ -39,6 +39,13 @@ Pure Helfer dafür in `lib/playlist_maintenance.py`, dort auch testen.
 MCP-Pendant: `move_playlist_track()` macht den Drag-and-Drop-Pfad ohne Browser testbar.
 `sort_playlist_tracks()` verweigert bei Orphans.
 
+⚠️ **`len(tracks) < info.count` heißt nicht „tote Einträge".** `get_tracks_by_trackhashes` gibt
+jeden Song nur einmal heraus, also fehlen auch **doppelt gespeicherte** (ältere Listen haben
+welche: live 4 Playlists neben 6 mit Orphans, 2026-12-28). `GET /playlists/<id>` nennt beides
+getrennt, immer für die ganze Playlist: `missing` (Zahl) und `duplicates` (Hashes). Songs + `duplicates` ergeben ohne
+`missing` eine gültige Permutation für `/reorder`; `/remove-tracks` nimmt pro Eintrag nur **ein**
+Vorkommen heraus, ein doppelter Song braucht also zwei.
+
 ## ⚠️ `extra["added_at"]` ist ein Parallel-Map mit Trackhash-Keys
 
 Jeder Pfad, der `trackhashes` umschreibt, muss das Map mitziehen (`migrate_added_at`) oder
