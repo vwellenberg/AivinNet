@@ -93,7 +93,9 @@ def _identity_artist_hashes(track: Track) -> set[str]:
     return hashes
 
 
-def _retired_identities(old_track: Track, new_track: Track, filepath: str) -> list[tuple[str, str, str]]:
+def _retired_identities(
+    old_track: Track, new_track: Track, filepath: str, wrote_album_artist: bool = False
+) -> list[tuple[str, str, str]]:
     """
     ``(kind, old_hash, new_hash)`` for each album or artist this edit takes the
     LAST file away from, where it is clear what it becomes.
@@ -119,7 +121,11 @@ def _retired_identities(old_track: Track, new_track: Track, filepath: str) -> li
     ):
         moves.append(("album", old_track.albumhash, new_track.albumhash))
 
-    renamed = remap_artists_by_path({filepath: artist_names(old_track)}, {filepath: artist_names(new_track)})
+    had = artist_names(old_track)
+    if wrote_album_artist:
+        # Typed over the one the album had decided on: that is somebody's word, too.
+        had = had._replace(albumartists=had.albumartists + had.shared, shared=())
+    renamed = remap_artists_by_path({filepath: had}, {filepath: artist_names(new_track)})
     for old_artist, new_artist in renamed.items():
         if not any(
             t.filepath != filepath and old_artist in _identity_artist_hashes(t) for t in TrackStore.get_flat_list()
@@ -751,7 +757,7 @@ def _edit(
         # (ReferenceBatch); everything else moves with its row, right here.
         wait = repoint and batch is not None and batch.must_wait(filepath, new_trackhash)
 
-        retired = _retired_identities(old_track, new_track, filepath)
+        retired = _retired_identities(old_track, new_track, filepath, "albumartists" in fields)
 
         def also(session) -> None:
             if repoint and not wait:
