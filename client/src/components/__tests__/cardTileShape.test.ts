@@ -10,7 +10,7 @@ vi.mock("@/helpers/contextMenuHandler", () => ({
 import ArtistCard from "@/components/shared/ArtistCard.vue";
 import FolderCard from "@/components/shared/FolderCard.vue";
 import TrackCard from "@/components/shared/TrackCard.vue";
-import { appSheets, cssOf } from "./compiledCss";
+import { cssOf } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // Every tile has one shape, square or round (user, 2026-12-28): the type label
@@ -23,6 +23,7 @@ const DESK = "not all and (max-width: 900px)";
 const REM = 16;
 const TYPES = [".p-card", ".trackcard", ".artist-card", ".album-card", ".foldercard", ".favcard", ".genre-tile"];
 
+const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const global = cssOf("src/assets/scss/index.scss");
 const scroller = cssOf("src/components/shared/CardScroller.vue");
 const plate = global.of(".card-plate");
@@ -52,7 +53,11 @@ describe("tile shape", () => {
   });
 
   it("lets no type and no row size or move its plate", () => {
-    const own = [...appSheets().values()]
+    // Only the components that say something about a plate: compiling the whole app takes seconds.
+    const files = Object.keys(SOURCES).filter(file => SOURCES[file].slice(SOURCES[file].indexOf("<style")).includes("card-plate"));
+    expect(files.length).toBeGreaterThan(5);
+
+    const own = [global, ...files.map(file => cssOf(file.slice(1)))]
       .flatMap(sheet => sheet.rules)
       .filter(rule => /\.card-plate$/.test(rule.selector) && rule.selector !== ".card-plate")
       .filter(rule => Object.keys(rule.declarations).some(prop => /^((min|max)-)?(height|width)$|^margin|^justify-self|^align-items|^text-align/.test(prop)));

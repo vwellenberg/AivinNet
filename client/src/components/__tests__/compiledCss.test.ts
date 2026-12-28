@@ -48,5 +48,6 @@ describe('the compiled stylesheet', () => {
         for (const [file, sheet] of all) expect(sheet.css, file).toBeDefined()
         expect(cssOf('src/components/shared/SongItem.vue').rules.length).toBeGreaterThan(20)
         expect(cssOf('src/assets/scss/index.scss').css).toContain('--mem-ground')
-    })
+        // 270 style blocks: 3 s alone, up to 7 s beside the rest of the suite. Vitest stops a test at 5.
+    }, 30_000)
 })
