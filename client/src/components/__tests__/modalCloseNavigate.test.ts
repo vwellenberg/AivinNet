@@ -210,4 +210,20 @@ describe('closing a modal to go somewhere', () => {
         expect(modal.visible).toBe(!answer)
         w.unmount()
     })
+
+    it('"Cancel" deletes nothing, closes the question and stays on the page', async () => {
+        deleteSmartPlaylist.mockClear()
+        await router.push('/smart/7')
+        const w = mount(ModalHost, { global: { plugins: [router] }, attachTo: document.body })
+        useModal().showDeleteSmartPlaylistModal(7)
+        await settle()
+
+        await w.find('.confirm-modal .cancel').trigger('click')
+        await settle()
+
+        expect(deleteSmartPlaylist).not.toHaveBeenCalled()
+        expect(useModal().visible).toBe(false)
+        expect(router.currentRoute.value.fullPath).toBe('/smart/7')
+        w.unmount()
+    })
 })

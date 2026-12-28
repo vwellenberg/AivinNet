@@ -2,6 +2,8 @@ import { readFileSync, readdirSync, statSync } from "fs";
 import { join } from "path";
 import { describe, expect, it } from "vitest";
 
+import { compileScss } from "./compiledCss";
+
 // ---------------------------------------------------------------------------
 // EVERY SHIPPED TYPEFACE IS ONE WE MAY SHIP (#201).
 //
@@ -68,8 +70,8 @@ describe("shipped fonts", () => {
   });
 
   it("leave monospace text to the machine's own fonts", () => {
-    const variables = readFileSync("src/assets/scss/_variables.scss", "utf-8");
-    expect(variables).toMatch(/^\$mono-font:\s*ui-monospace,/m);
+    const mono = compileScss(".probe { font-family: $mono-font; }").of(".probe")["font-family"];
+    expect(mono).toMatch(/^ui-monospace,/);
 
     // Nobody writes the stack a second time: one source, like every other token.
     const offenders = sources("src")

@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { mount } from "@vue/test-utils";
+import { createPinia } from "pinia";
+import { ref } from "vue";
+import { describe, expect, it, vi } from "vitest";
 
-import { block, ownDeclarations, styleBlock } from "./scssBlocks";
+import { appSheets, compileScss, cssOf, cssWith } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // The player bar has ONE spacing value, and every group of it reads the token.
@@ -12,135 +15,145 @@ import { block, ownDeclarations, styleBlock } from "./scssBlocks";
 // out is invisible until the buttons get a fill: a 24px glyph in a 44px box
 // brings 10px of padding of its own, so bare glyphs look evenly spaced at any
 // gap. Give them a frame and the right-hand three read as one welded block.
-//
-// Counting the groups rather than naming the broken one: a fifth group added
-// later fails here until it decides where its spacing comes from.
 // ---------------------------------------------------------------------------
-const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+
+vi.mock("@/stores/devicesync", () => ({ default: () => ({ joined: false, applying: false }) }));
+vi.mock("@/stores/queue", () => ({
+  default: () => ({
+    currenttrackhash: "h1",
+    currenttrack: { trackhash: "h1", title: "Song", image: "x.webp?pathhash=1", artists: [], albumartists: [] },
+    currenttrackIsFav: false,
+    playing: false,
+    toggleShuffle: vi.fn(),
+  }),
+}));
+vi.mock("@/stores/player", () => ({
+  audioSource: { playingSource: { src: "" } },
+  getUrl: () => "",
+  usePlayer: () => ({}),
+  buffering: ref(false),
+}));
+vi.mock("@/stores/content-width", async () => {
+  const { computed } = await import("vue");
+  return {
+    isPhoneBar: computed(() => true),
+    isMobile: computed(() => true),
+    isLargerMobile: computed(() => false),
+    isSmallPhone: computed(() => false),
+  };
+});
+vi.mock("@/router", () => ({ router: {}, Routes: { nowPlaying: "NowPlaying", Lyrics: "Lyrics" } }));
+
+import Left from "@/components/BottomBar/Left.vue";
+
+// While the file loads: inside a test the first compile of a run can outlast the timeout.
+const APP = appSheets();
+
+const token = (name: string) => compileScss(`.probe { gap: ${name}; }`).of(".probe").gap;
+const BLOCK = token("$bar-gap");
+const TIGHT = token("$bar-gap-tight");
+
+const LEFT = "src/components/BottomBar/Left.vue";
+const HOTKEYS = "src/components/LeftSidebar/NP/HotKeys.vue";
 
 /** Every bar group and the selector its spacing lives on. */
 const GROUPS: [file: string, selector: string, token: string, what: string][] = [
-  ["/src/components/BottomBar/Left.vue", ".left-group", "$bar-gap", "the track block"],
+  [LEFT, ".left-group", BLOCK, "the track block"],
+  [LEFT, ".left-group .bar-controls", TIGHT, "transport + devices — two buttons side by side, so the transport's own spacing"],
+  [HOTKEYS, ".hotkeys", BLOCK, "the transport row"],
+  ["src/components/BottomBar/Right.vue", ".right-group", BLOCK, "lyrics and devices"],
   [
-    "/src/components/BottomBar/Left.vue",
-    ".bar-controls",
-    "$bar-gap-tight",
-    "transport + devices — two buttons side by side, so the transport's own spacing",
-  ],
-  ["/src/components/LeftSidebar/NP/HotKeys.vue", ".hotkeys", "$bar-gap", "the transport row"],
-  ["/src/components/BottomBar/Right.vue", ".right-group", "$bar-gap", "lyrics and devices"],
-  [
-    "/src/components/BottomBar/Volume.vue",
+    "src/components/BottomBar/Volume.vue",
     ".b-bar .right-group .volume-control",
-    "$bar-gap-tight",
+    TIGHT,
     "speaker and slider — one control, so tighter on purpose",
   ],
 ];
 
 describe("player bar spacing", () => {
-  it.each(GROUPS)("%s › %s reads %s (%s)", (file, selector, token) => {
-    const source = SOURCES[file];
-    expect(source, `${file} not found — did it move?`).toBeTruthy();
-
-    const body = block(styleBlock(source), selector).body;
-    expect(body, `no \`${selector} { … }\` block in ${file}`).not.toBe("");
-
-    // The first `gap:` is the group's own; a breakpoint may narrow it further
-    // and states its own value inside a nested block.
-    const gap = /(?:^|[\s;{])gap\s*:\s*([^;]+);/.exec(body);
-    expect(gap, `\`${selector}\` in ${file} states no \`gap\``).toBeTruthy();
-    expect(
-      (gap as RegExpExecArray)[1].trim(),
-      `\`${selector}\` should space itself from ${token}, not from a literal — the bar had three ` +
-        "different gaps before this token existed."
-    ).toBe(token);
+  it.each(GROUPS)("%s › %s is spaced by its token (%s, %s)", (file, selector, expected) => {
+    expect(cssOf(file).of(selector).gap).toBe(expected);
   });
 
+  // ⚠️ A BREAKPOINT gap written as a generic spacing token is a fourth bar
+  // spacing next to the three named ones: the unowned value one level in, and a
+  // breakpoint block is exactly where the phone row's `gap: 0` sat unnoticed
+  // until the devices button got a fill. BottomBar.vue may override a group too.
+  it("spaces every breakpoint of the groups from a bar token too", () => {
+    // Marked: `$small` is as wide as `$bar-gap-phone`, and it was the bug.
+    const marks = { "$bar-gap": "91rem", "$bar-gap-tight": "92rem", "$bar-gap-phone": "93rem" };
+    const files = new Set([...GROUPS.map(([file]) => file), "src/components/BottomBar/BottomBar.vue"]);
+    const sheets = [...files].map(file => [file, cssWith(file, marks)] as const);
+    const offenders: string[] = [];
+    let checked = 0;
+
+    for (const [file, sheet] of sheets) {
+      for (const rule of sheet.rules) {
+        const isGroup = GROUPS.some(([, selector]) => rule.selector.endsWith(selector));
+        if (!isGroup || !rule.declarations.gap) continue;
+        checked++;
+        if (!Object.values(marks).includes(rule.declarations.gap)) {
+          offenders.push(`${file}: ${rule.selector} { gap: ${rule.declarations.gap} }`);
+        }
+      }
+    }
+
+    expect(checked).toBeGreaterThan(GROUPS.length);
+    expect(offenders).toEqual([]);
+  });
+
+  // A fifth group added later fails here until it decides where its spacing
+  // comes from. The pixel values that are allowed have names of their own.
   it("leaves no hand-written pixel gap in the bar", () => {
-    const offenders = Object.entries(SOURCES)
-      .filter(([path]) => path.includes("/BottomBar/"))
-      .flatMap(([path, source]) =>
-        [...styleBlock(source).matchAll(/(?:^|[\s;{])gap\s*:\s*(\d+px)/g)].map(m => `${path}: gap: ${m[1]}`)
-      );
-    expect(offenders, `a bar group is spacing itself in pixels again`).toEqual([]);
-  });
+    // The tokens and the frame width are marked, so a pixel value that is left was written by hand.
+    const marks = { "$phone-card-gap": "91rem", "$mode-badge-gap": "92rem", "$candy-border-w": "93rem" };
+    const bar = [...APP.keys()].filter(file => file.startsWith("src/components/BottomBar/"));
+    const offenders = bar.flatMap(file =>
+      cssWith(file, marks)
+        .rules.filter(rule => /\d+px/.test(rule.declarations.gap ?? ""))
+        .map(rule => `${file}: ${rule.selector} { gap: ${rule.declarations.gap} }`)
+    );
 
-  // ⚠️ The two above between them still let one shape through: a BREAKPOINT gap
-  // written as a generic spacing token. The first reads only a group's OPENING
-  // `gap:`, and the second only rejects literal pixels — so
-  // `@include largePhones { gap: $small }` passed both while being a fourth bar
-  // spacing next to the three named ones. That is the same unowned-value drift
-  // one level in, and a breakpoint block is exactly where the phone row's
-  // `gap: 0` sat unnoticed until the devices button got a fill.
-  //
-  // Scoped to the GROUPS above, not to `/BottomBar/`: `BottomBar.vue` also has
-  // gaps, but they space the stacked ROWS of the phone bar (track / seek /
-  // navigation), which is a different question from how far apart two controls
-  // stand.
-  it.each(GROUPS)("%s › %s spaces its breakpoints from a bar token too", (file, selector) => {
-    const BAR_TOKENS = ["$bar-gap", "$bar-gap-tight", "$bar-gap-phone"];
-
-    const body = ownDeclarations(block(styleBlock(SOURCES[file]), selector).body);
-    expect(body, `no \`${selector} { … }\` block in ${file}`).not.toBe("");
-
-    const offenders = [...body.matchAll(/(?:^|[\s;{])gap\s*:\s*([^;]+);/g)]
-      .map(m => m[1].trim())
-      .filter(value => !BAR_TOKENS.includes(value));
-
-    expect(
-      offenders,
-      `\`${selector}\` states a gap that belongs to no bar token. Breakpoint overrides count — ` +
-        "a generic $small or a bare rem here is a spacing nobody owns; give it a name in " +
-        "Global/_buttons.scss like the three that do."
-    ).toEqual([]);
+    expect(bar.length).toBeGreaterThan(2);
+    expect(offenders, "a bar group is spacing itself in pixels again").toEqual([]);
   });
 
   // -------------------------------------------------------------------------
   // The phone bar's control row: it HOLDS the transport, so it has to space
-  // like the transport. Asserted as a relation between the two files rather
-  // than as a literal token, because the failure this catches is a drift —
-  // someone retunes the transport's phone gap and the devices button, which is
-  // in the same visual row of four plated buttons, silently keeps the old one.
+  // like the transport. A relation between the two files rather than a literal,
+  // because the failure this catches is a drift — someone retunes the
+  // transport's phone gap and the devices button, which is in the same visual
+  // row of four plated buttons, silently keeps the old one. (#159: 8px against
+  // 12px, because the devices button was a sibling of the transport.)
   // -------------------------------------------------------------------------
-  const LEFT = "/src/components/BottomBar/Left.vue";
-  const HOTKEYS = "/src/components/LeftSidebar/NP/HotKeys.vue";
-
   it("spaces the phone bar's control row exactly like the transport inside it", () => {
-    const phoneTransport = block(block(styleBlock(SOURCES[HOTKEYS]), ".hotkeys").body, "@include allPhones").body;
-    expect(phoneTransport, "no `@include allPhones` block in .hotkeys — did the transport lose its phone gap?").not.toBe(
-      ""
-    );
+    const phones = compileScss("@include allPhones { .probe { color: red; } }").rules[0].conditions[0];
+    const transport = cssOf(HOTKEYS).of(".hotkeys", phones).gap;
 
-    const transportGap = /(?:^|[\s;{])gap\s*:\s*([^;]+);/.exec(phoneTransport);
-    const rowGap = /(?:^|[\s;{])gap\s*:\s*([^;]+);/.exec(block(styleBlock(SOURCES[LEFT]), ".bar-controls").body);
-    expect(transportGap, "the transport states no phone `gap`").toBeTruthy();
-    expect(rowGap, "`.bar-controls` states no `gap`").toBeTruthy();
-
-    expect(
-      (rowGap as RegExpExecArray)[1].trim(),
-      "`.bar-controls` holds the transport plus the devices button, so the space between " +
-        "`next` and `devices` has to be the space between `prev` and `play` — measured at 375px " +
-        "before #159 it was 8px against 12px, because the devices button was a sibling of the " +
-        "transport and took the row's BLOCK gap instead."
-    ).toBe((transportGap as RegExpExecArray)[1].trim());
+    expect(transport).toBeDefined();
+    expect(cssOf(LEFT).of(".left-group .bar-controls").gap).toBe(transport);
   });
 
+  // The gap rule above is worth nothing if the two buttons end up in different
+  // rows again — then each takes its own row's spacing and the seam is back.
   it("keeps the transport and the devices button in that ONE row", () => {
-    const template = SOURCES[LEFT].slice(0, SOURCES[LEFT].indexOf("<script"));
-    const row = template.indexOf('class="bar-controls"');
-    const transport = template.indexOf("<HotKeys");
-    const devices = template.indexOf("<DevicesButton");
+    const bar = mount(Left, {
+      global: {
+        plugins: [createPinia()],
+        stubs: {
+          RouterLink: { template: "<a><slot /></a>" },
+          HotKeys: { template: '<div class="hotkeys-stub" />' },
+          DevicesButton: { template: '<button class="devices-stub" />' },
+          MasterFlag: true,
+          PlayingMeter: true,
+          ArtistName: true,
+          ExplicitIcon: true,
+        },
+      },
+    });
 
-    expect(row, "no `.bar-controls` row in the phone bar's template").toBeGreaterThan(-1);
-    expect(row, "`.bar-controls` has to OPEN before the transport it holds").toBeLessThan(transport);
-    expect(transport, "the devices button stands after the transport in this row").toBeLessThan(devices);
-    // The gap rule above is worth nothing if the two buttons end up in
-    // different rows again — then each takes its own row's spacing and the
-    // seam is back, with both `gap` declarations still reading their token.
-    expect(
-      template.slice(transport, devices),
-      "the devices button left the control row — it is a control, not a block, so it is spaced " +
-        "by the row that holds the transport (#159)"
-    ).not.toContain("</div>");
+    const row = bar.find(".bar-controls");
+    expect(row.exists()).toBe(true);
+    expect([...row.element.children].map(child => child.className)).toEqual(["hotkeys-stub", "devices-stub"]);
   });
 });

@@ -1,5 +1,11 @@
-import { readFileSync } from "fs";
-import { describe, expect, it } from "vitest";
+import { mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
+
+import pkg from "../../../package.json";
+import About from "@/components/SettingsView/About.vue";
+
+const { settings } = vi.hoisted(() => ({ settings: { version: "2026.9.0" } }));
+vi.mock("@/stores/settings", () => ({ default: () => settings }));
 
 // ---------------------------------------------------------------------------
 // ONE PRODUCT VERSION, AND IT IS THE RELEASE.
@@ -17,21 +23,23 @@ import { describe, expect, it } from "vitest";
 // and the one that matters for "which version do I have?" was the small one.
 // ---------------------------------------------------------------------------
 
-const ABOUT = readFileSync("src/components/SettingsView/About.vue", "utf-8");
+const about = () => mount(About, { global: { stubs: { ClientReset: true } } });
 
 describe("About: versions", () => {
   it("shows the release as THE version", () => {
-    expect(ABOUT).toMatch(/class="version">AivinNet\{\{ settings\.version/);
+    settings.version = "2026.9.0";
+    expect(about().find(".version").text()).toBe("AivinNet v2026.9.0");
   });
 
   it("does not put the client's build number in that line", () => {
-    const headline = /class="version">[^<]*/.exec(ABOUT)?.[0] ?? "";
-    expect(headline).not.toContain("clientVersion");
+    // Also while the server has not answered yet: the name alone, no number.
+    settings.version = "";
+    expect(about().find(".version").text()).toBe("AivinNet");
   });
 
   it("keeps the client build visible, named for what it is", () => {
     // The client is deployed separately here, so its number answers "did my
     // deploy land?" — it just must not pose as the product version.
-    expect(ABOUT).toMatch(/class="build">Web client build \{\{ clientVersion \}\}/);
+    expect(about().find(".build").text()).toBe(`Web client build ${pkg.version}`);
   });
 });

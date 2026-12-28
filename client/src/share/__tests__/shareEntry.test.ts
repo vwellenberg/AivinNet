@@ -1,3 +1,4 @@
+// source-only: the build config cannot be loaded here (Vite's bundler refuses it in a vm context), only a build would run it
 import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
@@ -10,10 +11,10 @@ describe('the build entries', () => {
     const config = readFileSync('vite.config.ts', 'utf-8')
 
     it('the app is the `index` entry, so its chunk stays assets/index-<hash>.js', () => {
-        expect(config).toMatch(/input:\s*\{\s*index:\s*"index\.html",/)
+        expect(config).toMatch(/input:\s*\{[^}]*\bindex['"]?:\s*['"]index\.html['"]/)
     })
 
     it('the share page is an entry of its own', () => {
-        expect(config).toMatch(/share:\s*"share\.html"/)
+        expect(config).toMatch(/input:\s*\{[^}]*\bshare['"]?:\s*['"]share\.html['"]/)
     })
 })

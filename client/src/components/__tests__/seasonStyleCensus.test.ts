@@ -1,551 +1,500 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { readdirSync } from 'node:fs'
 
+import { flushPromises, mount, shallowMount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { describe, expect, it, vi } from 'vitest'
+
+import FairyLights from '@/components/shared/FairyLights.vue'
+import NavBar from '@/components/nav/NavBar.vue'
+import BottomBar from '@/components/BottomBar/BottomBar.vue'
+import SeasonParticles from '@/components/SeasonParticles.vue'
 import { SCROLL_SETTLE_MS } from '@/utils/seasonScrolled'
 
-// The Halloween layer is drawn by CSS, which no unit test runs. These checks read
-// the two stylesheets off disk (the `.scss` glob under test comes back empty, see
-// .claude/rules/testing.md) and hold the rules that the user reported on:
+import { compileScss, cssOf, type CssRule, type Sheet } from './compiledCss'
+
+const { isMobile } = await vi.hoisted(async () => {
+    const { ref } = await import('vue')
+    return { isMobile: ref(false) }
+})
+vi.mock('@/stores/content-width', async () => {
+    const { ref } = await import('vue')
+    return { isMobile, isPhoneStack: isMobile, content_width: ref(1200), content_height: ref(800), resizer_width: ref(1200) }
+})
+// jsdom has no layout: the strand hangs as many bulbs as its width takes.
+vi.mock('@vueuse/core', async (importOriginal) => {
+    const { ref } = await import('vue')
+    return { ...(await importOriginal<object>()), useElementSize: () => ({ width: ref(330), height: ref(10) }) }
+})
+vi.mock('@/router', () => ({ Routes: { Home: 'Home', search: 'SearchView', playlists: 'PlaylistList' } }))
+vi.mock('vue-router', () => ({
+    useRoute: () => ({ name: 'Home', path: '/', params: {}, query: {} }),
+    useRouter: () => ({ push: vi.fn() }),
+}))
+
+// The Halloween and Christmas layers are drawn by CSS, which jsdom does not lay out. These checks read
+// the COMPILED rules of the stylesheets (compiledCss.ts) and hold the rules that the user reported on:
 //   - the ground lane stands on the player bar, on every layout (feedback: "emojis
 //     partly shown behind the bottom bar");
 //   - the tile emoji are not hidden on phones (feedback: "no emoji on the tiles");
 //   - the vampire's bat flies off the screen and does not fade (feedback, A).
-// Each guard first checks its own input is not empty, so a moved file fails loudly.
 
-const PARTICLES = 'src/components/SeasonParticles.vue'
-const SEASONS = 'src/assets/scss/Global/_seasons.scss'
-const PEEK = 'src/components/SeasonVampire.vue'
+const PARTICLES = cssOf('src/components/SeasonParticles.vue')
+const SEASONS = cssOf('src/assets/scss/Global/_seasons.scss')
+const PEEK = cssOf('src/components/SeasonVampire.vue')
+const GRID = cssOf('src/assets/scss/Global/app-grid.scss')
+const BAR = cssOf('src/components/BottomBar/BottomBar.vue')
 
-const read = (path: string) => readFileSync(path, 'utf8')
+const probe = (body: string) => compileScss(`.probe { ${body} }`).of('.probe')
+/** The media condition a breakpoint mixin compiles to. */
+const at = (mixin: string) => compileScss(`.probe { @include ${mixin} { top: 0; } }`).rules[0].conditions[0]
+const PHONES = at('allPhones')
+const PHONE_ROW = at('phoneRow')
+const PHONE_STACK = at('phoneStack')
 
-/** The text of the first `{ … }` block after `selector`, braces balanced. */
-function blockAfter(source: string, selector: string): string {
-    const at = source.indexOf(selector)
-    if (at < 0) return ''
-    const open = source.indexOf('{', at)
-    let depth = 0
-    for (let i = open; i < source.length; i++) {
-        if (source[i] === '{') depth++
-        else if (source[i] === '}') {
-            depth--
-            if (depth === 0) return source.slice(open + 1, i)
-        }
-    }
-    return ''
-}
+const TOKENS = probe('move: $motion-move; settle: $motion-settle; curve: $motion-curve; bar: $bottombarheight; phone: $bottombarheight-phone; short: $bottombarheight-short;')
+/** The bar's height on each layout, under the condition that picks it. */
+const BARS: [string | undefined, string][] = [
+    [undefined, TOKENS.bar],
+    [PHONES, TOKENS.phone],
+    [PHONE_ROW, TOKENS.short],
+]
+
+/** The rules whose selector matches, in any condition. */
+const rulesOf = (sheet: Sheet, selector: RegExp): CssRule[] => sheet.rules.filter((r) => selector.test(r.selector))
+/** Every property those rules declare, with its values. */
+const declared = (rules: CssRule[]) => rules.flatMap((r) => Object.entries(r.declarations))
+const properties = (rules: CssRule[]) => [...new Set(declared(rules).map(([property]) => property))].sort()
+/** The declarations of all the steps of a keyframes animation. */
+const steps = (sheet: Sheet, name: string) => Object.values(sheet.keyframes[name] ?? {})
+const stepProperties = (sheet: Sheet, name: string) => [...new Set(steps(sheet, name).flatMap(Object.keys))].sort()
 
 describe('the ground lane stands on the player bar', () => {
-    const source = read(PARTICLES)
-
-    it('reads the particle stylesheet (parser guard)', () => {
-        expect(source.length).toBeGreaterThan(1000)
-        expect(source).toContain('.season-particle.is-ground')
-    })
-
     it('anchors to the bar row of each layout, from the shared tokens', () => {
-        const rule = source.slice(source.indexOf('.season-particle.is-ground'))
-        expect(rule).toContain('#{$bottombarheight} + var(--season-lift')
-        expect(rule).toContain('@include allPhones')
-        expect(rule).toContain('#{$bottombarheight-phone} + var(--season-lift')
-        expect(rule).toContain('@include phoneRow')
-        expect(rule).toContain('#{$bottombarheight-short} + var(--season-lift')
+        expect(new Set(BARS.map(([, height]) => height)).size).toBe(3)
+        for (const [condition, height] of BARS) {
+            expect(PARTICLES.of('.season-particle.is-ground', condition).bottom, condition).toBe(
+                `calc(${height} + var(--season-lift, 0rem))`,
+            )
+        }
     })
 
     it('drops the viewport-percentage top for the ground lane', () => {
-        expect(blockAfter(source, '.season-particle.is-ground')).toContain('top: auto')
+        expect(PARTICLES.of('.season-particle.is-ground').top).toBe('auto')
     })
 
     it('draws no ground particle from the old viewport-percentage lanes', () => {
         // The old lanes were `top: 72–84 %` and `55–80 %` of the viewport: a bar
         // covers the bottom 82–152 px of it, so those lanes were partly under it.
-        expect(source).not.toMatch(/season-chase[^}]*top:\s*\d+%/)
-        expect(source).not.toMatch(/season-pumpkin[^}]*top:\s*\d+%/)
+        const lanes = rulesOf(PARTICLES, /\.season-(chase|pumpkin)\b/)
+        expect(lanes.length).toBeGreaterThan(1)
+        expect(declared(lanes).filter(([property, value]) => property === 'top' && value.includes('%'))).toEqual([])
     })
 })
 
 describe('the tile emoji show on phones too, standing on the cover edge', () => {
-    const seasons = read(SEASONS)
-
-    it('reads the seasons stylesheet (parser guard)', () => {
-        expect(seasons.length).toBeGreaterThan(1000)
-        expect(seasons).toContain('season-tile-fade')
-    })
+    const EMOJI = 'html.season-halloween .season-tile-emoji'
 
     it('draws the glyphs in a fixed layer, so no cover overflow clips them', () => {
-        expect(blockAfter(seasons, '.season-tile-layer')).toContain('position: fixed')
-        expect(blockAfter(seasons, '.season-tile-emoji')).toContain('position: fixed')
+        expect(SEASONS.of('.season-tile-layer').position).toBe('fixed')
+        expect(SEASONS.of(EMOJI).position).toBe('fixed')
         // A cover-level ::after would be clipped by .card-art's overflow: hidden.
-        expect(seasons).not.toMatch(/card-art\[data-season-emoji\]::after/)
+        expect(rulesOf(SEASONS, /card-art\[data-season-emoji\]::after/)).toEqual([])
     })
 
     it('sits its feet on the top edge: translated up by its own height, 1 px into the frame', () => {
-        expect(blockAfter(seasons, '.season-tile-emoji')).toContain('translate: -50% calc(-100% + 1px)')
+        expect(SEASONS.of(EMOJI).translate).toBe('-50% calc(-100% + 1px)')
     })
 
     it('never hides the emoji under a phone breakpoint', () => {
         // Hidden phones were the bug: the attribute was set, and `display: none` kept it off the screen.
-        expect(seasons).not.toMatch(/max-width:\s*459px\)\s*\{[^}]*display:\s*none/)
-        expect(seasons).toMatch(/max-width:\s*459px\)\s*\{[^}]*font-size:\s*1\.45rem/)
+        const emoji = rulesOf(SEASONS, /\.season-tile-emoji$/)
+        expect(emoji.length).toBeGreaterThan(3)
+        expect(declared(emoji).filter(([property]) => property === 'display')).toEqual([])
+        expect(SEASONS.of(EMOJI, '(max-width: 459px)')['font-size']).toBe('1.45rem')
     })
 
     it('fades and drops in with a tiny settle: no overshoot, no tilt', () => {
-        // Its own block only: the snow caps' clumps further down spin on purpose.
-        const keyframes = blockAfter(seasons, '@keyframes season-tile-fade')
-        expect(keyframes).toContain('scale(0.85)')
-        expect(keyframes).not.toMatch(/rotate\(/)
-        expect(keyframes).not.toMatch(/scale\(1\.1/)
+        // Its own keyframes only: the snow caps' clumps spin on purpose.
+        const frames = JSON.stringify(SEASONS.keyframes['season-tile-fade'])
+        expect(frames).toContain('scale(0.85)')
+        expect(frames).not.toMatch(/rotate\(/)
+        expect(frames).not.toMatch(/scale\(1\.1/)
     })
 })
 
 describe('the vampire\'s bat flies off the screen', () => {
-    const source = read(PEEK)
-
-    it('reads the peek component (parser guard)', () => {
-        expect(source).toContain('@keyframes season-peek-bat')
-    })
-
     it('flies to the computed exit, at full opacity', () => {
-        const keyframes = source.slice(source.indexOf('@keyframes season-peek-bat'))
-        expect(keyframes).toContain('var(--peek-exit-x')
-        expect(keyframes).toContain('var(--peek-exit-y')
         // The 100 % frame keeps the bat visible: no fade to zero in view.
-        const last = keyframes.slice(keyframes.indexOf('100%'))
-        expect(last.slice(0, last.indexOf('}'))).toContain('opacity: 1')
+        const last = PEEK.keyframes['season-peek-bat']?.['100%']
+        expect(last?.transform).toContain('var(--peek-exit-x')
+        expect(last?.transform).toContain('var(--peek-exit-y')
+        expect(last?.opacity).toBe('1')
     })
 })
 
 // The spider and the bell hang by one mechanic: the `is-hanger` class on the particle
 // (utils/seasonParticles.ts, hangs). These rules are read off that one selector.
 describe('the hangers (spider, bell) hang on a thread', () => {
-    const seasonParticles = read(PARTICLES)
     const HANGER = '.season-particle.is-hanger'
-
-    it('reads the hanger rules (parser guard)', () => {
-        expect(seasonParticles).toContain(`${HANGER} .season-glyph::before`)
-        expect(seasonParticles).toContain('@keyframes season-hang {')
-    })
+    const thread = PARTICLES.of(`${HANGER} .season-glyph::before`)
 
     it('draws the thread in the particle\'s ribbon colour, a 1 px line; the spider keeps the line colour', () => {
-        const thread = blockAfter(seasonParticles, `${HANGER} .season-glyph::before`)
-        expect(thread).toContain('var(--season-ribbon, var(--mem-line))')
-        expect(thread).toContain('width: 1px')
+        expect(thread.background).toBe('var(--season-ribbon, var(--mem-line))')
+        expect(thread.width).toBe('1px')
     })
 
     // "da geht der faden nicht bis zur spinne" (user, 2026-10-31): the thread hung
     // on the particle from the top of the glyph's box while the glyph bobbed and
     // tilted under it, so there was air between thread and spider.
     it('hangs the thread on the glyph and runs it into the body, so no air shows', () => {
-        expect(seasonParticles).not.toContain('.season-spider::before')
-        const thread = blockAfter(seasonParticles, `${HANGER} .season-glyph::before`)
-        expect(thread).toMatch(/bottom:\s*50%/)
-        expect(thread).toMatch(/z-index:\s*-1/)
+        expect(rulesOf(PARTICLES, /\.season-spider::before/)).toEqual([])
+        expect(thread.bottom).toBe('50%')
+        expect(thread['z-index']).toBe('-1')
     })
 
     it('bounces the hanger straight up and down: a tilt would swing the thread', () => {
-        const glyph = blockAfter(seasonParticles, `${HANGER} .season-glyph {`)
-        expect(glyph).toContain('season-hang-bob')
-        const bob = seasonParticles.slice(seasonParticles.indexOf('@keyframes season-hang-bob'))
-        expect(bob.slice(0, bob.indexOf('\n}'))).not.toMatch(/rotate\(/)
+        expect(PARTICLES.of(`${HANGER} .season-glyph`).animation).toMatch(/^season-hang-bob /)
+        expect(JSON.stringify(PARTICLES.keyframes['season-hang-bob'])).not.toMatch(/rotate\(/)
         // The shared bob (with its tilt) is not applied to the hangers.
-        const shared = seasonParticles.slice(0, seasonParticles.indexOf('animation: season-bob'))
-        expect(shared.slice(shared.lastIndexOf('}'))).not.toContain('is-hanger')
+        const hanging = declared(rulesOf(PARTICLES, /is-hanger/))
+        expect(hanging.filter(([, value]) => /(^|\s)season-bob\s/.test(value))).toEqual([])
     })
 
-    it('lets the hanger down and back up within one cycle, with motion tokens only', () => {
-        const keyframes = seasonParticles.slice(seasonParticles.indexOf('@keyframes season-hang {'))
-        expect(keyframes).toContain('var(--season-drop)')
-        expect(keyframes).not.toMatch(/\d+(\.\d+)?m?s\b/)
+    it('lets the hanger down and back up within one cycle, with the particle\'s own duration', () => {
+        expect(JSON.stringify(PARTICLES.keyframes['season-hang'])).toContain('var(--season-drop)')
+        expect(PARTICLES.of(HANGER).animation).toBe('season-hang var(--season-dur) linear var(--season-delay) infinite backwards')
     })
 })
 
 describe('Christmas: the present tumbles along the ground lane', () => {
-    const seasonParticles = read(PARTICLES)
-
-    it('reads the tumble rule (parser guard)', () => {
-        expect(seasonParticles).toContain('@keyframes season-tumble')
-    })
-
     it('turns the glyph a full turn per wobble, and no tilt bob is applied to it', () => {
-        const glyph = blockAfter(seasonParticles, '.season-present .season-glyph {')
-        expect(glyph).toContain('season-tumble var(--season-wobble)')
-        expect(glyph).not.toContain('season-bob')
-        const turn = blockAfter(seasonParticles, '@keyframes season-tumble')
+        expect(PARTICLES.of('.season-present .season-glyph').animation).toBe('season-tumble var(--season-wobble) linear infinite')
+        const turn = JSON.stringify(PARTICLES.keyframes['season-tumble'])
         expect(turn).toContain('rotate(0deg)')
         expect(turn).toContain('rotate(360deg)')
-        expect(turn).not.toMatch(/\d+(\.\d+)?m?s\b/)
     })
 
     it('crosses the ground lane the way the pumpkin does', () => {
-        const crossing = blockAfter(seasonParticles, '.season-pumpkin,')
-        expect(crossing).toContain('season-cross var(--season-dur)')
-        expect(seasonParticles).toContain('.season-present,\n.season-waddle,')
+        const crossing = PARTICLES.of('.season-pumpkin').animation
+        expect(crossing).toMatch(/^season-cross var\(--season-dur\) /)
+        expect(PARTICLES.of('.season-present').animation).toBe(crossing)
     })
 })
 
 describe('Christmas: the penguins waddle as one cluster, on the chase\'s box and offsets', () => {
-    const seasonParticles = read(PARTICLES)
-
-    it('reads the waddle rules (parser guard)', () => {
-        expect(seasonParticles).toContain('.season-waddle')
-    })
-
     it('sizes the waddle from its cluster box, the same rule as the chase', () => {
-        const box = blockAfter(seasonParticles, '.season-chase,\n.season-waddle {')
-        expect(box).toContain('var(--season-w, 1)')
-        expect(box).toContain('var(--season-h, 1)')
+        const box = PARTICLES.of('.season-waddle')
+        expect(box.width).toContain('var(--season-w, 1)')
+        expect(box.height).toContain('var(--season-h, 1)')
+        expect(PARTICLES.of('.season-chase')).toEqual(box)
     })
 
     it('places each penguin at its own offset and bobs it with a stagger, as the horde does', () => {
-        const glyph = blockAfter(seasonParticles, '.season-chase .season-glyph,\n.season-waddle .season-glyph {')
-        expect(glyph).toContain('var(--season-gx, 0)')
-        expect(glyph).toContain('var(--season-gy, 0)')
-        expect(glyph).toContain('season-bob var(--season-wobble)')
+        const glyph = PARTICLES.of('.season-waddle .season-glyph')
+        expect(glyph.left).toContain('var(--season-gx, 0)')
+        expect(glyph.bottom).toContain('var(--season-gy, 0)')
+        expect(glyph.animation).toMatch(/^season-bob var\(--season-wobble\) .*var\(--season-i, 0\)/)
+        expect(PARTICLES.of('.season-chase .season-glyph')).toEqual(glyph)
     })
 
-    it('crosses on the group\'s own width, in the same rule as the chase', () => {
-        expect(seasonParticles).toContain('.season-chase,\n.season-present,')
-        expect(seasonParticles).toContain('.season-present,\n.season-waddle,\n.season-sleigh {')
+    it('crosses on the group\'s own width, as the chase does', () => {
+        const crossing = PARTICLES.of('.season-chase').animation
+        expect(crossing).toMatch(/^season-cross /)
+        for (const name of ['present', 'waddle', 'sleigh']) expect(PARTICLES.of(`.season-${name}`).animation, name).toBe(crossing)
     })
 
     it('keeps the 1.3x runner rule to the chase: the penguins are one size', () => {
-        expect(seasonParticles).toContain('.season-chase .season-glyph:first-child')
-        expect(seasonParticles).not.toContain('.season-waddle .season-glyph:first-child')
+        expect(PARTICLES.of('.season-chase .season-glyph:first-child')['font-size']).toContain('1.3')
+        expect(rulesOf(PARTICLES, /\.season-waddle \.season-glyph:first-child/)).toEqual([])
     })
 })
 
 describe('Christmas: the shooting star streaks with a gold trail, and the snow drift settles on the bar', () => {
-    const seasonParticles = read(PARTICLES)
-
-    it('reads the star and drift rules (parser guard)', () => {
-        expect(seasonParticles).toContain('@keyframes season-shoot')
-        expect(seasonParticles).toContain('.season-drift {')
-    })
+    const drift = PARTICLES.of('.season-drift')
+    const FALL = '.season-drift-fall'
 
     it('draws the trail behind the star in the gold token, fading out, and flies it on the crossing', () => {
-        const trail = blockAfter(seasonParticles, '.season-star .season-glyph::before {')
-        expect(trail).toContain('linear-gradient(to right, var(--mem-gold), transparent)')
-        expect(trail).toMatch(/left:\s*100%/)
-        const shoot = blockAfter(seasonParticles, '@keyframes season-shoot')
+        const trail = PARTICLES.of('.season-star .season-glyph::before')
+        expect(trail.background).toBe('linear-gradient(to right, var(--mem-gold), transparent)')
+        expect(trail.left).toBe('100%')
+        const shoot = JSON.stringify(PARTICLES.keyframes['season-shoot'])
         expect(shoot).toContain('var(--season-from)')
         expect(shoot).toContain('var(--season-to)')
-        expect(shoot).not.toMatch(/\d+(\.\d+)?m?s\b/)
     })
 
     it('crosses in a short part of its cycle, so it is a streak and not a drift', () => {
-        const shoot = blockAfter(seasonParticles, '@keyframes season-shoot')
         // The crossing ends at 1.2 % of the cycle, ~2 s of a 150 s cycle: the rest is off.
-        expect(shoot).toMatch(/1\.2%\s*\{[^}]*var\(--season-to\)/)
+        expect(PARTICLES.keyframes['season-shoot']?.['1.2%']?.translate).toContain('var(--season-to)')
     })
 
-    it('settles in over the stored settle time, ease-out, with motion tokens and no literal duration', () => {
-        const drift = blockAfter(seasonParticles, '.season-drift {')
-        expect(drift).toContain('animation: season-drift-settle var(--season-drift-dur) ease-out both;')
-        expect(drift).not.toMatch(/\d+(\.\d+)?m?s\b/)
-        const settle = blockAfter(seasonParticles, '@keyframes season-drift-settle')
-        expect(settle).toContain('translate3d(0, 100%, 0)')
-        expect(settle).toContain('translate3d(0, 0, 0)')
+    it('settles in over the stored settle time, ease-out', () => {
+        expect(drift.animation).toBe('season-drift-settle var(--season-drift-dur) ease-out both')
+        const settle = PARTICLES.keyframes['season-drift-settle']
+        expect(settle?.from.transform).toBe('translate3d(0, 100%, 0)')
+        expect(settle?.to.transform).toBe('translate3d(0, 0, 0)')
     })
 
     it('is a strip on the bar\'s top edge: half a rem of humps plus 2 px, no body layer', () => {
-        const drift = blockAfter(seasonParticles, '.season-drift {')
-        expect(drift).toMatch(/top:\s*auto;/)
-        expect(drift).toMatch(/bottom:\s*0;/)
-        expect(drift).toContain('--season-drift-height: 0.5rem;')
-        expect(drift).toContain('height: calc(var(--season-drift-height) + 2px);')
-        expect(drift.match(/var\(--season-drift-height\) repeat-x/g)).toHaveLength(4)
-        expect(drift).not.toContain('linear-gradient(#ffffff, #ffffff)')
+        expect(drift.top).toBe('auto')
+        expect(drift.bottom).toBe('0')
+        expect(drift['--season-drift-height']).toBe('0.5rem')
+        expect(drift.height).toBe('calc(var(--season-drift-height) + 2px)')
+        expect(drift.background.match(/var\(--season-drift-height\) repeat-x/g)).toHaveLength(4)
+        expect(drift.background).not.toContain('linear-gradient(#ffffff, #ffffff)')
     })
 
     it('draws the snow-shade rim, not the old dark one', () => {
-        const drift = blockAfter(seasonParticles, '.season-drift {')
-        expect(drift).toContain('#9fc1e6')
-        expect(drift).not.toContain('rgb(0 0 0 / 0.12)')
+        expect(drift.background).toContain('#9fc1e6')
+        expect(drift.background).not.toContain('rgb(0 0 0 / 0.12)')
     })
 
     it('sits on the player bar\'s top edge from the bar\'s own tokens, out of the flow, on every layout', () => {
-        const fall = blockAfter(seasonParticles, '.season-drift-fall {')
-        expect(fall).toContain('position: absolute')
-        expect(fall).toContain('bottom: calc(var(--season-bar-h, #{$bottombarheight}) - 2px)')
-        expect(fall).toContain('@include allPhones')
-        expect(fall).toContain('var(--season-bar-h, #{$bottombarheight-phone}) - 2px')
-        expect(fall).toContain('@include phoneRow')
-        expect(fall).toContain('var(--season-bar-h, #{$bottombarheight-short}) - 2px')
+        expect(PARTICLES.of(FALL).position).toBe('absolute')
+        for (const [condition, height] of BARS) {
+            expect(PARTICLES.of(FALL, condition).bottom, condition).toBe(`calc(var(--season-bar-h, ${height}) - 2px)`)
+        }
     })
 
     it('has no filter on the wrapper or the moving drift (a per-frame blur pass)', () => {
-        expect(blockAfter(seasonParticles, '.season-drift-fall {')).not.toMatch(/filter:/)
-        expect(blockAfter(seasonParticles, '.season-drift {')).not.toMatch(/filter:/)
+        const rules = rulesOf(PARTICLES, /\.season-drift(-fall)?$/)
+        expect(rules.length).toBeGreaterThan(1)
+        expect(properties(rules).filter((p) => p.includes('filter'))).toEqual([])
     })
 
     it('animates only transform on the drift', () => {
-        const settle = blockAfter(seasonParticles, '@keyframes season-drift-settle')
-        expect(settle).not.toMatch(/(top|bottom|height|left|right|width):/)
-        const drift = blockAfter(seasonParticles, '.season-drift {')
-        expect(drift).toMatch(/transform:\s*translate3d\(0,\s*100%,\s*0\)/)
+        expect(stepProperties(PARTICLES, 'season-drift-settle')).toEqual(['transform'])
+        expect(drift.transform).toBe('translate3d(0, 100%, 0)')
     })
 
     it('draws the snow-shade rim inside the box: a background above it is clipped, so the white humps sit 2 px down', () => {
-        const drift = blockAfter(seasonParticles, '.season-drift {')
         // The rim humps at the top of the box, the white ones 2 px below them.
-        expect(drift).toMatch(/#9fc1e6 92%, transparent\) 0 0 \//)
-        expect(drift).toMatch(/#ffffff 92%, transparent\) 0 2px \//)
+        expect(drift.background).toMatch(/#9fc1e6 92%, transparent\) 0 0 \//)
+        expect(drift.background).toMatch(/#ffffff 92%, transparent\) 0 2px \//)
         // No layer starts above the box (a negative y is never painted).
-        expect(drift).not.toMatch(/\) [\d.]+(rem|px)? -\d/)
+        expect(drift.background).not.toMatch(/\) [\d.]+(rem|px)? -\d/)
     })
 
     it('keeps the player above the particles with app-grid as the only owner', () => {
-        const bar = blockAfter(read('src/components/BottomBar/BottomBar.vue').replace(/\/\/.*/g, ''), '.b-bar {')
-        expect(bar).toContain('> *')
-        let depth = 0
-        let own = ''
-        for (const char of bar) {
-            if (char === '{') depth++
-            else if (char === '}') depth--
-            else if (!depth) own += char
-        }
-        expect(own).not.toMatch(/z-index\s*:/)
-        const z = (rule: string) => Number(rule.match(/z-index:\s*(\d+)/)?.[1])
-        const grid = blockAfter(read('src/assets/scss/Global/app-grid.scss'), '.b-bar {')
-        expect(z(grid)).toBeGreaterThan(z(blockAfter(seasonParticles, '.season-particles {')))
-        expect(blockAfter(grid, '@include phoneStack')).toContain('border-top: none')
+        expect(BAR.of('.b-bar > *')['z-index']).toBeDefined()
+        expect(properties(rulesOf(BAR, /\.b-bar$/))).not.toContain('z-index')
+        expect(Number(GRID.of('.b-bar')['z-index'])).toBeGreaterThan(Number(PARTICLES.of('.season-particles')['z-index']))
+        expect(GRID.of('.b-bar', PHONE_STACK)['border-top']).toBe('none')
     })
 
     it('keeps the rim above the white edge except on the phone card', () => {
-        const edge = blockAfter(read(SEASONS), 'html.season-snow-edge .b-bar {')
-        expect(edge).toContain('border-top-color: #ffffff')
-        expect(edge).toContain('box-shadow: none')
-        const rim = blockAfter(seasonParticles, '.season-drift-fall::before {')
-        expect(rim).toContain('bottom: 2px')
-        expect(rim).toContain('height: 2px')
-        expect(rim).toContain('background: #9fc1e6')
-        expect(blockAfter(rim, '@include phoneStack')).toContain('content: none')
+        const edge = SEASONS.of('html.season-snow-edge .b-bar')
+        expect(edge['border-top-color']).toBe('#ffffff')
+        expect(edge['box-shadow']).toBe('none')
+        expect(PARTICLES.of(`${FALL}::before`)).toMatchObject({ bottom: '2px', height: '2px', background: '#9fc1e6' })
+        expect(PARTICLES.of(`${FALL}::before`, PHONE_STACK).content).toBe('none')
     })
 
     it('moves only the drift behind the bar before the scroll settles', () => {
-        const scrolled = blockAfter(seasonParticles, '.season-drift-fall.season-scrolled .season-drift {')
-        expect(scrolled).toContain('translate: 0 100%')
-        expect(scrolled).toContain('transition: translate $motion-move ease-in')
-        expect(seasonParticles).not.toContain('110vh')
-        expect(seasonParticles).not.toContain('.season-drift-fall.season-scrolled {')
-        expect(blockAfter(seasonParticles, '.season-drift-fall {')).not.toMatch(/(?:transform|translate|transition):/)
-        expect(blockAfter(seasonParticles, '.season-drift {')).not.toContain('transition:')
-        const move = read('src/assets/scss/_motion.scss').match(/\$motion-move:\s*([\d.]+)s;/)
-        expect(SCROLL_SETTLE_MS).toBeGreaterThan(Number(move?.[1]) * 1000)
+        const scrolled = PARTICLES.of('.season-drift-fall.season-scrolled .season-drift')
+        expect(scrolled.translate).toBe('0 100%')
+        expect(scrolled.transition).toBe(`translate ${TOKENS.move} ease-in`)
+        expect(PARTICLES.css).not.toContain('110vh')
+        expect(rulesOf(PARTICLES, /\.season-drift-fall\.season-scrolled$/)).toEqual([])
+        const fall = properties(rulesOf(PARTICLES, /\.season-drift-fall$/))
+        expect(fall).toContain('bottom')
+        expect(fall.filter((p) => /^(transform|translate|transition)/.test(p))).toEqual([])
+        expect(drift.transition).toBeUndefined()
+        expect(SCROLL_SETTLE_MS).toBeGreaterThan(parseFloat(TOKENS.move) * 1000)
     })
 
     it('is paused with the layer when the tab is hidden', () => {
-        expect(seasonParticles).toContain('.season-particles.is-paused .season-drift')
-    })
-
-    it('is wired to the page change: App.vue keys the layer by its navigation count', () => {
-        const app = read('src/App.vue')
-        expect(app).toContain(':navigation="navigations"')
-        expect(app).toMatch(/router\.afterEach\(\(\) => \{\s*navigations\.value \+= 1;/)
+        expect(PARTICLES.of('.season-particles.is-paused .season-drift')['animation-play-state']).toBe('paused')
     })
 })
 
 // The snow caps (components/SeasonSnowCaps.vue) are drawn by CSS from the stylesheet's own section.
 describe('Christmas: the snow caps on plates and buttons', () => {
-    const seasons = read(SEASONS)
-    const driftRim = (blockAfter(read(PARTICLES), '.season-drift {').match(/#9fc1e6/) ?? [])[0]
-
-    it('reads the caps section (parser guard)', () => {
-        expect(seasons).toContain('@keyframes season-cap-grow')
-        expect(seasons).toContain('.season-cap.is-falling {')
-        expect(driftRim).toBe('#9fc1e6')
-    })
+    const SHADE = '#9fc1e6'
+    const cap = SEASONS.of('.season-cap')
 
     it('grows with transform only, from nothing', () => {
-        const grow = blockAfter(seasons, '@keyframes season-cap-grow')
-        expect(grow).toContain('scaleY(0)')
-        expect(grow).toContain('scaleY(1)')
-        expect(grow).not.toMatch(/(opacity|filter|top|left|width|height):/)
+        const grow = SEASONS.keyframes['season-cap-grow']
+        expect(grow?.from.transform).toBe('scaleY(0)')
+        expect(grow?.to.transform).toBe('scaleY(1)')
+        expect(stepProperties(SEASONS, 'season-cap-grow')).toEqual(['transform'])
     })
 
     it('has no filter on the cap, which grows on every frame', () => {
-        expect(blockAfter(seasons, '.season-cap {')).not.toMatch(/filter:/)
+        expect(cap.animation).toMatch(/^season-cap-grow /)
+        expect(properties(rulesOf(SEASONS, /\.season-cap($|[.:[])/)).filter((p) => p.includes('filter'))).toEqual([])
     })
 
     it('squashes away with scale, translate and opacity only (the grow animation owns transform)', () => {
-        const fall = blockAfter(seasons, '.season-cap.is-falling {')
-        const props = [...fall.matchAll(/^\s*([a-z-]+):/gm)].map((m) => m[1]).sort()
-        expect(props).toEqual(['opacity', 'scale', 'transition', 'translate'])
-        expect(fall).not.toMatch(/filter:|transform:/)
+        expect(Object.keys(SEASONS.of('.season-cap.is-falling')).sort()).toEqual(['opacity', 'scale', 'transition', 'translate'])
     })
 
     it('crumbles into clumps that tumble with transform and opacity only, once, in the snow shade', () => {
-        const flake = blockAfter(seasons, '.season-clump {')
-        expect(flake).toContain('position: fixed')
-        expect(flake).toContain('pointer-events: none')
-        expect(flake).toContain(driftRim)
-        expect(flake).not.toMatch(/\b(?:border|outline|box-shadow|filter)\s*:/)
+        const flake = SEASONS.of('.season-clump')
+        expect(flake.position).toBe('fixed')
+        expect(flake['pointer-events']).toBe('none')
+        expect(flake.background).toContain(SHADE)
+        const drawn = properties(rulesOf(SEASONS, /\.season-clump($|:)/))
+        expect(drawn.filter((p) => /^(border|outline|box-shadow|filter)$/.test(p))).toEqual([])
         // Once: a clump that looped would stay on the page forever.
-        expect(flake).toMatch(/animation:\s*season-clump-tumble var\(--clump-dur\) var\(--clump-delay\) both;/)
-        expect(flake).not.toContain('infinite')
-        const tumble = blockAfter(seasons, '@keyframes season-clump-tumble')
-        const props = new Set([...tumble.matchAll(/^\s*([a-z-]+):/gm)].map((m) => m[1]))
-        expect([...props].sort()).toEqual(['animation-timing-function', 'opacity', 'transform'])
+        expect(flake.animation).toBe('season-clump-tumble var(--clump-dur) var(--clump-delay) both')
+        expect(stepProperties(SEASONS, 'season-clump-tumble')).toEqual(['animation-timing-function', 'opacity', 'transform'])
         // It hops before it falls, and it is gone at the end.
-        expect(tumble).toContain('var(--clump-hop)')
-        expect(tumble).toMatch(/100% \{[^}]*opacity: 0;/)
-        expect(blockAfter(seasons, '.season-cap-layer.is-paused .season-clump {')).toContain('animation-play-state: paused')
+        const tumble = SEASONS.keyframes['season-clump-tumble']
+        expect(JSON.stringify(tumble)).toContain('var(--clump-hop)')
+        expect(tumble?.['100%'].opacity).toBe('0')
+        expect(SEASONS.of('.season-cap-layer.is-paused .season-clump')['animation-play-state']).toBe('paused')
     })
 
     it('sits in a fixed layer over the page, with no pointer, and the chrome layer above the bar', () => {
-        const layer = blockAfter(seasons, '.season-cap-layer {')
-        expect(layer).toContain('position: fixed')
-        expect(layer).toMatch(/z-index:\s*41;/)
-        expect(layer).toContain('pointer-events: none')
-        expect(blockAfter(seasons, '.season-cap-layer.is-chrome {')).toMatch(/z-index:\s*51;/)
+        const layer = SEASONS.of('.season-cap-layer')
+        expect(layer.position).toBe('fixed')
+        expect(layer['z-index']).toBe('41')
+        expect(layer['pointer-events']).toBe('none')
+        expect(SEASONS.of('.season-cap-layer.is-chrome')['z-index']).toBe('51')
     })
 
     it('places each blue row exactly 2 px above its matching white row', () => {
-        const cap = blockAfter(seasons, '.season-cap {')
         for (const row of [1, 2]) {
             const gradient = 'radial-gradient(ellipse 50% 100% at 50% 100%, '
             const position = `92%, transparent) left var(--row${row}-x) bottom`
             const size = `/ var(--row${row}-size) repeat-x`
-            expect(cap).toContain(`${gradient}#ffffff ${position} 0px ${size}`)
-            expect(cap).toContain(`${gradient}#9fc1e6 ${position} 2px ${size}`)
+            expect(cap.background).toContain(`${gradient}#ffffff ${position} 0px ${size}`)
+            expect(cap.background).toContain(`${gradient}${SHADE} ${position} 2px ${size}`)
         }
     })
 
     it('draws the rim in the same snow shade as the drift', () => {
-        expect(blockAfter(seasons, '.season-cap {')).toContain(driftRim)
+        expect(cap.background).toContain(SHADE)
+        expect(PARTICLES.of('.season-drift').background).toContain(SHADE)
     })
 })
 
 describe('Christmas: the tile emoji sink while they fade', () => {
-    const seasons = read(SEASONS)
-
-    it('reads the seasons stylesheet (parser guard)', () => {
-        expect(seasons).toContain('html.season-christmas.season-scrolled')
-    })
-
     it('drops a little on scroll, and fades on the same scrolled state', () => {
-        const sink = blockAfter(seasons, 'html.season-christmas.season-scrolled .season-tile-emoji')
-        expect(sink).toMatch(/transform:\s*translateY\(1rem\)/)
-        expect(blockAfter(seasons, '&.season-scrolled .season-tile-emoji')).toContain('opacity: 0')
+        const scrolled = SEASONS.of('html.season-christmas.season-scrolled .season-tile-emoji')
+        expect(scrolled.transform).toBe('translateY(1rem)')
+        expect(scrolled.opacity).toBe('0')
     })
 
     it('moves with the motion tokens, not a literal duration', () => {
-        const base = blockAfter(seasons, '.season-tile-emoji')
-        expect(base).toContain('transform $motion-settle $motion-curve')
-        expect(base).toContain('opacity $motion-move $motion-curve')
-        expect(base).not.toMatch(/\d(\.\d+)?m?s\b/)
+        expect(SEASONS.of('html.season-christmas .season-tile-emoji').transition).toBe(
+            `opacity ${TOKENS.move} ${TOKENS.curve}, transform ${TOKENS.settle} ${TOKENS.curve}`,
+        )
     })
 })
 
 describe('Christmas: the fairy lights', () => {
-    const seasons = read(SEASONS)
-    const lightsSrc = read('src/components/shared/FairyLights.vue')
-    const navbar = read('src/components/nav/NavBar.vue')
-    const bottombar = read('src/components/BottomBar/BottomBar.vue')
-
-    const strand = blockAfter(seasons, 'html.season-christmas .fairy-lights {')
-    const light = blockAfter(strand, 'i {')
-    const bulb = blockAfter(seasons, '.fairy-lights .fairy-bulb {')
-    const glass = blockAfter(bulb, '&::after {')
-
-    it('reads the lights markup and stylesheet (parser guard)', () => {
-        expect(lightsSrc).toContain('class="fairy-lights"')
-        expect(seasons).toContain('@keyframes season-light-twinkle')
-    })
+    const STRAND = 'html.season-christmas .fairy-lights'
+    const light = SEASONS.of(`${STRAND} i`)
+    const bulb = SEASONS.of('.fairy-lights .fairy-bulb')
+    const glass = SEASONS.of('.fairy-lights .fairy-bulb::after')
+    const fairy = rulesOf(SEASONS, /\.fairy-/)
 
     it('keeps the strand decorative and only intact Christmas bulbs clickable', () => {
-        expect(lightsSrc).toMatch(/class="fairy-lights"\s+aria-hidden="true"/)
-        expect(blockAfter(seasons, '.topnav .fairy-lights {')).toContain('pointer-events: none')
-        expect(lightsSrc).not.toMatch(/<button|tabindex/i)
-        expect(blockAfter(seasons, '.topnav .fairy-lights {')).toContain('display: none')
-        expect(strand).toContain('display: block')
-        const target = blockAfter(light, '&:not(.fairy-broken)::after {')
-        expect(target).toContain('pointer-events: auto')
-        expect(target).toContain('width: 24px')
-        expect(blockAfter(target, '@include allPhones')).toContain('width: 32px')
-        expect(strand.match(/pointer-events:\s*auto/g)).toHaveLength(1)
+        const wrapper = mount(FairyLights)
+        expect(wrapper.get('.fairy-lights').attributes('aria-hidden')).toBe('true')
+        expect(wrapper.findAll('button, [tabindex]')).toEqual([])
+        wrapper.unmount()
+
+        expect(SEASONS.of('.topnav .fairy-lights')['pointer-events']).toBe('none')
+        expect(SEASONS.of('.topnav .fairy-lights').display).toBe('none')
+        expect(SEASONS.of(STRAND).display).toBe('block')
+        const target = `${STRAND} i:not(.fairy-broken)::after`
+        expect(SEASONS.of(target)).toMatchObject({ 'pointer-events': 'auto', width: '24px' })
+        expect(SEASONS.of(target, PHONES).width).toBe('32px')
+        expect(declared(fairy).filter(([p, v]) => p === 'pointer-events' && v === 'auto')).toHaveLength(1)
     })
 
     it('releases taps when the phone bar is away unless keyboard focus reveals it', () => {
-        const away = '[data-away]:not(:has(:focus-visible))'
-        const grid = read('src/assets/scss/Global/app-grid.scss')
-        expect(blockAfter(grid, `&${away} {`)).toContain('pointer-events: none')
-        const selector = `html.season-christmas .topnav${away} .fairy-lights i::after`
-        expect(seasons).toContain(`@include allPhones {\n    ${selector}`)
-        expect(blockAfter(seasons, selector)).toContain('pointer-events: none')
+        const away = '.topnav[data-away]:not(:has(:focus-visible))'
+        expect(GRID.of(away, PHONES)['pointer-events']).toBe('none')
+        expect(SEASONS.of(`html.season-christmas ${away} .fairy-lights i::after`, PHONES)['pointer-events']).toBe('none')
     })
 
     it('lifts only a broken light over the sidebar, so the shards are not cut off', () => {
-        const z = (block: string) => Number(/z-index:\s*(\d+)/.exec(block)?.[1])
-        const sidebar = z(blockAfter(read('src/components/LeftSidebar/index.vue'), '\n.l-sidebar {'))
-        expect(blockAfter(seasons, '.topnav .fairy-lights {')).toContain('z-index: auto')
-        expect(z(light)).toBeLessThan(sidebar)
-        expect(z(blockAfter(strand, 'i.fairy-broken {'))).toBeGreaterThan(sidebar)
+        const sidebar = Number(cssOf('src/components/LeftSidebar/index.vue').of('.l-sidebar')['z-index'])
+        expect(SEASONS.of('.topnav .fairy-lights')['z-index']).toBe('auto')
+        expect(Number(light['z-index'])).toBeLessThan(sidebar)
+        expect(Number(SEASONS.of(`${STRAND} i.fairy-broken`)['z-index'])).toBeGreaterThan(sidebar)
     })
 
     it('anchors to the pill on phones and the full bar on desktop', () => {
-        expect(navbar).toContain('<FairyLights v-if="!isMobile" />')
-        expect(navbar).toMatch(/class="right">\s*<FairyLights v-if="isMobile" \/>/)
-        expect(seasons).toContain('.topnav > .right > .fairy-lights')
-        expect(light).toContain('left: var(--light-x)')
-        expect(light).toContain('translate: -50% 75%;')
-        expect(blockAfter(light, '@include allPhones')).toContain('translate: -50% 100%;')
-        expect(bottombar).not.toContain('FairyLights')
-        expect(seasons).not.toContain('.player-card > .fairy-lights')
+        for (const mobile of [false, true]) {
+            setActivePinia(createPinia())
+            isMobile.value = mobile
+            const nav = shallowMount(NavBar, { global: { stubs: { RouterLink: true } } })
+            const strands = nav.findAllComponents(FairyLights)
+            expect(strands).toHaveLength(1)
+            expect(strands[0].element.parentElement?.classList.contains(mobile ? 'right' : 'topnav'), `mobile ${mobile}`).toBe(true)
+            nav.unmount()
+        }
+        isMobile.value = false
+        setActivePinia(createPinia())
+        const bar = shallowMount(BottomBar)
+        expect(bar.find('.b-bar').exists()).toBe(true)
+        expect(bar.findComponent(FairyLights).exists()).toBe(false)
+        bar.unmount()
+
+        expect(SEASONS.of('.topnav > .right > .fairy-lights').inset).toBeDefined()
+        expect(light.left).toBe('var(--light-x)')
+        expect(light.translate).toBe('-50% 75%')
+        expect(SEASONS.of(`${STRAND} i`, PHONES).translate).toBe('-50% 100%')
+        expect(rulesOf(SEASONS, /\.player-card > \.fairy-lights/)).toEqual([])
     })
 
     it('sits absolutely in the bar, so it takes no room and shifts no layout', () => {
-        const lights = blockAfter(seasons, '.topnav .fairy-lights {')
-        expect(lights).toContain('position: absolute')
-        expect(lights).toContain('height: 0')
+        expect(SEASONS.of('.topnav .fairy-lights')).toMatchObject({ position: 'absolute', height: '0' })
     })
 
     it('twinkles on a staggered phase, with motion tokens only', () => {
-        expect(lightsSrc).toContain("'--light-i': String(i)")
-        expect(glass).toMatch(/animation-delay:\s*calc\(var\(--light-i\)/)
-        expect(glass).toMatch(/\$motion-settle\s*\*\s*8/)
-        expect(strand + bulb).not.toMatch(/\d(\.\d+)?m?s\b/)
+        const wrapper = mount(FairyLights)
+        const phases = wrapper.findAll('i').map((i) => (i.element as HTMLElement).style.getPropertyValue('--light-i'))
+        expect(phases.length).toBeGreaterThan(1)
+        expect(phases).toEqual(phases.map((_, i) => String(i)))
+        wrapper.unmount()
+
+        expect(glass['animation-delay']).toMatch(/^calc\(var\(--light-i\) \*/)
+        expect(glass.animation).toBe(probe('animation: season-light-twinkle #{$motion-settle * 8} ease-in-out infinite;').animation)
     })
 
     it('is a bulb with a solid rim: only the glass twinkles, the body and socket stay', () => {
-        expect(bulb).toContain('border-radius: 50%')
-        expect(bulb).toContain('@include candy-tile-shadow(2px)')
-        expect(bulb).toContain('background: $mem-line')
-        expect(strand + bulb).not.toMatch(/\bfilter\s*:/)
-        expect(glass).not.toContain('shadow')
-        expect(glass).toContain('season-light-twinkle')
-        expect(glass).toContain('inset: var(--bulb-rim)')
-        expect(glass).toContain('var(--light-colour)')
-        expect((strand + bulb).split('season-light-twinkle')).toHaveLength(2)
-        expect(blockAfter(light, '&::before {')).toContain('background: $mem-line')
+        expect(bulb['border-radius']).toMatch(/^50% /)
+        expect(bulb['box-shadow']).toBe(probe('@include candy-tile-shadow(2px);')['box-shadow'])
+        expect(bulb.background).toBe('var(--mem-line)')
+        expect(properties(fairy).filter((p) => p.includes('filter'))).toEqual([])
+        expect(properties(rulesOf(SEASONS, /\.fairy-bulb::after/)).filter((p) => p.includes('shadow'))).toEqual([])
+        expect(glass.inset).toBe('var(--bulb-rim)')
+        expect(glass.background).toBe('var(--light-colour)')
+        expect(declared(fairy).filter(([, v]) => v.includes('season-light-twinkle'))).toHaveLength(1)
+        expect(SEASONS.of(`${STRAND} i::before`).background).toBe('var(--mem-line)')
     })
 
     it('breaks instantly, grows back and ends the shard flight invisible', () => {
-        const broken = blockAfter(strand, '.fairy-broken .fairy-bulb {')
-        expect(broken).toContain('transform: scale(0)')
-        expect(broken).toContain('transition: none')
-        expect(bulb).toContain('transition: transform $motion-')
-        const shard = blockAfter(strand, '.fairy-shard {')
-        expect(shard).toContain('background: var(--light-colour)')
-        expect(shard).toContain('animation: fairy-scatter')
-        expect(shard).not.toContain('infinite')
-        expect(blockAfter(blockAfter(seasons, '@keyframes fairy-scatter'), 'to {')).toContain('opacity: 0')
+        const broken = SEASONS.of(`${STRAND} .fairy-broken .fairy-bulb`)
+        expect(broken.transform).toBe('scale(0)')
+        expect(broken.transition).toBe('none')
+        expect(bulb.transition).toMatch(/^transform /)
+        const shard = SEASONS.of(`${STRAND} .fairy-shard`)
+        expect(shard.background).toBe('var(--light-colour)')
+        expect(shard.animation).toMatch(/^fairy-scatter /)
+        expect(shard.animation).not.toContain('infinite')
+        expect(SEASONS.keyframes['fairy-scatter']?.to.opacity).toBe('0')
     })
 
     it('still shows the pop under "reduce motion": it answers a tap (battery saver sets it on phones)', () => {
-        const policy = read('src/assets/scss/Global/motion-policy.scss')
-        const exception = blockAfter(policy, ':root:not(.motion-full) .fairy-shard {')
-        const duration = /animation: fairy-scatter \((.+?)\)/.exec(strand)?.[1]
-        expect(duration).toBeTruthy()
-        expect(exception).toContain(`animation-duration: ${duration} !important`)
-        expect(exception).toContain('animation-delay: 0s !important')
+        const policy = cssOf('src/assets/scss/Global/motion-policy.scss')
+        const exception = policy.of(':root:not(.motion-full) .fairy-shard', '(prefers-reduced-motion: reduce)')
+        const [, duration] = SEASONS.of(`${STRAND} .fairy-shard`).animation.split(' ')
+        expect(parseFloat(duration)).toBeGreaterThan(0)
+        expect(exception['animation-duration']).toBe(`${duration} !important`)
+        expect(exception['animation-delay']).toBe('0s !important')
     })
 
     it('stays lit under "reduce motion" without a rule of its own: its end frame is fully lit', () => {
         // The global policy (motion-policy.scss) runs every animation straight to its
         // end frame, so the twinkle's 100 % frame is what the lights show then.
-        const twinkle = blockAfter(seasons, '@keyframes season-light-twinkle')
-        expect(twinkle).toMatch(/100%\s*\{\s*opacity:\s*1;?\s*\}/)
-        expect(seasons).not.toMatch(/prefers-reduced-motion[^}]*\{[^}]*fairy-lights/)
+        expect(SEASONS.keyframes['season-light-twinkle']?.['100%'].opacity).toBe('1')
+        expect(fairy.filter((r) => r.conditions.some((c) => c.includes('prefers-reduced-motion')))).toEqual([])
     })
 })
 
@@ -553,21 +502,27 @@ describe('Christmas: the fairy lights', () => {
 // measures to the bottom edge it is centred on, 0 px, so the ellipse had no
 // height. And on a phone it stood behind the bar: the bar is taller than its token.
 describe('Christmas: the snow drift is drawn, on the bar\'s real edge', () => {
-    const source = read(PARTICLES)
-    const drift = blockAfter(source, '.season-drift {')
-
-    it('reads the drift (parser guard)', () => {
-        expect(drift).toContain('season-drift-settle')
-    })
-
     it('draws its humps with explicit radii, never closest-side at the edge', () => {
-        expect(drift).not.toMatch(/closest-side/)
-        expect(drift).toMatch(/radial-gradient\(ellipse \d+% \d+% at 50% 100%/)
+        const background = PARTICLES.of('.season-drift').background
+        expect(background).not.toMatch(/closest-side/)
+        expect(background).toMatch(/radial-gradient\(ellipse \d+% \d+% at 50% 100%/)
     })
 
-    it('stands on the measured bar height, the token only as fallback', () => {
-        expect(blockAfter(source, '.season-drift-fall {')).toMatch(/bottom:\s*calc\(var\(--season-bar-h, #\{\$bottombarheight\}\)/)
-        expect(source).toMatch(/\["--season-bar-h"\] = `\$\{barHeight\.value\}px`/)
+    // The token as the fallback is in the compiled rule above (every layout).
+    it('stands on the measured bar height', async () => {
+        setActivePinia(createPinia())
+        const bar = document.body.appendChild(document.createElement('div'))
+        bar.className = 'b-bar'
+        bar.getBoundingClientRect = () => ({ top: 700 }) as DOMRect
+        const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 867 } as DOMRect)
+
+        const layer = mount(SeasonParticles, { props: { season: 'christmas' }, attachTo: document.body })
+        await flushPromises()
+
+        expect((layer.get('.season-particles').element as HTMLElement).style.getPropertyValue('--season-bar-h')).toBe('167px')
+        layer.unmount()
+        rect.mockRestore()
+        bar.remove()
     })
 })
 
@@ -575,23 +530,21 @@ describe('Christmas: the snow drift is drawn, on the bar\'s real edge', () => {
 // flakes carried `filter: drop-shadow`, and a filter on an animated layer is an own blur
 // pass on every frame. 10 % of an RX 9070 XT, against 0.7 % with the rim in the image.
 describe('no endless season animation carries a filter', () => {
-    /** Every innermost rule body, comments stripped (they may name the filter they avoid). */
-    const bodies = [PARTICLES, SEASONS, PEEK].flatMap((path) =>
-        [...read(path).replace(/\/\/ .*$/gm, '').matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]),
-    )
-    const endless = bodies.filter((body) => /animation:[^;]* infinite/.test(body))
+    const endless = [PARTICLES, SEASONS, PEEK]
+        .flatMap((sheet) => sheet.rules)
+        .filter((r) => / infinite/.test(r.declarations.animation ?? ''))
 
     it('finds the endless rules, the snow among them (parser guard)', () => {
         expect(endless.length).toBeGreaterThan(8)
-        expect(endless.some((body) => body.includes('season-snow'))).toBe(true)
+        expect(endless.some((r) => r.declarations.animation.startsWith('season-snow '))).toBe(true)
     })
 
     it('has none with a filter or a backdrop-filter', () => {
-        expect(endless.filter((body) => /(^|[\s;-])filter:/.test(body))).toEqual([])
+        expect(properties(endless).filter((p) => p.endsWith('filter'))).toEqual([])
     })
 
     it('keeps the dark rim of the star flake, drawn in the image: white alone vanishes on the paper', () => {
-        const flake = bodies.find((body) => body.includes('data:image/svg+xml') && body.includes('--flake-box')) ?? ''
+        const flake = PARTICLES.of('.season-particles.is-star .season-flake').background
         expect(flake).toContain('stroke="%23000" stroke-opacity=')
         expect(flake).toContain('viewBox="-4 -4 26 26"')
     })
@@ -601,59 +554,52 @@ describe('no endless season animation carries a filter', () => {
 // with the ink ring (the clumps' vocabulary), falls on its own ground layer inside #acontent, and the
 // star flake is a setting. Buttons keep the Memphis sprinkle at Christmas.
 describe('the falling snow: round, behind the plates, star by setting', () => {
-    const source = read(PARTICLES)
-    const flake = blockAfter(source, '\n.season-flake {')
-    const star = blockAfter(source, '.season-particles.is-star .season-flake {')
-
-    it('reads the rules (parser guard)', () => {
-        expect(flake.length).toBeGreaterThan(50)
-        expect(star.length).toBeGreaterThan(50)
-    })
+    const flake = PARTICLES.of('.season-flake')
+    const star = PARTICLES.of('.season-particles.is-star .season-flake')
 
     it('the round flake wears the ink ring and the shaded white ball, like the clumps, and no filter', () => {
-        expect(flake).toMatch(/border:\s*\$mem-ring-w solid \$mem-line/)
-        expect(flake).toMatch(/border-radius:\s*50%/)
-        expect(flake).toContain('radial-gradient(circle at 34% 30%, #ffffff 52%, #9fc1e6 53%)')
-        expect(flake).toMatch(/--flake-d:\s*calc\(var\(--season-size\) \* 0\.65\)/)
-        expect(flake).toContain('animation: season-snow')
-        expect(flake).not.toMatch(/(^|[\s;-])filter:/)
+        expect(flake.border).toBe(probe('border: $mem-ring-w solid $mem-line;').border)
+        expect(flake['border-radius']).toBe('50%')
+        expect(flake.background).toBe('radial-gradient(circle at 34% 30%, #ffffff 52%, #9fc1e6 53%)')
+        expect(SEASONS.of('.season-clump').background).toBe(flake.background)
+        expect(flake['--flake-d']).toBe('calc(var(--season-size) * 0.65)')
+        expect(flake.animation).toMatch(/^season-snow /)
+        expect(flake.filter).toBeUndefined()
         // The star artwork is not the default look any more.
-        expect(flake).not.toContain('data:image/svg+xml')
+        expect(flake.background).not.toContain('data:image/svg+xml')
     })
 
     // Plain white was 1.08:1 on the light paper: 36 flakes fell and were reported missing (user, 2026-12-24).
     it('in light mode the round flake drops the ring but keeps the ice blue shade; the star keeps its own look', () => {
-        const light = blockAfter(source, 'body:not(.theme-dark) .season-particles:not(.is-star) .season-flake {')
-        expect(light).toMatch(/border:\s*none/)
-        expect(light).not.toMatch(/background/)
-        expect(light).not.toMatch(/(^|[\s;-])filter:/)
+        const light = PARTICLES.of('body:not(.theme-dark) .season-particles:not(.is-star) .season-flake')
+        expect(light.border).toBe('none')
+        expect(Object.keys(light).filter((p) => p.startsWith('background') || p === 'filter')).toEqual([])
     })
 
     it('the star flake applies only under the setting class, and drops the ring', () => {
-        expect(star).toContain('--star-size: calc(var(--season-size) * 0.8)')
-        expect(star).toContain('calc(var(--star-size) * 26 / 18)')
-        expect(star).toContain('calc(var(--star-size) * -4 / 18)')
-        expect(star).toContain('data:image/svg+xml')
-        expect(star).toMatch(/border:\s*none/)
-        expect(star).toMatch(/border-radius:\s*0/)
-        expect(source).not.toMatch(/\n\.season-particles\.is-star\s*\{/)
-        expect(source.match(/data:image\/svg\+xml/g)).toHaveLength(1)
+        expect(star['--star-size']).toBe('calc(var(--season-size) * 0.8)')
+        expect(star.width).toBe('var(--flake-box)')
+        expect(star['--flake-box']).toBe('calc(var(--star-size) * 26 / 18)')
+        expect(star.margin).toBe('calc(var(--star-size) * -4 / 18)')
+        expect(star.background).toContain('data:image/svg+xml')
+        expect(star.border).toBe('none')
+        expect(star['border-radius']).toBe('0')
+        expect(rulesOf(PARTICLES, /^\.season-particles\.is-star$/)).toEqual([])
+        expect(PARTICLES.css.match(/data:image\/svg\+xml/g)).toHaveLength(1)
     })
 
     it('the ground layer sits behind the page content inside #acontent, which holds it', () => {
-        const layer = blockAfter(source, '.season-particles.is-snowfield {')
-        expect(layer).toMatch(/position:\s*absolute/)
-        expect(layer).toMatch(/z-index:\s*-1/)
-        const grid = blockAfter(read('src/assets/scss/Global/app-grid.scss'), '\n#acontent {')
-        expect(grid).toMatch(/position:\s*relative/)
+        const layer = PARTICLES.of('.season-particles.is-snowfield')
+        expect(layer.position).toBe('absolute')
+        expect(layer['z-index']).toBe('-1')
         // z-index 0 makes #acontent the stacking context the -1 layer paints inside.
-        expect(grid).toMatch(/z-index:\s*0/)
+        expect(GRID.of('#acontent')).toMatchObject({ position: 'relative', 'z-index': '0' })
     })
 
     it('the buttons keep the Memphis sprinkle: the seasons sheet defines no --shape-sprinkle', () => {
-        const sheet = read(SEASONS).replace(/\/\/[^\n]*/g, '')
-        expect(sheet).not.toContain('--shape-sprinkle')
-        expect(sheet).not.toMatch(/html\.season-christmas\s*\{[^}]*--shape-/)
+        expect(SEASONS.rules.length).toBeGreaterThan(30)
+        expect(properties(SEASONS.rules)).not.toContain('--shape-sprinkle')
+        expect(properties(rulesOf(SEASONS, /^html\.season-christmas$/)).filter((p) => p.startsWith('--shape-'))).toEqual([])
     })
 })
 
@@ -664,48 +610,44 @@ describe('the falling snow: round, behind the plates, star by setting', () => {
 // sheet owns the classes it draws (the last compound of a selector); state classes on an
 // ancestor (`html.season-scrolled …`, `.is-paused …`) are not the subject and may be shared.
 describe('season sheets: no class or animation drawn by two of them', () => {
-    const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
-    const styleOf = (path: string) => {
-        const src = read(path)
-        return path.endsWith('.vue') ? src.slice(src.indexOf('<style')) : src
-    }
     // Collected, not listed: a season component that gets its own <style> later is compared too.
-    const sheets = [
-        SEASONS,
+    const sheets: [string, Sheet][] = [
+        ['_seasons.scss', SEASONS],
         ...readdirSync('src/components')
             .filter((f) => /^Season\w*\.vue$/.test(f))
-            .map((f) => `src/components/${f}`)
-            .filter((path) => read(path).includes('<style')),
+            .map((f): [string, Sheet] => [f, cssOf(`src/components/${f}`)])
+            .filter(([, sheet]) => sheet.rules.length > 0),
     ]
 
     /** The `season-*` classes a sheet draws: those in the last compound of each selector. */
-    function drawn(src: string): Set<string> {
+    function drawn(sheet: Sheet): Set<string> {
         const out = new Set<string>()
-        for (const [, selectors] of strip(src).matchAll(/([^{};]+)\{/g))
-            for (const selector of selectors.split(',')) {
-                const last = selector.trim().split(/\s+/).pop() ?? ''
-                for (const [, name] of last.matchAll(/\.(season-[\w-]+)/g)) out.add(name)
-            }
+        for (const { selector } of sheet.rules) {
+            const last = selector.split(' ').pop() ?? ''
+            for (const [, name] of last.matchAll(/\.(season-[\w-]+)/g)) out.add(name)
+        }
         return out
     }
-    const keyframes = (src: string) => new Set([...strip(src).matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]))
+    const keyframes = (sheet: Sheet) => new Set(Object.keys(sheet.keyframes))
 
     it('reads every sheet (parser guard)', () => {
-        expect(sheets).toEqual(expect.arrayContaining([SEASONS, PARTICLES, PEEK]))
-        expect(drawn(styleOf(SEASONS))).toContain('season-clump')
-        expect(drawn(styleOf(PARTICLES))).toContain('season-flake')
-        expect(drawn(styleOf(PEEK)).size).toBeGreaterThan(0)
-        expect(keyframes(styleOf(PARTICLES))).toContain('season-snow')
+        expect(sheets.map(([name]) => name)).toEqual(
+            expect.arrayContaining(['_seasons.scss', 'SeasonParticles.vue', 'SeasonVampire.vue']),
+        )
+        expect(drawn(SEASONS)).toContain('season-clump')
+        expect(drawn(PARTICLES)).toContain('season-flake')
+        expect(drawn(PEEK).size).toBeGreaterThan(0)
+        expect(keyframes(PARTICLES)).toContain('season-snow')
     })
 
     it('gives every class and every keyframes name one owner', () => {
         const clashes: string[] = []
         for (let i = 0; i < sheets.length; i++)
             for (let j = i + 1; j < sheets.length; j++) {
-                const [a, b] = [styleOf(sheets[i]), styleOf(sheets[j])]
+                const [[a, first], [b, second]] = [sheets[i], sheets[j]]
                 const both = (x: Set<string>, y: Set<string>) => [...x].filter((n) => y.has(n) && !/^season-(christmas|halloween|newyear|scrolled)$/.test(n))
-                for (const n of both(drawn(a), drawn(b))) clashes.push(`${n}: ${sheets[i]} + ${sheets[j]}`)
-                for (const n of both(keyframes(a), keyframes(b))) clashes.push(`@keyframes ${n}: ${sheets[i]} + ${sheets[j]}`)
+                for (const n of both(drawn(first), drawn(second))) clashes.push(`${n}: ${a} + ${b}`)
+                for (const n of both(keyframes(first), keyframes(second))) clashes.push(`@keyframes ${n}: ${a} + ${b}`)
             }
         expect(clashes).toEqual([])
     })

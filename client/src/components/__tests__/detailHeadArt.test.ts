@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vitest";
 
-import { block } from "./scssBlocks";
+import { cssOf } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // The media cell of the three detail heads (album, artist, playlist) has to be
@@ -27,34 +25,27 @@ import { block } from "./scssBlocks";
 // somebody took once.
 // ---------------------------------------------------------------------------
 
-const SCSS = "src/assets/scss/Global/detail-head.scss";
+const sheet = cssOf("src/assets/scss/Global/detail-head.scss");
 
 describe("the detail head's media cell", () => {
-    const css = readFileSync(SCSS, "utf8");
-    const art = block(css, ".dh-art").body;
-
-    // A source-parsing test goes quietly green when its parser stops matching,
-    // so the block itself is the first assertion.
-    it("finds the .dh-art block to read", () => {
-        expect(art).not.toBe("");
-    });
+    const art = sheet.of(".dh-art");
 
     it("is square by aspect-ratio, so the image can never size it", () => {
-        expect(art).toMatch(/aspect-ratio:\s*1\s*;/);
+        expect(art["aspect-ratio"]).toBe("1");
     });
 
     // The percentage is the half that actually needed the aspect-ratio above;
     // the album head overrides `cover` with `contain` on purpose, so only the
     // shared default is asserted here.
     it("still gives the image a height to fill", () => {
-        expect(art).toMatch(/height:\s*100%/);
-        expect(art).toMatch(/object-fit:\s*cover/);
+        expect(sheet.of(".dh-art img")).toMatchObject({ height: "100%", "object-fit": "cover" });
     });
 
     // The cell must keep growing with a two-line title — a cell pinned to its
     // own height leaves a slab of empty panel under the artwork, which is the
     // bug the stretch was added for in the first place.
     it("still stretches with the plate", () => {
-        expect(art).toMatch(/align-self:\s*stretch/);
+        expect(art["align-self"]).toBe("stretch");
+        expect(art).not.toHaveProperty("height");
     });
 });

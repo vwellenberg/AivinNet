@@ -1,5 +1,8 @@
-import { readFileSync } from 'fs'
-import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { reactive } from 'vue'
+import { describe, expect, it, vi } from 'vitest'
+
+import { compileScss, cssOf, type Sheet } from './compiledCss'
 
 // ---------------------------------------------------------------------------
 // THE DARK THEME IS DARK AND QUIET (user, 2026-10-17: "darker, the white away").
@@ -10,18 +13,32 @@ import { describe, expect, it } from 'vitest'
 // steps back in Memphis dark, through tokens, so the light theme stays exactly
 // what it was. The tint depth and the frame contrast are in
 // paletteSchemes.test.ts; the dots are in halftoneEdges.test.ts.
-//
-// Read from disk: a raw glob returns `.scss` as an EMPTY string under Vitest.
 // ---------------------------------------------------------------------------
 
-const read = (path: string) => readFileSync(path, 'utf8')
-const INDEX = read('src/assets/scss/Global/index.scss')
+const queue = reactive({ duration: { current: 40, full: 200 }, currenttrackhash: 'abc123', seek: vi.fn() })
+const settings = reactive({ volume: 0.4, mute: false, is_silent: false, setVolume: vi.fn(), toggleMute: vi.fn() })
+vi.mock('@/stores/queue', () => ({ default: () => queue }))
+vi.mock('@/stores/player', () => ({ maxSeekPercent: { value: 100 } }))
+vi.mock('@/stores/settings', () => ({ default: () => settings }))
 
-/** One top-level block of Global/index.scss, by its exact selector. */
-function block(selector: string): string {
-    const start = INDEX.indexOf(`\n${selector} {`)
-    expect(start, selector).toBeGreaterThan(-1)
-    return INDEX.slice(start, INDEX.indexOf('\n}', start))
+import Volume from '@/components/BottomBar/Volume.vue'
+import Progress from '@/components/LeftSidebar/NP/Progress.vue'
+import ConfirmModal from '@/components/modals/ConfirmModal.vue'
+
+const index = cssOf('src/assets/scss/index.scss')
+const probe = (scss: string) => compileScss(`.probe { ${scss} }`).of('.probe')
+const ink = probe('color: $mem-ink;').color
+const POINTER = '(hover: hover)'
+/** Memphis dark, written to add no specificity. */
+const NIGHT = ':where(body.theme-dark:not(.theme-stream))'
+const DARK = 'body.theme-dark:not(.theme-stream)'
+
+/** What a mixin puts on the element itself in Memphis dark. */
+function mixinNight(include: string, condition?: string) {
+    const found = compileScss(`.probe { @include ${include}; }`).rules.filter(
+        rule => rule.selector.includes('body.theme-dark') && rule.conditions.join(' and ') === (condition ?? '') && !rule.selector.endsWith('after'),
+    )
+    return Object.assign({}, ...found.map(rule => rule.declarations)) as Record<string, string>
 }
 
 describe('dark mode: darker and quieter', () => {
@@ -29,13 +46,11 @@ describe('dark mode: darker and quieter', () => {
         // An inset ring in ink is the ground's colour in dark mode: the square
         // lost 2 px a side and the busiest days looked the smallest.
         // One scale for the calendar and the listening clock (#535).
-        expect(read('src/components/Stats/ListeningCalendar.vue')).toContain('@include listening-shades')
-        const candy = read('src/assets/scss/_candy.scss')
-        const shades = candy.slice(candy.indexOf('@mixin listening-shades'))
-        const busiest = shades.slice(shades.indexOf('&.level-4 {'), shades.indexOf('}', shades.indexOf('&.level-4 {')))
-        expect(busiest, 'the level-4 block').toContain('box-shadow')
-        expect(busiest).toMatch(/box-shadow: inset 0 0 0 \$mem-ring-w \$mem-line;/)
-        expect(busiest).not.toContain('$mem-ink')
+        const ring = probe('box-shadow: inset 0 0 0 $mem-ring-w $mem-line;')['box-shadow']
+        const calendar = cssOf('src/components/Stats/ListeningCalendar.vue')
+
+        expect(calendar.of('.listening-calendar .calendar-day.level-4')['box-shadow']).toBe(ring)
+        expect(ring).not.toContain('ink')
     })
 
     // It was a faint paper edge (0.14) until 2026-12-12: grey beside the grey
@@ -43,144 +58,222 @@ describe('dark mode: darker and quieter', () => {
     // nur n einfacher Rand"). The user's call: ink, as in the light theme —
     // never a bright edge again.
     it('the offset shadow is ink, as in the light theme', () => {
-        expect(block('body.theme-dark')).toMatch(/--mem-shadow: #\{\$mem-ink\};/)
-        expect(block('body.theme-dark')).not.toMatch(/--mem-shadow: rgba\(244, 242, 237/)
+        expect(index.of('body.theme-dark')['--mem-shadow']).toBe(ink)
     })
 
     it('keeps the black frame and shadow visible on Browse and the dark sidebar', () => {
-        const candy = read('src/assets/scss/_candy.scss')
-        const plate = candy.match(/@mixin mem-dark-plate\([^)]*\) \{[\s\S]*?\n\}/)?.[0]
-        expect(plate).toBeDefined()
-        expect(plate).toContain(':where(body.theme-dark:not(.theme-stream))')
-        expect(plate).toContain('border-color: #000')
-        expect(plate).toContain('box-shadow: mem-dark-plate-shadow($x, $y)')
-        expect(candy).toContain('@return $x $y 0 #000, $x $y 0 $mem-hairline-w $mem-line, 0 0 0 $mem-hairline-w $mem-line')
-        expect(read('src/components/HomeView/ContinueCard.vue')).toContain('@include mem-dark-plate(4px)')
+        const plate = mixinNight('mem-dark-plate(4px)')
+        expect(plate['border-color']).toBe('#000')
+        // The black offset with its hairline outline.
+        expect(plate['box-shadow']).toMatch(/^4px 4px 0 #000, 4px 4px 0 1px var\(--mem-line\), 0 0 0 1px var\(--mem-line\)$/)
+        expect(cssOf('src/components/HomeView/ContinueCard.vue').of(`${NIGHT} .continue-card`)).toMatchObject(plate)
 
-        const browse = read('src/components/HomeView/Browse.vue')
-        const nav = read('src/components/LeftSidebar/NavButtons.vue')
-        const library = read('src/components/LeftSidebar/index.vue')
-        expect(browse).toMatch(/\.btitle \{[^}]*@include mem-dark-plate/)
-        expect(browse).toMatch(/\.browseitem \{[\s\S]*?@include candy-raised\([^;]+;\s*@include mem-dark-plate/)
-        expect(nav).toMatch(/@include mem-row-plate\([^;]+;\s*@include mem-dark-plate/)
-        expect(nav).toMatch(/&::after \{[\s\S]*?@include mem-dark-plate\(\$point: true\)/)
-        expect(library).toMatch(/\.sidebar-newplaylist \{[^}]*@include mem-dark-plate/)
-        expect(library).toMatch(/\.sidebar-folder \{[^}]*@include mem-dark-plate/)
-        expect(library).toMatch(/\.sidebar-playlist-item \{[^}]*@include mem-row-plate\([^;]+;\s*@include mem-dark-plate/)
+        const quiet = mixinNight('mem-dark-plate')
+        const plates: [string, string[]][] = [
+            ['src/components/HomeView/Browse.vue', ['.homebrowse .btitle', '.homebrowse .browseitem']],
+            ['src/components/LeftSidebar/NavButtons.vue', ['.side-nav-container .nav-item']],
+            [
+                'src/components/LeftSidebar/index.vue',
+                ['.sidebar-library-title .sidebar-newplaylist', '.sidebar-library .sidebar-folder', '.sidebar-library .sidebar-playlist-item'],
+            ],
+        ]
+        for (const [file, selectors] of plates) {
+            for (const selector of selectors) expect(cssOf(file).of(`${NIGHT} ${selector}`), selector).toMatchObject(quiet)
+        }
+
+        // The active entry's point wears it too.
+        const nav = cssOf('src/components/LeftSidebar/NavButtons.vue')
+        const desktop = 'only screen and (min-width: 901px)'
+        expect(nav.of(`${NIGHT} .side-nav-container .nav-item.active:not(.separator)::after`, desktop)).toMatchObject({
+            'border-top-color': '#000',
+            'border-right-color': '#000',
+        })
     })
 
     it('uses the outlined offset for raised controls in both bars, including toggled states', () => {
-        const candy = read('src/assets/scss/_candy.scss')
-        const controls = candy.match(/@mixin mem-dark-bar-control \{[\s\S]*?\n\}/)?.[0]
-        expect(controls).toBeDefined()
-        expect(controls).toContain('body.theme-dark:not(.theme-stream) &')
-        expect(controls).toContain('border-color: #000')
-        expect(controls).toContain('box-shadow: mem-dark-plate-shadow(3px, 3px)')
-        expect(controls).toMatch(/@media \(hover: hover\) \{\s*&:hover \{ box-shadow: mem-dark-plate-shadow\(4px, 4px\)/)
+        const rest = mixinNight('mem-dark-bar-control')
+        const hovered = mixinNight('mem-dark-bar-control', POINTER)
+        expect(rest['border-color']).toBe('#000')
+        expect(rest['box-shadow']).toBe(mixinNight('mem-dark-plate(3px)')['box-shadow'])
+        expect(hovered['box-shadow']).toBe(mixinNight('mem-dark-plate(4px)')['box-shadow'])
 
-        const top = read('src/components/nav/NavBar.vue')
-        const bottom = read('src/components/BottomBar/BottomBar.vue')
-        expect(top).toMatch(/\.nav-home,\s*\.theme-toggle,\s*\.mobile-header-action \{\s*@include mem-dark-bar-control/)
-        expect(bottom).toMatch(/\.hotkeys > button,[^{]+\.right-group > button:not\(\.devices-btn\),[^{]+\.speaker-icon \{\s*@include mem-dark-bar-control/)
-        const devices = read('src/components/DeviceSync/DevicesButton.vue')
-        expect(devices).toMatch(/\.devices-btn \{[^}]*@include mem-dark-bar-control/)
-        const grid = read('src/assets/scss/Global/app-grid.scss')
-        expect(grid).toContain('@include mem-dark-bar-edge(bottom)')
-        expect(grid).toContain('@include mem-dark-bar-edge(top)')
-        expect(bottom).toContain('@include mem-dark-bar-edge(top)')
-        for (const bar of [top, bottom]) {
-            expect(bar).toMatch(/@include candy-shadow\(3px, 3px\);\s*@include mem-dark-plate;/)
+        const top = cssOf('src/components/nav/NavBar.vue')
+        const bottom = cssOf('src/components/BottomBar/BottomBar.vue')
+        const controls: [Sheet, string][] = [
+            ...['.nav-home', '.theme-toggle', '.mobile-header-action'].map((name): [Sheet, string] => [top, `${DARK} .topnav .right ${name}`]),
+            ...[
+                '.hotkeys > button',
+                '.bar-unmute',
+                '.np-fav',
+                '.right-group > button:not(.devices-btn)',
+                '.volume-control .speaker-icon',
+            ].map((name): [Sheet, string] => [bottom, `${DARK} .b-bar ${name}`]),
+            [cssOf('src/components/DeviceSync/DevicesButton.vue'), `${DARK} .devices-btn`],
+        ]
+        for (const [sheet, selector] of controls) {
+            expect(sheet.of(selector), selector).toMatchObject(rest)
+            expect(sheet.of(`${selector}:hover`, POINTER), selector).toMatchObject(hovered)
         }
+
+        // The bars' own edges, from the grid and the bar.
+        for (const edge of ['bottom', 'top']) {
+            const wanted = compileScss(`.probe { @include mem-dark-bar-edge(${edge}); }`).rules.at(-1)!.declarations
+            const hasIt = (sheet: Sheet) => sheet.rules.some(rule => Object.entries(wanted).every(([prop, value]) => rule.declarations[prop] === value))
+            expect(hasIt(index), `${edge} edge in the grid`).toBe(true)
+            if (edge === 'top') expect(hasIt(bottom), 'top edge in the bar').toBe(true)
+        }
+
+        // The phone's floating plates: the pill and the player card.
+        const stacked = compileScss('@include allPhones { .probe { color: red; } }').rules[0].conditions[0]
+        expect(top.of(`${NIGHT} .topnav .right`, stacked)).toMatchObject(mixinNight('mem-dark-plate'))
+        const card = compileScss('@include phoneStack { .probe { color: red; } }').rules[0].conditions.join(' and ')
+        expect(bottom.of(`${NIGHT} .b-bar > .player-card`, card)).toMatchObject(mixinNight('mem-dark-plate'))
     })
 
     // …and a control on a light fill keeps the ink frame of the light theme;
     // the grey `--mem-line` stays for dark surfaces, which need an edge on the
     // near-black ground.
     it('controls on a light fill wear the ink frame, dark surfaces the grey line', () => {
-        const candy = readFileSync('src/assets/scss/_candy.scss', 'utf-8')
-        const buttons = readFileSync('src/assets/scss/Global/_buttons.scss', 'utf-8')
-        expect(candy).toMatch(/\$mem-fill-frame: var\(--shape-frame, var\(--mem-fill-line, #\{\$mem-ink\}\)\);/)
-        expect(buttons).toMatch(/background-color: var\(--look-play-fill, #\{\$mem-teal\}\);\s*\/\/[^\n]*\n\s*border: \$candy-fill-border;/)
-        expect(candy).toContain('$candy-fill-border: $candy-border-w $mem-frame-style $mem-fill-frame;')
-        const pill = buttons.match(/@mixin btn-pill\([^)]*\$frame: auto\) \{[\s\S]*?\n\}/)?.[0]
-        expect(pill).toContain('border: if($frame == line or $fill == $mem-panel or $fill == $mem-soft, $candy-border, $candy-fill-border);')
-        expect(candy).toMatch(/@mixin mem-transport-aux-on[\s\S]*?border-color: \$mem-fill-frame;/)
-        expect(readFileSync('src/assets/scss/Global/_theme-stream.scss', 'utf-8')).toMatch(/--mem-fill-line: transparent;/)
+        const lightFrame = probe('border: $candy-fill-border;').border
+        const darkFrame = probe('border: $candy-border;').border
+        expect(lightFrame).toContain(`var(--mem-fill-line, ${ink})`)
+        expect(darkFrame).toContain('var(--mem-line)')
+
+        expect(probe('@include btn-primary;').border).toBe(lightFrame)
+        expect(probe('@include btn-pill($fill: $mem-yellow);').border).toBe(lightFrame)
+        expect(probe('@include btn-pill($fill: $mem-panel);').border).toBe(darkFrame)
+        expect(probe('@include btn-pill($fill: $mem-soft);').border).toBe(darkFrame)
+        expect(probe('@include btn-pill($fill: $mem-yellow, $frame: line);').border).toBe(darkFrame)
+
+        const aux = compileScss('.probe { @include mem-transport-aux-on; }').rules
+        expect(aux.some(rule => rule.declarations['border-color']?.startsWith(`var(--shape-frame, var(--mem-fill-line, ${ink}))`))).toBe(true)
+        // A look without outlines clears it.
+        expect(index.of('body.theme-dark.theme-stream')['--mem-fill-line']).toBe('transparent')
     })
 
     it('keeps the theme line on Cancel and the dark advent doors', () => {
-        const modal = read('src/components/modals/ConfirmModal.vue')
-        expect(modal).toMatch(/<button class="cancel"[^>]*>Cancel<\/button>/)
-        const cancel = modal.match(/\.cancel\s*\{([^}]*)\}/)?.[1]
-        expect(cancel).toContain('@include btn-pill($fill: $mem-panel);')
-        expect(cancel).not.toMatch(/background(?:-color)?:/)
-        const advent = read('src/components/HomeView/AdventCalendar.vue')
-        expect(advent).toMatch(/\.advent-door\s*\{\s*@include btn-pill\([^)]*\$fill: \$advent-fir, \$frame: line\);/)
+        const modal = mount(ConfirmModal, { props: { text: 'Sure?', confirmAction: () => {}, cancelAction: () => {} } })
+        expect(modal.get('button.cancel').text()).toBe('Cancel')
+
+        const pill = probe('@include btn-pill($fill: $mem-panel);')
+        const cancel = cssOf('src/components/modals/ConfirmModal.vue').of('.confirm-modal .cancel')
+        expect(cancel).toMatchObject({ 'background-color': pill['background-color'], border: pill.border })
+        expect(cancel).not.toHaveProperty('background')
+
+        const door = cssOf('src/components/HomeView/AdventCalendar.vue').of('.advent-card .advent-door')
+        expect(door.border).toBe(probe('border: $candy-border;').border)
     })
 
     it('the doodle sits under a veil that covers most of it', () => {
-        const veil = block('body.theme-dark:not(.theme-stream)').match(/--mem-doodle-veil: linear-gradient\(\s*#\{mem-alpha\(var\(--mem-ground\), ([\d.]+)\)\}/)
+        const veil = /var\(--mem-ground\) ([\d.]+)%/.exec(index.of(DARK)['--mem-doodle-veil'])
         expect(veil, 'the doodle veil').not.toBeNull()
-        expect(parseFloat(veil![1])).toBeGreaterThanOrEqual(0.7)
+        expect(Number(veil![1])).toBeGreaterThanOrEqual(70)
     })
 
     it('the seek and volume bars read their ground from tokens: pastel in light, deep in Memphis dark', () => {
-        const root = block(':root')
-        expect(root).toMatch(/--mem-track: var\(--mem-blush-soft\);/)
-        expect(root).toMatch(/--mem-track-strong: var\(--mem-blush\);/)
-        const dark = block('body.theme-dark:not(.theme-stream)')
-        expect(dark).toMatch(/--mem-track: #\{color-mix\(in srgb, var\(--mem-blush\) \d+%, var\(--mem-ground\)\)\};/)
-        expect(dark).toMatch(/--mem-track-strong: #\{color-mix\(in srgb, var\(--mem-blush\) \d+%, var\(--mem-ground\)\)\};/)
+        expect(index.of(':root')['--mem-track']).toBe('var(--mem-blush-soft)')
+        expect(index.of(':root')['--mem-track-strong']).toBe('var(--mem-blush)')
+        for (const token of ['--mem-track', '--mem-track-strong']) {
+            expect(index.of(DARK)[token]).toMatch(/^color-mix\(in srgb, var\(--mem-blush\) \d+%, var\(--mem-ground\)\)$/)
+        }
 
         // A look still wins (--look-track*); Memphis reads the token behind it.
-        const progress = read('src/components/LeftSidebar/NP/Progress.vue')
-        expect(progress).toContain("const TRACK = 'var(--look-track, var(--mem-track))'")
-        expect(progress).toContain("const BUFFERED = 'var(--look-track-buffered, var(--mem-track-strong))'")
-        expect(read('src/components/BottomBar/Volume.vue')).toContain("const TRACK = 'var(--look-track, var(--mem-track-strong))'")
+        const seek = mount(Progress).get('#progress').attributes('style')
+        expect(seek).toContain('var(--look-track, var(--mem-track))')
+        expect(seek).toContain('var(--look-track-buffered, var(--mem-track-strong))')
+
+        // jsdom drops the layered shorthand it cannot parse; keep what was written.
+        const styleProto = Object.getPrototypeOf(document.createElement('div').style)
+        const original = Object.getOwnPropertyDescriptor(styleProto, 'background')
+        let written = ''
+        Object.defineProperty(styleProto, 'background', {
+            configurable: true,
+            get: () => written,
+            set: (value: string) => {
+                written = value
+            },
+        })
+        try {
+            mount(Volume)
+            expect(written).toContain('var(--look-track, var(--mem-track-strong))')
+        } finally {
+            if (original) Object.defineProperty(styleProto, 'background', original)
+            else Reflect.deleteProperty(styleProto, 'background')
+        }
     })
 
     it('Continue uses a dark tinted panel behind paper text for both entity types', () => {
-        const card = read('src/components/HomeView/ContinueCard.vue')
-        expect(card).toContain('@each $name in album, playlist')
-        expect(card).toContain('--row-fill: var(--look-continue-fill, var(--card-dark-fill,')
-        expect(card).toMatch(/body\.theme-dark:not\(\.theme-stream\) & \{\s*--card-dark-fill: color-mix\(in srgb, #\{\$accent\} 24%, #\{\$mem-panel\}\);/)
+        const card = cssOf('src/components/HomeView/ContinueCard.vue')
+        for (const [name, accent] of [
+            ['album', '--mem-lavender'],
+            ['playlist', '--mem-pink'],
+        ]) {
+            expect(card.of(`.continue-card.ent-${name}`)['--row-fill']).toMatch(/^var\(--look-continue-fill, var\(--card-dark-fill,/)
+            expect(card.of(`${DARK} .continue-card.ent-${name}`)['--card-dark-fill']).toBe(
+                `color-mix(in srgb, var(${accent}) 24%, var(--mem-panel))`,
+            )
+        }
     })
 
     it('what sits on the Continue card reads the inlay tokens, ground and paper in Memphis dark', () => {
-        const card = read('src/components/HomeView/ContinueCard.vue')
-        expect(card).toMatch(/\.next-row \{\s*@include mem-row-plate\(\$hatch: true\);\s*--row-fill: var\(--card-inlay-fill, #\{\$mem-panel-static\}\);\s*color: var\(--card-inlay-text, #\{\$mem-ink\}\);/)
+        const card = cssOf('src/components/HomeView/ContinueCard.vue')
+        const paper = probe('color: $mem-panel-static;').color
+
+        const row = card.of('.continue-card .up-next .next-row')
+        expect(row['--row-fill']).toBe(`var(--card-inlay-fill, ${paper})`)
+        expect(row.color).toBe(`var(--card-inlay-text, ${ink})`)
+        // Hatched, like the rows it is made of.
+        expect(row['background-image']).toBe('var(--mem-hatch)')
         // Behind a look's slider colours (Boring: `--look-track*`), which Memphis never sets.
-        expect(card).toMatch(/\.progress \{(?:[^}]|#\{[^}]*\})*background-color: var\(--look-track, var\(--card-inlay-fill, #\{\$mem-panel-static\}\)\);/)
-        expect(card).toMatch(/span \{[^}]*background-color: var\(--look-track-played, var\(--card-inlay-text, #\{\$mem-ink\}\)\);/)
-        expect(card).toMatch(/body\.theme-dark:not\(\.theme-stream\) & \{\s*--card-inlay-fill: #\{\$mem-ground\};\s*--card-inlay-text: #\{\$mem-text\};/)
+        expect(card.of('.continue-card .progress')['background-color']).toBe(`var(--look-track, var(--card-inlay-fill, ${paper}))`)
+        expect(card.of('.continue-card .progress span')['background-color']).toBe(
+            `var(--look-track-played, var(--card-inlay-text, ${ink}))`,
+        )
+        expect(card.of(`${DARK} .continue-card`)).toMatchObject({
+            '--card-inlay-fill': 'var(--mem-ground)',
+            '--card-inlay-text': 'var(--mem-text)',
+        })
         // Nothing on the card paints the static white directly any more.
-        expect(card).not.toMatch(/(background-color|--row-fill): (#\{)?\$mem-panel-static\}?;/)
+        const painted = card.rules.filter(rule => [rule.declarations['background-color'], rule.declarations['--row-fill']].includes(paper))
+        expect(painted.map(rule => rule.selector)).toEqual([])
     })
 
     it('the theme toggle answers the pointer only where there is one', () => {
         // On touch `:hover` latches after the tap: the toggle just tapped stood
         // as a paper-white plate in the dark theme.
-        const toggle = read('src/components/nav/ThemeToggle.vue')
-        expect(toggle).toMatch(/@media \(hover: hover\) \{\s*&:hover \{\s*background-color: var\(--mem-hover\);/)
-        expect(toggle).not.toMatch(/^ {4}&:hover/m)
+        const toggle = cssOf('src/components/nav/ThemeToggle.vue')
+
+        expect(toggle.of('.theme-toggle:hover', POINTER)['background-color']).toBe('var(--mem-hover)')
+        const ungated = toggle.rules.filter(rule => rule.selector.includes(':hover') && !rule.conditions.includes(POINTER))
+        expect(ungated.map(rule => rule.selector)).toEqual([])
     })
 
     it('the frames grey out, the keyboard focus ring does not', () => {
-        expect(block('body.theme-dark')).toMatch(/--mem-focus: #\{\$mem-dark-line\};/)
-        const files = ['src/assets/scss/Global/_buttons.scss', 'src/components/Contextmenu/ContextItem.vue', 'src/components/modals/settings/Profile.vue', 'src/components/shared/Input.vue']
-        for (const f of files) {
-            const src = read(f)
-            expect(src, f).toMatch(/outline: (\$focus-ring-w solid|solid \$focus-ring-w) \$mem-focus;/)
-            expect(src, f).not.toMatch(/outline: [^;]*\$focus-ring-w[^;]*\$mem-line;/)
+        expect(index.of('body.theme-dark')['--mem-focus']).toBe(probe('color: $mem-dark-line;').color)
+
+        const ring = probe('width: $focus-ring-w;').width
+        for (const file of [
+            'src/assets/scss/index.scss',
+            'src/components/Contextmenu/ContextItem.vue',
+            'src/components/modals/settings/Profile.vue',
+            'src/components/shared/Input.vue',
+        ]) {
+            const rings = cssOf(file)
+                .rules.map(rule => rule.declarations.outline)
+                .filter(outline => outline?.split(' ').includes(ring))
+            expect(rings.length, file).toBeGreaterThan(0)
+            expect(rings.filter(outline => !outline.includes('var(--mem-focus,')), file).toEqual([])
         }
     })
 
     it('takes the weekly cards down to a dark panel, words and sunburst with it (2026-12-28)', () => {
-        const card = read('src/components/WeeklyPlaylist/WeeklyCard.vue')
-        const night = /body\.theme-dark:not\(\.theme-stream\) & \{([\s\S]*?)\n {4}\}/.exec(card)?.[1] ?? ''
-        expect(night).toMatch(/--row-fill: color-mix\(in srgb, var\(--accent\) 24%, #\{\$mem-panel\}\)/)
-        expect(night).toMatch(/[^-]color: \$mem-text;/)
-        for (const part of ['--dial-ray', '--dial-ground', '--sticker', '--sticker-text']) expect(night).toContain(`${part}:`)
-        expect(read('src/components/WeeklyPlaylist/WeeklyDial.vue')).toContain('var(--dial-ground,')
+        const night = cssOf('src/components/WeeklyPlaylist/WeeklyCard.vue').of(`${DARK} .weekly-card`)
+
+        expect(night['--row-fill']).toBe('color-mix(in srgb, var(--accent) 24%, var(--mem-panel))')
+        expect(night.color).toBe(probe('color: $mem-text;').color)
+        for (const part of ['--dial-ray', '--dial-ground', '--sticker', '--sticker-text']) expect(night).toHaveProperty([part])
+
+        const dial = cssOf('src/components/WeeklyPlaylist/WeeklyDial.vue')
+        expect(dial.css).toContain('var(--dial-ground,')
     })
 })

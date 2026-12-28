@@ -1,5 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
+
+import { parse } from '@vue/compiler-sfc'
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 // The client bundles for the browser, where Node's built-ins do not exist. Until
@@ -7,28 +10,36 @@ import { describe, expect, it } from 'vitest'
 // `stream` shim: ~600 kB) for one MD5. Without it, an import of a built-in
 // type-checks (@types/node is in scope for the tests) and builds with only a
 // warning, then throws "Module has been externalized" in the browser.
-const SOURCES = import.meta.glob(['/src/**/*.ts', '/src/**/*.vue', '!/src/**/__tests__/**'], {
-    query: '?raw',
-    import: 'default',
-    eager: true,
-}) as Record<string, string>
+// source-only: a build check: a built-in import only fails in the browser bundle, and the pin is data for yarn.
 
-const BUILTINS = new Set(builtinModules.filter((name) => !name.startsWith('_')))
-const IMPORT = /(?:\bfrom\s+|\bimport\s*\(\s*|\brequire\s*\(\s*)['"]([^'"]+)['"]/g
+const FILES = globSync('src/**/*.{ts,vue}')
+    .map(file => file.replaceAll('\\', '/'))
+    .filter(file => !file.includes('__tests__'))
+
+/** Every module the file imports, re-exports or requires, as TypeScript reads it. */
+function imports(file: string): string[] {
+    let code = readFileSync(file, 'utf-8')
+    if (file.endsWith('.vue')) {
+        const { script, scriptSetup } = parse(code).descriptor
+        code = [script?.content, scriptSetup?.content].join('\n')
+    }
+    return ts.preProcessFile(code, true, true).importedFiles.map(found => found.fileName)
+}
+
+const BUILTINS = new Set(builtinModules.filter(name => !name.startsWith('_')))
 
 describe('browser code', () => {
     it('reads the sources it claims to check', () => {
-        expect(Object.keys(SOURCES).length).toBeGreaterThan(100)
+        expect(FILES.length).toBeGreaterThan(100)
+        expect(imports('src/components/nav/NavBar.vue')).toContain('vue-router')
     })
 
     it('imports no Node built-in', () => {
-        const found: string[] = []
-        for (const [file, text] of Object.entries(SOURCES)) {
-            for (const [, spec] of text.matchAll(IMPORT)) {
-                const bare = spec.replace(/^node:/, '').split('/')[0]
-                if (spec.startsWith('node:') || BUILTINS.has(bare)) found.push(`${file}: ${spec}`)
-            }
-        }
+        const found = FILES.flatMap(file =>
+            imports(file)
+                .filter(spec => spec.startsWith('node:') || BUILTINS.has(spec.split('/')[0]))
+                .map(spec => `${file}: ${spec}`)
+        )
         expect(found).toEqual([])
     })
 })

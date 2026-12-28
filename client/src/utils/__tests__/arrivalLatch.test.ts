@@ -1,6 +1,4 @@
-import { readFileSync } from 'node:fs'
-
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
     ARRIVAL_ANIMATION,
@@ -18,6 +16,23 @@ import {
     STARTED_ATTR,
     installArrivalLatch,
 } from '@/utils/arrivalLatch'
+import { compileScss, cssOf, type Sheet } from '@/components/__tests__/compiledCss'
+
+// The last test starts the real main.ts; the app itself and its router are not part of it.
+vi.mock('@/App.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/router', () => ({ router: { install: () => undefined } }))
+
+const BUTTON_CLASSES = cssOf('src/assets/scss/Global/_button-classes.scss')
+/** What a mixin puts on the element that includes it. */
+const mixin = (name: string) => compileScss(`.probe { @include ${name}; }`)
+/** The selectors under which a sheet switches an animation off. */
+const switchedOff = (sheet: Sheet) => sheet.rules.filter(r => r.declarations.animation === 'none').map(r => r.selector)
+/** The keyframes a sheet runs, by name. */
+const running = (sheet: Sheet) =>
+    sheet.rules
+        .map(r => r.declarations.animation)
+        .filter(a => a && a !== 'none')
+        .map(a => a.split(' ')[0])
 
 // ---------------------------------------------------------------------------
 // The arrival plays once per element. A CSS animation restarts whenever its
@@ -81,8 +96,9 @@ describe('arrival latch', () => {
         animationStart(card, ARRIVAL_ANIMATION)
         expect(card.hasAttribute(ARRIVED_ATTR)).toBe(true)
 
-        const source = readFileSync('src/components/HomeView/ContinueCard.vue', 'utf8')
-        expect(source).toMatch(/\.continue-wrap \{[^}]*@include mem-arrival;/)
+        const wrap = cssOf('src/components/HomeView/ContinueCard.vue')
+        expect(wrap.of('.continue-wrap').animation).toBe(mixin('mem-arrival').of('.probe').animation)
+        expect(wrap.of(`.continue-wrap[${ARRIVED_ATTR}]`).animation).toBe('none')
     })
 
     // -----------------------------------------------------------------------
@@ -429,100 +445,79 @@ describe('scrolled scroller', () => {
 })
 
 describe('the two halves agree', () => {
+    const scrolled = `${SCROLLER}[${SCROLLED_ATTR}] ${SCROLLER_VIEW} .probe:not([${STARTED_ATTR}])`
+
     it('latches the keyframes the arrival actually runs', () => {
-        const classes = readFileSync('src/assets/scss/Global/_button-classes.scss', 'utf8')
-        for (const name of ARRIVAL_ANIMATIONS) expect(classes).toContain(`@keyframes ${name}`)
+        for (const name of ARRIVAL_ANIMATIONS) expect(Object.keys(BUTTON_CLASSES.keyframes)).toContain(name)
     })
 
     it('switches the arrival off for latched elements, inside the shared mixin', () => {
         // In the mixin, not per call site: every `mem-arrival` user — rows,
         // tiles, the next one — gets the latch without knowing about it.
-        const candy = readFileSync('src/assets/scss/_candy.scss', 'utf8')
-        const mixin = candy.slice(candy.indexOf('@mixin mem-arrival'))
-        const body = mixin.slice(0, mixin.search(/^}/m) + 1)
-
-        expect(body).toMatch(new RegExp(`&\\[${ARRIVED_ATTR}\\]\\s*\\{\\s*animation: none;`))
+        const arrival = mixin('mem-arrival')
+        expect(running(arrival)).toContain(ARRIVAL_ANIMATION)
+        expect(switchedOff(arrival)).toContain(`.probe[${ARRIVED_ATTR}]`)
     })
 
     it.each([
-        ['src/assets/scss/Global/_buttons.scss', '@mixin btn-pop', 'btn-pop'],
-        ['src/assets/scss/_candy.scss', '@mixin mem-sticker', 'mem-sticker-slap'],
-        ['src/assets/scss/_candy.scss', '@mixin mem-motif-pop', 'mem-motif-pop'],
-    ])('%s: %s switches its arrival off once latched, inside a scroller view', (file, head, name) => {
+        ['btn-pop', 'btn-pop'],
+        ['mem-sticker', 'mem-sticker-slap'],
+        ['mem-motif-pop', 'mem-motif-pop'],
+    ])('%s switches its arrival off once latched, inside a scroller view', (include, name) => {
         // Inside a scroller VIEW only: `btn-toggle-on` pops on purpose each time
         // shuffle or repeat is switched on, and nothing moves those nodes.
         expect(ARRIVAL_ANIMATIONS.has(name)).toBe(true)
-        const source = readFileSync(file, 'utf8')
-        const at = source.search(new RegExp(`${head}\\b`))
-        expect(at, `${head} not found in ${file}`).toBeGreaterThanOrEqual(0)
-        const body = source.slice(at, at + source.slice(at).search(/^}/m) + 1)
+        const sheet = mixin(include)
 
-        expect(body, `${head} not found`).toContain(`animation: ${name} `)
-        expect(body).toMatch(
-            new RegExp(
-                `\\${SCROLLER_VIEW} &\\[${ARRIVED_ATTR}\\](,\\s*\\${HOME_VIEW} &\\[${ARRIVED_ATTR}\\])?(,\\s*\\${SCROLLER}\\[${SCROLLED_ATTR}\\] \\${SCROLLER_VIEW} &:not\\(\\[${STARTED_ATTR}\\]\\))?\\s*\\{\\s*animation: none;`
-            )
-        )
+        expect(running(sheet)).toContain(name)
+        expect(switchedOff(sheet)).toContain(`${SCROLLER_VIEW} .probe[${ARRIVED_ATTR}]`)
+        expect(switchedOff(sheet)).not.toContain(`.probe[${ARRIVED_ATTR}]`)
     })
 
-    it.each([
-        ['src/assets/scss/_candy.scss', '@mixin mem-arrival'],
-        ['src/assets/scss/Global/_buttons.scss', '@mixin btn-pop'],
-        ['src/assets/scss/_candy.scss', '@mixin mem-sticker'],
-        ['src/assets/scss/_candy.scss', '@mixin mem-motif-pop'],
-    ])('%s: %s leaves what a scrolled scroller builds as it is', (file, head) => {
-        // Only what has not STARTED: an arrival someone scrolls into finishes.
-        const source = readFileSync(file, 'utf8')
-        const at = source.search(new RegExp(`${head}\\b`))
-        expect(at, `${head} not found in ${file}`).toBeGreaterThanOrEqual(0)
-        const body = source.slice(at, at + source.slice(at).search(/^}/m) + 1)
-
-        // `mem-arrival` alone lets the card grids' tiles through (see below).
-        const optOut = head === '@mixin mem-arrival' ? `:not\\(\\[${ARRIVES_ON_SCROLL_ATTR}\\]\\)` : ''
-        expect(body).toMatch(
-            new RegExp(
-                `\\${SCROLLER}\\[${SCROLLED_ATTR}\\] \\${SCROLLER_VIEW} &:not\\(\\[${STARTED_ATTR}\\]\\)${optOut}\\s*\\{\\s*animation: none;`
-            )
-        )
-    })
+    it.each(['mem-arrival', 'btn-pop', 'mem-sticker', 'mem-motif-pop'])(
+        '%s leaves what a scrolled scroller builds as it is',
+        include => {
+            // Only what has not STARTED: an arrival someone scrolls into finishes.
+            // `mem-arrival` alone lets the card grids' tiles through (see below).
+            const optOut = include === 'mem-arrival' ? `:not([${ARRIVES_ON_SCROLL_ATTR}])` : ''
+            expect(switchedOff(mixin(include))).toContain(scrolled + optOut)
+        }
+    )
 
     it('keeps the playing row out of it: a track change after scrolling still rings in', () => {
-        const candy = readFileSync('src/assets/scss/_candy.scss', 'utf8')
-        const at = candy.indexOf('@mixin mem-now-playing-row')
-        const body = candy.slice(at, at + candy.slice(at).search(/^}/m) + 1)
-        expect(body).toContain('animation: mem-band-drop')
-        expect(body).not.toContain(SCROLLED_ATTR)
+        const row = mixin('mem-now-playing-row')
+        expect(running(row)).toContain('mem-band-drop')
+        expect(row.rules.filter(r => r.selector.includes(SCROLLED_ATTR))).toEqual([])
     })
 
     it("latches the keyframes the playing row runs, and switches them off inside its mixin", () => {
-        const classes = readFileSync('src/assets/scss/Global/_button-classes.scss', 'utf8')
-        const candy = readFileSync('src/assets/scss/_candy.scss', 'utf8')
-        const mixin = candy.slice(candy.indexOf('@mixin mem-now-playing-row'))
-        const body = mixin.slice(0, mixin.search(/^}/m) + 1)
-
-        const run = [...body.matchAll(/animation:\s*(mem-[\w-]+)/g)].map(m => m[1])
+        const row = mixin('mem-now-playing-row')
+        const run = running(row)
         expect(run.length, 'the mixin rings the state in').toBeGreaterThan(0)
         expect(new Set(run)).toEqual(NOW_PLAYING_ANIMATIONS)
-        for (const name of NOW_PLAYING_ANIMATIONS) expect(classes).toContain(`@keyframes ${name}`)
+        for (const name of NOW_PLAYING_ANIMATIONS) expect(Object.keys(BUTTON_CLASSES.keyframes)).toContain(name)
 
-        expect(body).toMatch(
-            new RegExp(
-                `&\\[${NOW_PLAYING_ARRIVED_ATTR}\\]::before,\\s*&\\[${NOW_PLAYING_ARRIVED_ATTR}\\]::after\\s*\\{\\s*animation: none;`
-            )
-        )
+        for (const pseudo of ['::before', '::after']) {
+            expect(switchedOff(row)).toContain(`.probe[${NOW_PLAYING_ARRIVED_ATTR}]${pseudo}`)
+        }
     })
 
     it('latches Home captions in the shared mixin too, so the JS scope and the CSS scope agree', () => {
-        const candy = readFileSync('src/assets/scss/_candy.scss', 'utf8')
-        const at = candy.indexOf('@mixin mem-sticker')
-        const body = candy.slice(at, at + candy.slice(at).search(/^}/m) + 1)
-        expect(body, 'the mixin keeps its Home selector').toMatch(/\.homepageview &\[data-arrived\]/)
-        expect(body).toContain('.vue-recycle-scroller__item-view &[data-arrived]')
-        expect(HOME_VIEW).toBe('.homepageview')
+        const off = switchedOff(mixin('mem-sticker'))
+        expect(off, 'the mixin keeps its Home selector').toContain(`${HOME_VIEW} .probe[${ARRIVED_ATTR}]`)
+        expect(off).toContain(`${SCROLLER_VIEW} .probe[${ARRIVED_ATTR}]`)
     })
 
-    it('is installed for the app', () => {
-        const main = readFileSync('src/main.ts', 'utf8')
-        expect(main).toMatch(/^installArrivalLatch\(\);?$/m)
+    // Last: the latch main.ts installs stays on the document.
+    it('is installed for the app', async () => {
+        uninstall()
+        uninstall = () => {}
+        document.body.appendChild(document.createElement('div')).id = 'app'
+        animationEnd(row, ARRIVAL_ANIMATION)
+        expect(row.hasAttribute(ARRIVED_ATTR)).toBe(false)
+
+        await import('@/main')
+        animationEnd(row, ARRIVAL_ANIMATION)
+        expect(row.hasAttribute(ARRIVED_ATTR)).toBe(true)
     })
 })

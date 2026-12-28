@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+// source-only: a lint over every virtual scroller's template; a recycle only happens with a real layout
+import { globSync, readFileSync } from 'node:fs'
+import { parse } from '@vue/compiler-sfc'
+import { describe, expect, it } from 'vitest'
 
 // ---------------------------------------------------------------------------
 // A virtual scroller recycles its row nodes: when a row leaves the viewport,
@@ -15,73 +18,63 @@ import { describe, expect, it } from "vitest";
 //
 // Identity is the scroller's own job — `key-field` (default `id`) on the ITEMS.
 // The slot content stays unkeyed. The census marker is the shared feature
-// (a scroller block), not a file list, so the next list joins by existing.
+// (a scroller element), not a file list, so the next list joins by existing.
+//
+// The same mistake one level down (CardRow, the recycled row of /albums and the
+// search card pages, keyed its tiles by albumhash) is covered by
+// components/shared/__tests__/cardRowRearrive.test.ts: the row keeps its nodes.
 // ---------------------------------------------------------------------------
 
-const VUE_SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<
-  string,
-  string
->;
+/** The `:key` expression bound on an element, if any. `key-field` is another attribute. */
+const keyOf = (node: any): string | undefined =>
+    node.props?.find((p: any) => p.name === 'bind' && p.arg?.content === 'key')?.exp.content
 
-/** Comments name the very binding this census bans — strip them first. */
-function stripComments(source: string): string {
-  return source.replace(/<!--[\s\S]*?-->/g, "");
+function scrollers(source: string): any[] {
+    const out: any[] = []
+    const walk = (node: any) => {
+        if (/^(DynamicScroller|RecycleScroller)$/.test(node.tag)) out.push(node)
+        node.children?.forEach(walk)
+    }
+    const ast = parse(source).descriptor.template?.ast
+    if (ast) walk(ast)
+    return out
 }
 
-function scrollerBlocks(source: string): string[] {
-  return [...source.matchAll(/<(DynamicScroller|RecycleScroller)\b[\s\S]*?<\/\1>/g)].map(m => m[0]);
-}
+/** Every key in what a scroller renders. */
+const keysInside = (node: any): string[] =>
+    (node.children ?? []).flatMap((child: any) => [...(keyOf(child) ? [keyOf(child)!] : []), ...keysInside(child)])
 
-describe("virtual scroller rows are recycled, not rebuilt", () => {
-  it("finds the scrollers it audits", () => {
-    // Ten lists render through a scroller today. A census that finds none
-    // (a renamed component, a broken glob) must not read as a clean one.
-    const blocks = Object.values(VUE_SOURCES).flatMap(s => scrollerBlocks(stripComments(s)));
-    expect(blocks.length).toBeGreaterThanOrEqual(10);
-  });
+const SCROLLERS = new Map(
+    globSync('src/**/*.vue')
+        .map(file => file.replaceAll('\\', '/'))
+        .map(file => [file, scrollers(readFileSync(file, 'utf-8'))] as const)
+        .filter(([, found]) => found.length)
+)
 
-  it("keys nothing inside a scroller's slot", () => {
-    const offenders: string[] = [];
+describe('virtual scroller rows are recycled, not rebuilt', () => {
+    it('finds the scrollers it audits', () => {
+        // Ten lists render through a scroller today. A census that finds none
+        // (a renamed component, a broken walk) must not read as a clean one.
+        expect([...SCROLLERS.values()].flat().length).toBeGreaterThanOrEqual(10)
+    })
 
-    for (const [path, raw] of Object.entries(VUE_SOURCES)) {
-      for (const block of scrollerBlocks(stripComments(raw))) {
+    it("keys nothing inside a scroller's slot", () => {
         // The scroller's OWN tag may carry a key: it remounts the whole list
         // (a new playlist is a new scroller), it does not touch its rows.
-        const slot = block.replace(/^<(DynamicScroller|RecycleScroller)\b[^>]*>/, "");
-        // `:key` / `v-bind:key` — but not `key-field`, which is the scroller's
-        // own (and correct) way of naming identity.
-        for (const m of slot.matchAll(/(?:^|\s)(?::|v-bind:)key="([^"]*)"/g)) {
-          offenders.push(`${path}: :key="${m[1]}"`);
-        }
-      }
-    }
+        const offenders = [...SCROLLERS].flatMap(([file, found]) =>
+            found.flatMap(keysInside).map(key => `${file}: :key="${key}"`)
+        )
 
-    expect(offenders, "a key on recycled slot content remounts the row on every recycle").toEqual([]);
-  });
+        expect(offenders, 'a key on recycled slot content remounts the row on every recycle').toEqual([])
+    })
 
-  it("gives a playlist switch a new scroller, so its rows build up again", () => {
-    // Recycled nodes keep their arrival latch (data-arrived) from the playlist
-    // before. A switch that keeps the scroller shows the new rows at once, with
-    // no build-up. The scroller's own key is what makes it a new one.
-    const raw = VUE_SOURCES["/src/views/PlaylistView/index.vue"];
-    expect(raw, "PlaylistView moved — the census lost the playlist list").toBeTruthy();
+    it('gives a playlist switch a new scroller, so its rows build up again', () => {
+        // Recycled nodes keep their arrival latch (data-arrived) from the playlist
+        // before. A switch that keeps the scroller shows the new rows at once, with
+        // no build-up. The scroller's own key is what makes it a new one.
+        const [scroller] = SCROLLERS.get('src/views/PlaylistView/index.vue') ?? []
 
-    const scroller = scrollerBlocks(stripComments(raw))[0] ?? "";
-    expect(scroller, "the playlist list is no longer a DynamicScroller").toBeTruthy();
-    expect(scroller).toMatch(/<DynamicScroller\b[^>]*:key="route\.params\.pid"/);
-  });
-
-  it("keys the tiles of a recycled card row by position", () => {
-    // One level down, the same mistake: CardRow IS the recycled row on /albums
-    // and the search card pages, and it keyed its tiles by albumhash. A
-    // recycled row gets other albums, so every tile was a new node playing the
-    // staggered wave — 83 tile arrivals after the scrolling had stopped, over
-    // twelve wheel steps, with the row keys already gone.
-    const raw = VUE_SOURCES["/src/components/shared/CardRow.vue"];
-    expect(raw, "CardRow.vue moved — the census lost the card rows").toBeTruthy();
-
-    const loop = stripComments(raw).match(/v-for="\(\s*\w+\s*,\s*(\w+)\s*\)\s+in\s+\w+"\s+:key="(\w+)"/);
-    expect(loop, "CardRow's tiles are no longer keyed by their position").toBeTruthy();
-    expect(loop![2]).toBe(loop![1]);
-  });
-});
+        expect(scroller?.tag, 'the playlist list is no longer a DynamicScroller').toBe('DynamicScroller')
+        expect(keyOf(scroller)).toBe('route.params.pid')
+    })
+})

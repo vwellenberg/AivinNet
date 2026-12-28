@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { block, ownDeclarations, styleBlock } from "./scssBlocks";
+import { cssOf, type Sheet } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // The app shell takes its height from the viewport box, never from viewport
@@ -29,66 +29,49 @@ import { block, ownDeclarations, styleBlock } from "./scssBlocks";
 // from one to the other.
 // ---------------------------------------------------------------------------
 
-const read = (path: string) => readFileSync(path, "utf-8");
-const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-
-const INDEX = stripComments(read("src/assets/scss/Global/index.scss"));
-const APP_GRID = stripComments(read("src/assets/scss/Global/app-grid.scss"));
-const MODAL = styleBlock(read("src/components/modal.vue"));
+const INDEX = cssOf("src/assets/scss/index.scss");
+const MODAL = cssOf("src/components/modal.vue");
 
 /** Any viewport-relative length: vh, vw, and their d/s/l variants. */
 const VIEWPORT_UNIT = /\b\d+(?:\.\d+)?[dsl]?v(?:h|w|min|max)\b/;
 
-function rule(css: string, selector: string): string {
-  const { body } = block(css, selector);
-  expect(body, `${selector} not found`).not.toBe("");
-  return ownDeclarations(body);
+/** Every width or height a selector is given, at any breakpoint, that uses such a unit. */
+function viewportSized(sheet: Sheet, selector: string): string[] {
+  return sheet.rules
+    .filter(rule => rule.selector === selector)
+    .flatMap(rule => Object.entries(rule.declarations))
+    .filter(([property, value]) => /^(min-|max-)?(height|width)$/.test(property) && VIEWPORT_UNIT.test(value))
+    .map(([property, value]) => `${property}: ${value}`);
 }
 
-describe("the app shell's height", () => {
-  it("starts at the root: html is 100% of the viewport box", () => {
-    expect(rule(INDEX, "html")).toMatch(/(?:^|[\s;{])height:\s*100%;/);
-  });
+const SHELL = ["html", "body", "body #app", "#app-grid"];
 
-  it("carries body at 100% of html", () => {
-    expect(rule(INDEX, "body")).toMatch(/(?:^|[\s;{])height:\s*100%;/);
+describe("the app shell's height", () => {
+  it("starts at the root: html is 100% of the viewport box, and body of html", () => {
+    expect(INDEX.of("html").height).toBe("100%");
+    expect(INDEX.of("body").height).toBe("100%");
   });
 
   // The regression itself. Each of these used to be — or would be the natural
   // place to put — a `100vh` / `100dvh`.
-  it.each([
-    ["html", INDEX],
-    ["body", INDEX],
-    ["#app", INDEX],
-    ["#app-grid", APP_GRID],
-  ])("%s is not sized in viewport units", (selector, css) => {
-    const declarations = rule(css, selector);
-    const offenders = declarations
-      .split(";")
-      .filter(d => /(?:^|[\s{])(?:min-|max-)?(?:height|width)\s*:/.test(d) && VIEWPORT_UNIT.test(d));
-    expect(
-      offenders.map(d => d.trim()),
-      `${selector} is sized from viewport units again — those can keep their pre-rotation ` +
-        "value on Android and leave the app in the top half of the screen"
-    ).toEqual([]);
+  it.each(SHELL)("%s is not sized in viewport units", selector => {
+    expect(Object.keys(INDEX.of(selector)).length, `no rule for ${selector}`).toBeGreaterThan(0);
+    // Those can keep their pre-rotation value on Android and leave the app in
+    // the top half of the screen.
+    expect(viewportSized(INDEX, selector)).toEqual([]);
   });
 });
 
 describe("the modal layer covers the screen by its edges", () => {
   it("is fixed and pinned with inset: 0", () => {
-    const modal = rule(MODAL, ".modal");
-    expect(modal).toMatch(/position:\s*fixed;/);
-    expect(modal).toMatch(/(?:^|[\s;{])inset:\s*0;/);
+    expect(MODAL.of(".modal").position).toBe("fixed");
+    expect(MODAL.of(".modal").inset).toBe("0");
   });
 
   it("does not size itself from viewport units", () => {
     // Its settings box takes a fixed share of this element, so a stale height
     // here would cut the bottom rows off after a rotation.
-    const modal = rule(MODAL, ".modal");
-    const offenders = modal
-      .split(";")
-      .filter(d => /(?:^|[\s{])(?:height|width)\s*:/.test(d) && VIEWPORT_UNIT.test(d));
-    expect(offenders.map(d => d.trim())).toEqual([]);
+    expect(viewportSized(MODAL, ".modal")).toEqual([]);
   });
 });
 
@@ -103,8 +86,10 @@ describe("the modal layer covers the screen by its edges", () => {
 // ---------------------------------------------------------------------------
 describe("the page cannot outgrow the screen", () => {
   it.each(["index.html", "share.html"])("%s pins the smallest zoom to 1", file => {
-    const content = read(file).match(/<meta name="viewport" content="([^"]*)"/)?.[1] ?? "";
-    expect(content).toContain("width=device-width");
-    expect(content).toMatch(/(?:^|,)\s*minimum-scale=1(?:\.0)?\s*(?:,|$)/);
+    const page = new DOMParser().parseFromString(readFileSync(file, "utf-8"), "text/html");
+    const content = page.querySelector('meta[name="viewport"]')?.getAttribute("content") ?? "";
+    const settings = Object.fromEntries(content.split(",").map(part => part.split("=").map(word => word.trim())));
+    expect(settings.width).toBe("device-width");
+    expect(Number(settings["minimum-scale"])).toBe(1);
   });
 });

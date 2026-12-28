@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync, statSync } from 'fs'
 import { describe, expect, it } from 'vitest'
+
+import { appSheets, compileScss, cssOf, type CssRule } from './compiledCss'
 
 // ---------------------------------------------------------------------------
 // THE TOP BAR WEARS ITS DOTS AT THE ENDS (user, 2026-10-12). THE CONTINUE CARD IS
@@ -12,98 +13,108 @@ import { describe, expect, it } from 'vitest'
 // names its width. A host that wrote its own mask again would drift
 // from the other two the next time one of them is tuned — the bars had exactly
 // that: two copies of the same gradient, edited by hand in turn.
-//
-// Read from disk: a raw glob returns `.scss` as an EMPTY string under Vitest
-// (testing.md).
 // ---------------------------------------------------------------------------
 
-const read = (path: string) => readFileSync(path, 'utf8')
+const NAV = cssOf('src/components/nav/NavBar.vue')
+const BAR = cssOf('src/components/BottomBar/BottomBar.vue')
+const CARD = cssOf('src/components/HomeView/ContinueCard.vue')
+const GLOBAL = cssOf('src/assets/scss/index.scss')
+const PHONES = compileScss('@include allPhones { .probe { color: red; } }').rules[0].conditions.join(' and ')
 
-const HOSTS: [string, string][] = [['src/components/nav/NavBar.vue', '10%']]
+const mixin = (args: string) => compileScss(`.probe { @include mem-halftone(${args}); }`).of('.probe')
+
+/** A rule that paints the dots: `--shape-halftone` is the mixin's own hook. */
+const dotted = (rule: CssRule) => (rule.declarations['background-image'] ?? '').includes('--shape-halftone')
+const dots = (rules: CssRule[]) => rules.filter(dotted)
+
+// Compiled while the file loads: inside a test the first pass can outrun the timeout.
+const APP = appSheets()
 
 describe('halftone at the ends', () => {
-    it.each(HOSTS)('%s asks the mixin for its edges and writes no mask of its own', (path, width) => {
-        const src = read(path)
-        expect(src).toMatch(new RegExp('mem-halftone\\([^)]*\\$edges:\\s*' + width))
-        expect(src).not.toMatch(/mask-image:/)
+    it('the top bar asks the mixin for its edges and writes no mask of its own', () => {
+        const layer = NAV.of('.topnav::before')
+        expect(layer['mask-image']).toBe(mixin('$edges: 10%')['mask-image'])
+        expect(dots(NAV.rules)).toHaveLength(1)
     })
 
     it('the bottom bar wears dots only on the phone navigation plate', () => {
-        const bar = read('src/components/BottomBar/BottomBar.vue')
-        expect(bar.match(/@include mem-halftone\(/g)?.length).toBe(1)
-        expect(bar).toMatch(/\.side-nav-container \{[\s\S]*?&::before \{\s*@include mem-halftone\(\$reach: null\);/)
+        const layers = dots(BAR.rules)
+        expect(layers.map(rule => rule.selector)).toEqual(['.b-bar .side-nav-container::before'])
+        expect(layers[0].conditions.join(' and ')).toContain('max-width: 900px')
+        expect(layers[0].declarations).toMatchObject(mixin('$reach: null'))
+        expect(layers[0].declarations).not.toHaveProperty('mask-image')
     })
 
     it('the continue card is dotted all over, and its text dims the dots (veil)', () => {
         // The general rule for text on dots (user, 2026-10-16, mockup C): no
         // fixed line, no box per label — a soft veil of the surface's fill.
-        const src = read('src/components/HomeView/ContinueCard.vue')
-        expect(src).toMatch(/&::before \{\s*@include mem-halftone\(\$reach: null\);/)
-        expect(src).toMatch(/\.info \{[^}]*@include mem-dots-veil;/)
-        expect(src).toMatch(/\.kicker \{[^}]*@include mem-dots-veil;/)
-        // The labels on the dots no longer take a cover each (the row plates
-        // below keep theirs: that is text over hatch, a different rule).
-        const labels = src.match(/\.kicker,\s*\.meta,\s*\.name \{[^}]*\}/)?.[0] ?? ''
-        expect(labels, 'the label rule exists').not.toBe('')
-        expect(labels).not.toMatch(/mem-hatch-clear|background/)
-
-        const mixin = read('src/assets/scss/_candy.scss')
-        const veil = mixin.match(/@mixin mem-dots-veil\([^)]*\) \{[\s\S]*?\n\}/)?.[0] ?? ''
-        expect(veil, 'the veil mixin exists').not.toBe('')
+        expect(CARD.of('.continue-card::before')).toMatchObject(mixin('$reach: null'))
         // Isolated, so the veil sits between the surface and the host's content;
         // painted in the surface's own fill, feathered.
-        expect(veil).toMatch(/isolation: isolate;/)
-        expect(veil).toMatch(/@include mem-veil-layer\(\$strength\);/)
-        expect(veil).toMatch(/filter: blur\(/)
+        const veil = compileScss('.probe { @include mem-dots-veil; }')
+        expect(veil.of('.probe').isolation).toBe('isolate')
+        expect(veil.of('.probe::before').filter).toContain('blur(')
+        expect(veil.of('.probe::before')['background-color']).toContain('var(--mem-panel)')
+        for (const label of ['.continue-card .info', '.continue-card .up-next .kicker']) {
+            expect(CARD.of(label).isolation, label).toBe('isolate')
+            const layer = CARD.of(`${label}::before`)
+            for (const property of ['background-color', 'filter', 'opacity', 'z-index']) {
+                expect(layer[property], `${label} ${property}`).toBe(veil.of('.probe::before')[property])
+            }
+        }
+        // The labels on the dots no longer take a cover each (the row plates
+        // below keep theirs: that is text over hatch, a different rule).
+        for (const name of ['kicker', 'meta', 'name']) {
+            const label = CARD.of(`.continue-card .${name}`)
+            expect(label.padding, `the ${name} rule is gone`).toBeDefined()
+            expect(Object.keys(label).filter(property => property.startsWith('background'))).toEqual([])
+        }
     })
 
     it('removes the dotted backdrop around the phone pill', () => {
-        const nav = read('src/components/nav/NavBar.vue')
-        expect(nav).toMatch(/mem-halftone\([^)]*\);\s*@include allPhones\s*\{\s*display: none;/)
+        expect(NAV.of('.topnav::before', PHONES).display).toBe('none')
     })
 
     it('the continue card has one dot layer for every width, no mask of its own', () => {
-        const src = read('src/components/HomeView/ContinueCard.vue')
-        expect(src.match(/@include mem-halftone\(/g)?.length).toBe(1)
-        expect(src).not.toMatch(/mask-image/)
+        expect(dots(CARD.rules)).toHaveLength(1)
+        expect(dots(CARD.rules)[0].declarations).not.toHaveProperty('mask-image')
     })
 
     it('the mixin leaves the middle clear and the ends full', () => {
-        const mixin = read('src/assets/scss/_candy.scss')
-        const edges = mixin.match(/@else if \$edges \{[\s\S]*?-webkit-mask-image:\s*([^;]+);/)
-        expect(edges, 'the $edges branch exists').not.toBeNull()
-        const gradient = edges![1]
+        const gradient = mixin('$edges: 10%')['-webkit-mask-image']
         // full at both outer edges, transparent through the middle
-        expect(gradient.startsWith('linear-gradient(to right, #000 0, #000 $edges, transparent')).toBe(true)
-        expect(gradient.endsWith('#000 calc(100% - #{$right-edge}), #000 100%)')).toBe(true)
+        expect(gradient).toMatch(/^linear-gradient\(to right, #000 0, #000 10%, transparent/)
+        expect(gradient).toMatch(/#000 calc\(100% - 10%\), #000 100%\)$/)
     })
 
     // The dot colour answers the fill underneath, like the hatch: ink on the
     // light ground and panels, quiet paper on the dark ones (user, 2026-10-17),
     // static ink on an accent.
     it('dots on the ground and panels follow the theme, dots on an accent stay ink', () => {
-        const root = read('src/assets/scss/Global/index.scss')
-        expect(root).toMatch(/--mem-halftone-dot: #\{mem-alpha\(\$mem-ink, [\d.]+\)\};/)
-        const dark = root.slice(root.indexOf('body.theme-dark {'))
-        expect(dark).toMatch(/^body\.theme-dark \{(?:[^{}]|#\{[^}]*\})*?--mem-halftone-dot: #\{mem-alpha\(\$mem-dark-line, 0\.[12]\d*\)\};/)
+        expect(GLOBAL.of(':root')['--mem-halftone-dot']).toContain('var(--mem-ink)')
+        const paper = compileScss('.probe { color: $mem-dark-line; }').of('.probe').color
+        const dark = GLOBAL.of('body.theme-dark')['--mem-halftone-dot']
+        expect(dark).toContain(paper)
+        expect(dark).not.toContain('var(--mem-ink)')
 
-        const mixin = read('src/assets/scss/_candy.scss')
-        expect(mixin).toMatch(/@mixin mem-halftone\([^)]*\$on: surface\)/)
+        expect(mixin('')['background-image']).toContain('var(--mem-halftone-dot')
+        expect(mixin('$on: accent')['background-image']).not.toContain('var(--mem-halftone-dot')
         // Anything but `accent` reads the themed colour, as in mem-hatch: a typo
         // must not bring back the invisible ink dots on the dark ground.
-        expect(mixin).toMatch(/@if \$on != accent \{ \$dot-color: var\(--mem-halftone-dot, #\{\$dot-color\}\); \}/)
+        expect(mixin('$on: acent')['background-image']).toBe(mixin('')['background-image'])
     })
 
     // The detail heads wear the entity pastel: their text is static ink in both
     // themes (paper on the dark-mode dusk pastel measured 2.4–2.8:1), and only
     // a look that drops the pastel gives its own colours back.
     it('detail-head text on the pastel is static ink, Boring restores its own', () => {
-        const head = read('src/assets/scss/Global/detail-head.scss')
-        expect(head).toMatch(/color: var\(--look-detail-text, #\{\$mem-ink\}\);/)
-        expect(head).not.toMatch(/\.dh-(type|title|meta) \{[^}]*color: \$candy-text/)
-        const boring = read('src/assets/scss/Global/_theme-stream.scss')
-        expect(boring).toMatch(/--look-detail-text:/)
-        expect(boring).toMatch(/--look-detail-muted:/)
+        expect(GLOBAL.of('.dh-body').color).toBe('var(--look-detail-text, var(--mem-ink))')
+        const themed = GLOBAL.rules.filter(
+            rule => /\.dh-(type|title|meta)(?![\w-])/.test(rule.selector) && rule.declarations.color?.includes('var(--mem-text)')
+        )
+        expect(themed).toEqual([])
+        const boring = GLOBAL.rules.filter(rule => rule.selector.includes('theme-stream')).map(rule => rule.declarations)
+        expect(boring.some(d => d['--look-detail-text'] && d['--look-detail-muted'])).toBe(true)
     })
 
     // Collected, not listed: a new host has to say what it sits on. On a
@@ -112,30 +123,20 @@ describe('halftone at the ends', () => {
     // invisible ink dots.
     it('every dotted surface is named, with the fill it sits on', () => {
         const SITS_ON: Record<string, 'surface' | 'accent'> = {
-            'src/components/nav/NavBar.vue': 'surface', // desktop top bar
-            'src/components/BottomBar/BottomBar.vue': 'surface', // the phone navigation plate, white
-            'src/components/LeftSidebar/index.vue': 'surface', // the sidebar plate, a panel
-            'src/components/HomeView/ContinueCard.vue': 'surface', // tinted panel in dark mode
-            'src/components/HomeView/RadioDial.vue': 'accent', // the radio housing, a lavender pastel that stays light in both themes
-            'src/assets/scss/Global/detail-head.scss': 'accent', // the text side of a detail head, the entity pastel
+            'src/components/nav/NavBar.vue .topnav::before': 'surface', // desktop top bar
+            'src/components/BottomBar/BottomBar.vue .b-bar .side-nav-container::before': 'surface', // the phone navigation plate, white
+            'src/components/LeftSidebar/index.vue .l-sidebar::before': 'surface', // the sidebar plate, a panel
+            'src/components/HomeView/ContinueCard.vue .continue-card::before': 'surface', // tinted panel in dark mode
+            'src/components/HomeView/RadioDial.vue .radio-card .radio-case::before': 'accent', // the radio housing, a lavender pastel that stays light in both themes
+            'src/assets/scss/index.scss .dh-body::before': 'accent', // the text side of a detail head, the entity pastel
         }
-        const walk = (dir: string): string[] =>
-            readdirSync(dir).flatMap((e) => {
-                const p = `${dir}/${e}`
-                if (statSync(p).isDirectory()) return walk(p)
-                return /\.(vue|scss)$/.test(e) ? [p] : []
-            })
-        const hosts: Record<string, string[]> = {}
-        for (const f of walk('src')) {
-            const calls = read(f).match(/@include mem-halftone\([^)]*\)/g)
-            if (calls) hosts[f] = calls
-        }
-        expect(Object.keys(hosts).sort()).toEqual(Object.keys(SITS_ON).sort())
-        for (const [f, calls] of Object.entries(hosts)) {
-            for (const c of calls) {
-                if (SITS_ON[f] === 'accent') expect(c, f).toMatch(/\$on: accent/)
-                else expect(c, f).not.toMatch(/\$on: accent/)
+        const found: Record<string, 'surface' | 'accent'> = {}
+        for (const [file, sheet] of APP) {
+            for (const rule of dots(sheet.rules)) {
+                const themed = rule.declarations['background-image'].includes('var(--mem-halftone-dot')
+                found[`${file} ${rule.selector}`] = themed ? 'surface' : 'accent'
             }
         }
+        expect(found).toEqual(SITS_ON)
     })
 })

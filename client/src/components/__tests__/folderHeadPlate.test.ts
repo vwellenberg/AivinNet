@@ -1,8 +1,9 @@
-import { readFileSync } from "node:fs";
+import { shallowMount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
-import { describe, expect, it } from "vitest";
-
-import { block, styleBlock } from "./scssBlocks";
+import { cssOf } from './compiledCss'
 
 // ---------------------------------------------------------------------------
 // The folder view's breadcrumb head is a PLATE, and the three rules that make it
@@ -34,66 +35,109 @@ import { block, styleBlock } from "./scssBlocks";
 // 1440 / 390 / 360 wide, in both themes.
 // ---------------------------------------------------------------------------
 
-// `.vue`/`.scss` come back EMPTY through import.meta.glob (see
-// .claude/rules/testing.md), so the file is read off disk, relative to the
-// runner's cwd (the project root).
-const SFC = readFileSync("src/views/FolderView.vue", "utf-8");
-// Comments stripped: the prose around these rules names the very selectors and
-// declarations asserted below, so matching raw source would stay green after the
-// rule itself was deleted (see .claude/rules/testing.md).
-const STYLE = styleBlock(SFC);
+const { layout } = await vi.hoisted(async () => {
+    const { reactive } = await import('vue')
+    return { layout: reactive({ is_alt_layout: false, isMedium: false, isSmall: false }) }
+})
 
-const WRAPPER = ".scroller > div.vue-recycle-scroller__slot:first-child";
+vi.mock('@/stores/content-width', async () => {
+    const { computed } = await import('vue')
+    return {
+        isMedium: computed(() => layout.isMedium),
+        isSmall: computed(() => layout.isSmall),
+        track_limit: computed(() => 50),
+    }
+})
+vi.mock('@/stores/settings', () => ({
+    default: () => ({
+        get is_alt_layout() {
+            return layout.is_alt_layout
+        },
+    }),
+}))
+vi.mock('@/stores/pages/folder', () => ({ default: () => ({ dirs: [], tracks: [], allTracks: [], query: '' }) }))
+vi.mock('@/stores/queue', () => ({ default: () => ({}) }))
+vi.mock('@/stores/queue/tracklist', () => ({ default: () => ({}) }))
+vi.mock('@/router', () => ({ Routes: {} }))
+vi.mock('@/components/shared/SongItem.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('@/components/FolderView/FolderList.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('@/components/nav/Titles/Folder.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('@/helpers/useListFind', () => ({ useListFind: vi.fn() }))
+vi.mock('@/utils/updatePageTitle', () => ({ default: vi.fn() }))
+vi.mock('vue-router', () => ({
+    useRoute: () => ({ params: {} }),
+    onBeforeRouteLeave: vi.fn(),
+    onBeforeRouteUpdate: vi.fn(),
+}))
 
-/** A rule body, with a guard so a broken parse fails loudly instead of green. */
-function rule(selector: string): string {
-  const { body } = block(STYLE, selector);
-  expect(body, `${selector} not found`).not.toBe("");
-  return body;
-}
+import FolderView from '@/views/FolderView.vue'
+import FolderHead from '@/components/nav/Titles/Folder.vue'
 
-describe("the folder head is a plate wherever the scroller renders it", () => {
-  it("styles every layout the template renders the head in", () => {
-    // The `#before` slot is what puts the head inside the scroller; its
-    // condition is the list of layouts that need these rules.
-    const condition = SFC.match(/#before"?\s+v-if="([^"]+)"/)?.[1];
-    expect(condition, "the #before slot lost its v-if").toBeTruthy();
+const sheet = cssOf('src/views/FolderView.vue')
+const FLAGS = ['is_alt_layout', 'isMedium', 'isSmall'] as const
+const WRAPPER = '.scroller > div.vue-recycle-scroller__slot:first-child'
+const rule = (flag: string, rest: string) => sheet.of(`.folders-page.${flag} ${rest}`)
 
-    const flags = (condition as string).split("||").map(f => f.trim());
-    expect(flags.length).toBeGreaterThan(1);
+beforeEach(() => {
+    setActivePinia(createPinia())
+    Object.assign(layout, { is_alt_layout: false, isMedium: false, isSmall: false })
+})
+
+describe('the folder head is a plate wherever the scroller renders it', () => {
+    const view = () =>
+        shallowMount(FolderView, {
+            global: { stubs: { DynamicScroller: { template: '<div class="scroller"><slot name="before" /></div>' } } },
+        })
+
+    it('renders no head in the scroller for any other layout', () => {
+        expect(view().findComponent(FolderHead).exists()).toBe(false)
+    })
+
+    it.each(FLAGS)('styles the layout the template renders the head in: %s', async flag => {
+        const w = view()
+        layout[flag] = true
+        await nextTick()
+
+        expect(w.findComponent(FolderHead).exists()).toBe(true)
+        // The class the rules hang on is the one the view wears.
+        expect(w.classes()).toEqual(expect.arrayContaining(['folders-page', flag]))
+        expect(rule(flag, '#folder-nav-title')).toHaveProperty('border')
+    })
 
     // `.folders-page`, not `.folder-view`: the playlist view wears that class
     // too, and these rules (an `!important` on the scroller's padding among
     // them) reached it once the Folders chunk had loaded.
-    for (const flag of flags) {
-      expect(STYLE, `no rules for .${flag}`).toContain(`.folders-page.${flag}`);
-      expect(STYLE, `.folder-view.${flag} would leak into the playlist view`).not.toContain(`.folder-view.${flag}`);
-    }
-  });
+    it('does not leak into the playlist view', () => {
+        expect(sheet.rules.filter(r => /\.folder-view\.(is_alt_layout|isMedium|isSmall)/.test(r.selector))).toEqual([])
+    })
 
-  it("frames the head on all four sides, over an opaque surface", () => {
-    const plate = rule("#folder-nav-title");
-    // `candy-box` IS surface + ink frame + radius, and chrome over a scrolling
-    // list takes its default $mem-panel rather than the veil: rows pass behind
-    // this plate and would otherwise show through its own text.
-    expect(plate).toMatch(/@include candy-box;/);
-    expect(plate).toMatch(/@include candy-shadow\(/);
-    // Half an edge is what this fixed — a lone bottom border must not come back.
-    expect(plate).not.toMatch(/border-bottom:/);
-  });
+    it.each(FLAGS)('frames the head on all four sides, over an opaque surface (%s)', flag => {
+        const plate = rule(flag, '#folder-nav-title')
 
-  it("gives the plate the air on both sides, so it keeps it while stuck", () => {
-    expect(rule("#folder-nav-title")).toMatch(/margin:\s*\$small 0;/);
-    // Without a block formatting context those margins collapse through the
-    // wrapper and the scroller never sees them.
-    expect(rule(WRAPPER)).toMatch(/display:\s*flow-root;/);
-    // Air on the scroller instead would be engine-dependent (see the comment).
-    expect(rule(".scroller")).toMatch(/padding-top:\s*0\s*!important;/);
-  });
+        // Chrome over a scrolling list takes $mem-panel rather than the veil: rows
+        // pass behind this plate and would otherwise show through its own text.
+        expect(plate['background-color']).toBe('var(--mem-panel)')
+        expect(plate.border).toContain('var(--mem-line)')
+        expect(plate['box-shadow']).toBeTruthy()
+        // Half an edge is what this fixed — a lone bottom border must not come back.
+        expect(plate['border-bottom']).toBeUndefined()
+    })
 
-  it("sticks without an offset", () => {
-    const wrapper = rule(WRAPPER);
-    expect(wrapper).toMatch(/position:\s*sticky;/);
-    expect(wrapper).toMatch(/top:\s*0;/);
-  });
-});
+    it.each(FLAGS)('gives the plate the air on both sides, so it keeps it while stuck (%s)', flag => {
+        const [vertical, horizontal] = rule(flag, '#folder-nav-title').margin.split(' ')
+        expect(parseFloat(vertical)).toBeGreaterThan(0)
+        expect(horizontal).toBe('0')
+        // Without a block formatting context those margins collapse through the
+        // wrapper and the scroller never sees them.
+        expect(rule(flag, WRAPPER).display).toBe('flow-root')
+        // Air on the scroller instead would be engine-dependent (see the comment).
+        expect(rule(flag, '.scroller')['padding-top']).toBe('0 !important')
+    })
+
+    it.each(FLAGS)('sticks without an offset (%s)', flag => {
+        const wrapper = rule(flag, WRAPPER)
+
+        expect(wrapper.position).toBe('sticky')
+        expect(wrapper.top).toBe('0')
+    })
+})

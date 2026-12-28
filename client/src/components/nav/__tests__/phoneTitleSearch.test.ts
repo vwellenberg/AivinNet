@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs'
-
-import { describe, expect, it } from 'vitest'
+import { shallowMount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---------------------------------------------------------------------------
 // Auf dem Handy öffnet der Seitentitel in der Top-Bar („Home", „Favorites",
@@ -11,50 +11,70 @@ import { describe, expect, it } from 'vitest'
 // Playlists-Seite nur noch „New playlist" — der Smart-Playlist-Knopf nahm der
 // schmalen Leiste zu viel Platz.
 //
-// Quelltext-Zensus: Der Titel ist ein Button, sobald es einen Titel gibt, und der Klick
-// navigiert zur Suche und setzt danach den Fokus auf das Suchfeld. Der Fokus
-// kommt erst nach der Navigation, weil das Feld erst dort gerendert wird —
-// und deshalb läuft er über focusAcrossNavigation: iOS öffnet die Tastatur nur
-// für einen Fokus IM Tap, ein nackter `push().then(focus)` ließ sie zu.
-// Das Verhalten selbst prüft utils/__tests__/focusAcrossNavigation.test.ts.
+// Der Fokus muss IM Tap passieren (iOS öffnet die Tastatur sonst nicht), deshalb
+// läuft der Klick über openSearchFocused. Dessen Verhalten selbst prüft
+// utils/__tests__/focusAcrossNavigation.test.ts.
 // ---------------------------------------------------------------------------
 
-const SOURCE = readFileSync('src/components/nav/NavBar.vue', 'utf8')
+const { route, router, openSearchFocused } = vi.hoisted(() => ({
+    route: { name: 'Home', path: '/' },
+    router: { push: vi.fn() },
+    openSearchFocused: vi.fn(),
+}))
+
+vi.mock('@/utils/openSearch', () => ({ openSearchFocused }))
+vi.mock('@/stores/modal', () => ({ default: () => ({}) }))
+vi.mock('@/stores/settings', () => ({ default: () => ({ look: 'memphis' }) }))
+vi.mock('@/stores/content-width', async () => {
+    const { ref } = await import('vue')
+    return { isMobile: ref(true), content_width: ref(390) }
+})
+vi.mock('@/router', () => ({
+    Routes: { Home: 'Home', favorites: 'FavoritesView', playlists: 'PlaylistList', search: 'SearchView' },
+}))
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => router }))
+
+import NavBar from '@/components/nav/NavBar.vue'
+import ThemeToggle from '@/components/nav/ThemeToggle.vue'
+
+const PAGES = [
+    ['Home', 'Home', '/'],
+    ['FavoritesView', 'Favorites', '/favorites'],
+    ['PlaylistList', 'Playlists', '/playlists'],
+]
+
+function bar(name: string, path = '/') {
+    Object.assign(route, { name, path })
+    return shallowMount(NavBar)
+}
+
+beforeEach(() => {
+    setActivePinia(createPinia())
+    openSearchFocused.mockClear()
+})
 
 describe('NavBar: Seitentitel öffnet die Suche', () => {
-    it('findet den Titel-Button (Wächter)', () => {
-        expect(SOURCE.includes('class="mobile-nav-title-text"'), 'Titel-Button fehlt').toBe(true)
+    it.each(PAGES)('%s: der Titel ist ein Button und öffnet die Suche synchron im Klick', (name, title, path) => {
+        const button = bar(name, path).find('button.mobile-nav-title-text')
+        expect(button.text()).toBe(title)
+
+        // Not `trigger`, which waits a tick: the call has to be made IN the tap (iOS keyboard).
+        ;(button.element as HTMLElement).click()
+        expect(openSearchFocused).toHaveBeenCalledWith(router)
     })
 
-    it('ist in jeder View mit Titel ein Button, nicht nur auf Home', () => {
-        expect(SOURCE).toMatch(/<button v-if="mobileTitle" type="button" class="mobile-nav-title-text" @click="openSearch">/)
-        // Kein reiner Text-Zweig mehr, der den Titel ohne Button rendert.
-        expect(SOURCE).not.toMatch(/<template v-else>\{\{ mobileTitle \}\}<\/template>/)
-    })
-
-    it('das App-Icon hängt an keiner Route', () => {
-        const btn = SOURCE.match(/<button([^>]*?)class="mobile-nav-logo-btn"/)
-        expect(btn, 'Icon-Button fehlt').not.toBeNull()
-        expect(btn![1]).not.toContain('v-if')
+    it.each(PAGES)('%s: das App-Icon steht da', (name, _title, path) => {
+        expect(bar(name, path).find('button.mobile-nav-logo-btn').exists()).toBe(true)
     })
 
     it('der Dark-Mode-Knopf steht auf dem Handy nur auf Home', () => {
-        expect(SOURCE).toMatch(/<ThemeToggle v-if="lookHasModes\(settings\.look\) && \(!isMobile \|\| route\.name === Routes\.Home\)" \/>/)
+        expect(bar('Home').findComponent(ThemeToggle).exists()).toBe(true)
+        expect(bar('FavoritesView', '/favorites').findComponent(ThemeToggle).exists()).toBe(false)
     })
 
     it('Playlists bekommen oben nur „New playlist", keinen Smart-Playlist-Knopf', () => {
-        const actions = SOURCE.match(/const headerActions = computed\(\(\) => \{([\s\S]*?)\n\}\)/)
-        expect(actions, 'headerActions fehlt').not.toBeNull()
-        expect(actions![1]).toContain("'New playlist'")
-        expect(actions![1]).not.toMatch(/smart/i)
-    })
+        const actions = bar('PlaylistList', '/playlists').findAll('.mobile-header-action')
 
-    it('öffnet die Suche über openSearchFocused, synchron im Klick (iOS-Tastatur)', () => {
-        const fn = SOURCE.match(/function openSearch\(\) \{([\s\S]*?)\n\}/)
-        expect(fn, 'openSearch fehlt').not.toBeNull()
-        // Der Aufruf, nicht nur der Import: synchron im Klick-Handler.
-        expect(fn![1]).toMatch(/^\s*(void )?openSearchFocused\(router\)/)
-        // Ein später, eigener Fokus nach der Navigation öffnet auf iOS keine Tastatur.
-        expect(fn![1]).not.toMatch(/\.then\(/)
+        expect(actions.map(a => a.attributes('title'))).toEqual(['New playlist'])
     })
 })

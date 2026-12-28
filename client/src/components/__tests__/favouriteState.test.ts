@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
+import { describe, expect, it } from 'vitest'
 
-import { describe, expect, it } from "vitest";
-
-import { blocks, styleBlock } from "./scssBlocks";
+import { cssOf } from './compiledCss'
 
 // ---------------------------------------------------------------------------
 // The favourited state is a COLOUR, and every role has to let it through.
@@ -24,50 +22,37 @@ import { blocks, styleBlock } from "./scssBlocks";
 // So this counts the roles instead of naming them — a fourth role added
 // tomorrow fails here until it decides about the state colour.
 // ---------------------------------------------------------------------------
-const HEART = "src/components/shared/HeartSvg.vue";
+const heart = cssOf('src/components/shared/HeartSvg.vue')
 
-const source = styleBlock(readFileSync(HEART, "utf8"));
+const ROLES = [
+    ...new Set(heart.rules.flatMap(r => r.selector.match(/^\.heart-button\.(role-[\w-]+)/)?.[1] ?? [])),
+]
+/** The roles that set a colour of their own, and so can take the state's away. */
+const COLOURED = ROLES.filter(role => heart.of(`.heart-button.${role}`).color)
 
-/** `.heart-button.role-bar`, `.heart-button.role-action`, … in source order. */
-const ROLE_SELECTORS = [...source.matchAll(/\.heart-button\.(role-[\w-]+)/g)].map(m => m[1]);
+describe('favourite state colour', () => {
+    it('finds the role blocks', () => {
+        expect(ROLES).toEqual(expect.arrayContaining(['role-bar', 'role-action']))
+        expect(COLOURED.length).toBeGreaterThanOrEqual(2)
+    })
 
-describe("favourite state colour", () => {
-  it("finds the component and its role blocks (guard against a broken parser)", () => {
-    expect(source.length).toBeGreaterThan(200);
-    expect(new Set(ROLE_SELECTORS).size).toBeGreaterThanOrEqual(2);
-  });
+    it('states the favourited colour once, on the base class', () => {
+        expect(heart.of('.heart-button.is-fav').color).toBe('var(--mem-teal)')
+    })
 
-  it("states the favourited colour once, on the base class", () => {
-    const base = blocks(source, ".heart-button");
-    expect(base.length).toBeGreaterThan(0);
-    expect(base.some(b => /&\.is-fav[\s\S]*?\$mem-teal/.test(b))).toBe(true);
-  });
-
-  it.each([...new Set(ROLE_SELECTORS)])(
-    "%s re-asserts the favourited colour after its role mixin",
-    role => {
-      const body = blocks(source, `.heart-button.${role}`).join("\n");
-      expect(body, `no \`.heart-button.${role}\` block found`).not.toBe("");
-
-      // A role that brings no `btn-*` mixin cannot overwrite `color`, so it
-      // needs nothing. One that does must SAY what the state looks like.
-      if (!/@include\s+btn-/.test(body)) return;
-
-      // Deliberately not "must be teal", even though every role states teal
-      // today. `role-bar` argued the other way for a release — the fill of the
-      // glyph carries the state there, teal belongs to the play button — and
-      // that is a decision, so it belongs in the file rather than in this test.
-      // (It lost: an ink heart on the bar's paper plate reads as a dark blob.
-      // See #542.) What must not happen is a role that says
-      // nothing and lets the cascade decide: intent and accident look the same
-      // on screen, which is how the bar lost its teal for a release (#396).
-      expect(
-        /&\.is-fav[\s\S]{0,240}?color\s*:/.test(body),
-        `\`.heart-button.${role}\` includes a btn-* mixin (which sets \`color\` at the same ` +
-          "specificity as `.heart-button.is-fav`, later in the file) but never states a colour " +
-          "for `&.is-fav`. Say what the favourited state looks like in this role — teal, the " +
-          "role's own tone, whatever it is — so the next reader can tell intent from accident."
-      ).toBe(true);
-    }
-  );
-});
+    // Deliberately not "must be teal", even though every role states teal
+    // today. `role-bar` argued the other way for a release — the fill of the
+    // glyph carries the state there, teal belongs to the play button — and
+    // that is a decision, so it belongs in the file rather than in this test.
+    // (It lost: an ink heart on the bar's paper plate reads as a dark blob.
+    // See #542.) What must not happen is a role that says nothing and lets the
+    // cascade decide: intent and accident look the same on screen, which is
+    // how the bar lost its teal for a release (#396).
+    it.each(COLOURED)('%s re-asserts the favourited colour after its role mixin', role => {
+        expect(
+            heart.of(`.heart-button.${role}.is-fav`).color,
+            `\`.heart-button.${role}\` sets \`color\` at the same specificity as \`.heart-button.is-fav\`, ` +
+                'later in the file, but states no colour for `&.is-fav`.'
+        ).toBeTruthy()
+    })
+})

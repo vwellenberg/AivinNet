@@ -1,6 +1,11 @@
-import { readFileSync, readdirSync, statSync } from "fs";
-import { join } from "path";
+import { globSync, readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
+
+import { appSheets, compileScss, cssOf } from "./compiledCss";
+
+// While the file loads: inside a test the first compile of a run can outlast the timeout.
+const APP = appSheets();
 
 // ---------------------------------------------------------------------------
 // THE MEMPHIS FORM IS A SET OF RUNTIME TOKENS (#198).
@@ -14,45 +19,45 @@ import { describe, expect, it } from "vitest";
 // `box-shadow: 3px 3px 0 var(--mem-shadow)` in a component keeps its hard
 // offset in every theme — invisible in Memphis, a stray ink edge in any other.
 // This census stops exactly that form. It found 13 of them when it was written.
-//
-// Read with `readFileSync` (see testing.md: a raw glob of `.scss` comes back
-// empty under Vitest).
 // ---------------------------------------------------------------------------
 
-function sources(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) {
-      if (name !== "__tests__") out.push(...sources(path));
-    } else if (/\.(vue|scss)$/.test(name)) out.push(path);
-  }
-  return out;
-}
-
-const FILES = sources("src");
+// A hand-written literal and the token compile to the same value
+// (`$mem-hairline-w` is 1px), so which of the two was written shows only in the
+// source. What the tokens compile to is checked compiled, further down.
 const CANDY = "src/assets/scss/_candy.scss";
-const STREAM = "src/assets/scss/Global/_theme-stream.scss";
-const SEASONS = "src/assets/scss/Global/_seasons.scss";
 
-/** `line: text` for every line matching `re`, outside the owner file(s). */
-function offenders(re: RegExp, owner: string | string[] = CANDY): string[] {
-  const owners = new Set(Array.isArray(owner) ? owner : [owner]);
-  const hits: string[] = [];
-  for (const file of FILES) {
-    if (owners.has(file.split("\\").join("/"))) continue;
-    readFileSync(file, "utf-8")
-      .split("\n")
-      .forEach((line, i) => {
-        if (re.test(line) && !line.trim().startsWith("//")) hits.push(`${file}:${i + 1}: ${line.trim()}`);
-      });
-  }
-  return hits;
+/** Every declaration and rule head of the app's styles as one line each, comments out. */
+const STATEMENTS = globSync(["src/**/*.vue", "src/**/*.scss"])
+  .map(file => file.replaceAll("\\", "/"))
+  .filter(file => !file.includes("__tests__"))
+  .flatMap(file => {
+    const source = readFileSync(file, "utf-8");
+    const styles = file.endsWith(".vue")
+      ? [...source.matchAll(/^<style[^>]*>([\s\S]*?)^<\/style>/gm)].map(match => match[1]).join("\n")
+      : source;
+    return styles
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/(^|\s)\/\/[^\n]*/g, "$1")
+      // The braces of `#{…}` belong to the value.
+      .replace(/#\{([^{}]*)\}/g, "#⟨$1⟩")
+      .split(/[;{}]/)
+      .map(statement => ({ file, text: statement.replace(/⟨/g, "{").replace(/⟩/g, "}").replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").trim() }));
+  })
+  .filter(statement => statement.text);
+
+/** `file: statement` for every one matching `re`, outside the owner file. */
+function offenders(re: RegExp, owner = CANDY): string[] {
+  return STATEMENTS.filter(({ file, text }) => file !== owner && re.test(text)).map(({ file, text }) => `${file}: ${text}`);
 }
 
 describe("shape tokens", () => {
+  it("reads the styles it checks", () => {
+    expect(STATEMENTS.some(s => s.file === CANDY && /box-shadow:/.test(s.text))).toBe(true);
+    expect(STATEMENTS.some(s => s.file.endsWith(".vue") && /border-radius:/.test(s.text))).toBe(true);
+  });
+
   it("no hard offset shadow is written by hand — mem-shadow() owns them", () => {
-    expect(offenders(/box-shadow:[^;]*-?\d+(\.\d+)?px\s+-?\d+(\.\d+)?px\s+0\s+(var\(--mem-shadow\)|\$mem-(ink|line))/)).toEqual([]);
+    expect(offenders(/box-shadow:.*-?\d+(\.\d+)?px\s+-?\d+(\.\d+)?px\s+0\s+(var\(--mem-shadow\)|\$mem-(ink|line))/)).toEqual([]);
   });
 
   it("no press is written as a literal translate — mem-press() owns it", () => {
@@ -63,45 +68,29 @@ describe("shape tokens", () => {
     expect(offenders(/border-radius:\s*(14|10)px\b/)).toEqual([]);
   });
 
-  it("the radius tokens are runtime tokens with the Memphis value as fallback", () => {
-    const candy = readFileSync(CANDY, "utf-8");
-    expect(candy).toMatch(/\$candy-radius:\s*var\(--shape-radius,\s*#\{\$candy-radius-static\}\)/);
-    expect(candy).toMatch(/\$candy-radius-sm:\s*var\(--shape-radius-sm,\s*#\{\$candy-radius-sm-static\}\)/);
-    expect(candy).toMatch(/\$candy-radius-xs:\s*var\(--shape-radius-xs,\s*#\{\$candy-radius-xs-static\}\)/);
-    expect(candy).toMatch(/\$candy-radius-static:\s*14px;/);
-    expect(candy).toMatch(/\$candy-radius-sm-static:\s*10px;/);
-    expect(candy).toMatch(/\$candy-radius-xs-static:\s*4px;/);
-  });
-
   // #140. `$smaller`/`$small`/`$medium`/`$large` are SPACING — gaps and
   // paddings. As a radius they are a category error with a concrete cost: change
   // a gap and corners across the app bend with it, and no look can reach them,
   // because they bypass `--shape-radius-*`. When this was written there were 19
-  // of them, 8px context-menu rows inside a 10px menu among them. Each one was
-  // decided per element: `$candy-radius-sm` (buttons, rows, thumbnails) or the
-  // new `$candy-radius-xs` (tags inside a line of text, skeleton bars).
-  // #141. The design has TWO line weights: `$candy-border-w` (3px) for plates,
-  // rows and cards, and the hairline (1px) for chips inside a line of text,
-  // tooltips, small inputs and separators. Before this the hairline existed only
-  // as seventeen copies of `1px solid $mem-line`, so nothing said it was a role
-  // or where it stopped. A literal 1px now means someone is inventing a third.
-  it("the hairline is a token, never a literal 1px", () => {
-    const candy = readFileSync(CANDY, "utf-8");
-    expect(candy).toMatch(/\$mem-hairline-w:\s*1px;/);
-    expect(candy).toMatch(/\$mem-hairline:\s*\$mem-hairline-w solid \$mem-line;/);
-    expect(offenders(/(border(-top|-bottom|-left|-right)?|outline):[^;]*\b1px\b/)).toEqual([]);
+  // of them, 8px context-menu rows inside a 10px menu among them.
+  it("no corner is a spacing token", () => {
+    expect(offenders(/border-radius:.*\$(smaller|small|medium|large)\b/, "")).toEqual([]);
   });
 
-  // #233. The third line weight, found by the census after #141: 160 elements
-  // at 2px, arrived with the cassette inlay (the ring around track number and
-  // duration in every song row). Intentional, so it is named, not flattened —
-  // `$mem-ring-w` for strokes around things that sit on a surface,
-  // `$focus-ring-w` for the keyboard outline, which must not move with them.
+  // #141. The design has TWO line weights: `$candy-border-w` (3px) for plates,
+  // rows and cards, and the hairline (1px) for chips inside a line of text,
+  // tooltips, small inputs and separators. A literal 1px means someone is
+  // inventing a third.
+  it("the hairline is a token, never a literal 1px", () => {
+    expect(offenders(/(border(-top|-bottom|-left|-right)?|outline):.*\b1px\b/)).toEqual([]);
+  });
+
+  // #233. The third line weight: 160 elements at 2px, arrived with the cassette
+  // inlay. Intentional, so it is named, not flattened — `$mem-ring-w` for
+  // strokes around things that sit on a surface, `$focus-ring-w` for the
+  // keyboard outline, which must not move with them.
   it("the ring and the focus outline are tokens, never a literal 2px", () => {
-    const candy = readFileSync(CANDY, "utf-8");
-    expect(candy).toMatch(/\$mem-ring-w:\s*2px;/);
-    expect(candy).toMatch(/\$focus-ring-w:\s*2px;/);
-    expect(offenders(/(border(-top|-bottom|-left|-right)?|outline):[^;]*\b2px\b/, "")).toEqual([]);
+    expect(offenders(/(border(-top|-bottom|-left|-right)?|outline):.*\b2px\b/, "")).toEqual([]);
   });
 
   // #141, second half. Hard shadows step 3px (resting) and 4px (raised); the
@@ -112,75 +101,81 @@ describe("shape tokens", () => {
     expect(offenders(/(candy-shadow|mem-shadow|candy-raised)\(\s*[12]px/, "")).toEqual([]);
     expect(offenders(/(candy-shadow|mem-shadow|candy-raised)\(\s*\d+px\s*,\s*[12]px/, "")).toEqual([]);
   });
+});
 
-  it("no corner is a spacing token", () => {
-    expect(offenders(/border-radius:[^;]*\$(smaller|small|medium|large)\b/, "")).toEqual([]);
+const probe = (scss: string) => compileScss(`.probe { ${scss} }`).of(".probe");
+const value = (expression: string) => probe(`width: ${expression};`).width;
+
+describe("what the tokens compile to", () => {
+  const app = () => cssOf("src/assets/scss/index.scss");
+
+  it("the radius tokens are runtime tokens with the Memphis value as fallback", () => {
+    expect(value("$candy-radius")).toBe("var(--shape-radius, 14px)");
+    expect(value("$candy-radius-sm")).toBe("var(--shape-radius-sm, 10px)");
+    expect(value("$candy-radius-xs")).toBe("var(--shape-radius-xs, 4px)");
+  });
+
+  it("the three line weights are 3px, 2px and 1px", () => {
+    expect(value("$mem-hairline-w")).toBe("1px");
+    expect(probe("border: $mem-hairline;").border).toBe("1px solid var(--mem-line)");
+    expect(value("$mem-ring-w")).toBe("2px");
+    expect(value("$focus-ring-w")).toBe("2px");
   });
 
   it("the detail head and the play CTA are the look's to paint (#200)", () => {
     // The head is a PLATE in Memphis; a cover-tinted look lets the page's own
     // tint be the head, and the primary play button carries the look's colour.
-    const head = readFileSync("src/assets/scss/Global/detail-head.scss", "utf-8");
-    expect(head).toMatch(/candy-box\(var\(--look-detail-head-fill, #\{\$mem-panel\}\)/);
-    expect(head).toMatch(/font-size: var\(--shape-detail-title, #\{\$detail-title-size\}\)/);
-    expect(head).toMatch(/font-size: var\(--shape-detail-title-phone, #\{\$detail-title-size-phone\}\)/);
+    const phone = compileScss("@include largePhones { .probe { color: red; } }").rules[0].conditions[0];
+    expect(app().of(".a-header")["background-color"]).toBe("var(--look-detail-head-fill, var(--mem-panel))");
+    expect(app().of(".dh-body .dh-title")["font-size"]).toMatch(/^var\(--shape-detail-title, /);
+    expect(app().of(".dh-body .dh-title", phone)["font-size"]).toMatch(/^var\(--shape-detail-title-phone, /);
 
-    const buttons = readFileSync("src/assets/scss/Global/_buttons.scss", "utf-8");
-    expect(buttons).toMatch(/background-color: var\(--look-play-fill, #\{\$mem-teal\}\)/);
-    expect(buttons).toMatch(/color: var\(--look-play-glyph, #\{\$mem-ink\}\)/);
+    const play = probe("@include btn-primary;");
+    expect(play["background-color"]).toBe("var(--look-play-fill, var(--mem-teal))");
+    expect(play.color).toBe("var(--look-play-glyph, var(--mem-ink))");
   });
 
   it("the textures fall back to the Memphis artwork", () => {
-    const candy = readFileSync(CANDY, "utf-8");
-    expect(candy).toMatch(/var\(--shape-sprinkle,\s*url\('data:image\/svg\+xml/);
+    expect(app().css).toMatch(/var\(--shape-sprinkle,\s*url\('data:image\/svg\+xml/);
     // A colour scheme (#395) recolours the doodle through --mem-doodles, which
     // sits INSIDE the look's fallback: a look still replaces it outright, and
     // with neither set the Memphis artwork is what paints.
-    expect(candy).toMatch(
-      /var\(--shape-doodles,\s*var\(--mem-doodles,\s*url\("@\/assets\/images\/memphis-doodles\.svg"\)\)\)/,
-    );
+    expect(app().css).toMatch(/var\(--shape-doodles,\s*var\(--mem-doodles,\s*url\("[^"]*memphis-doodles\.svg"\)\)\)/);
   });
 
+  // A `--shape-*` DEFINITION in a Memphis stylesheet would make the fallback
+  // dead code and the pixel-equality argument of #198 void. The only rules
+  // allowed to set them are the looks', each under its own selector (Stream:
+  // built on Dark, #199). A look brought back from the archive adds its
+  // selector here. Same for the accent family `--look-*` (#199).
   it("Memphis does not set any shape token itself — the fallbacks are the design", () => {
-    // A `--shape-*` DEFINITION in a Memphis stylesheet would make the fallback
-    // dead code and the pixel-equality argument of #198 void. The one file
-    // allowed to set them are the look files, each only under its own class.
-    // Same for the accent family `--look-*` (#199).
-    expect(offenders(/^\s*--(shape|look)-[a-z-]+\s*:/, [STREAM])).toEqual([]);
-  });
+    const setting = [...APP.values()].flatMap(sheet =>
+      sheet.rules.filter(rule => Object.keys(rule.declarations).some(prop => /^--(shape|look)-/.test(prop)))
+    );
 
-  // Each look sets its tokens only under its own selector (Stream: built on
-  // Dark, #199). A look brought back from the archive adds its row here.
-  const LOOK_SELECTORS: [string, string][] = [[STREAM, "body.theme-dark.theme-stream"]];
-
-  it.each(LOOK_SELECTORS)("%s sets its tokens only under %s", (file, selector) => {
-    // Comments out, and Sass interpolations (`#{$brand-green}`) flattened —
-    // their braces would otherwise split a declaration block in two.
-    const look = readFileSync(file, "utf-8")
-      .replace(/\/\/.*$/gm, "")
-      .replace(/#\{[^}]*\}/g, "X");
-    const blocks = [...look.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
-    const withShape = blocks.filter(([, , body]) => /--(shape|look)-/.test(body));
-    expect(withShape.length).toBeGreaterThan(0);
-    // The capture runs back to the previous `}` and so also holds the file's
-    // Sass variables; the selector is its last line.
-    for (const [, found] of withShape) expect(found.trim().split(/\n/).pop()?.trim()).toBe(selector);
+    expect(setting.length).toBeGreaterThan(0);
+    expect([...new Set(setting.map(rule => rule.selector))]).toEqual(["body.theme-dark.theme-stream"]);
   });
 
   it("the ground's artwork size is a look token with the Memphis canvas as fallback", () => {
     // A look that puts several images in the artwork slot lists one size per
     // image; without the token they would all be stretched to 3840x1600.
-    const candy = readFileSync(CANDY, "utf-8");
     // `auto` first: the dark-mode veil over the doodle (`--mem-doodle-veil`)
     // is the top layer and fills the box.
-    expect(candy).toMatch(/background-size: auto, var\(--shape-doodles-size, 3840px 1600px\), \$size \$size, \$size \$size;/);
-    expect(candy).toMatch(/background-image: var\(--mem-doodle-veil, linear-gradient\(transparent, transparent\)\),\s*var\(--shape-doodles,/);
+    const ground = app().rules.filter(rule => rule.declarations["background-image"]?.includes("var(--shape-doodles,"));
+
+    expect(ground.length).toBeGreaterThan(0);
+    for (const rule of ground) {
+      expect(rule.declarations["background-size"]).toMatch(/^auto, var\(--shape-doodles-size, 3840px 1600px\), /);
+      expect(rule.declarations["background-image"]).toMatch(
+        /^var\(--mem-doodle-veil, linear-gradient\(transparent, transparent\)\), var\(--shape-doodles,/
+      );
+    }
   });
 
   it("the plate frame's colour and style are look tokens with the Memphis values as fallback", () => {
-    const candy = readFileSync(CANDY, "utf-8");
-    expect(candy).toMatch(/\$mem-frame:\s*var\(--shape-frame, #\{\$mem-line\}\);/);
-    expect(candy).toMatch(/\$mem-frame-style:\s*var\(--shape-frame-style, solid\);/);
-    expect(candy).toMatch(/\$candy-border:\s*\$candy-border-w \$mem-frame-style \$mem-frame;/);
+    expect(value("$mem-frame")).toBe("var(--shape-frame, var(--mem-line))");
+    expect(value("$mem-frame-style")).toBe("var(--shape-frame-style, solid)");
+    expect(probe("border: $candy-border;").border).toBe("3px var(--shape-frame-style, solid) var(--shape-frame, var(--mem-line))");
   });
 });

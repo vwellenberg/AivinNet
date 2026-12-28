@@ -1,6 +1,8 @@
-import { readFileSync } from "node:fs";
-
+import { compileScript, parse } from "@vue/compiler-sfc";
+import type { AttributeNode, DirectiveNode, ElementNode, TemplateChildNode } from "@vue/compiler-core";
 import { describe, expect, it } from "vitest";
+
+import { cssOf } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // Every card type a `.cardscroller` row can render has to be listed in the
@@ -14,17 +16,11 @@ import { describe, expect, it } from "vitest";
 // 16px radius instead of 14px and no offset shadow.
 // ---------------------------------------------------------------------------
 // Components come through Vite, so the test sees exactly the files the build
-// sees. The stylesheet cannot: `import.meta.glob(..., { query: "?raw" })` on a
-// `.scss` runs it through the CSS pipeline first, which is stubbed out under
-// test — it hands back an empty string, and every check below would pass
-// vacuously. Read it off disk instead (guarded by `it("reads the anatomy")`).
+// sees. Templates are read by Vue's own parser and the stylesheets compiled, so
+// neither line breaks nor attribute order can change what this finds.
 const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-// Relative to the runner's cwd, which is the project root. The two anchors that
-// look more principled do not work here: `import.meta.url` is left in a shape
-// `fileURLToPath()` rejects (ERR_INVALID_ARG_TYPE), and `process.cwd()` trips
-// `no-undef` because the lint config gives test files no node env.
-const ANATOMY_FILE = "src/assets/scss/Global/cards.scss";
 
+const ANATOMY_FILE = "src/assets/scss/Global/cards.scss";
 const SCROLLER = "/src/components/shared/CardScroller.vue";
 
 // The skeleton shown while a row has no data. Deliberately out of the shared
@@ -64,81 +60,89 @@ function resolve(specifier: string): string {
   return "/" + parts.join("/");
 }
 
+/** Every identifier a `return` inside this syntax node hands back. */
+function returned(node: unknown, found: string[] = []): string[] {
+  if (!node || typeof node !== "object") return found;
+  const { type, argument } = node as { type?: string; argument?: { type: string; name: string } };
+  if (type === "ReturnStatement" && argument?.type === "Identifier") found.push(argument.name);
+  for (const child of Object.values(node)) returned(child, found);
+  return found;
+}
+
 /**
  * The components `getComponent()` can return, mapped to their source files.
  * Read out of the switch rather than listed here, so a new `case` shows up
  * without anyone remembering to add it.
  */
 function cardComponents(): Map<string, string> {
-  const source = SOURCES[SCROLLER];
-  const imports = new Map<string, string>();
-
-  for (const [, name, specifier] of source.matchAll(/import\s+(\w+)\s+from\s+["']([^"']+\.vue)["']/g)) {
-    imports.set(name, resolve(specifier));
-  }
-
-  const body = source.slice(source.indexOf("function getComponent"));
-  const returned = new Set(
-    [...body.slice(0, body.indexOf("\n}")).matchAll(/return\s+(\w+)/g)].map(match => match[1])
+  const script = compileScript(parse(SOURCES[SCROLLER]).descriptor, { id: "anatomy" });
+  const getComponent = script.scriptSetupAst?.find(
+    node => node.type === "FunctionDeclaration" && node.id?.name === "getComponent"
   );
 
   const cards = new Map<string, string>();
-  for (const name of returned) {
+  for (const name of new Set(returned(getComponent))) {
     if (EXEMPT.has(name)) continue;
-    const file = imports.get(name);
-    expect(file, `${name} is returned by getComponent but not imported as a .vue file`).toBeTruthy();
-    cards.set(name, file as string);
+    const source = script.imports?.[name]?.source;
+    expect(source, `${name} is returned by getComponent but not imported`).toBeTruthy();
+    cards.set(name, resolve(source as string));
   }
   return cards;
 }
 
-/** The opening tag of a single-file component's root element, attributes included. */
-function rootTag(source: string): string {
-  const template = source.slice(source.indexOf("<template>"));
-  let i = 0;
+const templates = new Map<string, ElementNode[]>();
 
-  while (i < template.length) {
-    const lt = template.indexOf("<", i);
-    if (lt === -1) break;
-
-    if (template.startsWith("<!--", lt)) {
-      const end = template.indexOf("-->", lt);
-      i = end === -1 ? template.length : end + 3;
-      continue;
-    }
-
-    // Walk to the tag's own ">", skipping quoted attribute values so a ">"
-    // inside a binding cannot end the tag early.
-    let j = lt + 1;
-    let quote = "";
-    while (j < template.length) {
-      const c = template[j];
-      if (quote) {
-        if (c === quote) quote = "";
-      } else if (c === '"' || c === "'") {
-        quote = c;
-      } else if (c === ">") {
-        break;
+/** Every element of a component's template, the root first. */
+function elements(file: string): ElementNode[] {
+  let found = templates.get(file);
+  if (!found) {
+    found = [];
+    const walk = (nodes: TemplateChildNode[]) => {
+      for (const node of nodes) {
+        if (node.type !== 1) continue;
+        found!.push(node);
+        walk(node.children);
       }
-      j++;
-    }
-
-    const raw = template.slice(lt + 1, j);
-    const name = (raw.match(/^[\w.-]+/) || [""])[0];
-    // <template> itself is the wrapper, not the root element.
-    if (name && name !== "template") return raw;
-    i = j + 1;
+    };
+    walk(parse(SOURCES[file]).descriptor.template?.ast?.children ?? []);
+    templates.set(file, found);
   }
-
-  return "";
+  return found;
 }
 
-/** The class list of a single-file component's root element. */
-function rootClasses(source: string): string[] {
-  // `\s`, not `\b`: a word boundary also sits between ":" and "class", so a
-  // `:class="{ … }"` listed first would be read as the class list.
-  const match = rootTag(source).match(/\sclass="([^"]*)"/);
-  return match ? match[1].trim().split(/\s+/) : [];
+const directives = (element: ElementNode) => element.props.filter((prop): prop is DirectiveNode => prop.type === 7);
+
+/** The static class list of an element. */
+function classesOf(element: ElementNode | undefined): string[] {
+  const attribute = element?.props.find((prop): prop is AttributeNode => prop.type === 6 && prop.name === "class");
+  return attribute?.value?.content.trim().split(/\s+/) ?? [];
+}
+
+/** Whether any element of the template can wear this class, statically or bound. */
+function wears(file: string, name: string): boolean {
+  const word = new RegExp(`(?<![\\w-])${name}(?![\\w-])`);
+  return elements(file).some(
+    element =>
+      classesOf(element).includes(name) ||
+      directives(element).some(
+        prop =>
+          prop.name === "bind" &&
+          prop.arg?.type === 4 &&
+          prop.arg.content === "class" &&
+          prop.exp?.type === 4 &&
+          word.test(prop.exp.content)
+      )
+  );
+}
+
+const renders = (file: string, tag: string) => elements(file).some(element => element.tag === tag);
+
+const rootClasses = (file: string) => classesOf(elements(file)[0]);
+
+/** The value bound to `v-context-menu` on the root, if there is one. */
+function rootMenu(file: string): string | undefined {
+  const directive = directives(elements(file)[0]).find(prop => prop.name === "context-menu");
+  return directive?.exp?.type === 4 ? directive.exp.content.trim() : undefined;
 }
 
 /**
@@ -154,30 +158,19 @@ function rootClasses(source: string): string[] {
  * of files a new tile would have to be added to.
  */
 function playDiscHosts(): Set<string> {
-  const hosts = new Set<string>();
-  for (const [file, source] of Object.entries(SOURCES)) {
-    const template = source.slice(0, source.indexOf("</template>")).replace(/<!--[\s\S]*?-->/g, "");
-    if (/<PlayBtn\b/.test(template) && !(file in HERO_HOSTS)) hosts.add(file);
-  }
-  return hosts;
+  return new Set(Object.keys(SOURCES).filter(file => renders(file, "PlayBtn") && !(file in HERO_HOSTS)));
 }
 
-/** The selectors of the shared anatomy list, e.g. ["p-card", "trackcard", …]. */
+/**
+ * The selectors of the shared anatomy list, e.g. ["p-card", "trackcard", …]:
+ * the classes the compiled cards.scss gives the tile's own box.
+ */
 function anatomyClasses(): Set<string> {
-  // Comments go FIRST. The file explains itself in prose that names the very
-  // class names being looked for (".cardscroller", ".foldercard"), so parsing
-  // the raw text would let a card pass this test by being mentioned in a
-  // comment rather than by being in the selector list.
-  const scss = readFileSync(ANATOMY_FILE, "utf8")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\/\/[^\n]*/g, "");
-
-  // The list lives in ONE Sass variable, because it is read three times (the
-  // anatomy, the row geometry, this test) and a second copy is how the folder
-  // tile drifted in the first place.
-  const list = scss.match(/\$card-types:\s*"([^"]+)"/);
-  expect(list, `${ANATOMY_FILE} has no $card-types list to read`).toBeTruthy();
-  return new Set([...(list as RegExpMatchArray)[1].matchAll(/\.([\w-]+)/g)].map(match => match[1]));
+  return new Set(
+    cssOf(ANATOMY_FILE)
+      .rules.filter(rule => !rule.conditions.length && rule.declarations.height === "max-content")
+      .flatMap(rule => rule.selector.match(/^\.([\w-]+)$/)?.[1] ?? [])
+  );
 }
 
 describe("card row anatomy", () => {
@@ -204,8 +197,8 @@ describe("card row anatomy", () => {
     for (const [file, reason] of Object.entries(HERO_HOSTS)) {
       expect(SOURCES[file], `HERO_HOSTS names ${file}, which does not exist`).toBeTruthy();
       expect(reason.trim(), `HERO_HOSTS entry ${file} gives no reason`).not.toBe("");
-      expect(SOURCES[file], `${file} is in HERO_HOSTS but no longer renders a PlayBtn — drop the exemption`).toMatch(
-        /<PlayBtn\b/
+      expect(renders(file, "PlayBtn"), `${file} is in HERO_HOSTS but no longer renders a PlayBtn — drop the exemption`).toBe(
+        true
       );
     }
   });
@@ -229,7 +222,7 @@ describe("card row anatomy", () => {
   });
 
   it.each([...cards])("%s is covered by the shared anatomy", (_name, file) => {
-    const classes = rootClasses(SOURCES[file]);
+    const classes = rootClasses(file);
     expect(classes.length, `${file} root element has no class to key the anatomy off`).toBeGreaterThan(0);
     expect(
       classes.some(cls => listed.has(cls)),
@@ -242,7 +235,7 @@ describe("card row anatomy", () => {
   // the anatomy's tiles share. Three cards carried it and were visibly a
   // different shape in the same row.
   it.each([...cards])("%s does not override the shared radius with .rounded", (_name, file) => {
-    expect(rootClasses(SOURCES[file])).not.toContain("rounded");
+    expect(rootClasses(file)).not.toContain("rounded");
   });
 
   // `.no-scroll` is `overflow: hidden`, and on a TILE root it eats the offset
@@ -257,7 +250,7 @@ describe("card row anatomy", () => {
   // visibly cut off on the right and bottom.
   it.each([...cards])("%s does not clip its own parts with .no-scroll", (_name, file) => {
     expect(
-      rootClasses(SOURCES[file]),
+      rootClasses(file),
       `${file} has .no-scroll on the tile root. overflow:hidden there clips the offset shadows of ` +
         `.card-art and .card-plate — put it on the artwork instead, which is what needs the clip.`
     ).not.toContain("no-scroll");
@@ -272,25 +265,35 @@ describe("card row anatomy", () => {
   // which one is missing.
   // ---------------------------------------------------------------------
   it.each([...cards])("%s labels its type with the shared component", (_name, file) => {
-    expect(SOURCES[file]).toMatch(/<CardTypeLabel\b/);
+    expect(renders(file, "CardTypeLabel")).toBe(true);
   });
 
   it.each([...cards])("%s frames its artwork with .card-art", (_name, file) => {
-    expect(SOURCES[file].slice(0, SOURCES[file].indexOf("</template>"))).toMatch(/\bcard-art\b/);
+    expect(wears(file, "card-art")).toBe(true);
   });
 
   it.each([...cards])("%s puts its text on a .card-plate", (_name, file) => {
-    expect(SOURCES[file].slice(0, SOURCES[file].indexOf("</template>"))).toMatch(/\bcard-plate\b/);
+    expect(wears(file, "card-plate")).toBe(true);
   });
 
   // A tile that draws its own panel is back to the old anatomy — a white box
   // with the picture inside it, which is exactly the contrast the plates were
   // built to create. Surface, frame and offset shadow belong to `.card-art`
-  // and `.card-plate` in the shared stylesheet, so a card component has no
-  // business calling these mixins at all.
+  // and `.card-plate` in the shared stylesheet, so a card component's own rules
+  // for its tile and those two parts draw neither a frame nor a shadow.
   it.each([...cards])("%s leaves surface and elevation to the shared parts", (_name, file) => {
-    const style = SOURCES[file].slice(SOURCES[file].indexOf("<style"));
-    expect(style).not.toMatch(/@include\s+candy-(box|raised)/);
+    const own = [...rootClasses(file), "card-art", "card-plate"];
+    const sheet = /^<style/m.test(SOURCES[file]) ? cssOf(file.slice(1)) : undefined;
+    const drawn = (sheet?.rules ?? [])
+      .filter(rule => {
+        // The last compound of the selector is the element the rule draws.
+        const subject = rule.selector.split(/[\s>+~]+/).pop() ?? "";
+        return own.some(name => new RegExp(`\\.${name}(?![\\w-])`).test(subject.replace(/::.*/, "")));
+      })
+      .filter(rule => ["border", "box-shadow"].some(prop => !/^(none|0)?$/.test(rule.declarations[prop] ?? "")))
+      .map(rule => rule.selector);
+
+    expect(drawn).toEqual([]);
   });
 
   // ---------------------------------------------------------------------
@@ -305,9 +308,7 @@ describe("card row anatomy", () => {
     for (const [file, reason] of Object.entries(NO_MENU)) {
       expect(SOURCES[file], `NO_MENU names ${file}, which does not exist`).toBeTruthy();
       expect(reason.trim(), `NO_MENU entry ${file} gives no reason`).not.toBe("");
-      expect(rootTag(SOURCES[file]), `${file} is in NO_MENU but binds v-context-menu — drop the exemption`).not.toMatch(
-        /\sv-context-menu=/
-      );
+      expect(rootMenu(file), `${file} is in NO_MENU but binds v-context-menu — drop the exemption`).toBeUndefined();
     }
   });
 
@@ -317,19 +318,21 @@ describe("card row anatomy", () => {
       // The value has to be there, not just the attribute: an empty binding
       // would register the gesture and hand it nothing to call.
       expect(
-        rootTag(SOURCES[file]),
+        rootMenu(file),
         `${file} has no v-context-menu="…" on its root, so iOS cannot open its menu by touch. ` +
           `Bind the handler with v-context-menu, or list the tile in NO_MENU with a reason.`
-      ).toMatch(/\sv-context-menu="[^"\s][^"]*"/);
+      ).toBeTruthy();
     }
   );
 
   it.each([...cards])("%s does not bind contextmenu by hand", (_name, file) => {
-    const template = SOURCES[file].slice(0, SOURCES[file].indexOf("</template>")).replace(/<!--[\s\S]*?-->/g, "");
+    const byHand = elements(file)
+      .flatMap(directives)
+      .filter(prop => prop.name === "on" && prop.arg?.type === 4 && prop.arg.content === "contextmenu");
     expect(
-      template,
+      byHand.map(prop => prop.loc.source),
       `${file} listens to contextmenu directly — that path has no long-press, so iOS cannot open it. ` +
         `Use v-context-menu instead.`
-    ).not.toMatch(/(@|v-on:)contextmenu\b/);
+    ).toEqual([]);
   });
 });

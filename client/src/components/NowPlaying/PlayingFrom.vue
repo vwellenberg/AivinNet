@@ -132,11 +132,12 @@ function showContextMenu(e: MouseEvent) {
         object-fit: cover;
     }
 
-    // The artist thumbnail is a disc (`.circular`), so it gets a ground of its
-    // own rather than floating against the bare panel.
+    // The artist thumbnail is a disc (`.circular`) with a thin rim of its own
+    // ground. The ground is the artist tint of cover-placeholders.scss: a colour
+    // set here would win over it and, dark in the dark theme, swallow the ink
+    // glyph of an artist without a picture.
     img.circular {
         padding: 2px;
-        background-color: $candy-pink-soft;
     }
 
     // The dividing rule belongs to the TEXT side, not to the media cell. On the

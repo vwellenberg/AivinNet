@@ -1,8 +1,10 @@
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 
+import type { ElementNode, TemplateChildNode } from "@vue/compiler-dom";
+import { compileScript, parse } from "@vue/compiler-sfc";
 import { describe, expect, it } from "vitest";
-import { block } from "./scssBlocks";
-import { classesOf, scanTags, type Tag } from "./templateTags";
+
+import { cssOf } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // On phones every detail head lays its body out as plate grid items
@@ -15,47 +17,30 @@ import { classesOf, scanTags, type Tag } from "./templateTags";
 // column, wrap onto two or three lines, and stretch the art cell into a sliver.
 // ---------------------------------------------------------------------------
 
-const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+// A rule for every detail head, also one added tomorrow; jsdom has no grid to show a third child drawn over the text.
 
-const scss = readFileSync("src/assets/scss/Global/detail-head.scss", "utf8");
+const FILES = globSync("src/**/*.vue").map((file) => file.replaceAll("\\", "/"));
+const SFC = new Map(FILES.map((file) => [file, parse(readFileSync(file, "utf8"), { filename: file }).descriptor]));
 
-const template = (source: string) => source.slice(source.indexOf("<template"), source.lastIndexOf("</template>"));
-
-// HTML void elements have no closing tag, written with `/>` or not.
-const VOID = new Set(["area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
-
-/** The direct children of the first element carrying `cls`. */
-function childrenOf(tags: Tag[], cls: string): Tag[] {
-  const start = tags.findIndex((t) => t.kind === "open" && classesOf(t.attrs).includes(cls));
-  if (start === -1) return [];
-  const children: Tag[] = [];
-  let depth = 0;
-  for (const tag of tags.slice(start + 1)) {
-    if (tag.kind === "close") {
-      if (depth === 0) break;
-      depth--;
-      continue;
-    }
-    if (depth === 0) children.push(tag);
-    if (tag.kind === "open" && !VOID.has(tag.name)) depth++;
-  }
-  return children;
-}
+const elements = (nodes: TemplateChildNode[]) => nodes.filter((n): n is ElementNode => n.type === 1);
+const all = (nodes: TemplateChildNode[]): ElementNode[] => elements(nodes).flatMap((n) => [n, ...all(n.children)]);
+const tagsOf = (file: string) => all(SFC.get(file)!.template?.ast?.children ?? []);
+const classesOf = (node: ElementNode) =>
+  node.props.flatMap((p) => (p.type === 6 && p.name === "class" ? (p.value?.content ?? "").split(/\s+/) : []));
 
 /** The root element of the component a tag names, via the file's own import. */
-function rootOfComponent(file: string, name: string): Tag | undefined {
-  const spec = SOURCES[file].match(new RegExp(`import\\s+${name}\\s+from\\s+["']([^"']+)["']`))?.[1];
+function rootOfComponent(file: string, name: string): ElementNode | undefined {
+  const spec = compileScript(SFC.get(file)!, { id: file }).imports?.[name]?.source;
   if (!spec) return undefined;
   const dir = file.slice(0, file.lastIndexOf("/"));
-  const path = spec.startsWith("@/") ? "/src/" + spec.slice(2) : new URL(spec, "file://" + dir + "/").pathname;
-  const source = SOURCES[path];
-  return source ? scanTags(template(source)).find((t) => t.name !== "template" && t.kind !== "close") : undefined;
+  const path = spec.startsWith("@/") ? "src/" + spec.slice(2) : new URL(spec, `file:///${dir}/`).pathname.slice(1);
+  return elements(SFC.get(path)?.template?.ast?.children ?? [])[0];
 }
 
-const isActionRow = (file: string, tag: Tag): boolean => {
-  if (classesOf(tag.attrs).includes("header-actions")) return true;
-  const root = /^[A-Z]/.test(tag.name) ? rootOfComponent(file, tag.name) : undefined;
-  return !!root && classesOf(root.attrs).includes("header-actions");
+const isActionRow = (file: string, tag: ElementNode): boolean => {
+  if (classesOf(tag).includes("header-actions")) return true;
+  const root = /^[A-Z]/.test(tag.tag) ? rootOfComponent(file, tag.tag) : undefined;
+  return !!root && classesOf(root).includes("header-actions");
 };
 
 /**
@@ -65,30 +50,38 @@ const isActionRow = (file: string, tag: Tag): boolean => {
  */
 const ORNAMENT: Record<string, string> = { HeadPrint: "dh-print", HeadCovers: "dh-covers" };
 
-const bodies = Object.keys(SOURCES).filter((file) => /\bclass="[^"]*\bdh-body\b/.test(template(SOURCES[file])));
+const HEADS = FILES.flatMap((file) =>
+  tagsOf(file)
+    .filter((tag) => classesOf(tag).includes("dh-body"))
+    .map((body) => ({ file, children: elements(body.children) })),
+);
 
 describe("every detail head body has two children: text, then the action row", () => {
   it("finds the four heads", () => {
     // Album, artist, playlist, smart playlist. A new head is welcome — it
     // just has to pass the checks below.
-    expect(bodies.length).toBeGreaterThanOrEqual(4);
+    expect(HEADS.length).toBeGreaterThanOrEqual(4);
   });
 
-  it.each(bodies)("%s", (file) => {
-    const all = childrenOf(scanTags(template(SOURCES[file])), "dh-body");
-    const children = all.filter((c) => !(c.name in ORNAMENT));
-    expect(all.slice(0, 2), "ornament comes after the two").toEqual(children);
-    expect(children.map((c) => c.name), "direct children of .dh-body").toHaveLength(2);
-    expect(isActionRow(file, children[0]), "the first child is the text, not the actions").toBe(false);
-    expect(isActionRow(file, children[1]), "the last child is the .header-actions row").toBe(true);
+  it.each(HEADS)("$file", ({ file, children }) => {
+    const cells = children.filter((c) => !(c.tag in ORNAMENT));
+    expect(children.slice(0, 2), "ornament comes after the two").toEqual(cells);
+    expect(cells.map((c) => c.tag), "direct children of .dh-body").toHaveLength(2);
+    expect(isActionRow(file, cells[0]), "the first child is the text, not the actions").toBe(false);
+    expect(isActionRow(file, cells[1]), "the last child is the .header-actions row").toBe(true);
   });
 
   it.each(Object.entries(ORNAMENT))("%s takes no cell: .%s is absolute, on wide heads", (name, cls) => {
-    const wide = scss.slice(scss.indexOf(":is(#{$detail-heads}).is-wide {"));
-    expect(block(wide, `.${cls}`).body).toMatch(/position:\s*absolute/);
-    const user = bodies.find((file) => scanTags(template(SOURCES[file])).some((t) => t.name === name));
-    expect(user, `${name} is used by no head`).toBeTruthy();
-    const tag = scanTags(template(SOURCES[user!])).find((t) => t.name === name)!;
-    expect(tag.attrs, "mounted only when the head shows it").toMatch(/v-if=/);
+    const wide = cssOf("src/assets/scss/Global/detail-head.scss").rules.filter(
+      (rule) => rule.selector.endsWith(`.is-wide .${cls}`) && !rule.conditions.length,
+    );
+    expect(wide.map((rule) => rule.declarations.position)).toContain("absolute");
+
+    const tags = HEADS.flatMap(({ file }) => tagsOf(file)).filter((tag) => tag.tag === name);
+    expect(tags.length, `${name} is used by no head`).toBeGreaterThan(0);
+    for (const tag of tags) {
+      const conditional = tag.props.some((p) => p.type === 7 && p.name === "if");
+      expect(conditional, "mounted only when the head shows it").toBe(true);
+    }
   });
 });

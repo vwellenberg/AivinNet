@@ -1,6 +1,22 @@
-import { readFileSync } from 'node:fs'
+import { mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
 
-import { describe, expect, it } from 'vitest'
+const { searchState, EMPTY } = vi.hoisted(() => ({
+    searchState: { value: null as unknown },
+    // Every child that is not about this is a bare stub.
+    EMPTY: { props: [], template: '<div />' },
+}))
+
+vi.mock('@/stores/search', () => ({ default: () => searchState.value }))
+vi.mock('@/stores/online', () => ({ default: () => ({ settings: { canEnable: false } }) }))
+vi.mock('@/stores/searchBrowse', () => ({ default: () => ({ artists: [], loading: false, failed: false }) }))
+vi.mock('@/router', () => ({ Routes: { genre: 'GenreView' } }))
+vi.mock('@/components/SearchView/BrowseArtists.vue', () => ({ default: EMPTY }))
+vi.mock('@/components/SearchView/LibraryNumbers.vue', () => ({ default: EMPTY }))
+vi.mock('@/views/SearchView/RecentSearches.vue', () => ({ default: EMPTY }))
+
+import TopResults from '@/views/SearchView/TopResults.vue'
+import { cssOf } from '../../../components/__tests__/compiledCss'
 
 // ---------------------------------------------------------------------------
 // Die leere Suchseite scrollt nicht seitwärts.
@@ -14,29 +30,17 @@ import { describe, expect, it } from 'vitest'
 // Mit `minmax(0, 1fr)` scrollt nur noch die Leiste (1404/352).
 // ---------------------------------------------------------------------------
 
-const SOURCE = readFileSync('src/views/SearchView/TopResults.vue', 'utf8')
-
-function ruleBody(source: string, selector: string): string {
-    const start = source.indexOf(`${selector} {`)
-    if (start === -1) return ''
-    let depth = 0
-    for (let i = source.indexOf('{', start); i < source.length; i++) {
-        if (source[i] === '{') depth++
-        if (source[i] === '}' && --depth === 0) return source.slice(start, i)
-    }
-    return ''
-}
-
 describe('Suchseite ohne Query: Spaltenbreite', () => {
-    const body = ruleBody(SOURCE, '.search-idle')
+    it('die Regel trifft die Seite ohne Query (Wächter)', () => {
+        searchState.value = { query: '', top_results: {} }
 
-    it('findet den Block (Wächter)', () => {
-        expect(body).toContain('display: grid')
+        expect(mount(TopResults).find('.search-idle').exists()).toBe(true)
+        expect(cssOf('src/views/SearchView/TopResults.vue').of('.search-page-top-results .search-idle').display).toBe('grid')
     })
 
     it('die Spalte darf schmaler werden als die A–Z-Leiste', () => {
-        // Kommentare entfernen, damit eine erwähnte Regel nicht als gesetzte zählt.
-        const code = body.replace(/\/\/.*$/gm, '')
-        expect(code).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+        const idle = cssOf('src/views/SearchView/TopResults.vue').of('.search-page-top-results .search-idle')
+
+        expect(idle['grid-template-columns']).toBe('minmax(0, 1fr)')
     })
 })

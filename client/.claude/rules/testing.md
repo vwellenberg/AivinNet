@@ -56,10 +56,14 @@ Test-Reset-Helper, der im `beforeEach` aufgerufen wird — Vorbild:
 Stichprobe vom 2026-12-28: 30 zufällige Fehler im Client, 20 bemerkt, **keiner** davon durch einen Test, der nur im
 Quelltext nach Wörtern sucht. Umgekehrt machte allein ein Formatierer-Lauf 28 Testdateien rot. Deshalb zwei Wächter:
 
-- **`testsRunCode.test.ts`**: Eine neue Testdatei, die Quelltext liest und keinen App-Code lädt, ist rot. Also mounten,
-  importieren oder das Stylesheet kompilieren. Der Altbestand (111) steht in `testsWithoutAppCode.json`; die Liste wird
-  **nur kürzer**. Was kein Test ausführen kann (Zensus über alle Dateien, Stil ohne Layout in jsdom), begründet das in der
-  Datei: `// source-only: <warum>`.
+- **`testsRunCode.test.ts`**: Eine Testdatei, die Quelltext liest und keinen App-Code lädt, ist rot. Also mounten,
+  importieren oder das **kompilierte** Stylesheet lesen. Was kein Test ausführen kann (Lint über alle Templates, Prüfung
+  der Doku), begründet das in der Datei: `// source-only: <warum>`. Steht die Zeile in einer Datei, die Code ausführt, ist
+  das ebenfalls rot. Der Altbestand (111 Dateien) ist seit 2026-12-28 umgebaut.
+- **`compiledCss.ts`** (gleicher Ordner) ist der Weg für Stile: `cssOf('src/…/X.vue').of('.a .b', '(hover: hover)')` gibt
+  die Deklarationen, wie der Browser sie bekommt, `compileScss('.probe { @include … }')` das Ergebnis eines Mixins,
+  `appSheets()` alle Stylesheets der App (beim Laden der Datei aufrufen, **nicht** im Test: der erste Aufruf dauert 3 s).
+  Ein Selektor, den es nicht gibt, liefert `{}`: immer auch etwas erwarten, das da sein muss.
 - **`expect.requireAssertions`** (`vite.config.ts`): Ein Test ohne eine einzige Prüfung ist rot. Beim Einschalten waren das
   812 Fälle in fünf Dateien: `it.each(ALLE_DATEIEN)` mit einer Schleife, die meist nichts fand. Ein Zensus ist **ein** Test,
   der die Verstöße sammelt (`expect(offenders).toEqual([])`), oder läuft nur über Fälle, die etwas zu prüfen haben.

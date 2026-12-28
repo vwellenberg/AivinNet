@@ -1,5 +1,7 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
+
+import brandColors from '@/brand-colors.json'
+import { cssOf } from './compiledCss'
 
 // ---------------------------------------------------------------------------
 // Die Reihenfolge der Navigation IST eine Entscheidung, keine Laune.
@@ -28,6 +30,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/stores/search', () => ({ default: () => ({ query: '' }) }))
 
 const { menus, phoneMenus } = await import('../LeftSidebar/navitems')
+const NAV_BUTTONS = cssOf('src/components/LeftSidebar/NavButtons.vue')
 
 /** Die Einträge ohne den Trenner, in Reihenfolge. */
 const eintraege = menus.filter(m => !m.separator)
@@ -123,20 +126,17 @@ describe('Navigation: Farbfolge', () => {
         // Zwei Nachbarn, die als Pastell zu ähnlich sind, liest man als EINE
         // Farbe (Grün über Teal tat genau das). Früher als Warm/Kühl-Wechsel
         // formuliert; seit Runde 3 der Palette (2026-10-04) direkt gemessen:
-        // CIE76-Abstand der echten Pastelltöne aus _candy.scss, so wie sie
-        // die Navigation malt (mem-pastel, 55 % zum Papier gemischt).
-        const candy = readFileSync('src/assets/scss/_candy.scss', 'utf-8')
-        const hex = (name: string) => {
-            const m = candy.match(new RegExp('[$]' + name + ':[ ]*(#[0-9a-fA-F]{6})'))
-            expect(m, `$${name} nicht gefunden`).not.toBeNull()
-            return m![1]
-        }
-        const map = candy.slice(candy.indexOf('$mem-nav-tints: ('))
+        // CIE76-Abstand der echten Pastelltöne, so wie die kompilierte
+        // Navigation sie malt (mem-pastel, ein Anteil Farbe im Papier).
+        const rollen = brandColors.memphis as Record<string, string>
         const tint = (cls: string) => {
-            const key = cls.replace(/^tint-/, '')
-            const m = map.match(new RegExp('"' + key + '":[ ]*[$]([a-z-]+)'))
-            expect(m, `${cls} steht nicht in $mem-nav-tints`).not.toBeNull()
-            return pastel(hex(m![1]), hex('mem-paper'))
+            const gemalt = NAV_BUTTONS.rules
+                .filter(r => r.selector.endsWith(`.${cls}`))
+                .flatMap(r => Object.values(r.declarations))
+                .map(v => v.match(/color-mix\(in srgb, var\(--mem-([a-z-]+)\) var\(--mem-pastel-share, ([\d.]+)%\)/))
+                .find(m => m !== null)
+            expect(gemalt, `${cls} malt die Navigation nicht`).toBeTruthy()
+            return pastel(rollen[gemalt![1]], rollen.paper, Number(gemalt![2]) / 100)
         }
 
         const farben = liste.map(e => tint(e.tint as string))
@@ -152,10 +152,10 @@ describe('Navigation: Farbfolge', () => {
 function rgb(h: string): number[] {
     return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
 }
-/** mem-pastel: `mix($color, $mem-paper, 55%)` — Sass mischt linear in sRGB. */
-function pastel(farbe: string, papier: string): number[] {
+/** mem-pastel: `color-mix(in srgb, Farbe <anteil>, Papier)`, linear in sRGB. */
+function pastel(farbe: string, papier: string, anteil: number): number[] {
     const a = rgb(farbe), b = rgb(papier)
-    return a.map((v, i) => v * 0.55 + b[i] * 0.45)
+    return a.map((v, i) => v * anteil + b[i] * (1 - anteil))
 }
 function lab(c: number[]): number[] {
     const lin = c.map(u => (u <= 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4))

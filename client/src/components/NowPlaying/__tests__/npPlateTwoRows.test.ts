@@ -1,5 +1,13 @@
-import { readFileSync } from 'fs'
-import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { describe, expect, it, vi } from 'vitest'
+
+import NowPlayingInfo from '@/components/NowPlaying/NowPlayingInfo.vue'
+import MarqueeText from '@/components/shared/MarqueeText.vue'
+
+import { compileScss, cssOf } from '../../__tests__/compiledCss'
+
+vi.mock('@/helpers/contextMenuHandler', () => ({ showTrackContextMenu: vi.fn() }))
 
 // On a phone the track plate takes two rows (2026-11-17): title and artist own
 // the first, the three 44px buttons (rating, heart, more) the second, centred.
@@ -7,56 +15,47 @@ import { describe, expect, it } from 'vitest'
 // "Echo Bet…". The title is one line again: when it does not fit it scrolls
 // (shared/MarqueeText.vue) instead of ending in an ellipsis.
 //
-// Stylesheets are read from disk: a `?raw` glob returns an empty string for
-// styles under test (testing.md). The census looks inside the component's own
-// `@include allPhones` block, so a desktop rule cannot satisfy it.
+// The phone rules are read under the condition `allPhones` compiles to, so a
+// desktop rule cannot satisfy them.
 
-const SRC = readFileSync('src/components/NowPlaying/NowPlayingInfo.vue', 'utf8')
-const STYLE = SRC.slice(SRC.indexOf('<style'))
-
-/** Body of the first `opener {` block in `css`, braces balanced. */
-function block(css: string, opener: RegExp): string {
-    const m = opener.exec(css)
-    if (!m) return ''
-    const open = css.indexOf('{', m.index)
-    let depth = 0
-    for (let i = open; i < css.length; i++) {
-        if (css[i] === '{') depth++
-        if (css[i] === '}' && --depth === 0) return css.slice(open + 1, i)
-    }
-    return ''
-}
-
-const PHONE = block(STYLE, /@include allPhones \{/)
+const PLATE = cssOf('src/components/NowPlaying/NowPlayingInfo.vue')
+const HEADER = cssOf('src/components/NowPlaying/Header.vue')
+const PHONE = compileScss('@include allPhones { .probe { color: red; } }').rules[0].conditions.join(' and ')
+const phone = (selector: string) => PLATE.of(selector, PHONE)
 
 describe('the track plate takes two rows on a phone', () => {
-    it('reads the file it checks', () => {
-        expect(STYLE).toContain('.now-playing-info')
-        expect(PHONE, 'no `@include allPhones` block in NowPlayingInfo.vue').not.toBe('')
-    })
-
     it('wraps the plate so the buttons drop to a second row', () => {
-        expect(PHONE).toMatch(/flex-wrap:\s*wrap/)
+        expect(phone('.now-playing-info')['flex-wrap']).toBe('wrap')
     })
 
     it('gives the text column the first row in full', () => {
-        expect(block(PHONE, /\.text\s*\{/)).toMatch(/flex:\s*1 1 100%/)
+        expect(phone('.now-playing-info .text').flex).toBe('1 1 100%')
     })
 
     it('keeps the title on one line and lets MarqueeText handle overflow', () => {
-        const title = block(PHONE, /\.title\s*\{/)
-        expect(title, 'the 2-line clamp is back').not.toMatch(/-webkit-line-clamp/)
-        expect(title).not.toMatch(/white-space:\s*normal/)
-        expect(SRC).toMatch(/<MarqueeText class="title" :text="title">/)
+        const title = phone('.now-playing-info .title')
+        expect(title['font-size'], 'the phone title rule is gone, so this checks nothing').toBeDefined()
+        expect(title, 'the 2-line clamp is back').not.toHaveProperty('-webkit-line-clamp')
+        expect(title['white-space'] ?? PLATE.of('.now-playing-info .title')['white-space']).toBe('nowrap')
+
+        setActivePinia(createPinia())
+        const wrapper = mount(NowPlayingInfo, { global: { stubs: { MarqueeText: true } } })
+        const marquee = wrapper.findAllComponents(MarqueeText).find(c => c.classes().includes('title'))
+        expect(marquee?.props('text')).toBe('AivinNet')
     })
 
     it('centres the buttons with the spacing of the row below', () => {
-        const actions = block(PHONE, /\.actions\s*\{/)
-        expect(actions).toMatch(/flex:\s*1 1 100%/)
-        expect(actions).toMatch(/justify-content:\s*center/)
-        // Same spacing as the aux row below: both read `cqw` of `.centered`.
-        expect(actions).toMatch(/gap:\s*min\(#\{\$bar-gap\},\s*calc\(\(100cqw - 5 \* #\{\$bar-control\}\) \/ 4\)\)/)
-        expect(readFileSync('src/components/NowPlaying/Header.vue', 'utf8')).toMatch(/container-type:\s*inline-size/)
-        expect(actions, 'the old right-hand push is back').not.toMatch(/margin-left:\s*auto/)
+        const actions = phone('.now-playing-info .actions')
+        expect(actions.flex).toBe('1 1 100%')
+        expect(actions['justify-content']).toBe('center')
+
+        // The aux row below is five controls wide with four gaps between them:
+        // the same two numbers, and the gap shrinks against the same line.
+        const auxWidth = HEADER.of('.now-playing-header .below-progress .right-group')['max-width']
+        const [, control, gap] = auxWidth?.match(/^calc\(5 \* (\S+) \+ 4 \* (\S+)\)$/) ?? []
+        expect(control, `aux row width reads "${auxWidth}"`).toBeDefined()
+        expect(actions.gap).toBe(`min(${gap}, (100cqw - 5 * ${control}) / 4)`)
+        expect(HEADER.of('.now-playing-header .centered')['container-type']).toBe('inline-size')
+        expect(actions, 'the old right-hand push is back').not.toHaveProperty('margin-left')
     })
 })

@@ -23,7 +23,6 @@
                         <div class="item__date">
                             {{ backup.date }}
 
-                            <!-- <span class="item__name">{{ backup.name }}</span> -->
                         </div>
                     </div>
                     <div class="item__stats">
@@ -136,12 +135,6 @@ async function deleteBackup(backup_dir: string) {
         .item .item__info {
             display: flex;
             justify-content: space-between;
-        }
-
-        .item .item__info .item__name {
-            font-size: 0.5rem;
-            color: $gray3;
-            font-family: $mono-font;
         }
 
         .item__stats {

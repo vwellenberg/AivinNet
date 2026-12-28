@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { shallowMount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---------------------------------------------------------------------------
 // The library's [+] on desktop and the phone's [+] in the top bar both create a
@@ -7,36 +9,41 @@ import { describe, expect, it } from "vitest";
 // playlist's "New folder…" menu entry.
 // ---------------------------------------------------------------------------
 
-const SOURCES = import.meta.glob(["/src/components/LeftSidebar/index.vue", "/src/components/nav/NavBar.vue"], {
-  query: "?raw",
-  import: "default",
-  eager: true,
-}) as Record<string, string>;
+const { modal } = vi.hoisted(() => ({
+    modal: { showNewPlaylistModal: vi.fn(), showFolderModal: vi.fn() },
+}))
 
-const sidebar = SOURCES["/src/components/LeftSidebar/index.vue"] ?? "";
-const navbar = SOURCES["/src/components/nav/NavBar.vue"] ?? "";
+vi.mock('@/stores/modal', () => ({ default: () => modal }))
+vi.mock('@/stores/settings', () => ({ default: () => ({ look: 'memphis' }) }))
+vi.mock('@/stores/content-width', async () => {
+    const { ref } = await import('vue')
+    return { isMobile: ref(true), content_width: ref(390), win_width: ref(1280) }
+})
+vi.mock('@/router', () => ({ router: {}, Routes: { playlists: 'PlaylistList', Home: 'Home' } }))
+vi.mock('vue-router', () => ({
+    useRoute: () => ({ name: 'PlaylistList', path: '/playlists', params: {}, query: {} }),
+    useRouter: () => ({ push: vi.fn() }),
+}))
 
-/** The body of a top-level `function name() { … }` (its closing brace sits at column 0). */
-function bodyOf(src: string, name: string): string {
-  const m = src.match(new RegExp(`function ${name}\\(\\)\\s*\\{([\\s\\S]*?)\\n\\}`));
-  return m?.[1] ?? "";
-}
+import Sidebar from '@/components/LeftSidebar/index.vue'
+import NavBar from '@/components/nav/NavBar.vue'
+
+beforeEach(() => {
+    setActivePinia(createPinia())
+    modal.showNewPlaylistModal.mockClear()
+    modal.showFolderModal.mockClear()
+})
 
 describe("the library's [+] matches the phone's", () => {
-  it("found both sources", () => {
-    expect(sidebar).toContain("sidebar-newplaylist");
-    expect(navbar).toContain("showNewPlaylistModal");
-  });
+    it.each([
+        ["the library's [+]", Sidebar, '.sidebar-newplaylist'],
+        ["the phone's [+]", NavBar, '.mobile-header-action[title="New playlist"]'],
+    ])('%s opens the playlist dialog, not the folder one', async (_, component, button) => {
+        const w = shallowMount(component as any)
 
-  it("the library's [+] calls the playlist handler, not the folder one", () => {
-    expect(sidebar).toMatch(/class="sidebar-newplaylist"[^>]*@click="onNewPlaylist"/);
-    const body = bodyOf(sidebar, "onNewPlaylist");
-    expect(body, "onNewPlaylist not found").not.toBe("");
-    expect(body).toMatch(/modal\.showNewPlaylistModal\(\)/);
-    expect(body).not.toMatch(/showFolderModal/);
-  });
+        await w.find(button).trigger('click')
 
-  it("the phone's [+] opens the same dialog", () => {
-    expect(navbar).toMatch(/handler:\s*\(\)\s*=>\s*modal\.showNewPlaylistModal\(\)/);
-  });
-});
+        expect(modal.showNewPlaylistModal).toHaveBeenCalledTimes(1)
+        expect(modal.showFolderModal).not.toHaveBeenCalled()
+    })
+})

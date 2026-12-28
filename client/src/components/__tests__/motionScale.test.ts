@@ -26,6 +26,8 @@ import { describe, expect, it } from 'vitest'
 // `.scss`. The first test pins that both halves arrive with content.
 // ---------------------------------------------------------------------------
 
+// source-only: whether a duration was written as a token or as the same number by
+// hand is gone once Sass has compiled it, and that difference is the whole rule.
 function sources(dir: string): string[] {
     const out: string[] = []
     for (const name of readdirSync(dir)) {

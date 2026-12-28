@@ -1,5 +1,13 @@
+import { globSync, readFileSync } from "node:fs";
+
+import type { ElementNode, TemplateChildNode } from "@vue/compiler-dom";
+import { parse } from "@vue/compiler-sfc";
+import { mount } from "@vue/test-utils";
+import { createPinia } from "pinia";
 import { describe, expect, it } from "vitest";
-import { classesOf, scanTags, type Tag } from "./templateTags";
+
+import LastUpdated from "@/components/PlaylistView/Header/LastUpdated.vue";
+import { content_width } from "@/stores/content-width";
 
 // ---------------------------------------------------------------------------
 // The detail headers present their actions in ONE order — see the
@@ -18,22 +26,29 @@ import { classesOf, scanTags, type Tag } from "./templateTags";
 const CANONICAL = ["play", "favourite", "pin", "secondary", "outside", "overflow", "links"] as const;
 type Slot = (typeof CANONICAL)[number];
 
-// Read through Vite rather than `fs`, so the test sees exactly the files the
-// build sees and needs no path arithmetic of its own.
-const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+// A rule for every header row, also one added tomorrow; which buttons a row mounts depends on each page's data.
+
+const FILES = globSync("src/**/*.vue").map((file) => file.replaceAll("\\", "/"));
+const SFC = new Map(FILES.map((file) => [file, parse(readFileSync(file, "utf8"), { filename: file }).descriptor]));
+
+const elements = (nodes: TemplateChildNode[]) => nodes.filter((n): n is ElementNode => n.type === 1);
+const all = (nodes: TemplateChildNode[]): ElementNode[] => elements(nodes).flatMap((n) => [n, ...all(n.children)]);
+const tagsOf = (file: string) => all(SFC.get(file)!.template?.ast?.children ?? []);
+const classesOf = (node: ElementNode) =>
+  node.props.flatMap((p) => (p.type === 6 && p.name === "class" ? (p.value?.content ?? "").split(/\s+/) : []));
 
 const HEADERS = [
-  "/src/components/AlbumView/Header/Buttons.vue",
-  "/src/components/ArtistView/HeaderComponents/Buttons.vue",
-  "/src/components/PlaylistView/Header/Info.vue",
+  "src/components/AlbumView/Header/Buttons.vue",
+  "src/components/ArtistView/HeaderComponents/Buttons.vue",
+  "src/components/PlaylistView/Header/Info.vue",
   // A smart playlist (#642): play, shuffle, then the overflow menu.
-  "/src/components/SmartPlaylistView/Header.vue",
+  "src/components/SmartPlaylistView/Header.vue",
   // A genre page (the genre's own header): play, shuffle.
-  "/src/views/GenreView.vue",
+  "src/views/GenreView.vue",
   // An online artist or album (#1138): the way out to where it plays, save, overflow.
-  "/src/components/Online/OnlinePageHead.vue",
+  "src/components/Online/OnlinePageHead.vue",
   // A weekly playlist (#1149): play, shuffle, the way to ListenBrainz, overflow.
-  "/src/components/WeeklyPlaylist/Header.vue",
+  "src/components/WeeklyPlaylist/Header.vue",
 ];
 
 /**
@@ -41,7 +56,7 @@ const HEADERS = [
  * throws instead of falling through to "secondary": a new kind of header
  * control should be a deliberate decision about where it belongs.
  */
-function slotOf(tag: Tag): Slot {
+function slotOf(tag: ElementNode): Slot {
   const byComponent: Record<string, Slot> = {
     PlayBtnRect: "play",
     HeartSvg: "favourite",
@@ -51,15 +66,16 @@ function slotOf(tag: Tag): Slot {
     SaveButton: "favourite",
     ListenButton: "play",
   };
-  if (byComponent[tag.name]) return byComponent[tag.name];
+  if (byComponent[tag.tag]) return byComponent[tag.tag];
 
-  if (tag.name === "a" && /\btarget="_blank"/.test(tag.attrs)) return "outside";
+  const blank = tag.props.some((p) => p.type === 6 && p.name === "target" && p.value?.content === "_blank");
+  if (tag.tag === "a" && blank) return "outside";
 
-  if (tag.name !== "button") {
-    throw new Error(`unknown header action <${tag.name}> — decide its slot in headerActionOrder.test.ts first`);
+  if (tag.tag !== "button") {
+    throw new Error(`unknown header action <${tag.tag}> — decide its slot in headerActionOrder.test.ts first`);
   }
 
-  const classes = classesOf(tag.attrs);
+  const classes = classesOf(tag);
   if (classes.includes("options")) return "overflow";
   // A "save" button means the same thing as a favourite on a collection page —
   // bookmark glyph, never a heart. No header uses it right now (the mix header
@@ -69,38 +85,21 @@ function slotOf(tag: Tag): Slot {
 }
 
 /** The direct children of the `.header-actions` row, in document order. */
-function actionRowSlots(source: string): Slot[] {
-  const tags = scanTags(source);
-  const start = tags.findIndex(t => t.kind !== "close" && classesOf(t.attrs).includes("header-actions"));
-  if (start === -1) return [];
-
-  const slots: Slot[] = [];
-  let depth = 1;
-
-  for (let i = start + 1; i < tags.length; i++) {
-    const tag = tags[i];
-    if (tag.kind === "close") {
-      depth--;
-      if (depth === 0) break;
-      continue;
-    }
-    if (depth === 1) slots.push(slotOf(tag));
-    if (tag.kind === "open") depth++;
-  }
-
-  return slots;
+function actionRowSlots(file: string): Slot[] {
+  const row = tagsOf(file).find((tag) => classesOf(tag).includes("header-actions"));
+  return elements(row?.children ?? []).map(slotOf);
 }
 
 describe("detail header action rows", () => {
-  it.each(HEADERS)("%s presents its actions in the canonical order", file => {
-    const slots = actionRowSlots(SOURCES[file]);
+  it.each(HEADERS)("%s presents its actions in the canonical order", (file) => {
+    const slots = actionRowSlots(file);
 
     expect(slots.length).toBeGreaterThan(0);
     expect(slots).toContain("play");
 
     // Strictly increasing, which rejects a wrong order and a slot used twice
     // alike — two overflow buttons in one row is not a thing.
-    const positions = slots.map(slot => CANONICAL.indexOf(slot));
+    const positions = slots.map((slot) => CANONICAL.indexOf(slot));
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     expect(new Set(positions).size).toBe(positions.length);
   });
@@ -109,10 +108,7 @@ describe("detail header action rows", () => {
   // noticing it was a fourth detail header. If a fourth appears again, this
   // fails until it is listed above and therefore checked.
   it("knows about every header action row in the codebase", () => {
-    const found = Object.entries(SOURCES)
-      .filter(([, source]) => /\bclass="[^"]*\bheader-actions\b/.test(source))
-      .map(([file]) => file)
-      .sort();
+    const found = FILES.filter((file) => tagsOf(file).some((tag) => classesOf(tag).includes("header-actions"))).sort();
 
     expect(found).toEqual([...HEADERS].sort());
   });
@@ -125,6 +121,10 @@ describe("detail header action rows", () => {
   // the row's own gap is 8px. That box is a status line; actions belong in the
   // row above, which is where the canonical order is checked.
   it("keeps the playlist header's actions in its row, not in the corner box", () => {
-    expect(SOURCES["/src/components/PlaylistView/Header/LastUpdated.vue"]).not.toMatch(/<button/);
+    content_width.value = 1200; // the box hides in a small header
+    const box = mount(LastUpdated, { global: { plugins: [createPinia()] } });
+
+    expect(box.find(".last-updated").exists()).toBe(true);
+    expect(box.findAll("button")).toHaveLength(0);
   });
 });

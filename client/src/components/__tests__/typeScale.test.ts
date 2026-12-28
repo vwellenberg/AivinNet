@@ -1,6 +1,6 @@
-import { readFileSync, readdirSync, statSync } from 'fs'
-import { join } from 'path'
 import { describe, expect, it } from 'vitest'
+
+import { appSheets, compileScss, cssOf, type Sheet } from './compiledCss'
 
 // ---------------------------------------------------------------------------
 // ⚠️ THE SMALL SPACING TOKENS ARE NOT TYPE SIZES.
@@ -31,65 +31,45 @@ import { describe, expect, it } from 'vitest'
 // stops being tidy.
 // ---------------------------------------------------------------------------
 
-// ⚠️ `.scss` comes from the DISK. A raw `import.meta.glob` returns stylesheets as
-// an EMPTY string under Vitest (testing.md) — the first version of this file read
-// them that way, so every `.scss` passed the census by containing nothing. Found
-// while writing motionScale.test.ts; the guard below now checks for content.
-function scssFiles(dir: string): string[] {
-    const out: string[] = []
-    for (const name of readdirSync(dir)) {
-        const path = join(dir, name)
-        if (statSync(path).isDirectory()) out.push(...scssFiles(path))
-        else if (name.endsWith('.scss')) out.push(path)
-    }
-    return out
-}
+// ---------------------------------------------------------------------------
 
-const SOURCES: Record<string, string> = {
-    ...(import.meta.glob('/src/**/*.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>),
-    ...Object.fromEntries(scssFiles('src').map(f => ['/' + f.split('\\').join('/'), readFileSync(f, 'utf-8')])),
-}
+/** What the two tokens come to: no text in the app is meant to be that small. */
+const TOO_SMALL = compileScss('.probe { a: $smaller; b: $small; }').of('.probe')
 
-/** Spacing tokens too small to be text at any size the app uses. */
-const SPACING_TOKENS = ['$smaller', '$small']
+/** A literal of a token's size, or arithmetic over it (`calc($small * 2)`). */
+const spends = (value: string) =>
+    Object.values(TOO_SMALL).some(size => new RegExp(`(?<![\\d.])${size.replace('.', '\\.')}(?![\\w%])`).test(value))
 
-/**
- * `font-size: <token>` — with or without `!important`. Arithmetic counts too:
- * `$small * 2` is still a gap doing a type size's job.
- *
- * ⚠️ `$smaller` must be tried BEFORE `$small`, or the alternation matches the
- * `$small` prefix of `$smaller` and the reported hit is the wrong token.
- */
-const OFFENDER = new RegExp(String.raw`font-size\s*:\s*[^;{}]*(${SPACING_TOKENS.map(t => '\\' + t).join('|')})\b`, 'g')
+const offendersIn = (sheet: Sheet) =>
+    sheet.rules
+        .filter(rule => spends(rule.declarations['font-size'] ?? ''))
+        .map(rule => `${rule.selector}: font-size ${rule.declarations['font-size']}`)
 
-function offendersIn(source: string): string[] {
-    return (source.match(OFFENDER) || []).map(hit => hit.replace(/\s+/g, ' ').trim())
-}
+// Compiled while the file loads: inside a test the first pass can outrun the timeout.
+const APP = appSheets()
+
+// Compiled, `0.5rem` written by hand looks like `$small`. The one place that means
+// it: the word on the stamp of a cover, which has to fit inside its ring.
+const WRITTEN_OUT = [
+    'src/components/shared/CardStamp.vue: .card-stamp .stamp-caption: font-size 0.5rem',
+]
 
 describe('the type scale', () => {
-    it('sees the stylesheets it means to check', () => {
-        // A source-scanning test goes silently green when its input breaks
-        // (.claude/rules/testing.md).
-        expect(Object.keys(SOURCES).length).toBeGreaterThan(100)
-        const scss = Object.entries(SOURCES).filter(([path]) => path.endsWith('.scss'))
-        expect(scss.length).toBeGreaterThan(10)
-        expect(scss.every(([, source]) => source.length > 0), '.scss arrived empty').toBe(true)
-        expect(offendersIn('a { font-size: $small; }')).toEqual(['font-size: $small'])
-        expect(offendersIn('a { font-size: $smaller; }')).toEqual(['font-size: $smaller'])
-        // Spacing keeps the tokens; only `font-size` is the offence.
-        expect(offendersIn('a { font-size: 0.8rem; gap: $small; padding: $smaller; }')).toEqual([])
-        // The grandfathered one, see the header of this file.
-        expect(offendersIn('a { font-size: $medium; }')).toEqual([])
+    it('sees the spacing tokens in a font size', () => {
+        expect(offendersIn(compileScss('a { font-size: $small; }'))).toHaveLength(1)
+        expect(offendersIn(compileScss('a { font-size: $smaller !important; }'))).toHaveLength(1)
+        // Spacing keeps the tokens; only `font-size` is the offence. `$medium`
+        // is the grandfathered one, see the header of this file.
+        expect(
+            offendersIn(compileScss('a { font-size: 0.8rem; gap: $small; padding: $smaller; } b { font-size: $medium; }'))
+        ).toEqual([])
     })
 
     it('never spends a spacing token on a font size', () => {
-        const found: string[] = []
+        const found = [...APP].flatMap(([file, sheet]) => offendersIn(sheet).map(hit => `${file}: ${hit}`))
 
-        for (const [path, source] of Object.entries(SOURCES)) {
-            for (const hit of offendersIn(source)) found.push(`${path}: ${hit}`)
-        }
-
-        expect(found).toEqual([])
+        expect(APP.size).toBeGreaterThan(100)
+        expect(found).toEqual(WRITTEN_OUT)
     })
 })
 
@@ -108,21 +88,14 @@ describe('the type scale', () => {
 // the container justifies it never comes up.
 // ---------------------------------------------------------------------------
 
-/** Plates that are a <button> laid out as a grid, and must therefore say so. */
-const GRID_BUTTON_RULES = [
-    { file: '/src/components/modals/FetchMetadata.vue', selector: '.source,\n    .candidate' },
-]
-
 describe('a button used as a grid container', () => {
-    it.each(GRID_BUTTON_RULES)('$selector declares an explicit track', ({ file, selector }) => {
-        const source = SOURCES[file]
-        expect(source, `${file} does not exist`).toBeDefined()
+    // The metadata dialog's two plates that are a <button> laid out as a grid.
+    it.each(['.source', '.candidate'])('%s declares an explicit track', name => {
+        const sheet = cssOf('src/components/modals/FetchMetadata.vue')
+        const rules = sheet.rules.filter(rule => new RegExp(`\\${name}$`).test(rule.selector))
+        const plate = Object.assign({}, ...rules.map(rule => rule.declarations)) as Record<string, string>
 
-        const start = source.indexOf(selector)
-        expect(start, `${selector} not found in ${file}`).toBeGreaterThan(-1)
-
-        const block = source.slice(start, start + 900)
-        expect(block).toMatch(/display:\s*grid/)
-        expect(block, 'an auto track on a <button> is centred by the UA').toMatch(/grid-template-columns:\s*[^;]*1fr/)
+        expect(plate.display).toBe('grid')
+        expect(plate['grid-template-columns'], 'an auto track on a <button> is centred by the UA').toContain('1fr')
     })
 })

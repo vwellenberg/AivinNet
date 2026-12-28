@@ -16,6 +16,8 @@ import { describe, expect, it } from 'vitest'
 // A fixed list of files would have rotted the first time someone added a button.
 // ---------------------------------------------------------------------------
 
+// source-only: a rule for every caller of an admin endpoint, also one added tomorrow; no run visits all controls.
+
 // Read through Vite rather than `fs`, so the test sees exactly what the build sees.
 const SOURCES = import.meta.glob('/src/**/*.{vue,ts}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 

@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { shallowMount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { block, styleBlock } from "./scssBlocks";
+import { compileScss, cssOf } from './compiledCss'
 
 // ---------------------------------------------------------------------------
 // On a phone, shuffle and repeat live in the Now Playing view's button row,
@@ -21,84 +23,83 @@ import { block, styleBlock } from "./scssBlocks";
 //
 // 2. Header.vue's `$np-aux-controls` (the width of the centred cluster) equals
 //    the number of controls Right.vue renders when both `hide-heart` and
-//    `hide-volume` are set on a phone. The count below is taken from Right.vue's
-//    template with a small tag scanner: a control is an element that sits
-//    directly under the `.right-group` root, where `<template>` is transparent
-//    (the mobile-only repeat and shuffle sit inside one), and an element whose
-//    `v-if` names hideHeart, hideVolume or `!isMobile` is dropped. That leaves repeat,
-//    shuffle, lyrics, sleep timer and devices: five.
-//
-// Read through Vite's raw glob, like the other source censuses.
+//    `hide-volume` are set on a phone: repeat, shuffle, lyrics, sleep timer and
+//    devices, five.
 // ---------------------------------------------------------------------------
 
-const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+vi.mock('@/stores/content-width', async () => {
+    const { ref } = await import('vue')
+    return { isMobile: ref(true), isSmallPhone: ref(true), isLargerMobile: ref(false) }
+})
+vi.mock('@/stores/radio', () => ({ default: () => ({ live: false, station: null, stations: [] }) }))
+vi.mock('@/stores/settings', () => ({ default: () => ({ repeat: 'all', shuffle: false }) }))
+vi.mock('@/stores/queue', () => ({
+    default: () => ({
+        currenttrack: { trackhash: 't1', artists: [], albumartists: [] },
+        duration: { current: 0, full: 0 },
+    }),
+}))
+vi.mock('@/stores/queue/tracklist', () => ({ default: () => ({ tracklist: [] }) }))
+vi.mock('@/router', () => ({ Routes: {} }))
 
-const RIGHT = "/src/components/BottomBar/Right.vue";
-const HEADER = "/src/components/NowPlaying/Header.vue";
+import Right from '@/components/BottomBar/Right.vue'
+import Header from '@/components/NowPlaying/Header.vue'
 
-const PLATE = "> button:not(.heart-button):not(.devices-btn):not(.sleep-timer-btn):not(.airplay-btn)";
+const PLATE =
+    '.right-group > button:not(.heart-button):not(.devices-btn):not(.sleep-timer-btn):not(.airplay-btn)'
+const HOVER = '(hover: hover)'
 
-/** Element names of the template's direct controls, without those a phone's aux row never renders. */
-function renderedControls(source: string): string[] {
-  const template = source.slice(source.indexOf("<template>"), source.indexOf("<script")).replace(/<!--[\s\S]*?-->/g, "");
-  // Attribute values may contain `>` (`@click="() => …"`), so quoted runs are matched whole.
-  const tag = /<(\/?)([A-Za-z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
-  const stack: { counts: boolean }[] = [];
-  const controls: string[] = [];
+/** What Now Playing's row renders. */
+const controls = () =>
+    Array.from(shallowMount(Right, { props: { hideHeart: true, hideVolume: true } }).element.children) as Element[]
 
-  for (const [, closing, name, attrs] of template.matchAll(tag)) {
-    if (closing) {
-      stack.pop();
-      continue;
-    }
-    const gated = /\bhide(?:Heart|Volume)\b|!isMobile\b/.test(attrs);
-    // `<template>` only groups; everything else is an element a reader sees.
-    const counts = name !== "template" || gated;
-    const depth = stack.filter(entry => entry.counts).length;
-    // The SFC's own <template> is depth 0 and the root <div> is depth 0 too; the root's
-    // children sit at depth 1.
-    if (counts && depth === 1 && !gated) controls.push(name);
-    if (!attrs.trimEnd().endsWith("/")) stack.push({ counts });
-  }
-  return controls;
-}
+beforeEach(() => setActivePinia(createPinia()))
 
 describe("the phone's aux row: shuffle and repeat show their state", () => {
-  const style = styleBlock(SOURCES[RIGHT]);
-  const plate = block(style, PLATE);
+    const sheet = cssOf('src/components/BottomBar/Right.vue')
 
-  it("finds the plate rule it guards", () => {
-    expect(plate.end, "plate rule not found in Right.vue").not.toBe(-1);
-  });
+    it('states the ON and OFF rules inside the plate, so they out-rank it', () => {
+        const toggle = compileScss('.probe { @include btn-toggle-on; }').of('.probe')
 
-  it("states the ON and OFF rules inside the plate, so they out-rank it", () => {
-    expect(plate.body).toMatch(/&\.aux:not\(\.aux-off\)\s*\{\s*@include btn-toggle-on/);
-    expect(plate.body).toMatch(/&\.aux\.aux-off\s*\{\s*color:/);
-  });
+        expect(sheet.of(PLATE)).toHaveProperty('border')
+        expect(toggle['background-color']).toBeTruthy()
+        expect(sheet.of(`${PLATE}.aux:not(.aux-off)`)).toMatchObject(toggle)
+        expect(sheet.of(`${PLATE}.aux.aux-off`).color).not.toBe(sheet.of(PLATE).color)
+        expect(sheet.of(`${PLATE}.aux.aux-off`).color).toBeTruthy()
+    })
 
-  it("keeps the dimmed glyph's hover pointer-only, nested in the same plate", () => {
-    expect(plate.body).toMatch(/@media \(hover: hover\)\s*\{\s*&\.aux\.aux-off:hover\s*\{/);
-  });
+    it("keeps the dimmed glyph's hover pointer-only, nested in the same plate", () => {
+        expect(sheet.of(`${PLATE}.aux.aux-off:hover`, HOVER).color).toContain('--mem-hover-text')
+        expect(sheet.of(`${PLATE}.aux.aux-off:hover`)).toEqual({})
+    })
 
-  it("leaves no top-level state rule behind at the plate's old, lower specificity", () => {
-    expect(style).not.toMatch(/(?:^|[\s}])button\.aux[.:\s{]/);
-  });
-});
+    it("leaves no state rule behind at the plate's old, lower specificity", () => {
+        const low = sheet.rules.filter(r => /(^|\s)button\.aux(?![\w-])/.test(r.selector))
 
-describe("the centred cluster is as wide as the row it sizes", () => {
-  it("counts the controls Right.vue renders with hide-heart and hide-volume", () => {
-    const controls = renderedControls(SOURCES[RIGHT]);
-    // Pinned names too: the scanner must see the real controls, not an empty list.
-    expect(controls).toEqual(["button", "button", "LyricsButton", "SleepTimerButton", "DevicesButton"]);
-  });
+        expect(low.map(r => r.selector)).toEqual([])
+    })
+})
 
-  it("Header.vue passes both flags to that row", () => {
-    expect(SOURCES[HEADER]).toMatch(/<Buttons\s+:hide-heart="true"\s+:hide-volume="true"/);
-  });
+describe('the centred cluster is as wide as the row it sizes', () => {
+    it('renders the two toggles, lyrics, sleep timer and devices with hide-heart and hide-volume', () => {
+        const names = controls().map(el => el.classList.value.match(/\b(repeat|shuffle)\b/)?.[1] ?? el.tagName)
 
-  it("Header.vue's $np-aux-controls equals that count", () => {
-    const declared = SOURCES[HEADER].match(/\$np-aux-controls:\s*(\d+);/);
-    expect(declared, "$np-aux-controls not found in Header.vue").not.toBeNull();
-    expect(Number(declared![1])).toBe(renderedControls(SOURCES[RIGHT]).length);
-  });
-});
+        expect(names).toEqual(['repeat', 'shuffle', 'LYRICS-BUTTON-STUB', 'SLEEP-TIMER-BUTTON-STUB', 'DEVICES-BUTTON-STUB'])
+    })
+
+    it('Header.vue passes both flags to that row', () => {
+        const row = shallowMount(Header).findComponent(Right)
+
+        expect(row.props()).toMatchObject({ hideHeart: true, hideVolume: true })
+    })
+
+    it("Header.vue's width is for exactly that many controls", () => {
+        const size = compileScss('.probe { width: $bar-control; gap: $bar-gap; }').of('.probe')
+        const count = controls().length
+
+        const width = cssOf('src/components/NowPlaying/Header.vue').of(
+            '.now-playing-header .below-progress .right-group'
+        )['max-width']
+        expect(width).toBe(`calc(${count} * ${size.width} + ${count - 1} * ${size.gap})`)
+    })
+})

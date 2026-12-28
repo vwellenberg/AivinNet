@@ -1,5 +1,7 @@
-import { readdirSync, readFileSync, statSync } from 'fs'
-import { join } from 'path'
+import { globSync, readFileSync } from 'node:fs'
+
+import type { TemplateChildNode } from '@vue/compiler-dom'
+import { babelParse, parse } from '@vue/compiler-sfc'
 import { describe, expect, it } from 'vitest'
 
 // ---------------------------------------------------------------------------
@@ -11,24 +13,14 @@ import { describe, expect, it } from 'vitest'
 // simply no devices button — the one place a larger phone reaches group
 // playback. Nothing failed, because nothing renders that width in a test.
 //
-// A source census: each PascalCase tag in a template must appear in the
-// script (an import or a local registration), or be one of the components
+// A census: each PascalCase tag in a template must be declared in the
+// script (an import, a constant or a local registration), or be one of the components
 // `main.ts` registers globally, or one of Vue's own.
 // ---------------------------------------------------------------------------
 
-function sources(dir: string): string[] {
-    const out: string[] = []
-    for (const name of readdirSync(dir)) {
-        const path = join(dir, name)
-        if (statSync(path).isDirectory()) {
-            if (name !== '__tests__') out.push(...sources(path))
-        } else if (name.endsWith('.vue')) out.push(path)
-    }
-    return out
-}
+// source-only: an unimported tag only warns when that branch renders; no test mounts every component in every state.
 
 /** Vue's built-ins and what `main.ts` registers with `app.component`. */
-const MAIN = readFileSync('src/main.ts', 'utf-8')
 const GLOBAL = new Set([
     'RouterLink',
     'RouterView',
@@ -38,26 +30,42 @@ const GLOBAL = new Set([
     'KeepAlive',
     'Suspense',
     'Component',
-    ...[...MAIN.matchAll(/app\.component\(\s*["'](\w+)["']/g)].map(m => m[1]),
+    ...[...readFileSync('src/main.ts', 'utf-8').matchAll(/app\.component\(\s*["'](\w+)["']/g)].map(m => m[1]),
 ])
 
-function unresolved(source: string): string[] {
-    const template = source.match(/<template>([\s\S]*)<\/template>/)
-    if (!template) return []
-    const markup = template[1].replace(/<!--[\s\S]*?-->/g, '')
-    // Only the script blocks, without comments: the style block of Header.vue
-    // named "DevicesButton" in a comment, and a census over the whole file
-    // stayed green on exactly the bug it was written for.
-    const script = [...source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
-        .map(m => m[1])
-        .join('\n')
-        .replace(/\/\*[\s\S]*?\*\//g, '')
-        .replace(/\/\/.*$/gm, '')
-    const tags = new Set([...markup.matchAll(/<([A-Z][A-Za-z0-9]+)/g)].map(m => m[1]))
-    return [...tags].filter(tag => !GLOBAL.has(tag) && !new RegExp(`\\b${tag}\\b`).test(script))
+/** Every name the script blocks import, declare or register under `components`. */
+function declared(code: string): Set<string> {
+    const names = new Set<string>()
+    const visit = (node: any) => {
+        if (Array.isArray(node)) return node.forEach(visit)
+        if (typeof node?.type !== 'string') return
+        if (/^Import\w*Specifier$/.test(node.type)) names.add(node.local.name)
+        if (node.type === 'VariableDeclarator' || node.type === 'FunctionDeclaration') names.add(node.id?.name)
+        if (node.type === 'ObjectProperty' && node.key.name === 'components') {
+            for (const entry of node.value.properties ?? []) names.add(entry.key?.name)
+        }
+        Object.values(node).forEach(visit)
+    }
+    visit(babelParse(code, { sourceType: 'module', plugins: ['typescript'] }).program)
+    return names
 }
 
-const FILES = sources('src').map(file => ({ file: file.split('\\').join('/'), source: readFileSync(file, 'utf-8') }))
+function unresolved(source: string): string[] {
+    const { template, script, scriptSetup } = parse(source).descriptor
+    const tags = new Set<string>()
+    const walk = (nodes: TemplateChildNode[]) => {
+        for (const node of nodes) {
+            if (node.type !== 1) continue
+            if (/^[A-Z]/.test(node.tag)) tags.add(node.tag)
+            walk(node.children)
+        }
+    }
+    walk(template?.ast?.children ?? [])
+    const names = new Set([script, scriptSetup].flatMap(block => (block ? [...declared(block.content)] : [])))
+    return [...tags].filter(tag => !GLOBAL.has(tag) && !names.has(tag))
+}
+
+const FILES = globSync('src/**/*.vue').map(file => file.replaceAll('\\', '/'))
 
 describe('template components are imported', () => {
     it('reads its own inputs (guard)', () => {
@@ -74,7 +82,8 @@ describe('template components are imported', () => {
         expect(unresolved(commented)).toEqual(['DevicesButton'])
     })
 
-    it.each(FILES)('$file', ({ source }) => {
-        expect(unresolved(source)).toEqual([])
+    it('every PascalCase tag of every template is declared', () => {
+        const missing = FILES.flatMap(file => unresolved(readFileSync(file, 'utf-8')).map(tag => `${file}: <${tag}>`))
+        expect(missing).toEqual([])
     })
 })

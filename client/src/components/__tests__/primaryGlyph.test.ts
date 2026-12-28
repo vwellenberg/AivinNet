@@ -1,6 +1,9 @@
+import { globSync, readFileSync } from "node:fs";
+
+import { parse, type TemplateChildNode } from "@vue/compiler-dom";
 import { describe, expect, it } from "vitest";
 
-import { blocks, styleBlock } from "./scssBlocks";
+import { cssOf } from "./compiledCss";
 
 // ---------------------------------------------------------------------------
 // A primary button's glyph has the role's size — never a call site's.
@@ -17,34 +20,44 @@ import { blocks, styleBlock } from "./scssBlocks";
 // `svg`. A caller that really needs another size passes `$glyph` to the mixin.
 // ---------------------------------------------------------------------------
 
-const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+// Every place that wears the class, also a button added tomorrow; jsdom has no layout to measure a glyph.
 
-function primaryHosts(): { path: string; cls: string; style: string }[] {
-  const out: { path: string; cls: string; style: string }[] = [];
-  for (const [path, src] of Object.entries(SOURCES)) {
-    const at = src.indexOf("<style");
-    const template = at === -1 ? src : src.slice(0, at);
-    for (const m of template.matchAll(/class="([^"]*\bbtn-primary\b[^"]*)"/g)) {
-      for (const cls of m[1].split(/\s+/)) {
-        if (cls && cls !== "btn-primary") out.push({ path, cls, style: styleBlock(src) });
+/** Every class that sits next to `btn-primary` on an element. */
+function primaryClasses(source: string): string[] {
+  const found: string[] = [];
+  const walk = (nodes: TemplateChildNode[]) => {
+    for (const node of nodes) {
+      if (node.type !== 1) continue;
+      for (const prop of node.props) {
+        if (prop.type !== 6 || prop.name !== "class") continue;
+        const classes = (prop.value?.content ?? "").split(/\s+/).filter(Boolean);
+        if (classes.includes("btn-primary")) found.push(...classes.filter((c) => c !== "btn-primary"));
       }
+      walk(node.children);
     }
-  }
-  return out;
+  };
+  walk(parse(source, { parseMode: "html" }).children);
+  return found;
 }
 
-describe("primary button glyphs", () => {
-  const hosts = primaryHosts();
+const HOSTS = globSync("src/**/*.vue")
+  .map((file) => file.replaceAll("\\", "/"))
+  .flatMap((file) => primaryClasses(readFileSync(file, "utf8")).map((cls) => ({ file, cls })));
 
-  it("found the sources and the Continue button among the hosts", () => {
-    expect(Object.keys(SOURCES).length).toBeGreaterThan(100);
-    expect(hosts.map(h => `${h.path} .${h.cls}`)).toContain("/src/components/HomeView/ContinueCard.vue .resume");
+describe("primary button glyphs", () => {
+  it("found the Continue button among the hosts", () => {
+    expect(HOSTS.map((h) => `${h.file} .${h.cls}`)).toContain("src/components/HomeView/ContinueCard.vue .resume");
   });
 
   it("no call site sizes the glyph of a btn-primary", () => {
-    const offenders = hosts
-      .filter(h => blocks(h.style, `.${h.cls}`).some(body => /(^|[\s{;])svg\s*\{[^}]*\b(width|height)\s*:/.test(body)))
-      .map(h => `${h.path} .${h.cls}`);
+    const offenders = HOSTS.filter(({ file, cls }) =>
+      /^<style/m.test(readFileSync(file, "utf8")) &&
+      cssOf(file).rules.some(
+        (rule) =>
+          new RegExp(`\\.${cls}(?![\\w-]).*[\\s>]svg$`).test(rule.selector) &&
+          ("width" in rule.declarations || "height" in rule.declarations),
+      ),
+    ).map((h) => `${h.file} .${h.cls}`);
     expect(offenders, "size the glyph with the role's $glyph, not with an svg rule").toEqual([]);
   });
 });

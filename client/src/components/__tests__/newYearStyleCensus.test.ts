@@ -1,170 +1,131 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+
+import { compileScss, cssOf, type Sheet } from './compiledCss'
 
 // ---------------------------------------------------------------------------
 // THE NEW YEAR'S CSS KEEPS ITS RULES (#674).
 //
 // The fireworks, the pill in the top bar, the party peek and the review card are
-// written in CSS, which the unit tests do not see. These census tests read the
-// stylesheets from disk (relative to the project root, testing.md) and check the
-// rules the feature stands on, each with a guard over its own input.
+// written in CSS, which mounting does not show. These tests compile the
+// stylesheets and check the rules the feature stands on. That the rockets are
+// drawn on the ground lane is in seasonParticles.test.ts.
 // ---------------------------------------------------------------------------
 
-const PARTICLES = 'src/components/SeasonParticles.vue'
-const PEEK = 'src/components/SeasonVampire.vue'
-const PILL = 'src/components/nav/NewYearCountdown.vue'
-const CARD = 'src/components/HomeView/YearInMusicCard.vue'
-const SEASONS_SCSS = 'src/assets/scss/Global/_seasons.scss'
+const PHONE = 'only screen and (max-width: 900px)'
+const SHORT = compileScss('@include phoneRow { .probe { color: red; } }').rules[0].conditions.join(' and ')
 
-/** The style block of a single-file component, or the whole file for a stylesheet. */
-function styleOf(file: string): string {
-    const src = readFileSync(file, 'utf8')
-    const start = src.indexOf('<style')
-    return start === -1 ? src : src.slice(src.indexOf('>', start) + 1)
-}
-
-/**
- * The body of the rule whose selector starts a line (the first one), or ''. A
- * selector that only appears inside another (`.is-paused .season-spark`) does not
- * count, and the body runs to the brace that closes it: `#{…}` interpolations
- * inside it have braces of their own.
- */
-function ruleOf(css: string, selector: string): string {
-    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const match = new RegExp(`(^|\\n)[ \\t]*${escaped} \\{`).exec(css)
-    if (!match) return ''
-    const open = match.index + match[0].length - 1
-    let depth = 0
-    for (let i = open; i < css.length; i++) {
-        if (css[i] === '{') depth++
-        if (css[i] === '}' && --depth === 0) return css.slice(open + 1, i)
-    }
-    return ''
-}
+const probe = (scss: string) => compileScss(`.probe { ${scss} }`).of('.probe')
+const height = (token: string) => probe(`height: ${token};`).height
+const animations = (sheet: Sheet) => sheet.rules.map(rule => rule.declarations.animation).filter(Boolean)
 
 describe('fireworks: a rocket climbs from the ground lane to the upper third', () => {
-    const css = styleOf(PARTICLES)
+    const css = cssOf('src/components/SeasonParticles.vue')
 
-    it('reads the particle stylesheet (parser guard)', () => {
-        expect(css).toContain('@keyframes season-rocket')
-        expect(ruleOf(css, '.season-rocket')).toContain('--rocket-rise')
+    it("climbs 67 vh less the bar and the lift: from the bar's top edge to a third of the way down", () => {
+        expect(css.of('.season-rocket')['--rocket-rise']).toBe('calc(67vh - var(--rocket-bar) - var(--season-lift, 0rem))')
     })
 
-    it('climbs 67 vh less the bar and the lift: from the bar\'s top edge to a third of the way down', () => {
-        const rise = ruleOf(css, '.season-rocket')
-        expect(rise).toMatch(/--rocket-rise:\s*calc\(67vh - var\(--rocket-bar\) - var\(--season-lift, 0rem\)\)/)
-    })
-
-    it('takes its bar height from the same per-layout tokens as the ground lane', () => {
-        expect(css).toMatch(/--rocket-bar:\s*#\{\$bottombarheight\}/)
-        expect(css).toMatch(/--rocket-bar:\s*#\{\$bottombarheight-phone\}/)
-        expect(css).toMatch(/--rocket-bar:\s*#\{\$bottombarheight-short\}/)
-    })
-
-    it('stands on the ground lane, which anchors it above the bar (the rocket is never behind it)', () => {
-        const ground = ruleOf(css, '.season-particle.is-ground')
-        expect(ground).toContain('bottom: calc(#{$bottombarheight} + var(--season-lift, 0rem))')
-        const template = readFileSync(PARTICLES, 'utf8')
-        expect(template).toMatch(/:class="\[`season-\$\{p\.kind\}`, \{ 'is-ground': p\.ground[,}]/)
+    it('takes its bar height from the same per-layout tokens as the ground lane, which anchors it above the bar', () => {
+        const layouts: [string | undefined, string][] = [
+            [undefined, height('$bottombarheight')],
+            [PHONE, height('$bottombarheight-phone')],
+            [SHORT, height('$bottombarheight-short')],
+        ]
+        for (const [condition, bar] of layouts) {
+            expect(css.of('.season-rocket', condition)['--rocket-bar'], condition ?? 'desktop').toBe(bar)
+            // The rocket is never behind the bar.
+            expect(css.of('.season-particle.is-ground', condition).bottom, condition ?? 'desktop').toBe(
+                `calc(${bar} + var(--season-lift, 0rem))`,
+            )
+        }
     })
 
     it('runs its climb, head and sparks on the cycle, with no literal duration', () => {
         // The sparkles drift on the snow's own keyframes, so they count by name too.
         for (const name of ['season-rocket', 'season-rocket-head', 'season-spark', 'season-snow']) {
-            expect(css).toMatch(new RegExp(`animation: ${name} var\\(--season-dur\\)`))
+            expect(animations(css).some(value => value.startsWith(`${name} var(--season-dur)`)), name).toBe(true)
         }
-        expect(css).not.toMatch(/animation:[^;]*\d(\.\d+)?m?s\b[^;]*;/)
+        expect(animations(css).filter(value => /(^|\s)[\d.]+m?s\b/.test(value))).toEqual([])
     })
 
     it('takes the spark colour, angle and distance from custom properties, not from the stylesheet', () => {
-        const spark = ruleOf(css, '.season-spark')
-        expect(spark).toMatch(/background: linear-gradient\(to right, transparent, var\(--spark-colour/)
-        expect(css).toMatch(/@keyframes season-spark[\s\S]*var\(--spark-angle/)
-        expect(css).toMatch(/@keyframes season-spark[\s\S]*var\(--spark-dist/)
-        expect(css).toMatch(/@keyframes season-spark[\s\S]*var\(--spark-sag/)
+        expect(css.of('.season-spark').background).toContain('transparent, var(--spark-colour')
+        const flight = JSON.stringify(css.keyframes['season-spark'])
+        for (const property of ['--spark-angle', '--spark-dist', '--spark-sag']) expect(flight).toContain(`var(${property}`)
     })
 
     it('goes out by the end of the burst: the sparks and the head fade to nothing before the cycle ends', () => {
-        expect(css).toMatch(/@keyframes season-spark[\s\S]*10\.5%\s*\{\s*opacity: 0/)
-        expect(css).toMatch(/@keyframes season-rocket-head[\s\S]*4\.6%,\s*100%\s*\{\s*opacity: 0/)
+        expect(css.keyframes['season-spark']['10.5%'].opacity).toBe('0')
+        expect(css.keyframes['season-rocket-head']['4.6%'].opacity).toBe('0')
+        expect(css.keyframes['season-rocket-head']['100%'].opacity).toBe('0')
     })
 
     it('pauses with the hidden tab like the other particles', () => {
-        expect(css).toMatch(/\.season-particles\.is-paused \.season-rocket-head/)
-        expect(css).toMatch(/\.season-particles\.is-paused \.season-spark/)
+        for (const part of ['.season-rocket-head', '.season-spark']) {
+            expect(css.of(`.season-particles.is-paused ${part}`)['animation-play-state'], part).toBe('paused')
+        }
     })
 })
 
 describe('the party peek: the burst opens over the head and the figure sinks', () => {
-    const css = styleOf(PEEK)
+    const css = cssOf('src/components/SeasonVampire.vue')
 
-    it('reads the peek stylesheet (parser guard)', () => {
-        expect(css).toContain('@keyframes season-peek-party')
-        expect(css).toContain('@keyframes season-peek-pop')
-    })
-
-    it('runs the figure and the burst on the peek\'s duration, as percentages', () => {
-        expect(css).toMatch(/\.season-peek-newyear \.season-peek-figure \{\s*animation: season-peek-party var\(--peek-dur\)/)
-        expect(css).toMatch(/\.season-peek-newyear \.season-peek-puff \{[\s\S]*?animation: season-peek-pop var\(--peek-dur\)/)
+    it("runs the figure and the burst on the peek's duration, as percentages", () => {
+        expect(css.of('.season-peek-newyear .season-peek-figure').animation).toMatch(/^season-peek-party var\(--peek-dur\) /)
+        expect(css.of('.season-peek-newyear .season-peek-puff').animation).toMatch(/^season-peek-pop var\(--peek-dur\) /)
+        for (const name of ['season-peek-party', 'season-peek-pop']) {
+            const steps = Object.keys(css.keyframes[name] ?? {})
+            expect(steps.length, name).toBeGreaterThan(0)
+            expect(steps.filter(step => !/^([\d.]+%|from|to)$/.test(step))).toEqual([])
+        }
     })
 
     it('is never a bat: the party peek does not launch', () => {
-        expect(css).not.toMatch(/\.season-peek-newyear \.season-peek-bat/)
+        expect(css.rules.filter(rule => rule.selector.includes('.season-peek-newyear .season-peek-bat'))).toEqual([])
     })
 })
 
 describe('the pill in the top bar: readable in light and dark, the clock steady', () => {
-    const css = styleOf(PILL)
-    const pill = ruleOf(css, '.newyear-countdown')
-
-    it('reads the pill stylesheet (parser guard)', () => {
-        expect(pill.length).toBeGreaterThan(0)
-    })
+    const css = cssOf('src/components/nav/NewYearCountdown.vue')
+    const pill = css.of('.newyear-countdown')
 
     it('sets its type and its fill from static tokens, so the mode does not change them', () => {
-        expect(pill).toMatch(/color:\s*\$candy-black;/)
-        expect(pill).toMatch(/background:\s*var\(--mem-yellow\);/)
-    })
-
-    it('never takes a text colour from a theme token that flips with the mode', () => {
-        expect(pill).not.toMatch(/color:\s*(var\(--mem-ink|\$mem-ink|\$mem-content|var\(--mem-content|\$candy-text|var\(--mem-paper)/)
+        // Not a theme colour that flips with the mode (`$candy-text`, the paper).
+        expect(pill.color).toBe(probe('color: $candy-black;').color)
+        expect(pill.color).not.toBe(probe('color: $candy-text;').color)
+        expect(pill.background).toBe('var(--mem-yellow)')
+        // Nothing else repaints it.
+        const painted = css.rules.filter(rule => rule.declarations.color || rule.declarations.background)
+        expect(painted.map(rule => rule.selector)).toEqual(['.newyear-countdown'])
     })
 
     it('draws the digits in tabular figures, so the clock ticks without the pill moving', () => {
-        expect(pill).toContain('font-variant-numeric: tabular-nums;')
-        expect(pill).toContain('white-space: nowrap;')
-        expect(pill).toContain('flex-shrink: 0;')
+        expect(pill).toMatchObject({ 'font-variant-numeric': 'tabular-nums', 'white-space': 'nowrap', 'flex-shrink': '0' })
     })
 
     it('takes no pointer and runs no animation of its own', () => {
-        expect(pill).toContain('pointer-events: none;')
-        expect(css).not.toMatch(/animation:/)
-        expect(css).not.toMatch(/transition:/)
+        expect(pill['pointer-events']).toBe('none')
+        const moving = css.rules.filter(rule => Object.keys(rule.declarations).some(prop => /^(animation|transition)/.test(prop)))
+        expect(moving.map(rule => rule.selector)).toEqual([])
     })
 })
 
 describe('the review card: a reading plate, its text on the veil', () => {
-    const css = styleOf(CARD)
-
-    it('reads the card stylesheet (parser guard)', () => {
-        expect(ruleOf(css, '.year-music-card')).toContain('background-color: var(--mem-veil);')
-    })
+    const card = cssOf('src/components/HomeView/YearInMusicCard.vue').of('.year-music-card')
 
     it('keeps its text on the plate (--mem-veil), not on the bare ground', () => {
-        expect(ruleOf(css, '.year-music-card')).toContain('color: $mem-content-text;')
-        expect(css).toContain('@include candy-shadow(4px, 4px);')
+        expect(card['background-color']).toBe('var(--mem-veil)')
+        expect(card.color).toBe(probe('color: $mem-content-text;').color)
+        expect(card['box-shadow']).toBe(probe('@include candy-shadow(4px, 4px);')['box-shadow'])
     })
 })
 
-describe('the New Year\'s tiles and the seasons stylesheet', () => {
-    const css = readFileSync(SEASONS_SCSS, 'utf8')
+describe("the New Year's tiles and the seasons stylesheet", () => {
+    it("draws the New Year's tile emoji with the same rule as Halloween and Christmas", () => {
+        const css = cssOf('src/assets/scss/index.scss')
+        const emoji = (season: string) => css.of(`html.season-${season} .season-tile-emoji`)
 
-    it('reads the seasons stylesheet (parser guard)', () => {
-        expect(css).toContain('.season-tile-emoji')
-    })
-
-    it('draws the New Year\'s tile emoji with the same rule as Halloween and Christmas', () => {
-        const shared = css.slice(css.indexOf('html.season-halloween,'), css.indexOf('.season-tile-emoji {'))
-        expect(shared).toContain('html.season-newyear')
+        expect(emoji('newyear').position).toBe('fixed')
+        expect(emoji('newyear')).toEqual(emoji('halloween'))
     })
 })

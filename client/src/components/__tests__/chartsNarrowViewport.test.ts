@@ -1,8 +1,14 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
-import { describe, expect, it } from "vitest";
+import { mount } from "@vue/test-utils";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blocks, ownDeclarations, styleBlock } from "./scssBlocks";
+import ChartsHeader from "@/components/Stats/ChartsHeader.vue";
+
+import { appSheets, compileScss, cssOf, type CssRule } from "./compiledCss";
+
+// While the file loads: inside a test the first compile of a run can outlast the timeout.
+const APP = appSheets();
 
 // ---------------------------------------------------------------------------
 // The charts block on a 320px phone. Two halves, one report: the block ran off
@@ -24,223 +30,113 @@ import { blocks, ownDeclarations, styleBlock } from "./scssBlocks";
 // `mem-seg-tabs` was extracted to stop (#499, #456), so the scroller is a
 // mixin now and this census asks the question of every host there is.
 //
-// ⚠️ A source-scanning test goes quietly green when its parser breaks (see
-// .claude/rules/testing.md), so every expectation below is paired with a guard
-// over its own input.
-//
-const SOURCES = import.meta.glob("/src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-// ⚠️ Read from disk, not through `import.meta.glob`: Vite runs stylesheets
-// through the CSS pipeline, which is stubbed under test, and hands back an
-// EMPTY STRING for .scss — every assertion below would pass on nothing.
-const CANDY_FILE = "src/assets/scss/_candy.scss";
-
-const HEADER = "/src/components/Stats/ChartsHeader.vue";
-const CHARTS = "/src/components/Stats/Charts.vue";
-const TABS = "/src/components/shared/GenericTabs.vue";
-
-/** Every component that mounts a segmented tab plate. */
-function segHosts(): [string, string][] {
-  return Object.entries(SOURCES).filter(([, source]) => /@include\s+mem-seg-tabs/.test(styleBlock(source)));
-}
-
 // PART TWO — the row's own five columns. Once the group stopped stretching,
 // the 258px track had to hold what a 308px one used to: the fixed part alone
 // (24 + 46 + 46 plus four 24px gaps) was 212px, and the title and the duration
 // overlapped in the remaining 46. Both halves are below, in that order.
 // ---------------------------------------------------------------------------
 
-/**
- * A mixin's body, looked up by NAME.
- *
- * `blocks()` wants its selector followed by `{`, which stopped matching the
- * moment this mixin took a parameter — and the failure read as "the mixin is
- * gone", which it was not. The parameter list is exactly what this census is
- * about now, so the lookup has to survive it.
- */
-function mixinBody(css: string, name: string): string {
-  const at = css.indexOf(`@mixin ${name}`);
-  if (at < 0) return "";
-  const open = css.indexOf("{", at);
-  if (open < 0) return "";
+/** What the mixin puts on the box, the reserve (padding) aside. */
+const scroller = (reserve = "") => compileScss(`.probe { @include mem-seg-scroll${reserve}; }`).of(".probe");
+const SCROLL_BOX = ["overflow-x", "overflow-y", "min-width", "max-width"];
 
-  let depth = 1;
-  let i = open + 1;
-  while (i < css.length && depth > 0) {
-    if (css[i] === "{") depth++;
-    else if (css[i] === "}") depth--;
-    i++;
-  }
-  // Keep the signature: the parameter is part of what is asserted.
-  return css.slice(at, i);
-}
+const carries = (rule: CssRule, mixin: Record<string, string>, props: string[]) =>
+  props.every(prop => rule.declarations[prop] === mixin[prop]);
 
-/**
- * Every global stylesheet, read from DISK.
- *
- * ⚠️ `import.meta.glob(..., { query: "?raw", import: "default" })` hands back an EMPTY STRING for
- * .scss — Vite runs stylesheets through the CSS pipeline, which is stubbed
- * under test. A census that sweeps only `.vue` therefore cannot see
- * `Global/search-tabheaders.scss`, where half of the search chip row lives:
- * re-adding the width cap there would restore the regression with every
- * assertion still green.
- */
-function globalSheets(): [string, string][] {
-  const dir = "src/assets/scss";
-  const out: [string, string][] = [];
+/** The rules of a segmented tab plate, found by what the mixin puts on it. */
+const PLATE = compileScss(".probe { @include mem-seg-tabs; }").of(".probe");
+const isPlate = (rule: CssRule) => carries(rule, PLATE, Object.keys(PLATE));
 
-  const walk = (at: string) => {
-    for (const entry of readdirSync(at, { withFileTypes: true })) {
-      const path = `${at}/${entry.name}`;
-      if (entry.isDirectory()) walk(path);
-      else if (entry.name.endsWith(".scss")) out.push([path, readFileSync(path, "utf8")]);
-    }
-  };
-  walk(dir);
-  return out;
-}
+beforeAll(() => {
+  Element.prototype.scrollIntoView ??= vi.fn();
+});
 
 describe("segmented tabs scroll instead of stretching the page", () => {
   it("keeps the scroller in one mixin", () => {
-    const candy = readFileSync(CANDY_FILE, "utf8");
-    expect(candy.length, `${CANDY_FILE} read empty — did it move?`).toBeGreaterThan(1000);
-
-    const scroll = mixinBody(candy, "mem-seg-scroll");
-    expect(scroll, "no `mem-seg-scroll` mixin — the parser or the file changed").toBeTruthy();
-
-    // The four declarations that make it work, each for its own reason:
-    // scroll on one axis, do not become a vertical clipper, be allowed to
-    // shrink as a flex item, and leave room for the plate's offset shadow —
-    // a box-shadow is overflow, not layout, so the scroll port cuts it.
-    expect(scroll, "the scroller scrolls sideways").toMatch(/overflow-x:\s*auto/);
-    expect(scroll, "the other axis must be stated, or it computes to auto").toMatch(/overflow-y:\s*hidden/);
-    expect(scroll, "a flex item does not shrink below min-content on its own").toMatch(/min-width:\s*0/);
+    // The declarations that make it work, each for its own reason: scroll on
+    // one axis, do not become a vertical clipper, be allowed to shrink as a
+    // flex item, and leave room for the plate's offset shadow — a box-shadow is
+    // overflow, not layout, so the scroll port cuts it.
+    expect(scroller()).toMatchObject({ "overflow-x": "auto", "overflow-y": "hidden", "min-width": "0" });
     // The reserve is a PARAMETER, not a literal: the search chips overhang by
     // 8px (their 1.04 hover scale on top of the 4px offset), and hard-coding
     // 4px is what kept that row on its own hand-rolled copy.
-    expect(scroll, "the offset shadow needs room inside the scroll port").toMatch(
-      /padding-(?:bottom|right):\s*\$reserve/
-    );
-    expect(scroll, "and callers that overhang further need a knob for it").toMatch(
-      /@mixin mem-seg-scroll\(\$reserve:/
-    );
+    expect(scroller("($reserve: 9px)")).toMatchObject({ "padding-bottom": "9px", "padding-right": "9px" });
   });
 
-  it("has no fourth hand-rolled copy of that box", () => {
-    // A LIST, not a sweep — and the difference is the point. Plenty of rows
-    // scroll sideways (`.statshead`, the genre chips): they scroll CARDS in a
-    // box that is nothing but a viewport. These three scroll a row of objects
-    // that each cast an offset shadow, which is what makes the reserve — and
-    // therefore this mixin — the right box for them. Adding a card scroller
-    // here would be as wrong as leaving one of these out.
-    //
-    // Every entry has to be FOUND, or a rename drops it and the census goes
-    // quiet while still reporting three.
-    const SCROLLERS = [".generictabs-scroll", ".seg-scroll", ".tabheaders"];
+  // A LIST, not a sweep — and the difference is the point. Plenty of rows
+  // scroll sideways (`.statshead`, the genre chips): they scroll CARDS in a
+  // box that is nothing but a viewport. These three scroll a row of objects
+  // that each cast an offset shadow, which is what makes the reserve — and
+  // therefore this mixin — the right box for them.
+  it.each([".generictabs-scroll", ".seg-scroll", ".tabheaders"])("has no hand-rolled copy of that box on %s", selector => {
+    const own = new RegExp(`\\${selector}(?![\\w-])[^\\s>+~]*$`);
+    const mixin = scroller();
+    const rules = [...APP].flatMap(([file, sheet]) =>
+      sheet.rules.filter(rule => own.test(rule.selector)).map(rule => ({ file, rule }))
+    );
 
-    for (const selector of SCROLLERS) {
-      const hosts = Object.entries(SOURCES).filter(([, source]) => {
-        const own = blocks(styleBlock(source), selector);
-        return own.some(body => /@include\s+mem-seg-scroll/.test(body));
-      });
-      // ⚠️ And the STYLESHEETS, not only the components. `.tabheaders` has a
-      // second block in `Global/search-tabheaders.scss` — re-adding the width
-      // cap or the overflow there restores the exact regression this census
-      // was written for, in a file `import.meta.glob` cannot even read (Vite
-      // hands back an empty string for .scss under test).
-      const sheetBlocks: [string, string][] = [];
-      for (const [path, sheet] of globalSheets()) {
-        for (const body of blocks(sheet, selector)) sheetBlocks.push([path, body]);
-      }
-      expect(
-        hosts.length,
-        `no component builds ${selector} from mem-seg-scroll any more — renamed, or hand-rolled again?`
-      ).toBeGreaterThan(0);
+    // Every entry has to be FOUND, or a rename drops it and the census goes quiet.
+    expect(rules.filter(({ rule }) => carries(rule, mixin, SCROLL_BOX)).length).toBeGreaterThan(0);
 
-      const everyBlock: [string, string][] = [
-        ...hosts.flatMap(([path, source]) =>
-          blocks(styleBlock(source), selector).map(body => [path, body] as [string, string])
-        ),
-        ...sheetBlocks,
-      ];
-
-      for (const [path, body] of everyBlock) {
-        const own = ownDeclarations(body);
-        // What the mixin owns. `max-width` is on the list because the copy
-        // this replaced wrote its reserve as `calc(100% - 16px)` — a width
-        // cap, which puts the room OUTSIDE the scroll port, i.e. exactly
-        // where the shadow at the end of the scroll cannot reach it.
-        //
-        // LONGHANDS INCLUDED: the reserve is a PARAMETER now, so restating it
-        // as `padding-bottom` is the natural way to drift back, and a list of
-        // shorthands alone would wave that through. Written as a literal
-        // regex rather than built from a property list — `\s` inside a
-        // template literal is not an escape, and this file has shipped that
-        // bug twice (see the fixture in `can read a declaration at all`).
-        const OWNED =
-          /(?:^|[\s;{])(?:overflow(?:-[xy])?|max-width|padding(?:-(?:top|right|bottom|left))?)\s*:/;
-        expect(
-          OWNED.exec(own)?.[0].trim(),
-          `${path} restates a scroll-box property on ${selector} — that belongs to mem-seg-scroll`
-        ).toBeUndefined();
-      }
-    }
+    // What the mixin owns. `max-width` is on the list because the copy this
+    // replaced wrote its reserve as `calc(100% - 16px)` — a width cap, which
+    // puts the room OUTSIDE the scroll port, exactly where the shadow at the
+    // end of the scroll cannot reach it.
+    const restated = rules.filter(
+      ({ rule }) =>
+        Object.keys(rule.declarations).some(prop => /^(overflow(-[xy])?|max-width|padding(-\w+)?)$/.test(prop)) &&
+        !carries(rule, mixin, SCROLL_BOX)
+    );
+    expect(restated.map(({ file, rule }) => `${file}: ${rule.selector}`)).toEqual([]);
   });
 
   it("gives every tab plate a scroller, and none of them a hand-rolled one", () => {
-    const hosts = segHosts();
+    const mixin = scroller();
+    const hosts = [...APP].filter(([, sheet]) => sheet.rules.some(isPlate));
     // Guard over the sweep: the two hosts we know about have to be in it.
-    for (const known of [HEADER, TABS]) {
-      expect(
-        hosts.some(([path]) => path === known),
-        `${known} no longer includes mem-seg-tabs — did the class names change?`
-      ).toBe(true);
-    }
+    expect(hosts.map(([file]) => file)).toEqual(
+      expect.arrayContaining(["src/components/Stats/ChartsHeader.vue", "src/components/shared/GenericTabs.vue"])
+    );
 
-    for (const [path, source] of hosts) {
-      const css = styleBlock(source);
-      expect(
-        /@include\s+mem-seg-scroll/.test(css),
-        `${path} mounts a tab plate with nothing to scroll it — see mem-seg-scroll`
-      ).toBe(true);
+    const offenders: string[] = [];
+    for (const [file, sheet] of hosts) {
+      if (!sheet.rules.some(rule => carries(rule, mixin, SCROLL_BOX))) offenders.push(`${file}: nothing scrolls the plate`);
       // The mixin owns the anatomy. A host writing its own `overflow-x` is the
       // copy this census exists to prevent: the discography page carried one
       // for a release while the charts header had none.
-      expect(
-        /overflow-x:/.test(css),
-        `${path} hand-rolls the scroller — the anatomy belongs to mem-seg-scroll`
-      ).toBe(false);
+      for (const rule of sheet.rules) {
+        if (rule.declarations["overflow-x"] && !carries(rule, mixin, SCROLL_BOX)) {
+          offenders.push(`${file}: ${rule.selector} hand-rolls the scroller`);
+        }
+      }
     }
+    expect(offenders).toEqual([]);
   });
 
   it("wraps each plate in its own scroller", () => {
-    const source = SOURCES[HEADER];
-    expect(source, `${HEADER} not found — did it move?`).toBeTruthy();
+    const header = mount(ChartsHeader, { props: { name: "artists", period: "week" } });
 
     // One scroller per plate, not one around both: the two groups sit at
     // opposite ends of a `space-between` row, and a single scroll port would
     // hide the period tabs behind a scroll instead of letting them wrap.
-    const scrollers = source.match(/<div\b[^>]*\bclass="seg-scroll"/g) ?? [];
-    const plates = source.match(/class="seg"/g) ?? [];
-    expect(plates.length, "no `.seg` plates — the template changed").toBe(2);
-    expect(scrollers.length, "each plate scrolls in its own box").toBe(plates.length);
+    const plates = header.findAll(".seg");
+    expect(plates).toHaveLength(2);
+    expect(plates.map(plate => plate.element.parentElement?.className)).toEqual(["seg-scroll", "seg-scroll"]);
+    expect(header.findAll(".seg-scroll")).toHaveLength(2);
   });
 
   it("lets the grid track decide the width, not the widest child", () => {
-    const css = styleBlock(SOURCES[CHARTS]);
-    const [grid] = blocks(css, ".chartitemgroupsgrid");
-    expect(grid, "no `.chartitemgroupsgrid` block — the parser or the file changed").toBeTruthy();
+    const grid = cssOf("src/components/Stats/Charts.vue").of(".stats-charts .chartitemgroupsgrid");
 
-    const [, track] = /grid-template-columns:([^;}]+)/.exec(ownDeclarations(grid)) ?? [];
-    expect(track, "the grid declares no columns any more").toBeTruthy();
     // ⚠️ `1fr` is not `minmax(0, 1fr)`. A grid item's automatic minimum is its
     // min-content, so a bare `1fr` track cannot be narrower than the widest
     // thing inside it — which is how a tab plate resized the page.
-    expect(track.trim(), "a bare `1fr` track is as wide as its widest child").toContain("minmax(0");
+    expect(grid["grid-template-columns"]).toBe("minmax(0, 1fr)");
   });
 
   it("is watched by the deploy gate that missed it", () => {
     const gate = readFileSync("scripts/overflow-check.js", "utf8");
-    expect(gate.length, "scripts/overflow-check.js read empty — did it move?").toBeGreaterThan(500);
 
     // The route was never visited, so nothing looked.
     expect(gate, "/stats is where this was found; the gate has to visit it").toMatch(/ROUTES[\s\S]{0,200}\/stats/);
@@ -264,55 +160,42 @@ describe("segmented tabs scroll instead of stretching the page", () => {
 });
 
 describe("the chart row fits a phone", () => {
-  const ROW = "/src/components/Stats/ChartItem.vue";
+  const row = cssOf("src/components/Stats/ChartItem.vue");
+  const PHONES = compileScss("@include allPhones { .probe { color: red; } }").rules[0].conditions[0];
 
   it("lets a long title break instead of widening the row", () => {
-    const css = styleBlock(SOURCES[ROW]);
-    expect(css.length, `${ROW} has no style block — did it move?`).toBeGreaterThan(100);
-
-    const [info] = blocks(css, ".iteminfo");
-    expect(info, "no `.iteminfo` block — the parser or the file changed").toBeTruthy();
     // Its grid column is `1fr`, whose automatic minimum is min-content.
-    expect(ownDeclarations(info), "the info column has to be allowed to shrink").toMatch(/min-width:\s*0/);
+    expect(row.of(".chartitem .iteminfo")["min-width"]).toBe("0");
 
-    const [title] = blocks(info, ".title");
-    expect(title, "no `.title` block — the parser or the file changed").toBeTruthy();
+    const title = row.of(".chartitem .iteminfo .title");
     // ⚠️ `anywhere`, not `break-word`: only `anywhere` lowers MIN-CONTENT,
     // which is the number the grid track reads. And not an ellipsis HERE: on a
     // wide screen the title may wrap. Phones clamp it to one line in their own
-    // block below, where it no longer shares its line with the duration.
-    expect(title, "a long word must break, or it sets the row's width").toMatch(
-      /overflow-wrap:\s*anywhere/
-    );
-    expect(/text-overflow:/.test(title), "the desktop title wraps, it is not clamped").toBe(false);
+    // block, where it no longer shares its line with the duration.
+    expect(title["overflow-wrap"]).toBe("anywhere");
+    expect(title["text-overflow"]).toBeUndefined();
   });
 
   it("keeps every phone row the same height, the duration on the meter's line", () => {
-    const css = styleBlock(SOURCES[ROW]);
-    const [row] = blocks(css, ".chartitem");
-    expect(row, "no `.chartitem` block — the parser or the file changed").toBeTruthy();
-
-    const [phones] = blocks(row, "@include allPhones");
-    expect(phones, "the row has no phone layout — five columns do not fit a phone").toBeTruthy();
-
     // The duration had a column of its own (and on 320px a row of its own
     // under the info block). Either way it took width from the title, which
     // then wrapped onto 2–3 lines next to a one-line neighbour (2026-11-23).
     // Now it shares the meter's line: the meter is the play-duration share.
-    const [, areas] = /grid-template-areas:([^;]+);/.exec(ownDeclarations(phones)) ?? [];
-    expect(areas, "the phone layout names no grid areas").toBeTruthy();
-    expect(areas, "title and subline span the duration's column").toMatch(/'[^']*title title'/);
-    expect(areas, "the duration sits next to the meter").toMatch(/'[^']*meter time'/);
+    const areas = row.of(".chartitem", PHONES)["grid-template-areas"];
+    expect(areas, "title and subline span the duration's column").toMatch(/['"][^'"]*title title['"]/);
+    expect(areas, "the duration sits next to the meter").toMatch(/['"][^'"]*meter time['"]/);
 
-    const [help] = blocks(phones, ".helptext");
-    expect(help, "the duration has to land somewhere — hiding it is not it").toBeTruthy();
-    expect(help).toMatch(/grid-area:\s*time/);
-    expect(help, "a wrapped duration would make its row taller").toMatch(/white-space:\s*nowrap/);
+    expect(row.of(".chartitem .helptext", PHONES)).toMatchObject({ "grid-area": "time", "white-space": "nowrap" });
 
-    // One line each, so every row is as tall as the next.
-    const [info] = blocks(phones, ".iteminfo");
-    expect(info, "the info block has to join the row's grid").toMatch(/display:\s*contents/);
-    expect(info, "title and subline stay on one line").toMatch(/white-space:\s*nowrap/);
-    expect(info, "with an ellipsis, not cut off mid-letter").toMatch(/text-overflow:\s*ellipsis/);
+    // One line each, so every row is as tall as the next, with an ellipsis and
+    // not cut off mid-letter.
+    expect(row.of(".chartitem .iteminfo", PHONES).display).toBe("contents");
+    for (const line of [".title", ".artist"]) {
+      expect(row.of(`.chartitem .iteminfo ${line}`, PHONES), line).toMatchObject({
+        "white-space": "nowrap",
+        overflow: "hidden",
+        "text-overflow": "ellipsis",
+      });
+    }
   });
 });

@@ -1,6 +1,8 @@
 import { readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
 
+import backupSettings from "@/settings/general/backup";
+
 // ---------------------------------------------------------------------------
 // Die Einstellung „Backup now" nennt dem Nutzer das Verzeichnis, in das
 // gesichert wird. Diese Angabe stand jahrelang auf `~/swingmusic.backups` —
@@ -25,7 +27,6 @@ import { describe, expect, it } from "vitest";
 // ---------------------------------------------------------------------------
 
 const BACKEND = "../src/aivinnet/lib/backups.py";
-const LABEL = "src/settings/general/backup.ts";
 
 /** Der Verzeichnisname aus `lib/backups.py` — die einzige Quelle der Wahrheit. */
 function backupRootName(): string {
@@ -33,25 +34,22 @@ function backupRootName(): string {
   expect(py, "get_backup_root() nicht gefunden — wurde sie umbenannt?").toContain("def get_backup_root(");
 
   // FOLDER = "aivinnet.backup"
-  const match = py.match(/^FOLDER\s*=\s*"([^"]+)"/m);
+  const match = py.match(/^FOLDER\s*=\s*["']([^"']+)["']/m);
   expect(match, "FOLDER in lib/backups.py nicht lesbar").toBeTruthy();
   return match![1];
 }
 
 describe("Backup-Verzeichnis im Label", () => {
+  const descriptions = backupSettings.map((setting) => setting.desc ?? "");
+
   it("nennt genau den Ordner, den das Backend anlegt", () => {
     const ordner = backupRootName();
-    const label = readFileSync(LABEL, "utf8");
-
-    const desc = label.match(/desc:\s*'Backup directory: ([^']+)'/);
-    expect(desc, "Zeile „Backup directory: …" + "\" nicht gefunden").toBeTruthy();
-    expect(desc![1]).toBe(`~/${ordner} (Docker: /config/${ordner})`);
+    expect(descriptions).toContain(`Backup directory: ~/${ordner} (Docker: /config/${ordner})`);
   });
 
   it("trägt keinen Pfad des Ursprungsprojekts mehr", () => {
     // Die Namensnennung in About.vue ist Attribution und bleibt; ein PFAD mit
     // diesem Namen ist dagegen immer ein Überbleibsel.
-    const label = readFileSync(LABEL, "utf8");
-    expect(label).not.toMatch(/swingmusic[./]/i);
+    expect(descriptions.join("\n")).not.toMatch(/swingmusic[./]/i);
   });
 });

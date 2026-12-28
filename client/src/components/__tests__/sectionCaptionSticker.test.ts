@@ -1,9 +1,30 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { globSync, readFileSync } from "node:fs";
 
-import { describe, expect, it } from "vitest";
+import { NodeTypes, type ElementNode, type TemplateChildNode } from "@vue/compiler-core";
+import { parse } from "@vue/compiler-sfc";
+import { mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
 
-import { blocks, ownDeclarations, shorthandLeft, shorthandParts, styleBlock } from "./scssBlocks";
+import { appSheets, compileScss, cssOf, type CssRule } from "./compiledCss";
+
+vi.mock("@/stores/search", () => ({
+  default: () => ({ query: "a", top_results: { tracks: [{ id: 1 }, { id: 2 }, { id: 3 }] } }),
+}));
+vi.mock("@/stores/queue", () => ({ default: () => ({ play: vi.fn() }) }));
+vi.mock("@/stores/queue/tracklist", () => ({ default: () => ({ setFromSearch: vi.fn() }) }));
+vi.mock("@/stores/content-width", () => ({ isMedium: false, isSmall: false }));
+vi.mock("@/components/shared/SongItem.vue", () => ({
+  default: {
+    name: "SongItem",
+    props: ["track", "index", "is_first", "is_last"],
+    template: "<div />",
+  },
+}));
+
+import TopTracks from "@/components/RightSideBar/Search/Top/TopTracks.vue";
+
+// A census over every component that renders a heading, read from
+// parsed templates and compiled stylesheets; where a plate lands needs a layout.
 
 // ---------------------------------------------------------------------------
 // A section caption on the page ground is a STICKER (`mem-sticker`), never bare
@@ -62,61 +83,57 @@ function surfaceOf(path: string): string | undefined {
   return NOT_ON_THE_GROUND[path] ?? Object.entries(NOT_ON_THE_GROUND).find(([key]) => key.endsWith("/") && path.startsWith(key))?.[1];
 }
 
-/** Every `.scss` under the given root, relative to `src/`. */
-function scssFiles(root: string, prefix = ""): string[] {
-  const out: string[] = [];
-  for (const entry of readdirSync(join("src", root, prefix), { withFileTypes: true })) {
-    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) out.push(...scssFiles(root, rel));
-    else if (entry.name.endsWith(".scss")) out.push(`${root}/${rel}`);
-  }
-  return out;
+/** An <h2>/<h3> of a template: its tag and static classes. A `:class` is ignored —
+ *  a caption whose sticker hangs off a conditional class is not stickered in every state. */
+interface Heading {
+  tag: string;
+  classes: string[];
 }
 
-/** Every `.vue` under the given roots, relative to `src/`. */
-function vueFiles(root: string, prefix = ""): string[] {
-  const out: string[] = [];
-  for (const entry of readdirSync(join("src", root, prefix), { withFileTypes: true })) {
-    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) out.push(...vueFiles(root, rel));
-    else if (entry.name.endsWith(".vue")) out.push(`${root}/${rel}`);
-  }
-  return out;
+function headings(file: string): Heading[] {
+  const found: Heading[] = [];
+  const walk = (nodes: TemplateChildNode[]) => {
+    for (const node of nodes) {
+      if (node.type !== NodeTypes.ELEMENT) continue;
+      const element = node as ElementNode;
+      if (element.tag === "h2" || element.tag === "h3") {
+        const attr = element.props.find(prop => prop.type === NodeTypes.ATTRIBUTE && prop.name === "class");
+        const value = attr?.type === NodeTypes.ATTRIBUTE ? (attr.value?.content ?? "") : "";
+        found.push({ tag: element.tag, classes: value.split(/\s+/).filter(Boolean) });
+      }
+      walk(element.children);
+    }
+  };
+  walk(parse(readFileSync(file, "utf-8")).descriptor.template?.ast?.children ?? []);
+  return found;
 }
 
-/** A component's template, with HTML comments removed. */
-function template(source: string): string {
-  const end = source.indexOf("<style");
-  return (end === -1 ? source : source.slice(0, end)).replace(/<!--[\s\S]*?-->/g, "");
-}
+/** The last compound of a selector, without what `:not()` and friends name. */
+const subject = (selector: string) => selector.replace(/:(not|has)\([^)]*\)/g, "").split(/[\s>+~]+/).pop()!;
 
-/** The opening tags of every <h2>/<h3> a template renders. */
-function headings(source: string): string[] {
-  return template(source).match(/<h[23](?:\s[^>]*)?>/g) ?? [];
-}
+const hasClass = (rule: CssRule, name: string) =>
+  !rule.selector.includes("::") && new RegExp(`\\.${name}(?![\\w-])`).test(subject(rule.selector));
+const isElement = (rule: CssRule, tag: string) => new RegExp(`^${tag}(?![\\w-])[^.#]*$`).test(subject(rule.selector));
 
-/**
- * The selectors a heading's own rule could be written as: each of its classes,
- * plus the element name. A `:class` binding is deliberately ignored — a caption
- * whose sticker hangs off a conditional class is not stickered in every state.
- */
-function selectorsFor(tag: string): string[] {
-  const classes = (/\sclass="([^"]*)"/.exec(tag)?.[1] ?? "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .map(name => `.${name}`);
-  return [...classes, tag.slice(1, 3)];
-}
+const SHEETS = appSheets();
+const rulesOf = (path: string) => SHEETS.get(`src/${path}`)?.rules ?? [];
 
-const HOSTS = [...vueFiles("views"), ...vueFiles("components")]
-  .map(path => ({ path, source: readFileSync(join("src", path), "utf-8") }))
-  .filter(({ source }) => headings(source).length > 0);
+const HOSTS = globSync(["src/views/**/*.vue", "src/components/**/*.vue"])
+  .map(file => file.replaceAll("\\", "/"))
+  .map(file => ({ path: file.replace(/^src\//, ""), headings: headings(file) }))
+  .filter(host => host.headings.length > 0);
+
+const ON_THE_GROUND = HOSTS.filter(host => !surfaceOf(host.path));
+
+const STICKER = compileScss(".probe { @include mem-sticker; }").of(".probe").animation;
+const stickered = (rule: CssRule) => rule.declarations.animation === STICKER;
 
 describe("section captions on the page ground are stickers", () => {
-  // A source-scanning test goes quietly green when its parser breaks, so the
-  // input set is asserted before anything is asserted about it.
+  // A census goes quietly green when it stops seeing, so the input set is
+  // asserted before anything is asserted about it.
   it("finds the heading hosts", () => {
     expect(HOSTS.length).toBeGreaterThan(5);
+    expect(STICKER).toMatch(/^mem-sticker-slap/);
     for (const known of Object.keys(NOT_ON_THE_GROUND)) {
       expect(
         HOSTS.some(h => (known.endsWith("/") ? h.path.startsWith(known) : h.path === known)),
@@ -126,25 +143,18 @@ describe("section captions on the page ground are stickers", () => {
   });
 
   // The others name the surface their caption sits on (NOT_ON_THE_GROUND).
-  it.each(HOSTS.filter(host => !surfaceOf(host.path)))("$path stickers its caption", ({ path, source }) => {
-    // Comments stripped: the prose above these rules names the mixin, so raw
-    // source would stay green after the rule itself was deleted.
-    const style = styleBlock(source);
-
-    // Per HEADING, not per file. "the file mentions mem-sticker somewhere" was
-    // the first cut and it is not a census: it lets a second, bare caption into
-    // a component that already stickers its first one — which is precisely the
-    // shape this test exists for.
-    for (const tag of headings(source)) {
-      const stickered = selectorsFor(tag).some(selector =>
-        blocks(style, selector).some(body => body.includes("mem-sticker"))
-      );
-      expect(
-        stickered,
-        `${path} renders ${tag} on the page ground with no mem-sticker rule for it — ` +
-          "give it the mixin, or add the file to NOT_ON_THE_GROUND with the surface it sits on"
-      ).toBe(true);
-    }
+  it.each(ON_THE_GROUND)("$path stickers its caption", ({ path, headings }) => {
+    // Per HEADING, not per file: "the file uses mem-sticker somewhere" lets a
+    // second, bare caption into a component that already stickers its first one.
+    const bare = headings.filter(
+      ({ tag, classes }) =>
+        !rulesOf(path).some(rule => stickered(rule) && (classes.some(name => hasClass(rule, name)) || isElement(rule, tag)))
+    );
+    expect(
+      bare,
+      `${path} renders a heading on the page ground with no mem-sticker rule for it — ` +
+        "give it the mixin, or add the file to NOT_ON_THE_GROUND with the surface it sits on"
+    ).toEqual([]);
   });
 });
 
@@ -171,262 +181,147 @@ describe("section captions on the page ground are stickers", () => {
 //
 // The vertical margins are the air between sections and no business of this.
 //
-// ⚠️ Known blind spot, stated rather than left to be discovered: a FOREIGN file
-// reaching a caption through an ELEMENT selector (`.fav-tracks h3 { … }`) is not
-// covered. Class selectors are, compound forms included — a caption's class is
-// app-wide, so those are enumerable — but `h3` app-wide would flag every card
-// title in the app. The two foreign insets found here were removed and the rule
-// in styling.md says where a caption's rules belong; this census cannot prove
-// the next one.
+// ⚠️ Known blind spot: a FOREIGN file reaching a caption through an ELEMENT
+// selector (`.fav-tracks h3 { … }`) is not covered. Class selectors are — a
+// caption's class is app-wide, so those are enumerable — but `h3` app-wide would
+// flag every card title in the app.
 // ---------------------------------------------------------------------------
 
-
-/**
- * The bodies of every rule whose selector ENDS in this class — including the
- * compound forms `blocks()` cannot see, because it wants the selector followed
- * directly by `{`. `.section-title.isSmall { padding-left: … }` is one of the
- * rules this census removed, and without this it could come back green.
- *
- * A trailing descendant (`.section-title .badge`) is deliberately NOT matched:
- * that styles a child, not the caption.
- */
-function classBlocks(css: string, classSelector: string): string[] {
-  const name = classSelector.slice(1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const opener = new RegExp(`\\.${name}(?![\\w-])(?:[.:#\\[][^\\s{,]*)*\\s*[{,]`, "g");
-  const out: string[] = [];
-
-  for (const match of css.matchAll(opener)) {
-    // A selector list (`.a, .b { … }`) — walk on to the brace that opens it.
-    let i = match.index! + match[0].length - 1;
-    while (i < css.length && css[i] !== "{") {
-      if (css[i] === ";" || css[i] === "}") break;
-      i++;
+/** Left and right of one box as a rule leaves them; undefined = not said. */
+function sides(declarations: Record<string, string>, box: "margin" | "padding"): { left?: string; right?: string } {
+  const out: { left?: string; right?: string } = {};
+  for (const [prop, raw] of Object.entries(declarations)) {
+    // `!important` says how hard a value pushes, not how far.
+    const value = raw.replace(/ !important$/, "");
+    if (prop === `${box}-left`) out.left = value;
+    else if (prop === `${box}-right`) out.right = value;
+    else if (prop === box) {
+      const parts = value.match(/[\w-]+\((?:[^()]|\([^()]*\))*\)|[^\s]+/g) ?? [];
+      out.right = parts[1] ?? parts[0];
+      out.left = parts[3] ?? out.right;
     }
-    if (css[i] !== "{") continue;
-
-    let depth = 1;
-    let j = i + 1;
-    while (j < css.length && depth > 0) {
-      if (css[j] === "{") depth++;
-      else if (css[j] === "}") depth--;
-      j++;
-    }
-    out.push(css.slice(i + 1, j - 1));
   }
   return out;
-}
-
-/** The side values a rule sets for one box, in source order (shorthands too). */
-function sides(declarations: string, box: "margin" | "padding"): { left: string[]; right: string[] } {
-  const left: string[] = [];
-  const right: string[] = [];
-  const pattern = new RegExp(`${box}(-left|-right)?\\s*:\\s*([^;{}]+)`, "g");
-
-  for (const [, side, raw] of declarations.matchAll(pattern)) {
-    // `!important` says how hard a value pushes, not how far — and every
-    // override of this kind in the app is written with it.
-    const value = raw.replace(/!important/g, "").trim();
-    if (side === "-left") left.push(value);
-    else if (side === "-right") right.push(value);
-    else {
-      const horizontal = shorthandLeft(value);
-      if (horizontal !== null) {
-        left.push(horizontal);
-        // Only the 4-value form can differ left from right.
-        const parts = shorthandParts(value);
-        right.push(parts.length === 4 ? parts[1] : horizontal);
-      }
-    }
-  }
-  return { left, right };
 }
 
 // `auto` passes: it is not a fixed inset, and on the `inline-flex` chip these
 // captions are it resolves to 0 anyway.
 const isZero = (value: string) => /^(0[a-z%]*|auto)$/.test(value);
 
-/** The bodies of every rule in one stylesheet that can reach a heading. */
-function rulesFor(css: string, tag: string): string[] {
-  return selectorsFor(tag)
-    .flatMap(selector => (selector.startsWith(".") ? classBlocks(css, selector) : blocks(css, selector)))
-    .map(ownDeclarations);
-}
-
 /**
- * Every stylesheet in the app: the components' own <style> blocks and the
- * global partials.
- *
- * Needed because a caption's inset does not have to live in the caption's own
- * file, and the two that survived the first pass here did not: the artist page
- * wrote `.artist-page .section-title { padding-left: 1rem }` and the favorites
- * page `.fav-tracks .artist-top-tracks h3 { padding-right: $small }`, each
- * reaching a caption defined one component away. A per-file census reads green
- * on both — measured on the built app, the chip was still 16px/11.2px.
+ * The rules of a component that style a heading, as the cascade resolves them:
+ * class rules before the element rule, and the element rule only when no class
+ * rule exists. The search page writes `h3 { margin: $small }` for the title
+ * INSIDE the top-result card and `.section-title` for the captions on the
+ * ground; reading both as the caption's own would fail a heading whose inset is 0.
  */
-const STYLESHEETS: { path: string; css: string }[] = [
-  ...[...vueFiles("views"), ...vueFiles("components")].map(path => ({
-    path,
-    css: styleBlock(readFileSync(join("src", path), "utf-8")),
-  })),
-  ...scssFiles("assets/scss").map(path => ({
-    path,
-    css: readFileSync(join("src", path), "utf-8")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/\/\/[^\n]*/g, ""),
-  })),
-];
-
-/** Every rule in ANOTHER file that targets one of these class selectors. */
-function foreignRulesTargeting(classSelectors: string[], own: string): { path: string; declarations: string }[] {
-  const out: { path: string; declarations: string }[] = [];
-  for (const { path, css } of STYLESHEETS) {
-    if (path === own) continue;
-    for (const selector of classSelectors) {
-      for (const body of classBlocks(css, selector)) out.push({ path, declarations: ownDeclarations(body) });
-    }
-  }
-  return out;
+function captionRules(path: string, heading: Heading): CssRule[] {
+  const byClass = rulesOf(path).filter(rule => heading.classes.some(name => hasClass(rule, name)));
+  return byClass.length ? byClass : rulesOf(path).filter(rule => isElement(rule, heading.tag));
 }
 
-/** The rules that style a heading, resolved the way the cascade resolves them. */
-function captionRules(style: string, tag: string): string[] {
-  // Class rules before the element rule, and the element rule only when no
-  // class rule exists — which is how the cascade resolves it. The search page
-  // writes `h3 { margin: $small }` for the title INSIDE the top-result card and
-  // `.section-title { … }` for the two captions on the ground; reading both as
-  // the caption's own would fail a heading whose rendered inset is 0.
-  //
-  // Every rule the winning selector has, though, not just the one holding the
-  // sticker: the inset that started this lived in a SEPARATE block outside the
-  // component's own nesting (`.now-playing-view.isSmall … {}`), which is where
-  // a narrow-layout override naturally goes.
-  const selectors = selectorsFor(tag);
-  const byClass = selectors.filter(selector => selector.startsWith("."));
-  const found = byClass.flatMap(selector => classBlocks(style, selector));
-  if (found.length) return found.map(ownDeclarations);
-  return selectors
-    .filter(selector => !selector.startsWith("."))
-    .flatMap(selector => blocks(style, selector))
-    .map(ownDeclarations);
+/** Every rule in ANOTHER stylesheet that targets one of the heading's classes. A
+ *  page one directory over can reach a caption — both remaining insets did. */
+function foreignRules(path: string, heading: Heading): { from: string; rule: CssRule }[] {
+  return [...SHEETS]
+    .filter(([file]) => file !== `src/${path}`)
+    .flatMap(([from, sheet]) =>
+      sheet.rules.filter(rule => heading.classes.some(name => hasClass(rule, name))).map(rule => ({ from, rule }))
+    );
 }
 
 describe("a caption sticker keeps the page's leading edge", () => {
-  // Both paths through captionRules() are guarded, or a parser that stopped
-  // matching would leave the loop below with nothing to assert and go green.
-  // The element path is the one PlaylistCardGroup's bare <h3> rides.
-  it.each([
-    ["components/NowPlaying/Header.vue", "class"],
-    ["components/PlaylistsList/PlaylistCardGroup.vue", "element"],
-  ])("reads the %s caption's own rules (%s selector)", path => {
-    const host = HOSTS.find(h => h.path === path);
-    expect(host, `${path} no longer renders a heading`).toBeTruthy();
-    const style = styleBlock(host!.source);
-    for (const tag of headings(host!.source)) {
-      expect(captionRules(style, tag).length, `no rule found for ${tag} in ${path}`).toBeGreaterThan(0);
+  // Both paths through captionRules() are guarded, or a matcher that stopped
+  // matching would leave the check below with nothing to assert.
+  it.each(["components/NowPlaying/Header.vue", "components/PlaylistsList/PlaylistCardGroup.vue"])(
+    "reads the %s caption's own rules",
+    path => {
+      const host = HOSTS.find(h => h.path === path);
+      expect(host, `${path} no longer renders a heading`).toBeTruthy();
+      for (const heading of host!.headings) expect(captionRules(path, heading).length).toBeGreaterThan(0);
     }
-  });
+  );
 
-  // One test, not one per file: most captions set neither margin nor padding,
-  // and a test of their own would check nothing. Every message names its file.
   it("leaves every caption on the leading edge", () => {
-    for (const { path, source } of HOSTS.filter(host => !surfaceOf(host.path))) {
-      const style = styleBlock(source);
-      for (const tag of headings(source)) {
-        for (const rule of captionRules(style, tag)) {
-          for (const left of sides(rule, "margin").left) {
-            expect(
-              isZero(left),
-              `${path} insets ${tag} by ${left} — a sticker's own padding is the gap to its ` +
-                "text, so a left margin only pushes the chip out of line with the rows below it"
-            ).toBe(true);
-          }
+    const offenders: string[] = [];
+
+    for (const { path, headings } of ON_THE_GROUND) {
+      for (const heading of headings) {
+        const name = `${heading.tag}.${heading.classes.join(".")} of ${path}`;
+        const foreign = foreignRules(path, heading);
+        const own = captionRules(path, heading);
+
+        for (const { from, rule } of [...own.map(rule => ({ from: path, rule })), ...foreign]) {
+          const { left } = sides(rule.declarations, "margin");
+          if (left !== undefined && !isZero(left)) offenders.push(`${from} insets ${name} by ${left}`);
         }
 
-        // A caption's class is app-wide, so a page one directory over can reach
-        // it — and both remaining insets did. Each of those rules answers for
-        // itself: it may not move the plate either.
-        const foreign = foreignRulesTargeting(
-          selectorsFor(tag).filter(selector => selector.startsWith(".")),
-          path
+        // Padding is read across every rule that can reach the heading, and each
+        // FILE answers for itself: a symmetric chip in one file must not vouch
+        // for a one-sided override in the next.
+        const reaching = rulesOf(path).filter(
+          rule => heading.classes.some(cls => hasClass(rule, cls)) || isElement(rule, heading.tag)
         );
-        for (const { path: from, declarations } of foreign) {
-          for (const left of sides(declarations, "margin").left) {
-            expect(
-              isZero(left),
-              `${from} insets ${tag} (of ${path}) by ${left} — a caption keeps the page's leading edge`
-            ).toBe(true);
-          }
-        }
-
-        // Padding is read across every rule that can reach the heading — class
-        // and element alike, here and in the other files — and each FILE answers
-        // for itself. Not cascade-resolved like the margin above: `mem-sticker`
-        // sets the chip in the class rule, and `padding-left: 1rem` on the bare
-        // `h3` or from another page's stylesheet beats it. Per file, because a
-        // symmetric chip in one file must not vouch for a one-sided override in
-        // the next.
-        const perFile = new Map<string, { left: string[]; right: string[] }>();
-        for (const rule of [
-          ...rulesFor(style, tag).map(declarations => ({ path, declarations })),
-          ...foreign,
-        ]) {
-          const own = sides(rule.declarations, "padding");
-          const seen = perFile.get(rule.path) ?? { left: [], right: [] };
-          perFile.set(rule.path, { left: [...seen.left, ...own.left], right: [...seen.right, ...own.right] });
+        const perFile = new Map<string, { left?: string; right?: string }>();
+        for (const { from, rule } of [...reaching.map(rule => ({ from: path, rule })), ...foreign]) {
+          const said = Object.fromEntries(Object.entries(sides(rule.declarations, "padding")).filter(([, v]) => v !== undefined));
+          perFile.set(from, { ...perFile.get(from), ...said });
         }
 
         for (const [from, padding] of perFile) {
-          if (!padding.left.length && !padding.right.length) continue;
+          if (padding.left === undefined && padding.right === undefined) continue;
           // The side a file leaves alone comes from the mixin — a DIFFERENT value
           // than the one being written, which is the lopsidedness itself.
-          const last = (values: string[]) => values[values.length - 1] ?? "from mem-sticker";
-          expect(
-            last(padding.left),
-            `${from} pads ${tag} (of ${path}) unevenly — left ${last(padding.left)}, ` +
-              `right ${last(padding.right)}. mem-sticker sets both sides of the chip; ` +
-              "overriding one alone makes it lopsided"
-          ).toBe(last(padding.right));
+          const left = padding.left ?? "from mem-sticker";
+          const right = padding.right ?? "from mem-sticker";
+          if (left !== right) offenders.push(`${from} pads ${name} unevenly: left ${left}, right ${right}`);
         }
       }
     }
+
+    expect(ON_THE_GROUND.length).toBeGreaterThan(3);
+    expect(offenders).toEqual([]);
   });
 });
 
 describe("the search page's Top tab", () => {
-  const SFC = readFileSync("src/views/SearchView/TopResults.vue", "utf-8");
-  const STYLE = styleBlock(SFC);
+  const PATH = "views/SearchView/TopResults.vue";
 
   it("marks every caption with the class the sticker rule is scoped to", () => {
     // Genres, Top Result, and the playlists.
-    const headings = SFC.match(/<h3[^>]*>/g) ?? [];
-    expect(headings).toHaveLength(3);
-    for (const heading of headings) {
-      expect(heading, "a caption without .section-title gets no sticker").toContain("section-title");
+    const found = headings(`src/${PATH}`);
+    expect(found).toHaveLength(3);
+    for (const heading of found) {
+      expect(heading.classes, "a caption without .section-title gets no sticker").toContain("section-title");
     }
   });
 
   // The sticker must NOT hang off a bare `h3` selector in this file: it would
   // reach any heading a result component renders inside the page.
   it("scopes the sticker to the class, not to the element", () => {
-    const stickerAt = STYLE.indexOf("mem-sticker");
-    expect(stickerAt).toBeGreaterThan(-1);
-    expect(STYLE.slice(0, stickerAt)).toMatch(/\.section-title\s*\{[^{}]*$/);
+    const rules = rulesOf(PATH).filter(stickered);
+
+    expect(rules.some(rule => hasClass(rule, "section-title"))).toBe(true);
+    expect(rules.filter(rule => isElement(rule, "h3")).map(rule => rule.selector)).toEqual([]);
   });
 
   it("plates the track results on the content veil", () => {
-    // The claim is unchanged — search results are content and must not sit on
-    // the bare doodle tile — but the mechanism moved. The page used to paint a
-    // veil plate around the rows because they were `TrackItem`, which brings no
-    // surface. They are `SongItem` now (#416), which carries the translucent
-    // list plate itself and closes its ink frame via is_first/is_last.
-    //
-    // So the assertion is: the rows are SongItem, and the page does NOT draw a
-    // second plate around them (that would double the frame).
-    const rows = readFileSync("src/components/RightSideBar/Search/Top/TopTracks.vue", "utf-8");
+    // Search results are content and must not sit on the bare doodle tile. The
+    // page used to paint a veil plate around the rows because they were
+    // `TrackItem`, which brings no surface. They are `SongItem` now (#416),
+    // which carries the translucent list plate itself and closes its ink frame
+    // via is_first/is_last — and the page must not draw a second plate around
+    // them (that would double the frame).
+    const rows = mount(TopTracks).findAllComponents({ name: "SongItem" });
+    expect(rows.map(row => [row.props("is_first"), row.props("is_last")])).toEqual([
+      [true, false],
+      [false, false],
+      [false, true],
+    ]);
 
-    expect(rows).toMatch(/<SongItem/);
-    expect(rows).toMatch(/:is_first=/);
-    expect(rows).toMatch(/:is_last=/);
-    expect(STYLE).not.toMatch(/\.right-search-top-tracks\s*\{[^}]*--mem-veil/);
+    const plated = cssOf(`src/${PATH}`).rules.filter(
+      rule => rule.selector.includes(".right-search-top-tracks") && JSON.stringify(rule.declarations).includes("--mem-veil")
+    );
+    expect(plated).toEqual([]);
   });
 });

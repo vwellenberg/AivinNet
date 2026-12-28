@@ -24,6 +24,9 @@ import { describe, expect, it } from 'vitest'
 // guards its own inputs (.claude/rules/testing.md).
 // ---------------------------------------------------------------------------
 
+// source-only: a menu added later anywhere in src must be found; which options a menu builds depends on stores, data
+// and where it was opened, so running a fixed set of menus would miss the new one.
+
 // Read off disk with a project-root-relative path, the same anchor
 // `queueSeamCensus` uses and for the same reasons (see its note).
 const ROOT = 'src'

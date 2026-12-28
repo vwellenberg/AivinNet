@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs'
-
-import { describe, expect, it } from 'vitest'
+import { shallowMount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 // ---------------------------------------------------------------------------
 // The detail pages (album, artist, playlist) tint their head with the cover's
@@ -13,20 +14,48 @@ import { describe, expect, it } from 'vitest'
 // extracts the playing track's cover on every track change.
 // ---------------------------------------------------------------------------
 
-const VIEW = readFileSync('src/views/NowPlaying/main.vue', 'utf8')
+const { colors } = await vi.hoisted(async () => {
+    const { reactive } = await import('vue')
+    return { colors: reactive({ bg: 'rgb(200, 30, 40)' }) }
+})
+
+vi.mock('@/stores/colors', () => ({ default: () => colors }))
+vi.mock('@/stores/radio', () => ({ default: () => ({ live: false }) }))
+vi.mock('@/stores/queue', () => ({ default: () => ({ currentindex: 0 }) }))
+vi.mock('@/stores/queue/tracklist', () => ({ default: () => ({ tracklist: [], similarSet: new Set() }) }))
+vi.mock('@/router', () => ({ Routes: {} }))
+
+import { pageTint } from '@/utils/colortools/pageGradient'
+import NowPlaying from '@/views/NowPlaying/main.vue'
+
+beforeEach(() => setActivePinia(createPinia()))
 
 describe('Now Playing page veil', () => {
-    it('feeds the playing cover colour into the shared --page-tint channel', () => {
-        expect(VIEW).toMatch(/'--page-tint':\s*pageTint\(colors\.bg\)/)
+    const page = () =>
+        shallowMount(NowPlaying, {
+            global: {
+                mocks: { $route: { params: { tab: 'home' } } },
+                stubs: { DynamicScroller: { template: '<div />' } },
+            },
+        }).find(
+            '.now-playing-view'
+        ).element as HTMLElement
+
+    it("feeds the playing cover's colour from the colour store into the shared --page-tint channel", async () => {
+        const view = page()
+        const tint = () => view.style.getPropertyValue('--page-tint')
+
+        expect(pageTint(colors.bg)).not.toBe(pageTint('rgb(10, 90, 200)'))
+        expect(tint()).toBe(pageTint(colors.bg))
+
+        colors.bg = 'rgb(10, 90, 200)'
+        await nextTick()
+        expect(tint()).toBe(pageTint('rgb(10, 90, 200)'))
     })
 
     it('does not bypass the shared rule with an inline background-image', () => {
         // An inline `background-image` beats the `.v-scroll-page` rule and skips
         // its scroll offset — the veil would sit still while the list scrolls.
-        expect(VIEW).not.toMatch(/backgroundImage/)
-    })
-
-    it('reads the colour from the colour store the player fills', () => {
-        expect(VIEW).toMatch(/import useColors from ["']@\/stores\/colors["']/)
+        expect(page().style.backgroundImage).toBe('')
     })
 })

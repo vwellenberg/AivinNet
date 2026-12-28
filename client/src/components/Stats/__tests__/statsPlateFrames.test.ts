@@ -1,6 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { globSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
+
+import { compileScss, cssOf } from '../../__tests__/compiledCss'
 
 // ---------------------------------------------------------------------------
 // Every reading plate on Stats is framed. The records board drew its tiles as
@@ -15,25 +17,24 @@ import { describe, expect, it } from 'vitest'
 // paint no veil of their own and are not matched.
 // ---------------------------------------------------------------------------
 
-const DIR = 'src/components/Stats'
-const FILES = readdirSync(DIR)
-    .filter(name => name.endsWith('.vue'))
-    .map(name => ({ name, source: readFileSync(`${DIR}/${name}`, 'utf8') }))
+// A rule for every plate on Stats, also one added tomorrow; jsdom has no layout to show a missing edge.
 
-/** Innermost style blocks: `selector { declarations }` with no nested braces. */
-function blocks(source: string) {
-    const style = source.slice(source.indexOf('<style'))
-    return [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({
-        selector: m[1].trim().split('\n').pop()!.trim(),
-        body: m[2],
-    }))
-}
-
-const PLATES = FILES.flatMap(({ name, source }) =>
-    blocks(source)
-        .filter(b => /background-color:\s*var\(--mem-veil\)/.test(b.body))
-        .map(b => ({ where: `${name} ${b.selector}`, body: b.body })),
+const probe = compileScss(
+    '.veil { background-color: var(--mem-veil); } .frame { border: $candy-border; } .shadow { @include candy-shadow; }'
 )
+const FRAME = probe.of('.frame').border
+
+const PLATES = globSync('src/components/Stats/*.vue')
+    .map(file => file.replaceAll('\\', '/'))
+    .flatMap(file => {
+        const sheet = cssOf(file)
+        return sheet.rules
+            .filter(rule => rule.declarations['background-color'] === probe.of('.veil')['background-color'])
+            .map(rule => ({
+                where: `${file.split('/').pop()} ${rule.selector.split(' ').pop()}`,
+                own: sheet.of(rule.selector, rule.conditions.join(' and ') || undefined),
+            }))
+    })
 
 describe('Stats: every reading plate is framed', () => {
     it('finds the plates (guard over the parser)', () => {
@@ -45,8 +46,11 @@ describe('Stats: every reading plate is framed', () => {
         expect(PLATES.length).toBeGreaterThanOrEqual(5)
     })
 
-    it.each(PLATES)('$where draws a frame and an offset shadow', ({ body }) => {
-        expect(body).toMatch(/border:\s*\$candy-border\b/)
-        expect(body).toMatch(/candy-shadow|mem-shadow\(/)
+    it('every plate draws a frame and an offset shadow', () => {
+        const bare = PLATES.filter(
+            // Any size of the offset shadow: candy-shadow or mem-shadow.
+            ({ own }) => own.border !== FRAME || !/\dpx \dpx 0 var\(--mem-shadow\)/.test(own['box-shadow'] ?? '')
+        )
+        expect(bare.map(p => p.where)).toEqual([])
     })
 })

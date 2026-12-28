@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest'
 
-import { block, styleBlock } from "./scssBlocks";
+import { cssOf } from './compiledCss'
 
 // ---------------------------------------------------------------------------
 // The active nav entry reaches past the sidebar's frame — except where the
@@ -13,36 +13,26 @@ import { block, styleBlock } from "./scssBlocks";
 // custom property the panel takes back in that mode.
 // ---------------------------------------------------------------------------
 
-const SOURCES = import.meta.glob("/src/components/LeftSidebar/*.vue", { query: "?raw", import: "default", eager: true }) as Record<
-  string,
-  string
->;
-
-const nav = styleBlock(SOURCES["/src/components/LeftSidebar/NavButtons.vue"] ?? "");
-const panel = styleBlock(SOURCES["/src/components/LeftSidebar/index.vue"] ?? "");
+const nav = cssOf('src/components/LeftSidebar/NavButtons.vue')
+const panel = cssOf('src/components/LeftSidebar/index.vue')
+const whole = panel.of('.l-sidebar.whole-scroll')
 
 describe("the active entry's reach", () => {
-  it("found both stylesheets", () => {
-    expect(nav).toContain(".nav-item");
-    expect(panel).toContain(".l-sidebar");
-  });
+    it('is read from --nav-reach, so the panel can take it back', () => {
+        const active = nav.of(
+            '.side-nav-container .nav-item.active:not(.separator)',
+            'only screen and (min-width: 901px)'
+        )
+        expect(active.width).toBe('calc(100% + var(--nav-reach, 1.6rem))')
+    })
 
-  it("is read from --nav-reach, so the panel can take it back", () => {
-    const active = block(nav, ".nav-item.active:not(.separator)").body;
-    expect(active, "active entry block not found").not.toBe("");
-    expect(active).toMatch(/width:\s*calc\(100% \+ var\(--nav-reach,\s*1\.6rem\)\)/);
-  });
+    it('is zero while the whole panel scrolls', () => {
+        expect(whole['overflow-y']).toBe('auto')
+        expect(whole['--nav-reach']).toMatch(/^0(px)?$/)
+    })
 
-  it("is zero while the whole panel scrolls", () => {
-    const whole = block(panel, "&.whole-scroll").body;
-    expect(whole, ".whole-scroll block not found").not.toBe("");
-    expect(whole).toMatch(/overflow-y:\s*auto/);
-    expect(whole).toMatch(/--nav-reach:\s*0(px)?;/);
-  });
-
-  it("the scrolling panel keeps the list's quiet scrollbar", () => {
-    const whole = block(panel, "&.whole-scroll").body;
-    expect(whole).toMatch(/scrollbar-width:\s*thin/);
-    expect(whole).toMatch(/scrollbar-color:\s*transparent transparent/);
-  });
-});
+    it("the scrolling panel keeps the list's quiet scrollbar", () => {
+        expect(whole['scrollbar-width']).toBe('thin')
+        expect(whole['scrollbar-color']).toBe('transparent transparent')
+    })
+})
