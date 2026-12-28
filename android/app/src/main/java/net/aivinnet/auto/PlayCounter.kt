@@ -17,7 +17,7 @@ class PlayCounter(
 
     private var queueOwner: String? = null
 
-    /** The track being timed, identified from its media id (a playlist, a search or an album track), and whose it is. */
+    /** The track being timed, identified from its media id (a playlist, search, album or artist track), and whose it is. */
     private var current: MediaRef? = null
     private var currentOwner: String? = null
 

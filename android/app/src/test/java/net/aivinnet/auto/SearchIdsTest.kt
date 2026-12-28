@@ -61,4 +61,27 @@ class SearchIdsTest {
         assertNull(MediaIds.scrobbleSource(MediaRef.Album("al9")))
         assertNull(MediaIds.trackhashOf(MediaRef.Mixes))
     }
+
+    @Test
+    fun `artist folder, track and shuffle IDs round trip`() {
+        val artist = "0123456789abcdef"
+        val track = "fedcba9876543210"
+        assertEquals("ar:$artist", MediaIds.artist(artist))
+        assertEquals("art:$artist:$track", MediaIds.artistTrack(artist, track))
+        assertEquals("ars:$artist", MediaIds.artistShuffle(artist))
+        assertEquals(MediaRef.Artist(artist), MediaIds.parse(MediaIds.artist(artist)))
+        val ref = MediaIds.parse(MediaIds.artistTrack(artist, track))
+        assertEquals(MediaRef.ArtistTrack(artist, track), ref)
+        assertEquals(track, MediaIds.trackhashOf(ref))
+        assertEquals("ar:$artist", MediaIds.scrobbleSource(ref))
+        assertEquals(MediaRef.ArtistShuffle(artist), MediaIds.parse(MediaIds.artistShuffle(artist)))
+    }
+
+    @Test
+    fun `artist IDs reject missing pieces, extra pieces and path characters`() {
+        for (id in listOf("ar:", "ar:a:b", "ar:abc/def", "ars:", "ars:a:b", "ars:ABC def",
+            "art:ab", "art::ab", "art:ab:", "art:ab:cd:ef", "art:ab:%2f", "art:ab: cd")) {
+            assertEquals(id, MediaRef.Unknown, MediaIds.parse(id))
+        }
+    }
 }

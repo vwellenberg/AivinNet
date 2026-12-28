@@ -78,4 +78,24 @@ class AivinJsonSearchTest {
             AivinJson.parseTrackList("""{"results":[]}""")
         }
     }
+
+    @Test
+    fun `parses a real artist card and retains the track credits for offline use`() {
+        val body = """
+            {"results":[{"artisthash":"290f64ec9948053a","name":"Kavinsky",
+                         "image":"290f64ec9948053a.webp","color":"#765a42","type":"artist"}],"more":true}
+        """.trimIndent()
+        assertEquals(
+            listOf(ArtistSummary("290f64ec9948053a", "Kavinsky", "290f64ec9948053a.webp")),
+            AivinJson.parseSearchArtists(body),
+        )
+        val track = AivinJson.parseTrackList("[$trackJson]").single()
+        assertEquals(mapOf("Kavinsky" to "a1", "Lovefoxxx" to "a2"), track.artistHashes)
+        val snapshot = OfflineJson.encodeTrack(track)
+        assertEquals(track, OfflineJson.decodeTrack(snapshot))
+        snapshot.remove("artistHashes")
+        assertEquals(track.copy(artistHashes = emptyMap()), OfflineJson.decodeTrack(snapshot))
+        assertEquals(emptyList<TrackInfo>(), AivinJson.parseTrackList("[]"))
+        assertEquals(emptyList<ArtistSummary>(), AivinJson.parseSearchArtists("""{"results":[],"more":false}"""))
+    }
 }

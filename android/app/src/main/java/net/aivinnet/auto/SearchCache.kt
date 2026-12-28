@@ -1,10 +1,12 @@
 package net.aivinnet.auto
 
-/** One search as the car was shown it: the tracks of the group "Titel" and the albums of "Alben". */
+/** One search as the car was shown it. Offline results only have tracks. */
 data class SearchResults(
     val query: String,
     val tracks: List<TrackInfo>,
     val albums: List<AlbumSummary>,
+    val artists: List<ArtistSummary> = emptyList(),
+    val offline: Boolean = false,
 )
 
 /**

@@ -179,17 +179,22 @@ object OfflineJson {
         .put("title", track.title)
         .put("album", track.album)
         .put("artists", JSONArray(track.artists))
+        .put("artistHashes", JSONObject(track.artistHashes))
         .put("duration", track.duration)
         .put("filepath", track.filepath)
         .put("image", track.image)
 
     internal fun decodeTrack(obj: JSONObject): TrackInfo {
         val artists = obj.optJSONArray("artists") ?: JSONArray()
+        val hashes = obj.optJSONObject("artistHashes") ?: JSONObject()
         return TrackInfo(
             trackhash = obj.getString("trackhash"),
             title = obj.optString("title", ""),
             album = obj.optString("album", ""),
             artists = (0 until artists.length()).map { artists.getString(it) },
+            artistHashes = hashes.keys().asSequence().mapNotNull { name ->
+                hashes.optString(name).takeIf(MediaIds::isHash)?.let { name to it }
+            }.toMap(),
             duration = obj.optInt("duration", 0),
             filepath = obj.getString("filepath"),
             image = obj.optString("image", ""),

@@ -23,6 +23,15 @@ sealed interface MediaRef {
     /** A track inside an album (`at:<albumhash>:<trackhash>`). Its queue is the album's tracks, from this one on. */
     data class AlbumTrack(val albumhash: String, val trackhash: String) : MediaRef
 
+    /** An artist from a search result (`ar:<artisthash>`), browsable: it lists all tracks of the artist. */
+    data class Artist(val artisthash: String) : MediaRef
+
+    /** A track of an artist (`art:<artisthash>:<trackhash>`). Its queue is all tracks of the artist, from this one on. */
+    data class ArtistTrack(val artisthash: String, val trackhash: String) : MediaRef
+
+    /** The entry above an artist's tracks that plays them in random order (`ars:<artisthash>`). */
+    data class ArtistShuffle(val artisthash: String) : MediaRef
+
     /** An offline playlist, listed from its snapshot with only the downloaded tracks (no network). */
     data class OfflinePlaylist(val id: String) : MediaRef
     data object Offline : MediaRef
@@ -46,6 +55,7 @@ sealed interface MediaRef {
  *  - `st:<trackhash>` (a track of the last search results; the queue is that search's track list)
  *  - `al:<albumhash>` (an album of the search results; browsable, lists its tracks)
  *  - `at:<albumhash>:<trackhash>` (a track inside such an album)
+ *  - `ar:<artisthash>` (a browsable artist), `art:<artisthash>:<trackhash>` (one track), `ars:<artisthash>` (shuffle)
  *  - `recent` (the root a "recent" request gets instead of `root`) and its one child `resume` (the last queue)
  *
  * Playlist ids never contain a colon and trackhashes are hex, so the split is unambiguous.
@@ -110,6 +120,13 @@ object MediaIds {
     private const val ALBUM_PREFIX = "al:"
     private const val ALBUM_TRACK_PREFIX = "at:"
 
+    private const val ARTIST_PREFIX = "ar:"
+    private const val ARTIST_TRACK_PREFIX = "art:"
+    private const val ARTIST_SHUFFLE_PREFIX = "ars:"
+    private val HASH = Regex("[0-9a-f]{1,64}")
+
+    internal fun isHash(value: String): Boolean = HASH.matches(value)
+
     /** The scrobble source of a search: the server's `q:` kind, without the query text. */
     private const val SEARCH_SOURCE = "q:"
 
@@ -139,17 +156,20 @@ object MediaIds {
         is MediaRef.Track -> ref.trackhash
         is MediaRef.SearchTrack -> ref.trackhash
         is MediaRef.AlbumTrack -> ref.trackhash
+        is MediaRef.ArtistTrack -> ref.trackhash
         else -> null
     }
 
     /**
      * The play source a scrobble of [ref] is sent with, in the server's form (`listening_sources.py`): `pl:<id>`
-     * for a playlist, `favorite` for the favorites, `al:<albumhash>` for an album, `q:` for a search. Null for anything that is not a track.
+     * for a playlist, `favorite` for the favorites, `al:<albumhash>` for an album, `ar:<artisthash>` for an artist,
+     * and `q:` for a search. Null for anything that is not a track.
      * A search's query is not sent: the source only says that the play came from a search.
      */
     fun scrobbleSource(ref: MediaRef): String? = when (ref) {
         is MediaRef.Track -> if (ref.playlistId == FAVORITES) FAVORITES_SOURCE else PLAYLIST_PREFIX + ref.playlistId
-        is MediaRef.AlbumTrack -> "al:${ref.albumhash}"
+        is MediaRef.AlbumTrack -> album(ref.albumhash)
+        is MediaRef.ArtistTrack -> artist(ref.artisthash)
         is MediaRef.SearchTrack -> SEARCH_SOURCE
         else -> null
     }
@@ -157,6 +177,12 @@ object MediaIds {
     fun album(albumhash: String): String = ALBUM_PREFIX + albumhash
 
     fun albumTrack(albumhash: String, trackhash: String): String = "$ALBUM_TRACK_PREFIX$albumhash:$trackhash"
+
+    fun artist(artisthash: String): String = ARTIST_PREFIX + artisthash
+
+    fun artistTrack(artisthash: String, trackhash: String): String = "$ARTIST_TRACK_PREFIX$artisthash:$trackhash"
+
+    fun artistShuffle(artisthash: String): String = ARTIST_SHUFFLE_PREFIX + artisthash
 
     fun parse(mediaId: String?): MediaRef = when {
         mediaId == null -> MediaRef.Unknown
@@ -198,6 +224,20 @@ object MediaIds {
         mediaId.startsWith(ALBUM_PREFIX) -> {
             val albumhash = mediaId.removePrefix(ALBUM_PREFIX)
             if (albumhash.isNotEmpty() && ':' !in albumhash) MediaRef.Album(albumhash) else MediaRef.Unknown
+        }
+        mediaId.startsWith(ARTIST_PREFIX) -> {
+            val hash = mediaId.removePrefix(ARTIST_PREFIX)
+            if (isHash(hash)) MediaRef.Artist(hash) else MediaRef.Unknown
+        }
+        mediaId.startsWith(ARTIST_TRACK_PREFIX) -> {
+            val rest = mediaId.removePrefix(ARTIST_TRACK_PREFIX)
+            val artist = rest.substringBefore(':', "")
+            val track = rest.substringAfter(':', "")
+            if (isHash(artist) && isHash(track)) MediaRef.ArtistTrack(artist, track) else MediaRef.Unknown
+        }
+        mediaId.startsWith(ARTIST_SHUFFLE_PREFIX) -> {
+            val hash = mediaId.removePrefix(ARTIST_SHUFFLE_PREFIX)
+            if (isHash(hash)) MediaRef.ArtistShuffle(hash) else MediaRef.Unknown
         }
         else -> MediaRef.Unknown
     }

@@ -3,7 +3,7 @@ package net.aivinnet.auto
 import java.security.MessageDigest
 
 /**
- * The album and playlist covers the car shows as artwork: which cover a URI names, where the server
+ * The artwork the car shows for tracks, playlists and artists: which cover a URI names, where the server
  * keeps it and how the file is named in the app's cache. Pure, so the validation and the naming run
  * in JVM unit tests. The fetching is [CoverCache], the URIs and the provider are [CoverProvider].
  *
@@ -16,7 +16,8 @@ object CoverSpec {
     /** The kinds of cover. [wire] is the path segment in the URI. */
     enum class Kind(val wire: String) {
         TRACK("track"),
-        PLAYLIST("playlist");
+        PLAYLIST("playlist"),
+        ARTIST("artist");
 
         companion object {
             fun of(wire: String): Kind? = entries.firstOrNull { it.wire == wire }
@@ -47,8 +48,7 @@ object CoverSpec {
 
     /**
      * The cover a URI names, or null when it names none. The segments must be `cover/<kind>/<image>`,
-     * the image must pass [isImageName], a track's [pathhash] must match its pattern, and a playlist
-     * takes no pathhash at all.
+     * the image must pass [isImageName], and only tracks accept a valid [pathhash].
      */
     fun parse(segments: List<String>, pathhash: String?): Cover? {
         if (segments.size != 3 || segments[0] != "cover") return null
@@ -74,6 +74,8 @@ object CoverSpec {
     /** The cover of a playlist that has its own image (`image` with `has_image` in `GET /playlists`). */
     fun ofPlaylist(image: String): Cover? = validated(Kind.PLAYLIST, image, null)
 
+    fun ofArtist(image: String): Cover? = validated(Kind.ARTIST, image, null)
+
     /** Whether [name] can be a file in the server's image folders: a safe pattern and a known extension. */
     fun isImageName(name: String): Boolean =
         IMAGE.matches(name) && ".." !in name && name.substringAfterLast('.', "") in EXTENSIONS
@@ -85,18 +87,19 @@ object CoverSpec {
                 if (pathhash != null && !PATHHASH.matches(pathhash)) return null
                 Cover(kind, image, pathhash)
             }
-            Kind.PLAYLIST -> if (pathhash == null) Cover(kind, image, null) else null
+            Kind.PLAYLIST, Kind.ARTIST -> if (pathhash == null) Cover(kind, image, null) else null
         }
     }
 
     /**
      * The path segments of the server's image endpoint for [cover], built from the validated pieces only:
      * `img/thumbnail/<image>` (500 px, the size closest to the car's 512) for a track, and
-     * `img/playlist/<image>` for a playlist.
+     * `img/playlist/<image>` and `img/artist/<image>` for playlists and artists.
      */
     fun serverSegments(cover: Cover): List<String> = when (cover.kind) {
         Kind.TRACK -> listOf("img", "thumbnail", cover.image)
         Kind.PLAYLIST -> listOf("img", "playlist", cover.image)
+        Kind.ARTIST -> listOf("img", "artist", cover.image)
     }
 
     /**

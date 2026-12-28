@@ -6,8 +6,21 @@ package net.aivinnet.auto
  */
 object BrowseGroups {
 
-    /** [TRACKS] and [ALBUMS] are the two groups of a search result. */
-    enum class Heading { PINNED, ALL_PLAYLISTS, FOR_YOU, MIXES, STATIONS, TRACKS, ALBUMS }
+    enum class Heading { PINNED, ALL_PLAYLISTS, FOR_YOU, MIXES, STATIONS, TRACKS, ALBUMS, ARTISTS }
+
+    /** The car groups consecutive items only, so move the entire artist group on an exact match. */
+    fun searchOrder(results: SearchResults): List<Heading> {
+        val tracksAndAlbums = listOfNotNull(
+            Heading.TRACKS.takeIf { results.tracks.isNotEmpty() },
+            Heading.ALBUMS.takeIf { results.albums.isNotEmpty() },
+        )
+        if (results.artists.isEmpty()) return tracksAndAlbums
+        return if (SearchRules.artistCalled(results.query, results.artists) { it.name } != null) {
+            listOf(Heading.ARTISTS) + tracksAndAlbums
+        } else {
+            tracksAndAlbums + Heading.ARTISTS
+        }
+    }
 
     /** Items that sit under one heading. [heading] is null when the list has no headings at all. */
     data class Group<T>(val heading: Heading?, val items: List<T>)
