@@ -747,6 +747,7 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** All tracks of an artist, the most played first, from the list kept for a tap (see [playlists]) or fetched. */
     private suspend fun artistTracks(artisthash: String, fresh: Boolean): List<TrackInfo> {
         val key = MediaIds.artist(artisthash)
         if (!fresh) playlists.get(key)?.let { return it.detail?.tracks.orEmpty() }
@@ -756,6 +757,7 @@ class PlaybackService : MediaLibraryService() {
         return tracks
     }
 
+    /** An artist in the car, opened from the search: shuffle, then the tracks. */
     private suspend fun artistListing(artisthash: String): List<MediaItem> {
         val tracks = artistTracks(artisthash, fresh = true)
         val completed = offline.completedTrackhashes()
@@ -767,6 +769,7 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** All tracks of an artist as the queue: from the tapped one on, or [shuffled] from the first. */
     private suspend fun artistStart(
         artisthash: String,
         trackhash: String?,
@@ -780,6 +783,7 @@ class PlaybackService : MediaLibraryService() {
         return artistQueue(artisthash, tracks, base, start, shuffled)
     }
 
+    /** Without an [artisthash] (an old offline copy) the tracks count as found by a search. */
     private fun artistQueue(
         artisthash: String?,
         tracks: List<TrackInfo>,
@@ -857,7 +861,13 @@ class PlaybackService : MediaLibraryService() {
         val voice = voiceRequest(request)
         val query = voice.query.ifEmpty { voice.artist.orEmpty() }
         if (query.isEmpty()) return playWithoutWords(base)
-        val named = VoiceRules.playlistNamed(voice.playlist ?: query, playlistNames())
+        val spoken = voice.copy(query = query)
+        // Both at once: in a dead spot each of them takes its whole timeout.
+        val (named, results) = coroutineScope {
+            val names = async { playlistNames() }
+            val results = voiceSearch(spoken)
+            VoiceRules.playlistNamed(voice.playlist ?: query, names.await()) to results
+        }
         // A list that is named but empty, or that cannot be had now, leaves the word to the songs.
         var unavailable: IOException? = null
         if (named != null) {
@@ -871,8 +881,6 @@ class PlaybackService : MediaLibraryService() {
                 unavailable = e
             }
         }
-        val spoken = voice.copy(query = query)
-        val results = voiceSearch(spoken)
         val offlineArtist = if (results.offline) VoiceRules.pickOfflineArtist(spoken, offlineTracks()) else null
         val artists = if (results.offline || VoiceRules.artistNamed(spoken, results.artists) != null) {
             results.artists
@@ -894,6 +902,7 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** The artist that [request] names, asked for by name: the words of the first search ([searched]) did not find it. */
     private suspend fun voiceArtists(request: VoiceRequest, searched: String): List<ArtistSummary> {
         for (term in VoiceRules.artistTerms(request)) {
             if (term == searched) continue
@@ -939,8 +948,10 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun isSearchRequest(item: MediaItem): Boolean = hasSearchMetadata(item) || item.mediaId.isBlank()
 
+    /** Search words, or only an artist beside them. A tapped item keeps its id, whatever extras the car adds to it. */
     private fun hasSearchMetadata(item: MediaItem): Boolean {
         if (item.requestMetadata.searchQuery != null) return true
+        if (item.mediaId.isNotBlank()) return false
         val extras = item.requestMetadata.extras ?: return false
         return !extras.getString(MediaStore.EXTRA_MEDIA_ARTIST).isNullOrBlank() &&
             extras.getString(MediaStore.EXTRA_MEDIA_TITLE).isNullOrBlank() &&

@@ -209,7 +209,8 @@ class VoiceRulesTest {
     fun `German and English leading filler only changes the artist lookup`() {
         for (prefix in listOf(
             "Songs von", "Lieder von", "Musik von", "Titel von", "Etwas von", "Was von", "Alles von",
-            "Songs by", "Music by", "Something by", "Künstler", "Artist", "Band", "Songs von Band",
+            "Songs by", "Tracks by", "Music by", "Something by", "Songs from", "Music from",
+            "Künstler", "Artist", "Band", "The Band", "Songs von Band",
         )) {
             val text = "$prefix Radiohead"
             val request = words(text)

@@ -23,8 +23,13 @@ sealed interface MediaRef {
     /** A track inside an album (`at:<albumhash>:<trackhash>`). Its queue is the album's tracks, from this one on. */
     data class AlbumTrack(val albumhash: String, val trackhash: String) : MediaRef
 
+    /** An artist from a search result (`ar:<artisthash>`), browsable: it lists all tracks of the artist. */
     data class Artist(val artisthash: String) : MediaRef
+
+    /** A track of an artist (`art:<artisthash>:<trackhash>`). Its queue is all tracks of the artist, from this one on. */
     data class ArtistTrack(val artisthash: String, val trackhash: String) : MediaRef
+
+    /** The entry above an artist's tracks that plays them in random order (`ars:<artisthash>`). */
     data class ArtistShuffle(val artisthash: String) : MediaRef
 
     /** An offline playlist, listed from its snapshot with only the downloaded tracks (no network). */

@@ -186,7 +186,10 @@ class CarAnswersTest {
             val found = await("the artist folder", browser.getChildren(MediaIds.artist("a1"), 0, 10, null)).value
             val artistIds = listOf("c", "a", "b").map { MediaIds.artistTrack("a1", it) }
             assertEquals(listOf(MediaIds.artistShuffle("a1")) + artistIds, found?.map { it.mediaId })
-            browser.setMediaItem(item(artistIds[1]))
+            // A tap that carries an artist extra is still that tap, not a voice request.
+            val extras = Bundle().apply { putString(MediaStore.EXTRA_MEDIA_ARTIST, "Wer") }
+            val tapped = MediaItem.RequestMetadata.Builder().setExtras(extras).build()
+            browser.setMediaItem(item(artistIds[1]).buildUpon().setRequestMetadata(tapped).build())
             waitFor("the full artist queue") { player.mediaItemCount == 3 }
             assertEquals(artistIds, player.ids())
             assertEquals(1, player.currentMediaItemIndex)

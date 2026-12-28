@@ -38,10 +38,11 @@ sign-in and your downloads stay.
 - **Tabs:** Home · Mixes · Playlists · Offline. Tap a list, then a song: the whole list
   becomes the queue. **Zufällig abspielen** at the top of a list shuffles it.
 - **Voice:**
+  - "Hey Google, play songs by *Radiohead* on AivinNet": everything by this artist, shuffled
   - "Hey Google, play *Nightcall* on AivinNet": a song or an album
   - "Hey Google, play playlist *Road trip* on AivinNet": a playlist, by its full name
   - "Hey Google, play AivinNet": your first mix
-- **Search:** the magnifier finds songs and albums.
+- **Search:** the magnifier finds songs, albums and artists. Tap an artist to see all their songs.
 - **Star:** the button in the player rates the current song 5 stars. Press it again to undo.
 - **Play** on the steering wheel goes on where you stopped, even if the app was closed.
 

@@ -163,22 +163,36 @@ above groups, on the pictures and on the badges.
 
 ## Search and voice
 
-The magnifier and the voice search (Google's Assistant or Gemini) find tracks and albums.
+The magnifier and the voice search (Google's Assistant or Gemini) find tracks, albums and artists.
 
-- **Magnifier:** tracks (up to 15, best first), then albums (up to 8). A tap on a track plays the
-  result list from there; a tap on an album opens its tracks.
+- **Magnifier:** tracks (up to 15, best first), albums (up to 8), artists (up to 3). If the words are
+  exactly an artist's name, the artists come first (`BrowseGroups.searchOrder`). A tap on a track plays
+  the result list from there; a tap on an album opens its tracks; a tap on an artist opens all their
+  tracks, most played first, with shuffle on top.
 - **Voice:** "play Nightcall on AivinNet" plays the best track, then the others as the queue. "Nightcall
   by Kavinsky" starts with exactly this track even if the server ranks another one of the artist first.
   If the words name an album and no track of the same name, the album plays
   (`VoiceRules.pickForQuery`). Without words, mix 1 plays, or without a network the first offline list.
+- **Artists by voice:** "play songs by Radiohead" plays all tracks of the artist, shuffled. It counts as
+  a wish for an artist if the Assistant sends only `EXTRA_MEDIA_ARTIST`, or if the words are exactly an
+  artist's name, with or without a phrase in front (`VoiceRules.ARTIST_PREFIXES`, German and English). Only
+  the exact name counts: without Queen in the library, "Queen" must not start Queens of the Stone Age, and
+  the best tracks play as before. If only the bare name is said and another artist has a song of that
+  title, the song plays.
 - **Playlists by voice:** only the whole name counts, otherwise the app searches for tracks.
 - **Without a network** the downloaded tracks are searched: title, artist or album contain the words,
   ignoring case and accents. Order: the title is the query (or title and artist are in it), starts
-  with it, contains it, then artist or album. There are no albums without a network.
-- **Cost:** two requests to the server at most, one after the other, because it handles one at a time.
+  with it, contains it, then artist or album. There are no albums or artists
+  in the magnifier without a network; an artist asked for by voice plays all their downloaded tracks.
+- **Cost:** three requests to the server (tracks, albums, artists), one after the other, because it handles
+  one at a time. A voice request can add one or two for the bare name of the artist, and it asks for the
+  names of the playlists at the same time: in a dead spot each of the two takes its whole timeout. If only
+  the albums or the artists fail, the rest stands.
 - **The last three searches** are kept. A tap on a result of an older one says that the search is gone.
   If a track is in several of them, the newest one becomes the queue.
-- **Source of a play:** a track from a search counts as search, one from an album as album.
+- **Source of a play:** a track from a search counts as search, one from an album as album, one from an
+  artist as artist. Offline copies from before the artist search do not know the artist's id yet and count as
+  search until the next sync.
 - **Where voice works:** in the car. On the phone alone, "play … on AivinNet" only opens the app. How
   Google understands a sentence and passes it on depends on the version of the Assistant, so it has to
   be tried on the device.

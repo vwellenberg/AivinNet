@@ -69,7 +69,8 @@ object VoiceRules {
 
     private val ARTIST_PREFIXES = listOf(
         "songs von", "lieder von", "musik von", "titel von", "etwas von", "was von", "alles von",
-        "songs by", "music by", "something by", "all by", "kunstler", "artist", "band",
+        "songs by", "tracks by", "music by", "something by", "songs from", "music from",
+        "kunstler", "artist", "die band", "the band", "band",
     )
 
     /** Only the artist lookup strips prefixes; title and album searches still use [VoiceRequest.searchTerm]. */
