@@ -11,6 +11,10 @@
             :items="recentFavs"
             :title="'Recently favorited'"
             :play-source="playSources.favorite"
+            :route="'/favorites/recent'"
+            always-see-all
+            swipe
+            scroll
         />
         <CardScroller
             v-if="favAlbums.length"
@@ -71,6 +75,9 @@ import NoItems from '@/components/shared/NoItems.vue'
 import SavedOnline from '@/components/Online/SavedOnline.vue'
 import useOnline from '@/stores/online'
 
+// The row scrolls sideways; by count, so a quiet month does not empty it.
+const RECENT_CARDS = 30
+
 const description = `You can add tracks, albums and artists to your favorites by clicking the + icon`
 
 const recentFavs: Ref<RecentFavResult[]> = ref([])
@@ -90,7 +97,7 @@ onMounted(() => {
     updatePageTitle('Favorites')
     const max = fetchCardCount.value
 
-    getAllFavs(6, max, max)
+    getAllFavs(6, max, max, RECENT_CARDS)
         .then(favs => {
             recentFavs.value = favs.recents
             favAlbums.value = favs.albums

@@ -195,7 +195,8 @@ if albums and tracks:
     call("GET", "/playlists/onthisday?start=0&limit=50")
     call("POST", "/favorites/add", {"hash": first["trackhash"], "type": "track"})
     call("POST", "/favorites/add", {"hash": albums[0]["albumhash"], "type": "album"})
-    call("GET", "/favorites?track_limit=6&album_limit=6&artist_limit=6")
+    call("GET", "/favorites?track_limit=6&album_limit=6&artist_limit=6&recent_limit=30")
+    call("GET", "/favorites/recent?start=0&limit=60")
     for kind in ("tracks", "albums", "artists"):
         call("GET", f"/favorites/{kind}?start=0&limit=-1" if kind == "tracks" else f"/favorites/{kind}?start=0&limit=6")
     call(

@@ -2,7 +2,7 @@ import { paths } from '@/config'
 import { favType, NotifType } from '@/enums'
 import useAxios from './useAxios'
 
-import { Album, Artist, Track } from '@/interfaces'
+import { Album, Artist, RecentFavResult, Track } from '@/interfaces'
 import { useToast as notif } from '@/stores/notification'
 
 export async function addFavorite(favtype: favType, itemhash: string) {
@@ -39,14 +39,25 @@ export async function removeFavorite(favtype: favType, itemhash: string) {
     return true
 }
 
-export async function getAllFavs(track_limit = 6, album_limit = 6, artist_limit = 6) {
+export async function getAllFavs(track_limit = 6, album_limit = 6, artist_limit = 6, recent_limit = album_limit) {
     const { data } = await useAxios({
         url:
-            paths.api.favorites + `?track_limit=${track_limit}&album_limit=${album_limit}&artist_limit=${artist_limit}`,
+            paths.api.favorites +
+            `?track_limit=${track_limit}&album_limit=${album_limit}&artist_limit=${artist_limit}&recent_limit=${recent_limit}`,
         method: 'GET',
     })
 
     return data
+}
+
+/** One page of everything favorited, newest first. No `items` when the request failed. */
+export async function getRecentFavs(start = 0, limit = 60) {
+    const { data } = await useAxios({
+        url: paths.api.favRecent + `?start=${start}&limit=${limit}`,
+        method: 'GET',
+    })
+
+    return data as { items: RecentFavResult[]; total: number } | undefined
 }
 
 export async function getFavAlbums(start=0, limit = 6) {

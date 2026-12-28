@@ -30,6 +30,8 @@ import { cardItemKey } from '@/utils/cardItemKey'
 
 const props = defineProps<{
     items: (Album | Artist | Playlist | Track | { type: 'folder'; path: string })[]
+    // What a track tile plays from; a single track if left out.
+    playSource?: playSources
 }>()
 
 const items = computed(() => {
@@ -64,7 +66,7 @@ const items = computed(() => {
                 i.component = TrackCard
                 i.props = {
                     track: item,
-                    playSource: playSources.track,
+                    playSource: props.playSource ?? playSources.track,
                 }
                 break
             case 'folder':

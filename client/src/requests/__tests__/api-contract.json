@@ -143,6 +143,7 @@
       "allowed": [
         "album_limit",
         "artist_limit",
+        "recent_limit",
         "track_limit"
       ],
       "required": []
@@ -176,6 +177,15 @@
         "hash",
         "type"
       ]
+    }
+  },
+  "GET /favorites/recent": {
+    "query": {
+      "allowed": [
+        "limit",
+        "start"
+      ],
+      "required": []
     }
   },
   "GET /favorites/tracks": {

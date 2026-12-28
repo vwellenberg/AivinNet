@@ -16,7 +16,7 @@
                 <!-- INFO: This SEE ALL is shown when there's no description. Eg. in favorites page -->
                 <SeeAll
                     v-if="(!description || (mixSettings && swipes)) && route && (alwaysSeeAll || itemlist.length >= maxAbumCards)"
-                    :class="{ 'mix-see-all': mixSettings && swipes }"
+                    :class="{ 'swipe-see-all': swipes && (mixSettings || alwaysSeeAll) }"
                     :route="route"
                     :text="seeAllText"
                 />
@@ -134,12 +134,12 @@ const props = defineProps<{
     icon?: Component
     // A phone row swipes sideways: on a phone it renders every item, not the
     // columns' worth (see `visible`), the ones off screen a moment later (see
-    // `rendered`). Only Home passes it.
+    // `rendered`). Home's rows and "Recently favorited" pass it.
     swipe?: boolean
     // A DESKTOP row scrolls sideways too: above the phone breakpoint it renders
     // every item as a whole tile on the columns of the rows around it, with
     // arrows for the mouse. A phone keeps its swipe row, with or without this.
-    // Only Home passes it, for every row (user, 2026-12-25).
+    // Every Home row passes it (user, 2026-12-25), and "Recently favorited".
     scroll?: boolean
     // Which of the row's selections is shown (the genre chip of "Never played").
     // Another one is another list: the row goes back to its start.
@@ -582,7 +582,7 @@ $row-caption-pad-y: 0.5rem;
         }
     }
 
-    // Scroll rows (every Home row, above the phone breakpoint). Every card is a
+    // Scroll rows (above the phone breakpoint). Every card is a
     // whole tile, as wide as in a row that does not scroll: the column width
     // of the grid they share, (width - (n - 1) gaps) / n, with n from the same
     // measurement the neighbours are cut by (`--cols`, set from `measuredColumns`).
@@ -652,8 +652,9 @@ $row-caption-pad-y: 0.5rem;
         }
     }
 
-    // Swipe rows (Home, phones only). The row scrolls sideways and bleeds to
-    // the screen edge; the description and "See all" go, the caption keeps its
+    // Swipe rows (phones only). The row scrolls sideways and bleeds to the
+    // screen edge; the description and "See all" go (not with `alwaysSeeAll`
+    // or a mix row), the caption keeps its
     // sticker, and the row's action sits on the caption's corner like a play
     // disc on a cover. Desktop and tablet never see any of it.
     @include largePhones {
@@ -719,7 +720,7 @@ $row-caption-pad-y: 0.5rem;
                 display: none;
             }
 
-            .rtitle .mix-see-all {
+            .rtitle .swipe-see-all {
                 display: inline-flex;
                 margin-left: auto;
             }

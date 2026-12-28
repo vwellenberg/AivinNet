@@ -80,6 +80,20 @@ describe('CardScroller swipe rows', () => {
         wrapper.unmount()
     })
 
+    it('keeps "See all" on a phone for a row that always offers it', () => {
+        setWidth(390)
+        const wrapper = mountRow({ swipe: true, route: '/x', alwaysSeeAll: true })
+
+        expect(wrapper.find('.rtitle see-all-stub').classes()).toContain('swipe-see-all')
+    })
+
+    it('leaves "See all" to the style that hides it on other swipe rows', () => {
+        setWidth(390)
+        const wrapper = mountRow({ swipe: true, route: '/x' }, 40)
+
+        expect(wrapper.find('.rtitle see-all-stub').classes()).not.toContain('swipe-see-all')
+    })
+
     it('still renders only the columns without the swipe prop', () => {
         setWidth(390)
         const wrapper = mountRow()

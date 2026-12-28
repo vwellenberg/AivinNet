@@ -1025,7 +1025,7 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   und überschösse als Gruppengröße nahe der Breakpoints um eine Karte, die dann **innerhalb**
   jeder virtualisierten Zeile umbricht. Der Zensus in `cardGridGap.test.ts` verbietet
   `maxAbumCards` deshalb in den Partitionierern (`AlbumListView`, `CardGridPage`).
-- **Ausnahme auf dem Handy (≤ 660 px): Home-Zeilen sind Wischreihen.** Der `CardScroller` bekommt
+- **Ausnahme auf dem Handy (≤ 660 px): Home-Zeilen und „Recently favorited“ sind Wischreihen.** Der `CardScroller` bekommt
   dort die Prop `swipe` und rendert **jede** geholte Karte, nicht die Spaltenzahl — die Reihe
   scrollt seitwärts, die Spaltenregel greift dort nicht. Sichtbar sind **ganze**
   Kacheln (zwei bis 460 px, darüber drei; Nutzer, 2026-12-03) plus ein Anschnitt der
@@ -1036,8 +1036,10 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   Kachelgröße des Nutzers wirkt in der Wischreihe nicht. ⚠️ Mit Desktop-User-Agent reserviert headless
   `scrollbar-gutter` je Seite 12 px (`.designatedOS`), die ein echtes Handy nicht hat: Randabstände mit Android-UA messen.
   Home holt deshalb mindestens `HOME_ROW_CARDS` (15) Karten je Reihe, so viele, wie der Server
-  je Zeile vorhält (`homeFetchCount` in `stores/content-width.ts`). Alle
-  anderen Seiten mit `CardScroller` bleiben bei Spalten und Abfrage wie bisher. Zensus:
+  je Zeile vorhält (`homeFetchCount` in `stores/content-width.ts`).
+  „Recently favorited“ (Favorites) holt die letzten 30. Die anderen Zeilen mit `CardScroller` bleiben
+  bei Spalten und Abfrage wie bisher. „See all“ fehlt in der Wischreihe (die Überschrift ist der Link),
+  außer mit `alwaysSeeAll`. Zensus:
   `shared/__tests__/cardScrollerSwipe.test.ts`, `stores/__tests__/homeFetchCount.test.ts`.
   ⚠️ **Eine Wischreihe startet mit vier Karten** (`SWIPE_FIRST_CARDS`, die Kacheln in Ruhe plus der
   Anschnitt) und bekommt den Rest, sobald sie auf dem Schirm ist; einmal gefüllt bleibt sie es.
@@ -1049,9 +1051,9 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   eine Karte hinausragt, braucht dort Polster. Die Stempel („3 · to go“) hängen
   `$card-stamp-overhang` über dem Cover und waren am Handy oben abgeschnitten (gemessen: 6 px,
   2026-11-28). Wer einer Karte etwas Überstehendes gibt, misst es im Wisch-Scroller nach.
-- **Auch am Desktop scrollt jede Home-Zeile seitwärts** (`scroll` am `CardScroller`; erst nur
+- **Auch am Desktop scrollt jede Home-Zeile (und „Recently favorited“) seitwärts** (`scroll` am `CardScroller`; erst nur
   „Recently added“, 2026-12-19, seit 2026-12-25 alle: „der sollte bei Home ja eigentlich immer am Start
-  sein“). Alle anderen Seiten bleiben bei Spalten. Über 660 px rendert die Zeile **alle** Karten als ganze Kacheln, so
+  sein“). Die übrigen Zeilen bleiben bei Spalten. Über 660 px rendert die Zeile **alle** Karten als ganze Kacheln, so
   breit wie in einer Zeile ohne `scroll`: `grid-auto-columns: (100% − (n−1)·Gap) / n`, `n` = `measuredColumns`
   als `--cols`. Das Prozent löst gegen die **Content-Box** auf, und `useElementSize` misst dieselbe:
   Polster plus gleich große negative Margins (Schatten, Stempel, Fokusring) ändern also weder die

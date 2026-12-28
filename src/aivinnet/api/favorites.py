@@ -117,6 +117,42 @@ def remove_favorite(body: FavoritesAddBody):
     return {"msg": "Removed from favorites"}
 
 
+def get_recent_favorites() -> list[tuple]:
+    """
+    The current user's favorite tracks, albums and artists as `(favorite, store
+    entry)`, newest first. Orphaned hashes and sidebar pins have no entry and
+    are left out. Equal timestamps order by type and hash, so pages never shift.
+    """
+    pairs = []
+
+    for fav in FavoritesTable.get_all(with_user=True):
+        entry = get_store_entry(fav.type, fav.hash)
+
+        # Not `is not None`: a group a scan has just emptied is falsy, and has no best track.
+        if entry:
+            pairs.append((fav, entry))
+
+    pairs.sort(key=lambda pair: (-pair[0].timestamp, pair[0].type, pair[0].hash))
+    return pairs
+
+
+def serialize_recent(fav, entry) -> dict:
+    """
+    One favorite as the card the client draws: `{type, item}`.
+    """
+    if fav.type == FavType.track:
+        item = serialize_track(entry.get_best())
+    elif fav.type == FavType.album:
+        item = serialize_for_card(entry.album)
+    else:
+        item = serialize_artist(entry.artist)
+
+    item["help_text"] = fav.type
+    item["time"] = timestamp_to_time_passed(fav.timestamp)
+
+    return {"type": fav.type, "item": item}
+
+
 class GetAllOfTypeQuery(GenericLimitSchema):
     """
     Extending this class will give you a model with the `limit` field
@@ -174,6 +210,26 @@ def get_favorite_artists(query: GetAllOfTypeQuery):
     return {"artists": [serialize_artist(a) for a in artists], "total": total}
 
 
+class RecentFavoritesQuery(GenericLimitSchema):
+    start: int = Field(description="Where to start from", default=0, ge=0)
+
+
+@api.get("/recent")
+def get_recently_favorited(query: RecentFavoritesQuery):
+    """
+    Get all favorites (tracks, albums and artists), newest first
+
+    `total` is the number of favorites the library still holds, on every page.
+    """
+    pairs = get_recent_favorites()
+    end = None if query.limit == -1 else query.start + query.limit
+
+    return {
+        "items": [serialize_recent(*pair) for pair in pairs[query.start : end]],
+        "total": len(pairs),
+    }
+
+
 class GetAllFavoritesQuery(BaseModel):
     """
     Extending this class will give you a model with the `limit` field
@@ -194,6 +250,12 @@ class GetAllFavoritesQuery(BaseModel):
         default=Defaults.API_CARD_LIMIT,
     )
 
+    recent_limit: int | None = Field(
+        description="The number of recently favorited items; as many as `album_limit` if left out",
+        default=None,
+        ge=0,
+    )
+
 
 @api.get("")
 def get_all_favorites(query: GetAllFavoritesQuery):
@@ -203,34 +265,13 @@ def get_all_favorites(query: GetAllFavoritesQuery):
     track_limit = query.track_limit
     album_limit = query.album_limit
     artist_limit = query.artist_limit
+    recent_limit = album_limit if query.recent_limit is None else query.recent_limit
 
-    # largest is x2 to accound for broken hashes if any
-    largest = max(track_limit, album_limit, artist_limit)
+    pairs = get_recent_favorites()
 
-    favs = FavoritesTable.get_all(with_user=True)
-    favs = sorted(favs, key=lambda x: x.timestamp, reverse=True)
-
-    tracks = []
-    albums = []
-    artists = []
-
-    track_master_hash = TrackStore.trackhashmap.keys()
-    album_master_hash = AlbumStore.albummap.keys()
-    artist_master_hash = ArtistStore.artistmap.keys()
-
-    # INFO: Filter out invalid hashes (file not found or tags edited)
-    for fav in favs:
-        hash = fav.hash
-        type = fav.type
-
-        if type == FavType.track:
-            tracks.append(hash) if hash in track_master_hash else None
-
-        if type == FavType.artist:
-            artists.append(hash) if hash in artist_master_hash else None
-
-        if type == FavType.album:
-            albums.append(hash) if hash in album_master_hash else None
+    tracks = [fav.hash for fav, _ in pairs if fav.type == FavType.track]
+    albums = [fav.hash for fav, _ in pairs if fav.type == FavType.album]
+    artists = [fav.hash for fav, _ in pairs if fav.type == FavType.artist]
 
     count = {
         "tracks": len(tracks),
@@ -242,63 +283,12 @@ def get_all_favorites(query: GetAllFavoritesQuery):
     albums = AlbumStore.get_albums_by_hashes(albums[:album_limit])
     artists = ArtistStore.get_artists_by_hashes(artists[:artist_limit])
 
-    recents = []
-
-    for fav in favs:
-        if len(recents) >= largest:
-            break
-
-        if fav.type == FavType.album:
-            album = next((a for a in albums if a.albumhash == fav.hash), None)
-
-            if album is None:
-                continue
-
-            album = serialize_for_card(album)
-            album["help_text"] = "album"
-            album["time"] = timestamp_to_time_passed(fav.timestamp)
-
-            recents.append(
-                {
-                    "type": "album",
-                    "item": album,
-                }
-            )
-
-        if fav.type == FavType.artist:
-            artist = next((a for a in artists if a.artisthash == fav.hash), None)
-
-            if artist is None:
-                continue
-
-            artist = serialize_artist(artist)
-            artist["help_text"] = "artist"
-            artist["time"] = timestamp_to_time_passed(fav.timestamp)
-
-            recents.append(
-                {
-                    "type": "artist",
-                    "item": artist,
-                }
-            )
-
-        if fav.type == FavType.track:
-            track = next((t for t in tracks if t.trackhash == fav.hash), None)
-
-            if track is None:
-                continue
-
-            track = serialize_track(track)
-            track["help_text"] = "track"
-            track["time"] = timestamp_to_time_passed(fav.timestamp)
-
-            recents.append({"type": "track", "item": track})
-
     return {
-        "recents": recents[:album_limit],
-        "tracks": serialize_tracks(tracks[:track_limit]),
-        "albums": serialize_for_card_many(albums[:album_limit]),
-        "artists": serialize_for_cards(artists[:artist_limit]),
+        # From every favorite, not from the lists cut to their own limits above.
+        "recents": [serialize_recent(*pair) for pair in pairs[:recent_limit]],
+        "tracks": serialize_tracks(tracks),
+        "albums": serialize_for_card_many(albums),
+        "artists": serialize_for_cards(artists),
         "count": count,
     }
 

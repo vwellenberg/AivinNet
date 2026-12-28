@@ -148,6 +148,7 @@ const mobileTitle = computed(() => {
         [Routes.favoriteAlbums]: 'Favorites',
         [Routes.favoriteArtists]: 'Favorites',
         [Routes.favoriteTracks]: 'Favorites',
+        [Routes.recentFavorites]: 'Recently favorited',
         [Routes.playlists]: 'Playlists',
         [Routes.folder]: 'Folders',
         [Routes.Stats]: 'Stats',

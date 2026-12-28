@@ -45,6 +45,9 @@ export const paths = {
         get favArtists() {
             return this.favorites + '/artists'
         },
+        get favRecent() {
+            return this.favorites + '/recent'
+        },
         get isFavorite() {
             return this.favorites + '/check'
         },
