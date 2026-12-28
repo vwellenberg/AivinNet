@@ -109,7 +109,8 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
 - **`docs/README.md`**, **`docs/docker.md`**, **`docs/privacy.md`**, **`docs/remote-access.md`**:
   Nutzer-Doku (Installation, Docker, Datenschutz, Zugriff von außen).
 - **`scripts/systemd/README.md`**: Deploy bei jedem Merge (Timer, Retry, Rollback).
-- **`android/README.md`**: Android-Auto-App bauen und sideloaden.
+- **`android/README.md`**: Android-Auto-App installieren und benutzen (englisch, für Nutzer; kurz halten).
+- **`android/DEVELOPMENT.md`**: Android-Auto-App bauen, signieren, Verhalten und Fallen. Vor Arbeit in `android/` lesen.
 - **`mcp_server/README.md`**: MCP-Server für AivinNet.
 - **`contributing/README.md`**: Projektstruktur für Mitwirkende.
 - **`client/FEATURES.md`**: Was der Client gegenüber Upstream anders kann.

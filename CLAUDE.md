@@ -382,7 +382,7 @@ Workflows oder `settings.py`).
 
 Eigene native App (`net.aivinnet.auto`, Gradle, Media3): Anmeldung auf dem Telefon, Browse-Baum und
 Wiedergabe für Android Auto, Scrobbles aus dem Player. Bauen, Sideload und Auto-Entwicklermodus:
-[android/README.md](android/README.md). Eigener CI-Job `Android` (nicht Pflicht, nur bei Änderungen in `android/`).
+[android/README.md](android/README.md) (Nutzer) und [android/DEVELOPMENT.md](android/DEVELOPMENT.md) (Technik). Eigener CI-Job `Android` (nicht Pflicht, nur bei Änderungen in `android/`).
 
 ## Empfehlungen / Home
 
