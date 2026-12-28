@@ -231,6 +231,11 @@ class TestRenamedAlbums:
     def test_two_albums_that_swap_their_names(self):
         assert self._renamed({"1": "a", "2": "b"}, {"1": "b", "2": "a"}) == {}
 
+    def test_two_albums_that_become_one(self):
+        """Neither is the new one, and nobody knows whose cover it should have."""
+        assert self._renamed({"1": "a", "2": "b"}, {"1": "new", "2": "new"}) == {}
+        assert self._renamed({"1": "a", "2": "b", "3": "b"}, {"1": "new", "2": "new", "3": "b"}) == {}
+
     def test_loose_songs_are_no_album(self):
         assert self._renamed({"1": ""}, {"1": "new"}) == {}
         assert self._renamed({"1": "old"}, {"1": ""}) == {}

@@ -116,20 +116,21 @@ def _cover_of(song):
 
 
 @later
-@pytest.mark.parametrize("picture", [0, 1, 2, 3])
+@pytest.mark.parametrize("picture", [0, 1, 2])
 @pytest.mark.parametrize("name", ["artist", "album artist, no artist"])
 def test_an_artist_corrected_song_by_song_leaves_no_album_without_a_cover(root, name, picture, later):
-    """Only one song has a picture, and it may be one whose row waits for the scan."""
+    """Only one song has a picture, and it may be one that was corrected before the album has the name."""
     frames, fields, _outside = NAMES[name]
     songs = _album(root / "Best", 4, **frames)
     _embed(songs[picture], RED)
     _scan()
 
-    for song in songs:
+    for song in songs[:3]:
         _edit(song, **fields)
         # What it is called halfway: too many albums are, so that one waits.
         assert {cover for album, cover in _covers().items() if album[1] != "Various Artists"} <= {RED}, _covers()
-    assert _cover_of(songs[-1]) == RED, "at once"
+    assert _covers()[("Best", "Ada")] == RED, "at once"
+    _edit(songs[3], **fields)
 
     later()
     assert _covers() == {("Best", "Ada"): RED}
@@ -181,8 +182,9 @@ def test_what_is_left_of_an_album_keeps_the_cover_when_it_gets_another_name(root
     assert _albums() == [("Best", "Various Artists")]
     _choose(BLUE, songs[0])
     # The chosen one is the cover of the album, whatever is in its files.
-    _embed(songs[0], RED)
-    _embed(songs[1], RED)
+    # All three have one: which row a start asks first is not fixed.
+    for song in songs[:3]:
+        _embed(song, RED)
 
     _edit(songs[3], album="Else")
     later()
@@ -289,6 +291,89 @@ def test_an_album_that_is_split_up_from_outside_shares_no_cover(root, chosen):
     _scan()
 
     assert _covers() == {("Opera", "Adda"): RED, ("Concert", "Adda"): None}
+
+
+@pytest.mark.parametrize("taken_away", [False, True])
+def test_a_song_that_still_goes_elsewhere_leaves_no_picture(root, taken_away):
+    """When the album gets its new name, the third one would come along with the next scan."""
+    from aivinnet.lib.coverart import remove_album_cover
+
+    songs = _album(root / "Best", TPE1="Adda")
+    _embed(songs[2], RED)
+    _scan()
+    if taken_away:
+        remove_album_cover(_album_of(songs[0]))
+
+    _edit(songs[0], artists=["Ada"])
+    _edit(songs[1], artists=["Ada"])
+    _edit(songs[2], album="Opera")
+    _scan()
+
+    assert _covers() == {("Best", "Ada"): None, ("Opera", "Adda"): RED}
+
+
+def test_a_picture_from_a_file_is_no_chosen_one_any_more(root):
+    """A file that was changed outside the app brings its own, and that may be the wrong one for the others."""
+    songs = _album(root / "Best", 2, TPE1="Adda", TPE2="Adda")
+    _embed(songs[0], RED)
+    _embed(songs[1], GREEN)
+    _scan()
+    _choose(BLUE, songs[0])
+    _retag(songs[0], TIT2="Another")
+    _scan()
+    assert _covers() == {("Best", "Adda"): RED}
+
+    _edit(songs[0], album="Opera")
+    _edit(songs[1], album="Concert")
+    _scan()
+
+    assert _covers() == {("Opera", "Adda"): RED, ("Concert", "Adda"): GREEN}
+
+
+@pytest.mark.parametrize("by", ["edit", "scan"])
+@pytest.mark.parametrize("name", ["Various Artists", "Various-Artists", "VariousArtists", "various  artists"])
+def test_every_spelling_of_various_artists_is_one_album(root, by, name):
+    (song,) = _album(root / "Best", 1, TPE1="Adda", TPE2="Adda")
+    _scan()
+    _choose(BLUE, song)
+
+    if by == "edit":
+        _edit(song, albumartists=[name])
+    else:
+        _retag(song, TPE2=name)
+        _scan()
+    _edit(song, albumartists=["Ada"])
+    _sampler(root, GREEN)
+    _scan()
+
+    assert _covers() == {("Best", "Ada"): None, ("Best", "Various Artists"): GREEN}
+
+
+def test_two_albums_that_become_one_share_no_cover(root):
+    (one,) = _album(root / "One", 1, TPE1="Ada", TPE2="Ada", TALB="Best")
+    others = _album(root / "Two", 2, TPE1="Bob", TPE2="Bob", TALB="Best")
+    _scan()
+    _choose(BLUE, one)
+
+    for song in (one, *others):
+        _retag(song, TPE2="Eve")
+    _scan()
+    _retag(one, TPE2="Ada")
+    _scan()
+
+    assert _covers() == {("Best", "Ada"): BLUE, ("Best", "Eve"): None}
+
+
+def test_an_album_in_very_many_folders(root):
+    """More than fit into one statement for the database."""
+    songs = [_album(root / f"CD{n}", 1, TPE1="Adda", TALB="Best")[0] for n in range(1100)]
+    _embed(songs[0], RED)
+    _scan()
+    _choose(BLUE, songs[0])
+
+    _edit(songs[0], album="Better")
+
+    assert _covers() == {("Best", "Adda"): BLUE, ("Better", "Adda"): RED}
 
 
 def _folder_picture(folder, color) -> None:

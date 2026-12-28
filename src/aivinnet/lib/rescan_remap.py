@@ -71,21 +71,29 @@ def renamed_albums(
     old hash -> new hash, for every album that is the same one under another name.
 
     Stricter than `remap_albums_by_path`: a cover is shown for good, and a wrong one
-    is worse than none. All of the files have to be under one new name, which no
-    album had before. And an album that was not "Various Artists" (`various_*`: the
-    hashes of those that are) does not become it: that is also what an album is called
-    halfway through a correction, and another one of its title has the same hash.
+    is worse than none. All of the files that are still there have to be under one new
+    name, which no album had before and no other one gets now. And an album that was
+    not "Various Artists" (`various_*`: the hashes of those that are) does not become
+    it: that is also what an album is called halfway through a correction, and another
+    one of its title has the same hash.
     """
     targets: dict[str, set[str]] = defaultdict(set)
+    sources: dict[str, set[str]] = defaultdict(set)
     for path, old in before.items():
-        if old and path in after:
+        if path in after:
             targets[old].add(after[path])
+            sources[after[path]].add(old)
 
     taken = set(before.values())
     return {
         old: new
         for old, (new, *others) in targets.items()
-        if new and not others and new not in taken and (new not in various_after or old in various_before)
+        if old
+        and new
+        and not others
+        and new not in taken
+        and len(sources[new]) == 1
+        and (new not in various_after or old in various_before)
     }
 
 

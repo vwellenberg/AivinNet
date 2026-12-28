@@ -116,20 +116,26 @@ Name noch keins hat. Ein online gefundenes nicht: Es gehört zu dem Namen, der g
 **Ein umbenanntes Album behält das Cover, das jemand gewählt hat** (`coverart.carry_chosen_album_cover`, seit
 2026-12-28). Cover liegen als `<albumhash>.webp`, ein neuer Name ist also ein neuer Dateiname. Ein Bild aus den
 Dateien findet sich dort wieder, ein online gewähltes steht in keiner und war nach jeder Umbenennung weg. Erkennbar
-ist es an der Sicherung `<albumhash>.webp.undo`, die jede Wahl hinterlässt (nach einem „Rückgängig“ nicht mehr).
+ist es an der Sicherung `<albumhash>.webp.undo`, die jede Wahl hinterlässt. ⚠️ Deshalb nimmt `taglib.extract_thumb`
+sie weg, sobald es ein Bild aus einer Datei schreibt: Sonst gälte das als gewählt.
 ⚠️ **Nie jedes alte Cover mitnehmen, und nie mit einem Teil des Albums.** Ein Cover bleibt, bis eine geänderte Datei
-ein anderes mitbringt, ein falsches also meist für immer. Zwei Entwürfe kopierten großzügiger: Ein Album bekam das
+ein anderes mitbringt, ein falsches also meist für immer. Drei Entwürfe waren großzügiger: Ein Album bekam das
 Bild eines Songs, der woandershin ging, ein gleichnamiger Sampler das des korrigierten Albums, und ein entferntes
-kam über einen Zwischennamen zurück. Deshalb müssen bei Scan und Start **alle** Dateien unter **einem** neuen Namen
-stehen, den vorher kein Album hatte (`rescan_remap.renamed_albums`). Und nie wird ein Album dabei erst zu „Various
-Artists“: So heißt es auch auf halbem Weg einer Korrektur, und jeder Sampler dieses Titels hat denselben Hash.
+kam über einen Zwischennamen zurück. Deshalb müssen bei Scan und Start **alle noch vorhandenen** Dateien unter
+**einem** neuen Namen stehen, den vorher kein Album hatte und jetzt kein zweites bekommt
+(`rescan_remap.renamed_albums`). Und nie wird ein Album dabei erst zu „Various Artists“: So heißt es auch auf halbem
+Weg einer Korrektur, und jeder Sampler dieses Titels hat denselben Hash. ⚠️ Solche Namen vergleichen wie der Hash
+(`albumhash.is_various`): Für ihn sind „Various-Artists“ und „Various Artists“ ein Album.
 Der Edit (`track_edit._give_the_album_a_cover`) sieht nur einen Song. Zurück bleibt für ihn niemand, der beim
-nächsten Scan denselben neuen Namen bekommt (`shared_album_artist.album_hashes_to_come`); trägt der Song selbst kein
-Bild, fragt er die Wartenden. Gibt es das neue Album schon, füllt das gewählte Cover nur eine Lücke.
+nächsten Scan denselben neuen Namen bekommt (`shared_album_artist.album_hashes_to_come`). Trägt der Song selbst kein
+Bild, fragt er die, die **vor** ihm auf diesen Interpreten korrigiert wurden und nur noch warten. Die übrigen
+Wartenden nicht: Sie können noch woandershin gehen, und ihr Bild bliebe. Gibt es das neue Album schon, füllt das
+gewählte Cover nur eine Lücke.
 Grenzen, alle wie vorher: Wer Titel oder Album-Interpret Song für Song ändert, bekommt ein Bild aus den Dateien,
 wenn eine eins trägt, und das gewählte erst mit dem letzten Song. Läuft bei einem Album aus zwei Songs ein Scan
 zwischen beiden Korrekturen, oder wird aus einem Interpreten „Various Artists“, ist das gewählte weg. Bei einer
-Änderung von außen gewinnt das Bild in der geänderten Datei. Unter `mergeAlbums` nimmt der Start keins mit.
+Änderung von außen gewinnt das Bild in der geänderten Datei. Verlässt ein Song ein Album wieder, bleibt diesem sein
+Bild. Nach einem „Rückgängig“ gilt kein Cover mehr als gewählt. Unter `mergeAlbums` nimmt der Start keins mit.
 Test: `tests_api/test_album_cover_follows.py`.
 
 ## ⚠️ Der Server bereinigt Titel und Interpreten beim LADEN — die Dateien bleiben, wie sie sind

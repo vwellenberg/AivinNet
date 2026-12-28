@@ -30,9 +30,9 @@ from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
 from aivinnet.db.utils import track_to_dataclass
 from aivinnet.lib import tag_writer
-from aivinnet.lib.albumhash import VARIOUS_ARTISTS, album_hash, is_various
+from aivinnet.lib.albumhash import album_hash, is_various
 from aivinnet.lib.artwork import album_has_artwork
-from aivinnet.lib.coverart import carry_chosen_album_cover
+from aivinnet.lib.coverart import carry_chosen_album_cover, is_chosen_cover
 from aivinnet.lib.filename_meta import leading_number
 from aivinnet.lib.reference_migration import (
     migrate_identity_references,
@@ -175,43 +175,61 @@ def _give_the_album_a_cover(old_track: Track, new_track: Track, tags: dict) -> N
     the user had chosen (#296). But an album hash that is new has no cover yet:
 
     - If nobody stays behind in the old album, this is that album under another name,
-      and the cover its user chose goes along. Songs that wait for the next scan to get
-      the name (`lib/shared_album_artist.py`) do not stay behind.
-    - Else it takes a picture from the song, or from one of those that wait. That scan
-      would do so, and until then the album had none.
+      and the cover its user chose goes along.
+    - Else it takes the picture of the song, or of one that was corrected before it.
 
     Corrected song by song the album is there already when the last one comes. Then the
     chosen cover only fills a gap. An album that only becomes "Various Artists" gets
-    neither: see `rescan_remap.renamed_albums`.
+    none but that of the song: see `rescan_remap.renamed_albums`.
     """
     old, new = old_track.albumhash, new_track.albumhash
     filepath, name = tags["filepath"], tags["albumhash"] + ".webp"
-    was_various = [a["name"] for a in old_track.albumartists] == [VARIOUS_ARTISTS]
-
-    if not old or not new or old == new or (is_various(tags["albumartists"]) and not was_various):
-        extract_thumb(filepath, name, overwrite=False)
-        return
-
+    was_various = is_various(", ".join(a["name"] for a in old_track.albumartists))
+    renamed = bool(old and new and old != new and (was_various or not is_various(tags["albumartists"])))
+    chosen = renamed and is_chosen_cover(old)
     there = AlbumStore.albummap.get(new)
-    if there and (extract_thumb(filepath, name, overwrite=False) or album_has_artwork(new, there.album.pathhash)):
-        return
 
-    others = TrackStore.get_tracks_by_albumhash(old, including_duplicates=True)
-    others = [track for track in others if track.filepath != filepath]
-    one_of_each = {(track.folder, track.og_album): track.filepath for track in others}
-    hashes = album_hashes_to_come([filepath, *one_of_each.values()])
-    if all(track.filepath in hashes and hashes[track.filepath].to_come == tags["albumhash"] for track in others):
+    if chosen and there is None and _nobody_stays_behind(old, tags):
         carry_chosen_album_cover(old, new)
-
-    if there:
+    if extract_thumb(filepath, name, overwrite=False) or not renamed:
         return
-    waiting = [path for path, (now, to_come) in hashes.items() if now != to_come == tags["albumhash"]]
-    for file in [filepath, *waiting]:
-        try:
+    if there is None:
+        for file in _corrected_before(new_track, tags):
             if extract_thumb(file, name, overwrite=False):
                 return
-        except OSError as exc:
-            log.warning("No cover read from %s: %s", file, exc)
+    elif chosen and not album_has_artwork(new, there.album.pathhash) and _nobody_stays_behind(old, tags):
+        carry_chosen_album_cover(old, new)
+
+
+def _nobody_stays_behind(old_albumhash: str, tags: dict) -> bool:
+    """
+    Whether the old album is gone with this edit.
+
+    A song that only waits for the next scan to get the same name does not stay
+    behind (`lib/shared_album_artist.py`).
+    """
+    others = TrackStore.get_tracks_by_albumhash(old_albumhash, including_duplicates=True)
+    others = [track for track in others if track.filepath != tags["filepath"]]
+    one_of_each = {(track.folder, track.og_album): track.filepath for track in others}
+    hashes = album_hashes_to_come(one_of_each.values())
+    return all(track.filepath in hashes and hashes[track.filepath].to_come == tags["albumhash"] for track in others)
+
+
+def _corrected_before(new_track: Track, tags: dict) -> list[str]:
+    """
+    The songs that name the artist of this new album themselves and wait for the next scan to be in it.
+
+    Nobody asked them for a picture for it when they were edited. The other ones that
+    wait are asked with their own edit or by that scan: they may still go elsewhere.
+    """
+    hashes = album_hashes_to_come([tags["filepath"]])
+    waiting = [path for path, (now, to_come) in hashes.items() if now != to_come == tags["albumhash"]]
+    named = {artist["artisthash"] for artist in new_track.albumartists}
+    return [
+        track.filepath
+        for track in TrackStore.get_tracks_by_filepaths(waiting)
+        if named & {artist["artisthash"] for artist in track.artists}
+    ]
 
 
 def _carry_favourite_users(kind: str, old_entry, old_hash: str, new_hash: str) -> None:

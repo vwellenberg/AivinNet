@@ -258,28 +258,31 @@ def album_hashes_to_come(filepaths: Iterable[str]) -> dict[str, AlbumHashes]:
 
     As things are stored now, for these files and all that share their folder and album title.
     """
-    from sqlalchemy import and_, or_, select
+    from sqlalchemy import select
 
     from aivinnet.db.engine import DbEngine
     from aivinnet.db.libdata import TrackTable
 
+    rows: list[Any] = []
     with DbEngine.manager() as conn:
-        groups = conn.execute(
-            select(TrackTable.folder, TrackTable.album).where(TrackTable.filepath.in_(list(filepaths))).distinct()
-        ).all()
-        rows = conn.execute(
-            select(
-                TrackTable.filepath,
-                TrackTable.folder,
-                TrackTable.album,
-                TrackTable.artists,
-                TrackTable.albumartists,
-                TrackTable.albumhash,
-                TrackTable.extra,
-            ).where(
-                or_(False, *(and_(TrackTable.folder == folder, TrackTable.album == album) for folder, album in groups))
-            )
-        ).all()
+        # One by one: an album in a thousand folders is too much for one statement.
+        groups = {
+            tuple(row)
+            for filepath in filepaths
+            for row in conn.execute(select(TrackTable.folder, TrackTable.album).where(TrackTable.filepath == filepath))
+        }
+        for folder, album in groups:
+            rows += conn.execute(
+                select(
+                    TrackTable.filepath,
+                    TrackTable.folder,
+                    TrackTable.album,
+                    TrackTable.artists,
+                    TrackTable.albumartists,
+                    TrackTable.albumhash,
+                    TrackTable.extra,
+                ).where(TrackTable.folder == folder, TrackTable.album == album)
+            ).all()
 
     changes = shared_album_changes(rows)
     return {

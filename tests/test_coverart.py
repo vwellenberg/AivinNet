@@ -623,7 +623,7 @@ class TestCarryChosenAlbumCover:
 
         assert len(done) == 3
         assert self._read("new") == [None] * 4
-        assert not coverart._is_chosen_cover("new")
+        assert not coverart.is_chosen_cover("new")
 
     def test_what_the_user_does_meanwhile_comes_after_it(self, monkeypatch):
         """A scan carries covers on its own thread, and the user removes this one in the middle of it."""

@@ -522,14 +522,20 @@ def carry_chosen_album_cover(old: str, new: str) -> None:
     raises, neither a scan nor an edit fails over a picture.
     """
     try:
-        if _is_chosen_cover(old) and not _has_album_cover(new) and not album_cover_removed(new):
+        if is_chosen_cover(old) and not _has_album_cover(new) and not album_cover_removed(new):
             _copy_album_cover(old, new)
     except OSError as error:
         log.warning("Album %s could not take its cover along to %s: %s", old, new, error)
 
 
-def _is_chosen_cover(albumhash: str) -> bool:
-    """Every save leaves a snapshot for its undo (`backup_album_cover`). So does a removal, but then there is no cover."""
+def is_chosen_cover(albumhash: str) -> bool:
+    """
+    Whether the user chose this cover, so that it may be in no file.
+
+    Every save leaves a snapshot for its undo (`backup_album_cover`), and a picture
+    from a file takes that away again (`taglib.extract_thumb`). A removal leaves one
+    as well, but then there is no cover.
+    """
     largest = _album_cover_paths(albumhash)[0]
     return largest.with_name(largest.name + ".undo").exists() and _has_album_cover(albumhash)
 
