@@ -29,31 +29,42 @@ VARIOUS = create_hash("Various Artists", decode=True)
 
 
 def _edit(path, **fields):
-    """An edit, and what the library shows after it is what a restart makes of the database."""
+    """An edit. The library shows what is in the database, and a start has nothing to repair in there."""
     from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+    from aivinnet.setup.sqlite import run_migrations
 
     track = edit_track_tags_by_filepath(path.as_posix(), fields)
-    shown = _library()
-    _restart()
+    shown, links = _library(), _album_links()
+    _load()
     assert shown == _library()
+    run_migrations()
+    _load()
+    assert (shown, links) == (_library(), _album_links())
     return track
 
 
-def _restart() -> None:
+def _load() -> None:
     from aivinnet.lib import backfills
     from aivinnet.setup import load_into_mem
-    from aivinnet.setup.sqlite import run_migrations
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(backfills, "start", lambda: None)
-        run_migrations()
         load_into_mem()
+
+
+def _album_links() -> list:
+    """The album the heart of a song links to."""
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.userdata import FavoritesTable
+
+    with DbEngine.manager() as session:
+        return [extra.get("album") for extra in session.scalars(select(FavoritesTable.extra))]
 
 
 def _favourite(kind: str, item: str) -> None:
     """In the library as well, not only in the table."""
     _favourite_row(kind, item)
-    _restart()
+    _load()
 
 
 def _library() -> dict:
@@ -299,7 +310,7 @@ def test_the_hearts_and_plays_of_the_other_songs_stay(root):
         session.execute(update(FavoritesTable).values(extra=link))
         play = {"trackhash": track.trackhash, "duration": 60, "timestamp": 1_700_000_000, "source": "q:", "userid": 1}
         session.execute(insert(ScrobbleTable).values(**play, extra={}))
-    _restart()
+    _load()
     assert (_track(songs[1]).fav_userids, _track(songs[1]).playcount) == ([1], 1), "the premise"
 
     _edit(songs[0], artists=["Ada"])
@@ -307,8 +318,7 @@ def test_the_hearts_and_plays_of_the_other_songs_stay(root):
     now = _track(songs[1])
     assert now.albumhash != track.albumhash, "the premise"
     assert (now.trackhash, now.fav_userids, now.playcount) == (track.trackhash, [1], 1)
-    with DbEngine.manager() as session:
-        assert session.scalar(select(FavoritesTable.extra))["album"] == now.albumhash
+    assert _album_links() == [now.albumhash]
 
 
 def _track(path):
@@ -361,5 +371,5 @@ def test_a_failed_write_leaves_the_other_songs_as_they_were(root, monkeypatch):
 
     assert [song.read_bytes() for song in songs] == raw
     assert _library() == before
-    _restart()
+    _load()
     assert _library() == before
