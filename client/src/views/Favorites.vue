@@ -22,6 +22,8 @@
             :title="'Favorite albums'"
             :route="'/favorites/albums'"
             always-see-all
+            swipe
+            scroll
         />
 
         <CardScroller
@@ -30,6 +32,8 @@
             :title="'Favorite artists'"
             :route="'/favorites/artists'"
             always-see-all
+            swipe
+            scroll
         />
 
         <!-- Tracks LAST: the list is long and would push the album and artist
@@ -58,8 +62,6 @@
 <script setup lang="ts">
 import { onMounted, Ref, ref } from 'vue'
 
-import { fetchCardCount } from '@/stores/content-width'
-
 import { dropSources, playSources } from '@/enums'
 import { playFromFavorites } from '@/helpers/usePlayFrom'
 import { Album, Artist, RecentFavResult, Track } from '@/interfaces'
@@ -75,8 +77,10 @@ import NoItems from '@/components/shared/NoItems.vue'
 import SavedOnline from '@/components/Online/SavedOnline.vue'
 import useOnline from '@/stores/online'
 
-// The row scrolls sideways; by count, so a quiet month does not empty it.
-const RECENT_CARDS = 30
+// Every card row here scrolls sideways and shows all it fetched, so the columns
+// that fit the screen are not the measure. By count, not by period: a quiet month
+// does not empty "Recently favorited".
+const ROW_CARDS = 30
 
 const description = `You can add tracks, albums and artists to your favorites by clicking the + icon`
 
@@ -95,9 +99,8 @@ const online = useOnline()
 onMounted(() => {
     online.loadSaved()
     updatePageTitle('Favorites')
-    const max = fetchCardCount.value
 
-    getAllFavs(6, max, max, RECENT_CARDS)
+    getAllFavs(6, ROW_CARDS, ROW_CARDS, ROW_CARDS)
         .then(favs => {
             recentFavs.value = favs.recents
             favAlbums.value = favs.albums
