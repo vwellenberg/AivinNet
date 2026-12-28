@@ -8,8 +8,16 @@ from aivinnet import settings
 from aivinnet.config import UserConfig
 from aivinnet.db.libdata import TrackTable
 from aivinnet.lib.library_audit import finding_key
+from aivinnet.lib.name_cleanup import copy_artist_images
 from aivinnet.lib.reference_migration import migrate_identity_references, migrate_track_references_many
-from aivinnet.lib.rescan_remap import hashes_by_path, remap_albums_by_path, remap_by_path
+from aivinnet.lib.rescan_remap import (
+    ArtistNames,
+    artist_names,
+    hashes_by_path,
+    remap_albums_by_path,
+    remap_artists_by_path,
+    remap_by_path,
+)
 from aivinnet.lib.shared_album_artist import shared_album_changes
 from aivinnet.lib.taglib import (
     extract_thumb,
@@ -89,19 +97,43 @@ def _settle_albums(removed: set[str], results: list[dict]) -> tuple[list[dict], 
     return [kept[path] | values for path, values in changes.items()], any_changed
 
 
+def _carry_chosen_pictures(renamed: dict[str, str]) -> None:
+    """
+    Give a renamed artist the picture its user chose for the old name.
+
+    Only a chosen one: a picture found online belongs to the name that was
+    looked up, and the new name is looked up after this scan. So is one whose
+    old picture was taken away. A picture the new name has already stays. Never
+    raises, a scan does not fail over a picture.
+    """
+    from aivinnet.lib.artist_image import is_user_set
+
+    def has_picture(artisthash: str) -> bool:
+        return (settings.Paths().sm_artist_img_path / f"{artisthash}.webp").exists()
+
+    try:
+        copy_artist_images(
+            {old: new for old, new in renamed.items() if is_user_set(old) and has_picture(old) and not has_picture(new)}
+        )
+    except Exception:
+        log.exception("Could not carry the pictures of renamed artists")
+
+
 def _apply_scan(
     removed: set[str],
     results: list[dict],
     tracks: dict[str, str],
     albums: dict[str, str],
+    artists: dict[str, ArtistNames],
     settled: list[dict] | None = None,
     relink: bool = False,
 ) -> dict[str, str]:
     """Compare the live library to the prepared rows before opening the write."""
     before = hashes_by_path(TrackStore.trackhashmap)
-    old_albums = {t.filepath: t.albumhash for t in TrackStore.get_flat_list()}
+    library = TrackStore.get_flat_list()
     mapping = remap_by_path(before, tracks)
-    album_mapping = remap_albums_by_path(old_albums, albums)
+    album_mapping = remap_albums_by_path({t.filepath: t.albumhash for t in library}, albums)
+    artist_mapping = remap_artists_by_path({t.filepath: artist_names(t) for t in library}, artists)
 
     # The scrobble UPDATE binds three variables per hash. Unlike a batch
     # edit, a scan never targets a hash it retires, so chunks cannot chain.
@@ -112,14 +144,23 @@ def _apply_scan(
             migrate_track_references_many(dict(pairs[start : start + 1000]), session)
         if album_mapping:
             migrate_identity_references("album", album_mapping, session)
+        if artist_mapping:
+            migrate_identity_references("artist", artist_mapping, session)
         if relink:
             from aivinnet.migrations.albumhash_collapse import relink_favorite_album_links
 
             relink_favorite_album_links(session)
 
     TrackTable.apply_scan(removed, results, carry, settled or [])
-    if mapping or album_mapping:
-        log.info("Scan carried references for %d tracks and %d albums", len(mapping), len(album_mapping))
+    # After it: a picture marked as chosen for a name the library does not have yet would stay there.
+    _carry_chosen_pictures(artist_mapping)
+    if mapping or album_mapping or artist_mapping:
+        log.info(
+            "Scan carried references for %d tracks, %d albums and %d artists",
+            len(mapping),
+            len(album_mapping),
+            len(artist_mapping),
+        )
     return mapping
 
 
@@ -158,7 +199,7 @@ class IndexTracks:
             log.warning("The root directory is not configured. " + "Open the app in your webbrowser to configure.")
             return
 
-        tracks, albums, modified, changed_files, removed = self.filter_modded(scope)
+        tracks, albums, artists, modified, changed_files, removed = self.filter_modded(scope)
         untagged = {path for path in scope.found if path not in tracks or path in modified}
         results = self.tag_untagged(untagged, added=modified)
         if tracks or removed:
@@ -194,13 +235,14 @@ class IndexTracks:
                 path = track.filepath
                 tracks[path] = track.trackhash
                 albums[path] = track.albumhash
+                artists[path] = artist_names(track)
                 # Only a real file change may overwrite a cover picked online.
                 # A loose track has no album, only its picture's name.
                 if path in changed_files and path in removed:
                     name = track.albumhash + ".webp" if track.albumhash else track.image.partition("?")[0]
                     self.covers.append((path, name))
 
-        self.remapped = _apply_scan(removed, results, tracks, albums, settled, relink)
+        self.remapped = _apply_scan(removed, results, tracks, albums, artists, settled, relink)
         print(f"{len(results)} new files indexed")
 
     @staticmethod
@@ -215,7 +257,7 @@ class IndexTracks:
     @staticmethod
     def filter_modded(scope: ScanScope):
         """Plan the scan without deleting the only durable record of the old hashes."""
-        tracks, albums, modified = {}, {}, {}
+        tracks, albums, artists, modified = {}, {}, {}, {}
         changed_files = set()
         to_remove = set()
         kept_unjudged = 0
@@ -234,6 +276,7 @@ class IndexTracks:
                 continue
             tracks[track.filepath] = track.trackhash
             albums[track.filepath] = track.albumhash
+            artists[track.filepath] = artist_names(track)
             if verdict == "keep":
                 kept_unjudged += 1
                 continue
@@ -242,7 +285,7 @@ class IndexTracks:
                 changed = track.last_mod != round(os.path.getmtime(track.filepath))
             except (FileNotFoundError, NotADirectoryError):
                 to_remove.add(track.filepath)
-                del tracks[track.filepath], albums[track.filepath]
+                del tracks[track.filepath], albums[track.filepath], artists[track.filepath]
                 continue
             except OSError as e:
                 log.warning(e)
@@ -264,7 +307,7 @@ class IndexTracks:
                 ", ".join(scope.unanswered),
             )
 
-        return tracks, albums, modified, changed_files, to_remove
+        return tracks, albums, artists, modified, changed_files, to_remove
 
     def tag_untagged(self, files: set[str], added: dict[str, int] | None = None):
         """

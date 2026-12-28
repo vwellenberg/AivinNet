@@ -403,8 +403,8 @@ def migrate_identity_references(kind: str, mapping: dict[str, str], session: Any
     """
     Every database row that keys an album or artist by its hash, moved along ``mapping``.
 
-    The one place to add a new store, called by the tag edit and by the name
-    cleanup alike: favourites (#296), the sidebar pins of an album, the cards
+    The one place to add a new store, called by the tag edit, the scan and the
+    name cleanup alike: favourites (#296), the sidebar pins of an album, the cards
     in Home's collections (#481) and the "Not interested" marks (#531) were
     each wired in on their own, and every one left out vanished silently
     after a retag. Files keyed by the hash (a chosen

@@ -13,6 +13,7 @@ from sqlalchemy import delete, insert, select
 OLD = "0ld0ld0ld0ld0ld0"
 NEW = "n3wn3wn3wn3wn3w0"
 FILE = "/m/Gothic/swamp camp.mp3"
+SONG = {"filepath": FILE, "trackhash": OLD, "albumhash": "album", "artists": [], "albumartists": [], "extra": {}}
 
 
 @pytest.fixture()
@@ -43,10 +44,10 @@ def test_a_rescan_that_changed_a_hash_carries_the_favourite(reference_db, monkey
             insert(FavoritesTable).values(hash=f"track_{OLD}", type="track", timestamp=1, userid=1, extra={})
         )
 
-    before = {OLD: SimpleNamespace(tracks=[SimpleNamespace(filepath=FILE, trackhash=OLD, albumhash="album")])}
+    before = {OLD: SimpleNamespace(tracks=[SimpleNamespace(**SONG)])}
     monkeypatch.setattr(TrackStore, "trackhashmap", before)
 
-    _apply_scan(set(), [], {FILE: NEW}, {FILE: "album"})
+    _apply_scan(set(), [], {FILE: NEW}, {FILE: "album"}, {})
 
     with DbEngine.manager() as session:
         assert session.execute(select(FavoritesTable.hash)).scalars().all() == [f"track_{NEW}"]
@@ -63,10 +64,10 @@ def test_a_rescan_that_changed_nothing_touches_nothing(reference_db, monkeypatch
             insert(FavoritesTable).values(hash=f"track_{OLD}", type="track", timestamp=1, userid=1, extra={})
         )
 
-    same = {OLD: SimpleNamespace(tracks=[SimpleNamespace(filepath=FILE, trackhash=OLD, albumhash="album")])}
+    same = {OLD: SimpleNamespace(tracks=[SimpleNamespace(**SONG)])}
     monkeypatch.setattr(TrackStore, "trackhashmap", same)
 
-    _apply_scan(set(), [], {FILE: OLD}, {FILE: "album"})
+    _apply_scan(set(), [], {FILE: OLD}, {FILE: "album"}, {})
 
     with DbEngine.manager() as session:
         assert session.execute(select(FavoritesTable.hash)).scalars().all() == [f"track_{OLD}"]

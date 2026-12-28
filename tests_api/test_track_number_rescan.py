@@ -679,6 +679,68 @@ def test_a_title_written_outside_the_app_keeps_its_number_too(root):
     assert len({track.trackhash for track in _tracks().values()}) == 3
 
 
+def test_a_title_that_comes_from_the_file_name_now_keeps_its_number(root):
+    """The library had "Dawn 10", without the tag it is "2-10. Music Bank": with disc 2 as a tag, all were one song."""
+    from mutagen import id3
+
+    from aivinnet.lib import index
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    paths = {n: root / "Game" / f"2-{n}. Music Bank.mp3" for n in (10, 11, 12)}
+    for n, path in paths.items():
+        _untagged(path)
+        tags = id3.ID3()
+        tags.add(id3.TIT2(encoding=3, text=f"Dawn {n}"))
+        tags.save(path)
+    index._index_everything()
+    assert _tracks()["2-10. Music Bank.mp3"].title == "Dawn 10", "the premise"
+    assert _position("2-10. Music Bank.mp3") == (2, 10), "the premise"
+    for path in paths.values():
+        id3.ID3(path).delete(path)
+
+    for n, path in paths.items():
+        edit_track_tags_by_filepath(path.as_posix(), {"track": n})
+
+    assert len({track.trackhash for track in _tracks().values()}) == 3
+    assert {_position(path.name) for path in paths.values()} == {(2, 10), (2, 11), (2, 12)}
+
+
+def test_a_new_title_with_a_space_in_front_keeps_its_number(root):
+    """The space is not written, so the title is read back as one that names its disc."""
+    from aivinnet.lib import index
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    paths = {n: root / "Game" / f"2-{n} - File {n}.mp3" for n in (10, 11, 12)}
+    for path in paths.values():
+        _untagged(path)
+    index._index_everything()
+
+    for n, path in paths.items():
+        fields = {"track": n, "title": f" 2-{n}. Music Bank", "artists": ["Ada"]}
+        edit_track_tags_by_filepath(path.as_posix(), fields)
+
+    assert len({track.trackhash for track in _tracks().values()}) == 3
+
+
+def test_a_title_that_names_another_disc_gets_the_one_of_the_file(root):
+    """Without a disc tag the file counts as disc 1, and that took "1-10." off the title of a song on disc 2."""
+    from aivinnet.lib import index
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    paths = {n: root / "Game" / f"2-{n} - File {n}.mp3" for n in (10, 11, 12)}
+    for path in paths.values():
+        _untagged(path)
+    index._index_everything()
+
+    for n, path in paths.items():
+        fields = {"track": n, "title": f"1-{n}. Music Bank", "artists": ["Ada"]}
+        edit_track_tags_by_filepath(path.as_posix(), fields)
+    index._index_everything()
+
+    assert len({track.trackhash for track in _tracks().values()}) == 3
+    assert {_position(path.name) for path in paths.values()} == {(2, 10), (2, 11), (2, 12)}
+
+
 def test_a_new_title_does_not_cost_the_number_when_the_folder_no_longer_counts(root):
     """With two of three files left the names prove nothing any more, and both songs became track 1."""
     from aivinnet.lib import index

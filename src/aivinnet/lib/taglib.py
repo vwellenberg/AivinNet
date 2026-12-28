@@ -342,6 +342,11 @@ class ParseData:
         self.artist = split_artists(self.artist, self.config)
 
 
+def title_from_name(filename: str, config: UserConfig) -> str:
+    """The title of a file without a title tag."""
+    return extract_artist_title(filename, config).title.replace("_", " ")
+
+
 def extract_artist_title(filename: str, config: UserConfig):
     """
     extract data from filename with specified separators
@@ -590,8 +595,7 @@ def get_tags(
 
     # INFO: If the title is empty, extract it from the filename
     if not metadata["title"]:
-        parse_data = extract_artist_title(filename, config)
-        metadata["title"] = parse_data.title.replace("_", " ")
+        metadata["title"] = title_from_name(filename, config)
 
     # The album falls back to the FOLDER, not the filename. It used to take the
     # same parsed filename as the title above, which named an album after one of

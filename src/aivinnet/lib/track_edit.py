@@ -23,6 +23,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import cached_property
 from itertools import combinations
+from pathlib import PurePath
 from typing import NamedTuple
 
 from aivinnet.config import UserConfig
@@ -36,9 +37,18 @@ from aivinnet.lib.reference_migration import (
     migrate_track_references,
     migrate_track_references_many,
 )
+from aivinnet.lib.rescan_remap import artist_names, remap_artists_by_path
 from aivinnet.lib.shared_album_artist import adopt_shared_album_artist
 from aivinnet.lib.tagger import create_albums, create_artists, parse_file_tags, scan_scope
-from aivinnet.lib.taglib import extract_thumb, folder_numbers_once, get_tags, has_own_names, number_mark, own_numbers
+from aivinnet.lib.taglib import (
+    extract_thumb,
+    folder_numbers_once,
+    get_tags,
+    has_own_names,
+    number_mark,
+    own_numbers,
+    title_from_name,
+)
 from aivinnet.models import Track
 from aivinnet.store.albums import AlbumStore
 from aivinnet.store.artists import ArtistMapEntry, ArtistStore
@@ -83,7 +93,9 @@ def _identity_artist_hashes(track: Track) -> set[str]:
     return hashes
 
 
-def _retired_identities(old_track: Track, new_track: Track, filepath: str) -> list[tuple[str, str, str]]:
+def _retired_identities(
+    old_track: Track, new_track: Track, filepath: str, wrote_album_artist: bool = False
+) -> list[tuple[str, str, str]]:
     """
     ``(kind, old_hash, new_hash)`` for each album or artist this edit takes the
     LAST file away from, where it is clear what it becomes.
@@ -93,8 +105,8 @@ def _retired_identities(old_track: Track, new_track: Track, filepath: str) -> li
     an album on its tracks left every user's album favourite on a hash that no
     longer existed: gone from Favorites, still in the count (#296). They move
     with the last file; until then the old album still exists and keeps them.
-    An artist moves only when exactly one name went and exactly one came —
-    anything else has no single answer.
+    What an artist becomes is the same question as in a scan, and has the same
+    answer (`rescan_remap.remap_artists_by_path`).
     """
     moves: list[tuple[str, str, str]] = []
 
@@ -109,10 +121,11 @@ def _retired_identities(old_track: Track, new_track: Track, filepath: str) -> li
     ):
         moves.append(("album", old_track.albumhash, new_track.albumhash))
 
-    gone = _identity_artist_hashes(old_track) - _identity_artist_hashes(new_track)
-    came = _identity_artist_hashes(new_track) - _identity_artist_hashes(old_track)
-    if len(gone) == 1 and len(came) == 1:
-        old_artist, new_artist = next(iter(gone)), next(iter(came))
+    had, has = artist_names(old_track), artist_names(new_track)
+    if wrote_album_artist:
+        had, has = had.as_typed(), has.as_typed()
+    renamed = remap_artists_by_path({filepath: had}, {filepath: has})
+    for old_artist, new_artist in renamed.items():
         if not any(
             t.filepath != filepath and old_artist in _identity_artist_hashes(t) for t in TrackStore.get_flat_list()
         ):
@@ -654,7 +667,7 @@ def _has_to_write_disc(old_track: Track, fields: dict) -> bool:
     The dialog sends what differs, and the disc the file's name gave
     (`taglib.number_from_name`) does not. But it lasts only as long as the file has
     no number tag: once the row is read again, the song is on disc 1. Never over a
-    disc tag, and not where the title names the disc too ("2-10. Music Bank"): the
+    disc tag, and not where the title names that disc too ("2-10. Music Bank"): the
     tag would confirm the number, now or at the next edit, and take it off, and it
     is all that tells the song from the next one of the same name.
     """
@@ -667,7 +680,14 @@ def _has_to_write_disc(old_track: Track, fields: dict) -> bool:
         _track, disc_tag, title_tag = own_numbers(old_track.filepath)
     except Exception as exc:
         raise TrackEditError(f"The file cannot be read ({exc})") from exc
-    return disc_tag is None and not title_names_disc(fields.get("title") or title_tag or old_track.title)
+    if disc_tag is not None:
+        return False
+    # Without a title tag the title is the file's name, and the row has that one as
+    # it is shown. Unless the tag was still there when the row was read.
+    named = title_from_name(PurePath(old_track.filepath).stem, UserConfig())
+    shown = old_track.title if old_track.og_title == named else named
+    # A new title is written without the space somebody typed in front of it.
+    return not title_names_disc(str(fields.get("title") or "").strip() or title_tag or shown, old_track.disc)
 
 
 def _edit(
@@ -736,7 +756,7 @@ def _edit(
         # (ReferenceBatch); everything else moves with its row, right here.
         wait = repoint and batch is not None and batch.must_wait(filepath, new_trackhash)
 
-        retired = _retired_identities(old_track, new_track, filepath)
+        retired = _retired_identities(old_track, new_track, filepath, bool(fields.get("albumartists")))
 
         def also(session) -> None:
             if repoint and not wait:

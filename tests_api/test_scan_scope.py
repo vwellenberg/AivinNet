@@ -298,7 +298,8 @@ def test_a_large_rescan_fits_the_sqlite_bind_limit(playlist_db, sqlite_default_b
     from aivinnet.store.tracks import TrackStore
 
     # The scrobble UPDATE binds three parameters per changed hash.
-    tracks = [SimpleNamespace(filepath=f"/m/{n}.mp3", trackhash=f"old{n}", albumhash="same") for n in range(11000)]
+    names = {"albumhash": "same", "artists": [], "albumartists": [], "extra": {}}
+    tracks = [SimpleNamespace(filepath=f"/m/{n}.mp3", trackhash=f"old{n}", **names) for n in range(11000)]
     groups = {t.trackhash: SimpleNamespace(tracks=[t]) for t in tracks}
     monkeypatch.setattr(TrackStore, "trackhashmap", groups)
     with DbEngine.manager(commit=True) as session:
@@ -307,6 +308,7 @@ def test_a_large_rescan_fits_the_sqlite_bind_limit(playlist_db, sqlite_default_b
                 name="Both ends", userid=1, settings={}, last_updated=1, trackhashes=["old0", "old10999"]
             )
         )
-    _apply_scan(set(), [], {t.filepath: f"new{n}" for n, t in enumerate(tracks)}, {t.filepath: "same" for t in tracks})
+    hashes = {t.filepath: f"new{n}" for n, t in enumerate(tracks)}
+    _apply_scan(set(), [], hashes, {t.filepath: "same" for t in tracks}, {})
     with DbEngine.manager() as session:
         assert session.scalar(select(PlaylistTable.trackhashes)) == ["new0", "new10999"]
