@@ -220,6 +220,33 @@ def test_an_artist_of_another_album_keeps_everything(root, where):
     assert _favourites() == [f"artist_{ADDA}"]
 
 
+@pytest.mark.parametrize(
+    "albums",
+    [("A/One", "B/Two", "C/Three"), ("CD1/Best", "CD2/Best", "CD3/Best"), ("Loose/One", "Loose/Two", "Loose/Three")],
+    ids=["three albums", "one title in three folders", "three albums in one folder"],
+)
+@pytest.mark.parametrize("names", [("Ada", "Ada", "Ada"), ("Bob", "Ada", "Ada"), ("Ada", "Bob", "Ada")], ids="-".join)
+def test_every_album_the_artist_was_on_has_to_agree(root, albums, names):
+    """All of them wait for the scan when the last song is corrected."""
+    songs = {}
+    for number, where in enumerate(albums):
+        folder, _, title = where.partition("/")
+        songs[where] = [root / folder / f"{number}{n}.mp3" for n in range(3)]
+        for path in songs[where]:
+            _song(path, TIT2=path.stem, TPE1="Adda", TALB=title)
+    _scan()
+    _favourite("artist", ADDA)
+
+    for where, name in zip(albums, names, strict=True):
+        for song in songs[where]:
+            assert _favourites() == [f"artist_{ADDA}"]
+            _edit(song, artists=[name])
+
+    assert _favourites() == [f"artist_{ADDA if 'Bob' in names else ADA}"]
+    _scan()
+    assert _favourites() == [f"artist_{ADDA if 'Bob' in names else ADA}"]
+
+
 def test_an_artist_split_in_two_keeps_everything(root):
     duo = "Ada with Eve"
     songs = _album(root / "Best", TPE1=duo)
@@ -325,9 +352,13 @@ def test_an_album_artist_somebody_wrote_is_left_alone(root):
     assert _favourites() == [f"artist_{ADDA}"], "a file still names it"
 
 
-@pytest.mark.parametrize("fields", [{}, {"album": "Rest"}], ids=["stays", "goes to another album"])
+@pytest.mark.parametrize(
+    "fields",
+    [{}, {"album": "Rest"}, {"albumartists": ["Label"]}],
+    ids=["stays", "goes to another album", "gets an album artist of its own"],
+)
 def test_the_edit_knows_what_the_next_scan_decides(root, fields):
-    """For the album that waits, which is not the one of the edited song if that was taken out of it."""
+    """For the album that waits, in which the edited song may have no say any more."""
     from aivinnet.db.engine import DbEngine
     from aivinnet.db.libdata import TrackTable
     from aivinnet.lib import track_edit
@@ -349,6 +380,7 @@ def test_the_edit_knows_what_the_next_scan_decides(root, fields):
         row = select(TrackTable.albumartists).where(TrackTable.filepath == guest.as_posix())
         assert said == {guest.as_posix(): session.scalar(row)}
     assert said[guest.as_posix()] == ("Various Artists" if fields else "Ada")
+    assert _favourites() == [f"artist_{ADDA if fields else ADA}"]
 
 
 def test_an_edit_that_fails_leaves_the_favourite_where_it_was(root, monkeypatch):

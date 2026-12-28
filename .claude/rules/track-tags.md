@@ -559,8 +559,10 @@ Nicht-Alphanumerische weg). Ein fehlender Apostroph ist also harmlos, ein Buchst
 der ersten Songs: Er ging nie, und sein Favorit, seine Karten und sein Bild blieben am alten Namen (bis 2026-12-28).
 Gefragt wird, worauf sich das Album mit diesem Edit einigt (`album_artist_to_come`): auf den neuen Namen, dann zieht
 alles mit dem letzten Song um. Auf jemand anderen, dann bleibt es stehen, denn der alte kann Song für Song auf
-mehrere aufgeteilt worden sein. Grenze: Der Edit sieht nur seinen eigenen Schritt. Hält einer der neuen Namen die
-Mehrheit und kommt zuletzt, oder gibt es keinen gemeinsamen Album-Interpreten, bekommt der zuletzt getippte alles.
+mehrere aufgeteilt worden sein. Grenze: Der Edit sieht nur seinen eigenen Schritt und die Alben, die gerade warten.
+Einigen die sich auf den zuletzt getippten Namen, oder wartet keins, bekommt er alles, auch wenn frühere Songs
+anders korrigiert wurden. Und wer eine falsche Korrektur zurücknimmt, bekommt den Favoriten nicht zurück, wenn es
+den falschen Namen schon gab: Dessen eigener Favorit ist davon nicht mehr zu unterscheiden.
 ⚠️ **Die Geschwister nicht gleich beim Edit umschreiben**, so naheliegend das ist: Auf halbem Weg heißt das Album
 „Various Artists“, und gibt es eins mit dem Titel schon woanders, hingen danach die Favoriten beider an einem.
 Test: `tests_api/test_artist_edit_song_by_song.py`.
