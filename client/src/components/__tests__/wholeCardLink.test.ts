@@ -58,4 +58,17 @@ describe('a card that is one link', () => {
         )
         expect(offenders).toEqual([])
     })
+
+    // Nothing left under a block of that size reads as a hole in the texture
+    // (user, 2026-12-28). A row's small label is the other case: labelHatch.test.ts.
+    it('keeps the texture under the title of a weekly card, faint like the Continue card', () => {
+        const info = namedRules(styleBlock(readFileSync('src/components/WeeklyPlaylist/WeeklyCard.vue', 'utf8')))
+            .filter(rule => rule.selector.endsWith('.weekly-info'))
+            .map(rule => rule.own)
+            .join(';')
+        expect(info).toContain('$strength: $mem-veil-strength')
+        const candy = readFileSync('src/assets/scss/_candy.scss', 'utf8')
+        expect(Number(/\$mem-veil-strength: ([\d.]+);/.exec(candy)?.[1])).toBeLessThan(0.9)
+        expect(readFileSync('src/components/HomeView/ContinueCard.vue', 'utf8')).toMatch(/@include mem-dots-veil;/)
+    })
 })

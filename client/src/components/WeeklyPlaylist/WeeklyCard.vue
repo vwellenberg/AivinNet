@@ -152,7 +152,10 @@ const names = computed(() => namesFor(props.list.artists ?? []))
         gap: 0.4rem;
         min-width: 0;
         padding: 0.6rem 1.6rem 0.6rem 0.6rem;
-        @include mem-text-veil($left: 6px, $right: 26px);
+        // Only as wide as its words, and the texture stays under them, faint. Not
+        // `mem-dots-veil`: that one would spill onto the picture and the names.
+        justify-self: start;
+        @include mem-text-veil($left: 6px, $right: 26px, $strength: $mem-veil-strength);
     }
 
     .weekly-kicker {

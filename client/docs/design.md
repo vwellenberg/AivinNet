@@ -83,6 +83,8 @@
   Schraffur und Hover.
 - **Nie durch Text.** Unter einem Label ist die Fläche frei (Schleier/Maske, weich ausgeblendet):
   breite Elemente `mem-hatch-clear` auf dem Label, kleine Wort-Buttons `mem-label-hatch` (Ring).
+  **Ausnahme Karte mit Titelblock** (Continue, Wochenlisten): Unter großem Titel bleibt die Textur
+  stark abgeschwächt stehen (28 %, `$mem-veil-strength`), Punkte wie Streusel. Ganz leer wirkt sie wie ein Loch.
 - **Nie unter einem Icon.** Ein Icon-Button trägt die Textur auf der Fläche, **ums Icon bleibt
   es frei**: `btn-action` deckt den Glyph ab, `btn-primary` mit `$veil: glyph` (Maske so groß wie
   der Glyph, Textur als Ring außen).
