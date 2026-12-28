@@ -118,17 +118,22 @@ jobs:
             ~/.m2/repository/org/robolectric
           key: ${{ steps.libraries.outputs.cache-primary-key }}
 
+      # Beside the APK its build record: publish reads the version from it.
       - name: Upload signed APK
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && hashFiles('android/app/build/outputs/apk/release/app-release.apk') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aivinnet-auto-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/apk/release/output-metadata.json
           if-no-files-found: error
 
   # The APK as a plain download for the phone, no GitHub login and no ZIP:
   # https://github.com/vwellenberg/AivinNet/releases/download/android-latest/aivinnet-auto.apk
-  # One prerelease, `android-latest`, whose file is replaced by every signed build. A
+  # Beside it aivinnet-auto.json, which tells the installed app that there is a newer one
+  # (UpdateSource.kt).
+  # One prerelease, `android-latest`, whose files are replaced by every signed build. A
   # prerelease, and never "latest": /releases/latest is what install.sh downloads the server
   # from. scripts/prune-releases.sh skips this tag. A job of its own, so only these few
   # lines run with write access, not the Gradle build and its plugins.
@@ -161,10 +166,20 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           cp apk/app-release.apk aivinnet-auto.apk
+          jq --argjson size "$(stat -c %s aivinnet-auto.apk)" \
+            --arg sha256 "$(sha256sum aivinnet-auto.apk | cut -d ' ' -f 1)" \
+            '.elements[0] | {versionCode, versionName, size: $size, sha256: $sha256}
+              | if all(.[]; . != null) then . else error("a field is missing") end' \
+            apk/output-metadata.json > aivinnet-auto.json
+          cat aivinnet-auto.json
           if ! gh release view android-latest --repo "$REPO" >/dev/null 2>&1; then
             gh release create android-latest --repo "$REPO" --target "$GITHUB_SHA" \
               --prerelease --latest=false --title "Android app (latest build)" \
-              --notes "The Android Auto app, signed, always the latest build of master. Download aivinnet-auto.apk on the phone and open it. How to install: https://github.com/$REPO/blob/master/android/README.md. Only this file is current; the tag and the source archives stay at the first build."
+              --notes "The Android Auto app, signed, always the latest build of master. Download aivinnet-auto.apk on the phone and open it. How to install: https://github.com/$REPO/blob/master/android/README.md. Only these two files are current, and aivinnet-auto.json tells the app about a new version; the tag and the source archives stay at the first build."
           fi
+          # Two commands, the APK first. In between a phone reads the old JSON and gets the new APK: the
+          # checksum does not match, nothing is installed, and the next tap works. The other way round,
+          # every phone that is one build behind would be offered an APK that is not there yet.
           gh release upload android-latest aivinnet-auto.apk --repo "$REPO" --clobber
+          gh release upload android-latest aivinnet-auto.json --repo "$REPO" --clobber
           echo "APK: https://github.com/$REPO/releases/download/android-latest/aivinnet-auto.apk" >> "$GITHUB_STEP_SUMMARY"

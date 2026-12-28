@@ -558,6 +558,7 @@ wird jede neue Quelle eingetragen:
 | `{de1,de2,fi1,at1}.api.radio-browser.info` | Genre oder Suchtext der Sendersuche; **aus dem Browser**, nicht vom Server (#1161) | Radio-Seite, erst wenn jemand ein Genre wählt oder tippt, nie beim Öffnen (`client/src/utils/radioDirectory.ts`) |
 | der Radiosender selbst | die Verbindung zum Stream, aus dem Browser | beim Abspielen eines Senders |
 | `ws.audioscrobbler.com` (Last.fm) | dasselbe als Scrobble, ohne Länge | nur mit API-Schlüssel und Sitzung in der Config; im Client ohne Schalter |
+| `github.com` (Release `android-latest`) | nichts über Konto, Server oder Bibliothek; **vom Telefon**, nicht vom Server | Android-App: neueste Version, wenn der Telefonbildschirm aufgeht, höchstens alle 6 h; das APK nur auf Tipp (`android/…/update/UpdateSource.kt`) |
 
 **Die Online-Suche (#1138)** (`lib/online_catalog.py` = Regeln, `lib/online_engine.py` = Worker,
 `store/onlinesearch.py`, `api/onlinesearch.py`):

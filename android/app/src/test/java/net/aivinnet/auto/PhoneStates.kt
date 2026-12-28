@@ -9,6 +9,10 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.util.UnstableApi
+import net.aivinnet.auto.databinding.CardUpdateBinding
+import net.aivinnet.auto.update.UpdateCard
+import net.aivinnet.auto.update.UpdateInfo
+import net.aivinnet.auto.update.UpdateState
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -71,6 +75,16 @@ object PhoneStates {
     private fun withoutServer(activity: MainActivity, server: String, status: ServerStatus) =
         signedIn(activity, Catalog(Catalog.Source.UNREACHABLE), copies.copy(phase = SyncPhase.IDLE), server, status)
 
+    private val update = UpdateInfo(158, "0.1.158", 6_759_435, "0".repeat(64))
+
+    private fun showUpdate(activity: MainActivity, state: UpdateState, musicPlays: Boolean = false) =
+        UpdateCard(CardUpdateBinding.bind(activity.findViewById(R.id.updateCard)), onUpdate = {}).show(state, musicPlays)
+
+    private fun withUpdate(activity: MainActivity, state: UpdateState, musicPlays: Boolean = false) {
+        signedIn(activity, catalog, complete)
+        showUpdate(activity, state, musicPlays)
+    }
+
     val all: Map<String, (MainActivity) -> Unit> = linkedMapOf(
         "signed-out" to { it.screen.showSignedOut() },
         "signed-out-error" to {
@@ -100,6 +114,18 @@ object PhoneStates {
         "signed-in-empty" to { signedIn(it, Catalog(Catalog.Source.SERVER), OfflineCopies()) },
         "signed-in-unencrypted" to { signedIn(it, catalog, OfflineCopies(), "http://musik.example.org:1970") },
         "signed-in-unreadable" to { signedIn(it, catalog, copies.copy(readable = false, phase = SyncPhase.IDLE)) },
+        "update-available" to { withUpdate(it, UpdateState.Available(update)) },
+        "update-downloading" to { withUpdate(it, UpdateState.Downloading(update, 42)) },
+        "update-loaded-music" to { withUpdate(it, UpdateState.Loaded(update), musicPlays = true) },
+        "update-loaded" to { withUpdate(it, UpdateState.Loaded(update)) },
+        "update-installing" to { withUpdate(it, UpdateState.Installing(update)) },
+        "update-installing-returned" to { withUpdate(it, UpdateState.Installing(update, returned = true)) },
+        "update-failed-download" to { withUpdate(it, UpdateState.Failed(update, UpdateState.Reason.DOWNLOAD)) },
+        "update-failed-not-allowed" to { withUpdate(it, UpdateState.Failed(update, UpdateState.Reason.NOT_ALLOWED)) },
+        "update-signed-out" to {
+            it.screen.showSignedOut()
+            showUpdate(it, UpdateState.Available(update))
+        },
     )
 
     const val SERVER = "https://musik.example.org"

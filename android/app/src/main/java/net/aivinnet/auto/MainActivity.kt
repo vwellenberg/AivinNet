@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.aivinnet.auto.databinding.ActivityMainBinding
+import net.aivinnet.auto.update.UpdateFlow
 import java.io.IOException
 
 /**
@@ -209,6 +210,7 @@ class MainActivity : AppCompatActivity() {
         binding.carHelpButton.setOnClickListener { showCarHelp() }
         binding.syncButton.setOnClickListener { scheduleSync() }
         binding.deleteOfflineButton.setOnClickListener { confirmDeleteOffline() }
+        UpdateFlow(this, binding.updateCard)
 
         render()
         lifecycleScope.launch { memory.signInState.collect(::showSignIn) }
@@ -391,9 +393,10 @@ class MainActivity : AppCompatActivity() {
     // region Dialogs
 
     private fun showAccount() {
+        val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.account_title, api.store.username.orEmpty()))
-            .setMessage(getString(R.string.account_message, api.store.baseUrl.orEmpty()))
+            .setMessage(getString(R.string.account_message, api.store.baseUrl.orEmpty(), version))
             .setPositiveButton(R.string.logout_button) { _, _ -> logout() }
             .setNegativeButton(R.string.address_change) { _, _ -> changeAddress() }
             .showWithEqualButtons()

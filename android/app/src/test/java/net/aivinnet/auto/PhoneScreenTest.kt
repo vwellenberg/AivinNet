@@ -107,6 +107,35 @@ class PhoneScreenTest {
         assertFalse(activity.findViewById<View>(R.id.scroll).canScrollVertically(1))
     }
 
+    /** Signed out it is below, so that nothing jumps while somebody types. */
+    @Test
+    fun `an update is below the login and above the account, a gap apart`() = PhoneStates.onPhone(phone) { activity ->
+        fun view(id: Int) = activity.findViewById<View>(id)
+        val gap = (16 * activity.resources.displayMetrics.density).toInt()
+
+        PhoneStates.all.getValue("update-signed-out")(activity)
+        PhoneStates.layOut(activity, whole = true)
+        assertEquals(gap, view(R.id.updateCard).top - view(R.id.loginCard).bottom)
+
+        PhoneStates.all.getValue("update-available")(activity)
+        PhoneStates.layOut(activity, whole = true)
+        assertEquals(gap, view(R.id.accountCard).top - view(R.id.updateCard).bottom)
+    }
+
+    @Test
+    fun `the update button is off exactly while a tap could do nothing`() = PhoneStates.onPhone(phone) { activity ->
+        val off = setOf("update-downloading", "update-installing", "update-loaded-music")
+        val states = PhoneStates.all.filterKeys { it.startsWith("update-") }
+        assertTrue("${states.keys}", states.keys.containsAll(off))
+        for ((name, show) in states) {
+            show(activity)
+            val button = activity.findViewById<View>(R.id.updateButton)
+            assertTrue("$name: it never goes away, or the lists below would jump", button.isShown)
+            assertEquals(name, name !in off, button.isEnabled)
+            assertEquals(name, name == "update-downloading", activity.findViewById<View>(R.id.updateBar).isShown)
+        }
+    }
+
     @Test
     fun `the first lists show without scrolling after signing in`() = onBothPhones(phone) { activity ->
         PhoneStates.all.getValue("signed-in-first")(activity)

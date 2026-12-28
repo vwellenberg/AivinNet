@@ -35,7 +35,7 @@ android {
         // only android.yml may build the APK people install, or a new workflow starting at 1
         // would be refused as a downgrade.
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "0.1.0"
+        versionName = "0.1.${System.getenv("GITHUB_RUN_NUMBER") ?: "0-dev"}"
     }
 
     // The fixed key (#747). Every debug build signs with a fresh key on the runner, so a new APK

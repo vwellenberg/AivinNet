@@ -77,6 +77,11 @@ uploaded: it leaves only when you share it yourself.
 
 **A public share link** exists only if you set one up (see [remote-access.md](remote-access.md#share-a-rewind-story-with-anyone)): a second, separate process that serves nothing but share links, put on the internet through Tailscale Funnel. It answers with `noindex` and `no-referrer`, so search engines do not list it and the pages it links to are not told where the visitor came from. Everything else of AivinNet stays as private as before.
 
+**The Android app** asks **GitHub** (github.com) for its newest version when its
+phone screen opens, at most every 6 hours, and downloads it only when you tap
+**Install update**. It sends no account, no server address and nothing about your
+library. GitHub sees the phone's network address, as for any download.
+
 No install path needs the network to run: the AppImage, the binaries and the
 **Docker** image all ship the web interface inside the artifact. (Docker
 images before 2026.10 downloaded it from GitHub on first start; that fallback

@@ -30,8 +30,12 @@ until you allow them, once:
 
 AivinNet is now among the media apps in the car.
 
-**Updates:** the link above always has the newest version. Install it over the old one; your
-sign-in and your downloads stay.
+**Updates:** the app tells you when there is a new version. Stop the music, tap **Install update**
+and open AivinNet again afterwards; your sign-in and your downloads stay.
+
+- The first time, Android asks you to allow AivinNet to install apps. Turn on the switch and go back.
+- If Google Play Protect offers to scan the app, tap **Scan app**, and leave Play Protect on.
+- If your version does not have this yet, use the link above once more and install it over the old one.
 
 ## In the car
 

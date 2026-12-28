@@ -126,6 +126,19 @@ class MainActivityTest {
     }
 
     @Test
+    fun `the account dialog names the server and the version of the app`() {
+        val running = JsonServer(::library).also { server = it }
+        session.saveLogin("http://127.0.0.1:${running.port}", "alice", "access", "refresh")
+        val version = app.packageManager.getPackageInfo(app.packageName, 0).versionName
+        assertTrue("$version", version.orEmpty().startsWith("0.1."))
+        onScreen { activity ->
+            activity.findViewById<View>(R.id.logoutButton).performClick()
+            val message = ShadowDialog.getLatestDialog().findViewById<TextView>(android.R.id.message).text.toString()
+            assertTrue(message, message.startsWith("Server: http://127.0.0.1:${running.port}\nVersion: $version\n"))
+        }
+    }
+
+    @Test
     fun `a server that is off is named, and asked again on request`() {
         val port = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort }
         session.saveLogin("http://127.0.0.1:$port", "alice", "access", "refresh")

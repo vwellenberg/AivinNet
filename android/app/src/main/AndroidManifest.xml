@@ -10,6 +10,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Offline downloads run as a dataSync foreground service (OfflineDownloadService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!--
+        The app updates itself (package update). Google Play forbids that: a build for it has to go without these two
+        and without the receiver below. The second one lets Android 12+ skip its own question.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!-- To see whether Tailscale is installed and to ask it to connect (Tailscale.kt). -->
     <queries>
@@ -69,6 +75,11 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+
+        <!-- Belongs to the package update, see the permissions above. Only Android calls it, through a PendingIntent. -->
+        <receiver
+            android:name=".update.UpdateResultReceiver"
+            android:exported="false" />
 
         <service
             android:name=".OfflineDownloadService"

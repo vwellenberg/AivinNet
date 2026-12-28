@@ -147,12 +147,16 @@ class PlaybackResumptionTest {
         assertEquals(1, player.currentMediaItemIndex)
         assertEquals(83_000, player.currentPosition)
         assertTrue(player.playWhenReady)
+        // Nobody answers at SERVER, so nothing is heard: a dead spot counts as playing.
+        waitFor("the status") { PlaybackStatus.plays.value }
+        val track = player.currentMediaItem!!
         val uri = player.currentMediaItem?.localConfiguration?.uri
         assertNotNull(uri)
         assertTrue("$uri", uri.toString().startsWith("$SERVER/file/b/"))
 
         // What the player does from here on is what the next resumption finds.
         player.pause()
+        waitFor("the pause") { !PlaybackStatus.plays.value }
         player.seekTo(2, 5_000)
         waitFor("the stored seek") { store.load(account)?.index == 2 }
         assertEquals(last.copy(index = 2, positionMs = 5_000), store.load(account))
@@ -210,8 +214,14 @@ class PlaybackResumptionTest {
         waitFor("the answer") { player.playWhenReady }
         assertEquals(0, player.mediaItemCount)
 
+        // The service ends in the middle of a track.
+        signIn()
+        player.setMediaItem(track)
+        player.prepare()
+        waitFor("the status") { PlaybackStatus.plays.value }
         browser.release()
         controller.destroy()
+        assertFalse(PlaybackStatus.plays.value)
 
         thePhoneShowsWhetherTheServerAnswers()
     }

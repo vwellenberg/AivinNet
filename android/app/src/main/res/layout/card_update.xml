@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only when there is a newer version (UpdateCard). Below the login, where nothing jumps while typing. Signed in, on top. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Aivin.Card"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:visibility="gone">
+
+    <TextView
+        android:id="@+id/updateTitle"
+        style="@style/Aivin.Heading"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/update_title" />
+
+    <TextView
+        android:id="@+id/updateVersion"
+        style="@style/Aivin.Body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp" />
+
+    <TextView
+        android:id="@+id/updateText"
+        style="@style/Aivin.Lead"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:accessibilityLiveRegion="polite" />
+
+    <!-- The text above says it to TalkBack. -->
+    <ProgressBar
+        android:id="@+id/updateBar"
+        style="@android:style/Widget.ProgressBar.Horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="18dp"
+        android:layout_marginTop="8dp"
+        android:importantForAccessibility="no"
+        android:max="100"
+        android:maxHeight="18dp"
+        android:minHeight="18dp"
+        android:progressDrawable="@drawable/progress_offline"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/updateButton"
+        style="@style/Aivin.Button"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:text="@string/update_button" />
+</LinearLayout>

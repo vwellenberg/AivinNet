@@ -41,6 +41,7 @@ Every run of the workflow **Android** on `master` produces two APKs:
 
 `versionCode` is the workflow's run number. Android refuses an update with a lower number, so
 every build counts up, and only `android.yml` may build the APK that people install.
+`versionName` is `0.1.<run number>` (`0.1.0-dev` in a local build). The app shows it under **Account**.
 
 ### Create the fixed key (once)
 
@@ -330,6 +331,41 @@ been ended completely, hence the advice to use Always-on VPN. To see Tailscale a
 - **App icon:** only the pixel planet with its steps, no rim, no light plate. Its outermost corners touch the edge of a
   round icon. Between the steps lies a darker purple of the planet; without any ground Android would paint it black.
   All PNGs come from `scripts/icons/render.py`. Change icons there, never one by one.
+
+## Updates from inside the app
+
+No store tells anyone about a new version, so the app does it itself: everything is in the package `update`.
+
+- **Source:** `aivinnet-auto.json` beside the APK on `android-latest`, with version, size and SHA-256. The job
+  `publish` writes it from the APK it uploads. ⚠️ The APK goes up first, the JSON last, in two commands. In between
+  the checksum does not match, nothing is installed, and the next tap works. The other way round, every phone that is
+  one build behind would be offered an APK that is not there yet.
+- **When it asks:** only when the phone screen opens, never from the car or in the background. Not again for 6 hours
+  after an answer, 15 minutes after a failure. What it found is stored, so the card is there at once next time.
+- **The request** goes to GitHub with a client of its own. The one of `AivinApi` would add the sign-in.
+- **A tap** reads the JSON again, downloads into the cache, compares size and SHA-256 and gives the APK to Android's
+  `PackageInstaller`. Android itself also refuses an APK with another key or a lower `versionCode`.
+- **Never while music plays:** the update ends the app. `PlaybackStatus` counts a dead spot as playing. The app looks
+  right before the commit and before Android's question. The update then waits for another tap, also after the music
+  has stopped: that may only be a break on the road.
+- **Android's own question:** Android 8 to 11 always asks. From Android 12 on it may skip that when an app updates
+  itself, holds `UPDATE_PACKAGES_WITHOUT_USER_ACTION` and targets a recent API level. Do not count on it.
+- **Google Play Protect** can still offer to scan a new build. It does so after the commit and tells the app nothing.
+  That is why the button works again as soon as somebody comes back to the screen while it says "Installing". A "no"
+  arrives as `STATUS_FAILURE_ABORTED` or `STATUS_FAILURE_BLOCKED` and is no error.
+- **Permission:** the user has to allow AivinNet as a source once. It is asked for before the download. ⚠️ Android 11
+  ends the app when it is granted. The screen comes back and still gets the answer, so `UpdateFlow` keeps nothing in memory.
+- **Debug builds never ask.** Their key is another one on every run, and Android would refuse the update. This also
+  keeps the tests that start the screen off the network.
+- **Permissions to stay away from:** in some countries Play Protect blocks apps from outside the Play Store that
+  declare access to SMS, to notifications (listener) or to accessibility services. One of them in the manifest could
+  end the updates there.
+- **Google Play** forbids apps that update themselves. A build for it has to go without the package `update`, the two
+  permissions and the receiver in the manifest, and the card: `<include>` in `activity_main.xml` and one line in
+  `MainActivity`.
+
+Tests: `UpdateRulesTest`, `UpdateSourceTest`, `AppUpdaterTest`, `UpdateInstallerTest`, `UpdateFlowTest`, and
+`TestAndroidAppUpdatesItself` in `tests/test_packaging_manifests.py` for the names the workflow and the app share.
 
 ## App texts
 
