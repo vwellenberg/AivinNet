@@ -106,18 +106,19 @@ let closed = false
 /** A scan has found something while a card was being written. */
 let missed = false
 
-async function load() {
+/** Whether the list on screen is the one the server has now. */
+async function load(): Promise<boolean> {
     missed = false
     error.value = ''
     loading.value = true
     const data = await getAuditAlbums()
     // Closed while loading: nobody has seen these.
-    if (closed) return
+    if (closed) return false
     loading.value = false
 
     if (!data) {
         error.value = 'Could not load the check.'
-        return
+        return false
     }
 
     albums.value = data.albums
@@ -129,6 +130,7 @@ async function load() {
         for (const key of data.new) newKeys.value.add(key)
         libraryCheck.markSeen(data.new)
     }
+    return true
 }
 
 const LABELS: Record<AuditReason, string> = {
@@ -224,10 +226,19 @@ async function merge(album: AuditAlbum) {
         const summary = `${result.failed.length} of ${album.trackcount} files could not be written`
         failures.value[album.key] = `${summary}. ${first.filepath.split('/').pop()}: ${first.error}`
         new Notification(summary, NotifType.Error)
+        await load()
+        return
+    }
+    // Written without an error is not one album yet: files that name different
+    // albums keep them, and only the list knows.
+    const left = (await load()) && albums.value.find(a => a.key === album.key && a.reasons.includes('split'))
+    if (left) {
+        failures.value[album.key] =
+            `Still ${left.fragments} albums: the files name different ones. Give them the same album with "Edit tags" in a track's menu.`
+        new Notification(`"${album.title}" is still split`, NotifType.Error)
     } else {
         new Notification(`"${album.title}" is one album now`, NotifType.Success)
     }
-    await load()
 }
 
 // A scan that ends while the dialog is open: "Check" in its toast opens nothing

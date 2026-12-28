@@ -23,6 +23,7 @@ import LibraryAudit from '@/components/modals/LibraryAudit.vue'
 import useAuth from '@/stores/auth'
 import useLibraryCheck from '@/stores/libraryCheck'
 import useModal from '@/stores/modal'
+import { useToast } from '@/stores/notification'
 
 const album = (title: string, reasons = ['no_track_numbers']) => ({
     key: `/music/${title}/|${title}`,
@@ -165,6 +166,24 @@ describe('library check dialog', () => {
         expect(w.find('[role="alert"]').text()).toBe(
             '1 of 12 files could not be written. 1-11. Dawn.mp3: The file is not there any more'
         )
+    })
+
+    it('claims one album only when the list agrees', async () => {
+        const w = await open({ albums: [split()], ignored: 0, new: [] })
+        mergeAlbum.mockResolvedValue({ result: { applied: ['a'], failed: [] } })
+        const toast = () => useToast().notifs.at(-1)?.text
+        getAlbums.mockResolvedValue({ albums: [{ ...split(), fragments: 2 }], ignored: 0, new: [] })
+        await w.find('button.merge').trigger('click')
+        await flushPromises()
+
+        expect(toast()).toBe('"Game" is still split')
+        expect(w.find('[role="alert"]').text()).toContain('Still 2 albums')
+
+        getAlbums.mockResolvedValue({ albums: [album('Game')], ignored: 0, new: [] })
+        await w.find('button.merge').trigger('click')
+        await flushPromises()
+
+        expect(toast()).toBe('"Game" is one album now')
     })
 
     it('leads from loose songs to their folder: they have no album page', async () => {

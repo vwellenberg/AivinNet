@@ -610,6 +610,29 @@ def test_a_number_tag_written_outside_the_app_wins_at_the_next_edit(root):
     assert [_position(name) for name in ("2. bb.mp3", "3. cc.mp3")] == [(1, 2), (2, 1)]
 
 
+@pytest.mark.parametrize("fields", [{"track": 7}, {"track": 7, "title": "Dusk"}], ids=["number", "number and title"])
+def test_a_disc_tag_written_outside_the_app_is_not_replaced_by_the_one_in_the_name(root, fields):
+    """The library still has the disc of the name. The edit is about the track number."""
+    from mutagen import id3
+
+    from aivinnet.lib import index
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    for name in ("1-01. Dawn.mp3", "2-02. Dusk.mp3", "2-03. Home.mp3"):
+        _untagged(root / "Rip" / name)
+    index._index_everything()
+    assert _position("2-02. Dusk.mp3") == (2, 2), "the premise"
+    dusk = root / "Rip" / "2-02. Dusk.mp3"
+    tags = id3.ID3()
+    tags.add(id3.TPOS(encoding=3, text="3/3"))
+    tags.save(dusk)
+
+    edit_track_tags_by_filepath(dusk.as_posix(), fields)
+
+    assert str(id3.ID3(dusk)["TPOS"]) == "3/3"
+    assert _position("2-02. Dusk.mp3") == (3, 7)
+
+
 def test_a_new_title_does_not_cost_the_number_when_the_folder_no_longer_counts(root):
     """With two of three files left the names prove nothing any more, and both songs became track 1."""
     from aivinnet.lib import index
@@ -665,14 +688,20 @@ class TestTheLibraryIsFreeWhileTheBackfillReads:
         _as_stored_before(*self.NAMES)
 
         def run(action) -> int:
-            real, left = taglib.TinyTag, [action]
+            real, left, errors = taglib.TinyTag, [action], []
+
+            def other_thread(action):
+                try:
+                    action()
+                except BaseException as exc:
+                    errors.append(exc)
 
             class Slow:
                 @staticmethod
-                def get(path):
-                    tags = real.get(path)
+                def get(path, **kwargs):
+                    tags = real.get(path, **kwargs)
                     if left:
-                        other = threading.Thread(target=left.pop(), daemon=True)
+                        other = threading.Thread(target=other_thread, args=(left.pop(),), daemon=True)
                         other.start()
                         other.join(10)
                         assert not other.is_alive(), "the backfill holds the library"
@@ -680,7 +709,9 @@ class TestTheLibraryIsFreeWhileTheBackfillReads:
 
             with monkeypatch.context() as patch:
                 patch.setattr(taglib, "TinyTag", Slow)
-                return track_numbers.backfill()
+                filled = track_numbers.backfill()
+            assert errors == []
+            return filled
 
         return run
 

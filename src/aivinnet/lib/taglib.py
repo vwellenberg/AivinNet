@@ -404,13 +404,15 @@ def _genre_text(tags: TinyTag) -> str | None:
     return ", ".join(filter(None, [tags.genre, *more]))
 
 
-def has_own_names(filepath: str) -> tuple[bool, bool]:
+def own_names(filepath: str) -> tuple[bool, list[str]]:
     """
-    Whether the file itself names its (artist, album). Where it does not,
-    `get_tags` takes the album artist or the file name, and the folder's name.
+    Whether the file itself names its artist, and each album it names. Where it
+    does not, `get_tags` takes the album artist or the file name, and the
+    folder's name. Of several albums it takes the first.
     """
     tags = TinyTag.get(filepath)
-    return bool(tags.artist or next(iter(tags.other.get(ARTISTS_KEY, [])), None)), bool(tags.album)
+    has_artist = bool(tags.artist or next(iter(tags.other.get(ARTISTS_KEY, [])), None))
+    return has_artist, [tags.album, *tags.other.get("album", [])] if tags.album else []
 
 
 def read_genres(filepath: str) -> list[str]:
@@ -439,17 +441,23 @@ def read_genres(filepath: str) -> list[str]:
 FolderNumbers = dict[str, tuple[int | None, int]]
 
 
-def folder_numbers(folder: pathlib.Path) -> FolderNumbers | None:
-    """`folder_track_numbers` of the audio files the scan sees; None if the folder cannot be listed now."""
+def audio_files(folder: pathlib.Path) -> list[str] | None:
+    """The names of the audio files the scan sees in a folder; None if it cannot be listed now."""
     try:
         with os.scandir(folder) as entries:
-            return folder_track_numbers(
+            return [
                 entry.name
                 for entry in entries
                 if entry.name.lower().endswith(SUPPORTED_FILES) and not is_hidden_path(entry.name) and entry.is_file()
-            )
+            ]
     except OSError:
         return None
+
+
+def folder_numbers(folder: pathlib.Path) -> FolderNumbers | None:
+    """`folder_track_numbers` of the audio files the scan sees; None if the folder cannot be listed now."""
+    names = audio_files(folder)
+    return None if names is None else folder_track_numbers(names)
 
 
 def folder_numbers_once() -> Callable[[pathlib.Path], FolderNumbers | None]:

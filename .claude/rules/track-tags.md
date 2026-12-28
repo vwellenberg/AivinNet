@@ -374,7 +374,7 @@ nicht von „50 Cent" zu unterscheiden, in einem durchnummerierten Ordner schon:
 mit Nummer, das mindestens 80 % aller Namen, und mindestens 80 % der Nummern verschieden.
 `X.mp3` neben `X.wav` ist ein Name. Tags gewinnen immer, die Disc aus dem Namen gilt nur
 zusammen mit der Nummer aus dem Namen. ⚠️ Beide gelten also nur, solange die Datei **kein** Nummern-Tag
-hat. Wer eines schreibt, schreibt die CD mit (`track_edit._edit`), sonst landet der Song auf CD 1. Nur nicht, wo der Titel selbst CD und Nummer nennt: Das Tag bestätigt ihn, sofort oder beim nächsten Edit, und „2-10. Music Bank“, „2-11. Music Bank“ … wären ein Song. Dort behält nur die Zeile die CD (`_keep_numbers_from_name`). Die Disc ist **eine** Ziffer: Mit zweien wäre
+hat. Wer eines schreibt, schreibt die CD mit (`track_edit._has_to_write_disc`), aber nie über ein CD-Tag, das seit dem Scan von außen dazukam, sonst landet der Song auf CD 1. Nur nicht, wo der Titel selbst CD und Nummer nennt: Das Tag bestätigt ihn, sofort oder beim nächsten Edit, und „2-10. Music Bank“, „2-11. Music Bank“ … wären ein Song. Dort behält nur die Zeile die CD (`_keep_numbers_from_name`). Die Disc ist **eine** Ziffer: Mit zweien wäre
 `01-50_cent-in_da_club` Track 50 von Disc 1. Boxen ab Disc 10 liest die Regel deshalb nicht.
 ⚠️ **Die Nummer aus dem Dateinamen ordnet nur, sie ändert keinen Titel.** `strip_track_number` nimmt
 eine Nummer vom Titel, wenn das Tag sie bestätigt. Bestätigte der Dateiname sich selbst, blieb bei
@@ -432,12 +432,20 @@ deshalb vor dem ersten Schreiben alle neuen Hashes aus (`track_edit.plan_album_m
 sobald einer schon einem **anderen Song** gehört, auch einer Datei, die ihn im selben Merge erst später
 abgibt, oder sobald sich eine Datei nicht lesen lässt. „Anderer Song“ entscheidet nicht der Hash allein
 (`_song_of`): Eine zweite Kopie des Albums oder der Rest eines halb gescheiterten Merges hat vorher einen
-anderen und ist trotzdem derselbe Song. Eine seit dem Scan gelöschte Datei hält die übrigen nicht auf,
+anderen und ist trotzdem derselbe Song. ⚠️ Nennt der Dateiname keinen Interpreten, beweist der gleiche
+Titel nichts: „01 - Intro“ (Album-Interpret Queen) und „07 - Intro“ sind zwei Songs. Dann müssen auch Nummer
+und Länge stimmen (`_is_same_song`). Eine seit dem Scan gelöschte Datei hält die übrigen nicht auf,
 wird aber auch nicht mehr geschrieben. Jeder Schreibvorgang prüft seinen Hash dann noch einmal und
 nimmt sich sonst zurück. Dateien ohne Album-Tag bekommen das Album-Tag der anderen dazu: Ihr Album ist
 der Ordner, und kein Album-Interpret führt die beiden zusammen. ⚠️ Das Tag, wie es in den Dateien steht,
 nie den **angezeigten** Titel: „Rip (Deluxe Edition)“ heißt auf dem Schirm „Rip“, und das ist ein anderes
-Album. Sind sich die anderen nicht einig, bleibt die Datei ohne.
+Album. Sind sich die anderen nicht einig, nennt eine zwei Alben, oder gehörte die Datei beim Scan noch zu
+einem anderen Album (ihr Tag ist seitdem weg), bleibt sie ohne. Sonst zöge der Favorit der einen Ausgabe zur
+anderen. Das Album bleibt dann geteilt, und der Dialog sagt das, statt Erfolg zu melden.
+⚠️ **Der Favorit eines Ordner-Albums hängt auch an gelöschten Dateien**, bis zum nächsten Scan: Ihre Zeile
+steht noch. `_is_last_of_album` zählt sie nur dort nicht mit, und nur, wenn im Ordner keine Datei liegt, die
+die Bibliothek nicht kennt (dann wurde sie umbenannt). Ein Album mit Tag kann mit seiner Datei umgezogen
+sein, dort zählt sie weiter.
 
 - **Ob etwas ein Album ist, sagt das Cover.** „Alle Tracks haben dieselbe Nummer" traf in 13.171
   Tracks 88 Ordner, fast alles Geräusche und eigene Aufnahmen. Mit Cover bleiben 12, alle echt
