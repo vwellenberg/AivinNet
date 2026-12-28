@@ -207,8 +207,13 @@ git fetch --prune && git branch -D <branch>
   kamen auch die Client-Fixe aus #592). Audit also auf **jedes** Manifest: `uv.lock`,
   `client/yarn.lock`, `mcp_server/requirements.txt` **und** `android/gradle/libs.versions.toml` — `mcp_server` hatte vor #594 niemand
   geprüft. Die Untergrenzen hebt Dependabot trotzdem mit (`versioning-strategy: increase`),
-  damit `pyproject.toml` nicht hinter dem Lock zurückbleibt. ⚠️ Diese PRs mergen **nicht** von
-  selbst — `--auto` setzt nur, wer es einschaltet.
+  damit `pyproject.toml` nicht hinter dem Lock zurückbleibt.
+  **Kleine Updates (Patch, Minor) mergen seit 2026-12-28 von selbst**, jede Nacht und nur mit grünen Checks
+  (`merge-updates.yml`, `scripts/merge_updates.py`; Wunsch des Users). Offen bleiben Majors, Vorabversionen, Actions
+  (Schreibrechte im Release, kein Cooldown), `mcp_server` (kein Check installiert es) und jeder PR, in den jemand gepusht
+  hat. Warum steht in der Zusammenfassung des Laufs. ⚠️ **Dafür nie `--auto` in einem Workflow:** Ein Merge mit dem
+  Token eines Workflows löst keinen anderen Workflow aus, das Update käme ohne jeden Fehler nie auf den Server. Das
+  Skript startet Deploy, CI und bei `android/` den App-Build deshalb selbst (`workflow_dispatch`).
   Bis 2026-10-23 stand dort nur `github-actions`: Für Bibliotheken gab es Alerts, aber nie einen
   PR, und Pillow lag 35 Advisories zurück (#573).
 - **Vendored Code:** `src/aivinnet/lib/pydub/` ist Third-Party, von Linting/Mypy ausgeschlossen — und
