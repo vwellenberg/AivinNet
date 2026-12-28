@@ -147,6 +147,7 @@ class _StubTrack:
         self.added = last_mod
         self.trackhash = "track"
         self.albumhash = albumhash
+        self.artists = self.albumartists = []
         self.extra = {}
 
 
@@ -171,7 +172,7 @@ class TestFilterModdedPrunesHidden:
         # taglib may be a MagicMock here, and a mock answers "yes" to "read again?".
         monkeypatch.setattr(tagger, "read_before_artist_rule", lambda extra: False)
         monkeypatch.setattr(tagger.TrackTable, "get_all", lambda: iter(tracks), raising=False)
-        kept, _, modified, _, removed = tagger.IndexTracks.filter_modded(ScanScope(roots={"/music/": True}))
+        kept, _, _, modified, _, removed = tagger.IndexTracks.filter_modded(ScanScope(roots={"/music/": True}))
 
         assert removed == {
             "/music/._01 - Real.mp3",

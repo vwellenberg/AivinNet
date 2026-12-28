@@ -8,7 +8,16 @@ nothing moved them. `remap_by_path` is the part that decides what moves.
 
 from types import SimpleNamespace
 
-from aivinnet.lib.rescan_remap import hashes_by_path, remap_by_path, remap_pairs
+import pytest
+
+from aivinnet.lib.rescan_remap import (
+    ArtistNames,
+    artist_names,
+    hashes_by_path,
+    remap_artists_by_path,
+    remap_by_path,
+    remap_pairs,
+)
 
 
 class TestRemapByPath:
@@ -103,3 +112,68 @@ def test_only_retired_albums_follow_the_majority_of_their_files():
     before = {"a": "old", "b": "old", "c": "old", "d": "kept", "e": "gone", "f": ""}
     after = {"a": "guest", "b": "main", "c": "main", "d": "main", "new": "kept", "f": "main"}
     assert remap_albums_by_path(before, after) == {"old": "main"}
+
+
+def _names(artists: str, albumartists: str = "", shared: str = "") -> ArtistNames:
+    return ArtistNames(*(tuple(part.split()) for part in (artists, albumartists, shared)))
+
+
+class TestRemapArtistsByPath:
+    """What became of an artist no file names any more."""
+
+    @pytest.mark.parametrize(
+        ("before", "after", "moved"),
+        [
+            pytest.param(["Adda"], ["Ada"], {"Adda": "Ada"}, id="renamed"),
+            pytest.param(["Adda Eve"], ["Ada Eve"], {"Adda": "Ada"}, id="the other one stays"),
+            pytest.param(["Adda", "Adah"], ["Ada", "Ada"], {"Adda": "Ada", "Adah": "Ada"}, id="two become one"),
+            pytest.param(["Adda", "Adda"], ["Ada", "Adda"], {}, id="still named elsewhere"),
+            pytest.param(["Adda", "Adda"], ["Ada", None], {"Adda": "Ada"}, id="the other file is gone"),
+            pytest.param(["Adda"], [None], {}, id="all files are gone"),
+            pytest.param(["Adda Eve"], ["Eve"], {}, id="taken off"),
+            pytest.param(["Duo"], ["Ada Eve"], {}, id="split"),
+            pytest.param(["Duo", "Duo"], ["Ada", "Eve"], {}, id="two ways"),
+            pytest.param(["Adda", "Adda"], ["Ada", "Ada Eve"], {"Adda": "Ada"}, id="a guest came along"),
+            pytest.param(["Adda Ewe"], ["Ada Eve"], {}, id="two at once, nobody says who is who"),
+            pytest.param(["Adda Ewe", "Adda"], ["Ada Eve", "Ada"], {"Adda": "Ada"}, id="unless another file does"),
+            pytest.param(["Adda Ewe", "Adda"], ["Ida Eve", "Ada"], {}, id="and they agree"),
+            pytest.param(["Ada", "Eve"], ["Eve", "Ada"], {}, id="swapped"),
+            pytest.param(["Adda", "Ada"], ["Ada", "Eve"], {"Adda": "Ada"}, id="the next one took the name"),
+        ],
+    )
+    def test_which_ones_move(self, before, after, moved):
+        old = {str(n): _names(names) for n, names in enumerate(before)}
+        new = {str(n): _names(names) for n, names in enumerate(after) if names is not None}
+        assert remap_artists_by_path(old, new) == moved
+
+    @pytest.mark.parametrize(
+        ("before", "after", "moved"),
+        [
+            pytest.param(("Adda", "Adda"), ("Ada", "Ada"), {"Adda": "Ada"}, id="both"),
+            pytest.param(("Adda", "Ada"), ("Ada", "Ada"), {"Adda": "Ada"}, id="to the album artist"),
+            pytest.param(("Ada", "Adda"), ("Ada", "Ada"), {"Adda": "Ada"}, id="to the artist"),
+            pytest.param(("Adda", "Adda"), ("Ada", "Eve"), {}, id="two answers"),
+            pytest.param(("Duo", "Ada"), ("Ada Eve", "Ada"), {}, id="a split next to one of the two"),
+            pytest.param(("Duo", "Duo"), ("Ada Eve", "Ada"), {}, id="a split into both tags"),
+            pytest.param(("Eve", "", "Adda"), ("Eve", "Eve"), {}, id="the album decided anew"),
+            pytest.param(("Adda", "Adda"), ("Ada", "", "Various"), {"Adda": "Ada"}, id="and so it does here"),
+            pytest.param(("Eve", "Adda"), ("Eve", "Ada", ""), {"Adda": "Ada"}, id="album artist only"),
+        ],
+    )
+    def test_artist_and_album_artist_are_compared_apart(self, before, after, moved):
+        assert remap_artists_by_path({"a": _names(*before)}, {"a": _names(*after)}) == moved
+
+    def test_an_album_artist_the_album_decided_on_is_still_there(self):
+        before = {"a": _names("Eve", "Various"), "b": _names("Ida", "", "Various")}
+        after = before | {"a": _names("Eve", "Ada")}
+        assert remap_artists_by_path(before, after) == {}
+
+    def test_names_come_from_the_track_and_the_mark_of_the_album(self):
+        track = SimpleNamespace(
+            artists=[{"name": "Ada", "artisthash": "a"}, {"name": "Eve", "artisthash": "e"}],
+            albumartists=[{"name": "Various Artists", "artisthash": "v"}],
+            extra={},
+        )
+        assert artist_names(track) == ArtistNames(("a", "e"), ("v",))
+        track.extra = {"albumartist_shared": True}
+        assert artist_names(track) == ArtistNames(("a", "e"), (), ("v",))

@@ -171,7 +171,7 @@ def _marked_artisthashes(session: Any, hashes: set[str]) -> set[str]:
     return found
 
 
-def _copy_artist_images(mapping: dict[str, str]) -> int:
+def copy_artist_images(mapping: dict[str, str]) -> int:
     """
     Give each renamed artist the picture of its old name, where it has none.
 
@@ -255,7 +255,7 @@ def _carry(tracks: Iterable[Any] | None, report: dict[str, int]) -> None:
         return
 
     if artist_map:
-        report["artist_images"] = _copy_artist_images(artist_map)
+        report["artist_images"] = copy_artist_images(artist_map)
 
     from aivinnet.db.engine import DbEngine
     from aivinnet.lib.reference_migration import (

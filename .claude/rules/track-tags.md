@@ -91,8 +91,20 @@ gibt es das alte Album und es behält alles. Bis #481 zogen nur die Favoriten mi
 war einzeln verdrahtet, und jeder vergessene verlor lautlos: Home und die Sidebar überspringen
 einen Hash, den sie nicht auflösen können. **Wer eine neue Stelle baut, die Album- oder
 Artist-Hashes speichert, hängt sie in diese Funktion.** Noch nicht drin: die Quellen `al:`/`ar:`
-der Scrobbles (Recently played, Continue listening). ⚠️ Ein Rescan nach einer Änderung **von
-außen** zieht Track- und Albumreferenzen um. Artist-Referenzen bleiben dabei stehen.
+der Scrobbles (Recently played, Continue listening).
+
+**Wohin ein Artist zieht, entscheidet für Edit und Scan dieselbe Regel**
+(`rescan_remap.remap_artists_by_path`; ein Scan nach einer Änderung **von außen** ließ Artists bis
+2026-12-28 stehen): Keine Datei nennt den alten Namen mehr, mindestens eine sagt es eindeutig (ein Name
+ging, einer kam), und jede andere, die ihn verlor, hat den neuen auch. Ein Name, der in zwei zerfällt
+oder hier so und dort anders heißt, bleibt also stehen. Interpret und Album-Interpret werden **getrennt**
+verglichen: Zusammen sah „Adda“ → „Ada“ neben dem Album-Interpreten „Ada“ aus, als wäre nur ein Name
+gegangen, und ein Duo mit dem ersten Namen als Album-Interpret zog zum zweiten.
+⚠️ Der gemeinsame Album-Interpret (`albumartist_shared`) ist dabei **kein Beleg**, er zählt nur als „noch
+da“: Löscht jemand die Songs des Haupt-Interpreten, bekommt der übrige Gast einen anderen
+Album-Interpreten, und dessen Favorit wäre der des Gelöschten geworden, ohne dass jemand etwas umbenannt hat.
+Ein **selbst gewähltes** Artist-Bild kommt beim Scan mit (`_carry_chosen_pictures`), ein online
+gefundenes nicht: Es gehört zu dem Namen, der gesucht wurde. Test: `tests_api/test_artist_rename_rescan.py`.
 
 ## ⚠️ Der Server bereinigt Titel und Interpreten beim LADEN — die Dateien bleiben, wie sie sind
 
@@ -374,7 +386,7 @@ nicht von „50 Cent" zu unterscheiden, in einem durchnummerierten Ordner schon:
 mit Nummer, das mindestens 80 % aller Namen, und mindestens 80 % der Nummern verschieden.
 `X.mp3` neben `X.wav` ist ein Name. Tags gewinnen immer, die Disc aus dem Namen gilt nur
 zusammen mit der Nummer aus dem Namen. ⚠️ Beide gelten also nur, solange die Datei **kein** Nummern-Tag
-hat. Wer eines schreibt, schreibt die CD mit (`track_edit._has_to_write_disc`), aber nie über ein CD-Tag, das seit dem Scan von außen dazukam, sonst landet der Song auf CD 1. Nur nicht, wo der Titel selbst CD und Nummer nennt: Das Tag bestätigt ihn, sofort oder beim nächsten Edit, und „2-10. Music Bank“, „2-11. Music Bank“ … wären ein Song. Dort behält nur die Zeile die CD (`_keep_numbers_from_name`). Die Disc ist **eine** Ziffer: Mit zweien wäre
+hat. Wer eines schreibt, schreibt die CD mit (`track_edit._has_to_write_disc`), aber nie über ein CD-Tag, das seit dem Scan von außen dazukam, sonst landet der Song auf CD 1. Nur nicht, wo der Titel selbst CD und Nummer nennt: Das Tag bestätigt ihn, sofort oder beim nächsten Edit, und „2-10. Music Bank“, „2-11. Music Bank“ … wären ein Song. Dort behält nur die Zeile die CD (`_keep_numbers_from_name`). Gemeint ist der Titel, wie ihn das nächste Lesen ergibt: ohne das Leerzeichen, das jemand davor tippt, und ohne Titel-Tag der Dateiname. Der Titel der Zeile kann von einem Tag stammen, das seit dem Scan weg ist. Die Disc ist **eine** Ziffer: Mit zweien wäre
 `01-50_cent-in_da_club` Track 50 von Disc 1. Boxen ab Disc 10 liest die Regel deshalb nicht.
 ⚠️ **Die Nummer aus dem Dateinamen ordnet nur, sie ändert keinen Titel.** `strip_track_number` nimmt
 eine Nummer vom Titel, wenn das Tag sie bestätigt. Bestätigte der Dateiname sich selbst, blieb bei
