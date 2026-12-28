@@ -216,6 +216,9 @@ Live 2026-10-02: ein Batch schickte 149 × `PUT /track/<hash>/tags` (eine pro Da
   `filepath` im Body sagen, welche; ohne kommt **409** mit den Kandidaten in `filepaths`, und
   nichts wird geschrieben. Ein `filepath`, der den Hash nicht trägt, ist 404. Die Antwort nennt
   in `track.filepath` immer die Datei, die tatsächlich geschrieben wurde.
+- `POST /album` antwortet in **Scan-Reihenfolge**, sortiert wird erst im Client (`stores/pages/album.ts`).
+  Wer die Antwort sonst nutzt, sortiert selbst nach Disc und Nummer: Der MCP reichte sie bis
+  2026-12-28 roh durch, und aus Alben gebaute Playlists waren verdreht.
 - Der Client-Editor und das MCP-Tool `set_track_tags` schicken den Pfad mit; `get_playlist`
   liefert ihn dafür. Batches über einen Ordner: **immer** mit `filepath`.
 - ⚠️ **Geschrieben wird in einem Job, nicht im Request (#376).** Der Edit kopiert die ganze

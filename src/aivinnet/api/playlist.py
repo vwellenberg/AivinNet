@@ -26,6 +26,7 @@ from aivinnet.lib.home.generated_playlists import GENERATED_PLAYLISTS
 from aivinnet.lib.home.recent_folders import root_prefixes
 from aivinnet.lib.playlist_maintenance import (
     TrackhashNotInPlaylist,
+    extra_occurrences,
     prune_added_at,
     prune_orphan_trackhashes,
     trackhash_diff,
@@ -239,6 +240,11 @@ class GetPlaylistQuery(GenericLimitSchema):
 def get_playlist(path: PlaylistIDPath, query: GetPlaylistQuery):
     """
     Get playlist by id
+
+    `tracks` holds each song once and only those the library has, so it can be
+    shorter than `info.count`. `missing` (entries without a song) and
+    `duplicates` (the hash of every repeated entry) say why. Both cover the
+    whole playlist, whatever page was asked for.
     """
     no_tracks = query.no_tracks
     playlistid = path.playlistid
@@ -276,6 +282,9 @@ def get_playlist(path: PlaylistIDPath, query: GetPlaylistQuery):
     # placeholder). Read before clear_lists(), which strips the map from the
     # `info` payload.
     added_at_map = (playlist.extra or {}).get("added_at") or {}
+
+    resolvable = prune_orphan_trackhashes(playlist.trackhashes, TrackStore.trackhashmap)
+    missing = len(playlist.trackhashes) - len(resolvable)
     playlist.clear_lists()
 
     serialized_tracks = []
@@ -287,6 +296,8 @@ def get_playlist(path: PlaylistIDPath, query: GetPlaylistQuery):
     return {
         "info": playlist,
         "tracks": serialized_tracks,
+        "missing": missing,
+        "duplicates": extra_occurrences(resolvable),
     }
 
 

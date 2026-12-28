@@ -1,7 +1,10 @@
 # AivinNet MCP server
 
-Lets an MCP client (e.g. Claude) search the library, manage playlists and edit
-track tags.
+Lets an MCP client (e.g. Claude) search the library, see what you listen to,
+manage playlists and edit track tags.
+
+A tool that fails answers `ok: false` with the `status` and the server's `error`.
+`Token has expired` means `AIVINNET_TOKEN` needs a new one, see [Auth](#auth).
 
 ## Tools
 
@@ -10,15 +13,18 @@ track tags.
 | Tool | What it does |
 | --- | --- |
 | `search(query, itemtype, limit)` | Search `tracks`, `albums` or `artists` (hashes included; albums carry `year`, null without a year tag) |
-| `get_album(albumhash)` | Album info (`year` as in `search`) + tracks with durations in seconds |
+| `get_album(albumhash)` | Album info (`year` as in `search`, `genres`) + tracks in album order with durations in seconds |
+| `get_favorites(itemtype, limit, start)` | Favorite `tracks`, `albums` or `artists`, newest first |
+| `get_top_played(itemtype, period, order_by, limit, start)` | Most played `tracks`, `albums` or `artists` with `playcount` and `playduration`; `period` is `alltime`, `year`, `month`, `week`, `day`, `lastmonth` or `lastweek` |
 
 ### Playlists
 
 | Tool | What it does |
 | --- | --- |
 | `list_playlists` | All playlists (id, name, count, pinned) |
-| `get_playlist(playlist_id)` | Playlist info + tracks (incl. trackhashes) |
+| `get_playlist(playlist_id)` | Playlist info + tracks (incl. trackhashes); `missing` counts dead entries, `duplicates` lists repeated ones |
 | `add_tracks_to_playlist(playlist_id, trackhashes)` | Append tracks in the given order; hashes already in the playlist are skipped (`added`/`skipped` say how many) |
+| `remove_tracks_from_playlist(playlist_id, trackhashes)` | Take tracks out of the playlist (files stay). One hash that is not in it, and nothing is removed |
 | `move_playlist_track(playlist_id, trackhash, before_trackhash)` | Move one track before another (`None` = to the end) — same operation as the UI's drag-and-drop |
 | `sort_playlist_tracks(playlist_id, by, reverse)` | Sort tracks by `title`/`artist`/`album`/`duration` and save the order |
 | `prune_orphan_tracks(playlist_id)` | Drop entries whose track no longer exists in the library |
@@ -31,19 +37,28 @@ track tags.
 lists it in `unknown`: `/playlists/<id>/add` stores any string, so a typo would
 otherwise become an orphan entry.
 
-`sort_playlist_tracks` **refuses** to run when a playlist stores more tracks
-than resolve. `/reorder` replaces the whole stored hash list, and the API only
-hands back tracks that still resolve — sorting such a playlist would silently
-delete the orphans. Run `prune_orphan_tracks` first if that is what you want.
+A playlist can store more entries than `get_playlist` shows songs. `missing`
+entries are dead: their song left the library or got a new trackhash.
+`duplicates` are songs stored more than once.
+
+`sort_playlist_tracks` **refuses** to run while entries are `missing`.
+`/reorder` replaces the whole stored hash list, and the API does not hand out the
+hashes of dead entries, so sorting would silently delete them. Run
+`prune_orphan_tracks` first if that is what you want.
 
 ### Track tags
 
 | Tool | What it does |
 | --- | --- |
-| `set_track_tags(trackhash, artists, albumartists, title, album, track, filepath)` | Write tags to the file and reindex |
+| `get_track_genres(trackhash, filepath)` | The genres in the file, and how many files its album has |
+| `set_track_tags(trackhash, artists, albumartists, title, album, track, filepath, genres, genres_for_album)` | Write tags to the file and reindex |
 
 Only the fields you pass are changed. Backed by `PUT /track/<trackhash>/tags`,
 which is **admin only** — it rewrites files on disk.
+
+`genres` replaces the whole list (`[]` removes it), so read it with
+`get_track_genres` first. `genres_for_album` writes the same genres to the
+album's other files too; `album_files` in the answer says how that went.
 
 The trackhash is derived from title/album/artist, so editing any of those gives
 the track a **new** trackhash and the old one stops resolving. The backend
@@ -55,9 +70,6 @@ tags share one. Pass `filepath` (`get_playlist` returns it) to name the file;
 without it an ambiguous hash is refused with status 409 and the candidates in
 `filepaths`, and nothing is written. The returned `filepath` is the file that
 was actually written.
-
-Planned next: custom ordering of the playlist *list* (needs a `position` field
-in the backend).
 
 ## How it runs here
 

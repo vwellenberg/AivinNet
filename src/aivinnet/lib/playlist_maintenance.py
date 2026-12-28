@@ -79,6 +79,24 @@ def trackhash_diff(submitted: Iterable[str], stored: Iterable[str]) -> tuple[lis
     return dropped, added
 
 
+def extra_occurrences(trackhashes: Iterable[str]) -> list[str]:
+    """
+    The entries that repeat an earlier one, in order: `[a, b, a, a]` -> `[a, a]`.
+
+    A caller of `GET /playlists/<id>` gets each song once, however often the list
+    stores it. The songs plus these are a permutation of the resolvable entries.
+    """
+    seen: set[str] = set()
+    extra: list[str] = []
+
+    for trackhash in trackhashes:
+        if trackhash in seen:
+            extra.append(trackhash)
+        seen.add(trackhash)
+
+    return extra
+
+
 def remove_trackhashes(trackhashes: Iterable[str], items: Iterable[dict[str, Any]]) -> list[str]:
     """
     Remove one occurrence per entry in `items` (each `{"trackhash", "index"}`)
