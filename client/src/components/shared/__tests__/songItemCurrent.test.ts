@@ -14,10 +14,6 @@ vi.mock('@/stores/queue', () => ({ default: () => queue }))
 vi.mock('@/helpers/contextMenuHandler', () => ({
     showTrackContextMenu: () => {},
 }))
-vi.mock('vue-router', async () => {
-    const actual = await vi.importActual<typeof import('vue-router')>('vue-router')
-    return { ...actual, useRoute: () => ({ path: '/folder' }) }
-})
 
 import SongItem from '../SongItem.vue'
 

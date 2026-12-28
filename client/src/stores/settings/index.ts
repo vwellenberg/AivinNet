@@ -10,7 +10,6 @@ import { usePlayer } from '@/stores/player'
 import { content_width, isMobile } from '../content-width'
 import { getLastFmApiSig } from '@/context_menus/hashing'
 import useAxios from '@/requests/useAxios'
-import { router, Routes } from '@/router'
 import {
     DARK_FROM_HOUR,
     DEVICE_TIME_ZONE,
@@ -597,10 +596,7 @@ export default defineStore('settings', {
          */
         is_alt_layout: () => content_width.value > 900,
         highlightFavoriteTracks(): boolean {
-            return (
-                !router.currentRoute.value.name?.toString().toLowerCase().startsWith('favorite') &&
-                this.keep_favorite_hearts
-            )
+            return this.keep_favorite_hearts
         },
     },
     persist: {

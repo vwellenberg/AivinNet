@@ -39,7 +39,6 @@ defineProps<{
     rating: number | null
     is_fav: boolean
     highlightFavoriteTracks: boolean
-    showFavIcon?: boolean
     help_text?: string
 }>()
 

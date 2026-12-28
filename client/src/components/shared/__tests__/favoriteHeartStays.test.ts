@@ -77,10 +77,14 @@ describe('the heart of a favourited row stays', () => {
         expect(staysVisible(true)).toBe(true)
     })
 
-    it('not on the Favorites page, where every row is one', () => {
-        route.name = 'FavoriteTracks'
+    // The Favorites page used to be the exception ("every row is one"). But a
+    // row whose heart is taken back stays listed until the page reloads, so not
+    // every row is one, and the player bar showed a heart the row beside it did not.
+    it.each(['FavoritesView', 'FavoriteTracks'])('on the Favorites pages too (%s)', name => {
+        route.name = name
         freshPinia()
 
-        expect(staysVisible(true)).toBe(false)
+        expect(staysVisible(true)).toBe(true)
+        expect(staysVisible(false)).toBe(false)
     })
 })
