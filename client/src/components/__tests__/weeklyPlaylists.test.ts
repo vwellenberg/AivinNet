@@ -89,6 +89,33 @@ describe('the row on Home', () => {
         expect(row({ lists: [{ ...jams, artists }] }).find('.weekly-lineup').exists()).toBe(true)
     })
 
+    it('sets the names anew when the font changes and the plate does not', async () => {
+        const observed: Element[] = []
+        let answer = () => {}
+        class Observer {
+            // eslint-disable-next-line no-unused-vars
+            constructor(callback: (entries: unknown[], observer: unknown) => void) {
+                answer = () => callback([], this)
+            }
+            observe = (element: Element) => void observed.push(element)
+            disconnect() {}
+        }
+        vi.stubGlobal('ResizeObserver', Observer)
+        const artists = [{ name: 'C418', here: true }, { name: 'Alien Ant Farm', here: false }]
+        const view = row({ lists: [{ ...jams, artists }] })
+        await flushPromises()
+        // The plate keeps its width, so something as wide as its words has to be watched.
+        expect(observed.map(element => element.className)).toEqual(['weekly-lines', 'weekly-probe'])
+        expect(view.findAll('.weekly-line')).toHaveLength(0)
+
+        vi.spyOn(view.find('.weekly-lines').element, 'clientWidth', 'get').mockReturnValue(320)
+        answer()
+        await flushPromises()
+        expect(view.findAll('.weekly-line mark').map(name => name.text())).toEqual(['C418'])
+        expect(view.findAll('.weekly-line').map(line => line.text()).join('|')).toContain('Alien Ant Farm')
+        vi.unstubAllGlobals()
+    })
+
     it('plays the generated playlist of the list', async () => {
         await row({ lists: [jams] }).find('.weekly-play').trigger('click')
         expect(h.play).toHaveBeenCalledWith('weeklyjams')
