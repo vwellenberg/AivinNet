@@ -59,6 +59,7 @@ def _song(path, **frames: str) -> None:
         for name, text in frames.items():
             tags.add(getattr(id3, name)(encoding=3, text=text))
         tags.save(path)
+        os.utime(path, (LONG_AGO, LONG_AGO))
 
 
 @pytest.fixture()
@@ -82,6 +83,43 @@ def _all() -> list:
     from aivinnet.store.tracks import TrackStore
 
     return TrackStore.get_flat_list()
+
+
+def _favourite(kind: str, item: str) -> None:
+    from sqlalchemy import insert
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.userdata import FavoritesTable
+
+    with DbEngine.manager(commit=True) as session:
+        session.execute(
+            insert(FavoritesTable).values(hash=f"{kind}_{item}", type=kind, timestamp=1, userid=1, extra={})
+        )
+
+
+def _favourites() -> list[str]:
+    from sqlalchemy import select
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.userdata import FavoritesTable
+
+    with DbEngine.manager() as session:
+        return list(session.scalars(select(FavoritesTable.hash)))
+
+
+def _retag(path, *drop: str, keep_time: bool = False, **frames) -> None:
+    """Another program changes the tags. `keep_time`: one that puts the old date back, so no scan sees it."""
+    from mutagen import id3
+
+    before = os.path.getmtime(path)
+    tags = id3.ID3(path)
+    for name in drop:
+        tags.delall(name)
+    for name, text in frames.items():
+        tags.setall(name, [getattr(id3, name)(encoding=3, text=text)])
+    tags.save(path)
+    changed = before if keep_time else before - 60
+    os.utime(path, (changed, changed))
 
 
 def _bytes(folder) -> dict[str, bytes]:
@@ -356,19 +394,52 @@ def test_a_song_whose_file_lost_its_tags_since_the_scan_is_still_that_song(root,
     assert {t.filepath: t.trackhash for t in _all()} == before
 
 
-def test_a_file_that_is_gone_does_not_keep_the_others(root, api):
-    for n, title in ((11, "Dawn"), (12, "Noon"), (13, "Night")):
-        _song(root / "Game" / f"1-{n}. The Plains - {title}.mp3")
+def _outside(folder, what: str) -> str:
+    """What somebody does to an album of 1, 2 and 3 between the scan and the merge; the file it is about."""
+    two = folder / "2.mp3"
+    if what == "gone":
+        two.unlink()
+    elif what == "renamed":
+        two.rename(folder / "2 new.mp3")
+    elif what == "changed":
+        _retag(two, "TALB", TIT2="Another")
+    elif what == "new":
+        _song(folder / "4.mp3", TIT2="Song 4", TPE1="Ada")
+        return "4.mp3"
+    return two.name
+
+
+@pytest.mark.parametrize("what", ["gone", "renamed", "changed", "new"])
+def test_a_merge_waits_for_the_scan_when_the_files_are_not_what_it_saw(root, api, what):
+    """Its favourites and plays move by what the library knows: a renamed file looks deleted until then."""
+    folder = root / "Game"
+    for n in (1, 2, 3):
+        _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Game")
     _scan()
-    gone = root / "Game" / "1-12. The Plains - Noon.mp3"
-    identity = _identity()[gone.name]
-    gone.unlink()
+    name = _outside(folder, what)
 
-    job = _merge(api, root / "Game", "Game")
+    assert f'"{name}" is new, changed or gone since the last scan' in _refused(root, api)
 
-    assert [os.path.basename(f["filepath"]) for f in job["result"]["failed"]] == [gone.name]
-    assert len(job["result"]["applied"]) == 2
-    assert _identity()[gone.name] == identity
+    _scan()
+    job = _merge(api, folder, "Game")
+    assert (job["state"], (job["result"] or {}).get("failed")) == ("done", []), job
+    assert {t.albumartists[0]["name"] for t in _all() if t.album == "Game"} == {"Various Artists"}
+
+
+def test_what_the_scan_skips_does_not_stop_a_merge(root, api):
+    """Broken, hidden or no audio: none of it gets into the library, so no scan would ever change that."""
+    folder = root / "Game"
+    for n in (1, 2, 3):
+        _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Game")
+    (folder / "broken.flac").write_bytes(b"no audio")
+    (folder / "._1.mp3").write_bytes(b"x")
+    (folder / "cover.jpg").write_bytes(b"x")
+    _song(folder / "Extras" / "4.mp3", TIT2="Song 4", TPE1="Ada", TALB="Extras")
+    _scan()
+    (folder / "broken 2.flac").write_bytes(b"no audio")
+    assert "broken.flac" not in _tracks(), "the premise"
+
+    assert _merge(api, folder, "Game")["state"] == "done"
 
 
 def test_a_stop_does_not_wait_until_every_file_is_read(root, api, monkeypatch):
@@ -444,7 +515,7 @@ def test_nor_when_the_other_one_was_merged_before(root, api):
     _refused(root, api)
 
 
-def test_a_file_that_lost_its_album_tag_since_the_scan_gets_it_back(root, api):
+def test_a_file_that_lost_its_album_tag_unseen_gets_it_back(root, api):
     """The library still has it in the album; what is checked is the file as the merge writes it."""
     from mutagen import id3
 
@@ -453,9 +524,7 @@ def test_a_file_that_lost_its_album_tag_since_the_scan_gets_it_back(root, api):
         _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Rip")
     _scan()
     hashes = {t.filepath: t.trackhash for t in _all()}
-    tags = id3.ID3(folder / "4.mp3")
-    tags.delall("TALB")
-    tags.save(folder / "4.mp3")
+    _retag(folder / "4.mp3", "TALB", keep_time=True)
 
     job = _merge(api, folder, "Rip", "Bob")
 
@@ -464,32 +533,47 @@ def test_a_file_that_lost_its_album_tag_since_the_scan_gets_it_back(root, api):
     assert {t.filepath: t.trackhash for t in _all()} == hashes
 
 
-def test_a_deleted_copy_does_not_take_the_favourites_with_it(root, api):
+@pytest.mark.parametrize("folder", ["Game", "Backup"])
+def test_a_deleted_copy_does_not_take_the_favourites_with_it(root, api, folder):
     """Its row stands until the next scan. What stayed on its trackhash was gone after that."""
-    from sqlalchemy import insert, select
-
-    from aivinnet.db.engine import DbEngine
-    from aivinnet.db.userdata import FavoritesTable
-
-    for name in ("1-11. The Plains - a.mp3", "1-11. The Plains - b.mp3"):
-        _song(root / "Game" / name, TIT2="Dawn", TPE2="Ada")
-    _song(root / "Game" / "1-12. The Plains - Noon.mp3", TPE2="Ada")
+    copy = root / folder / "1-11. The Plains - b.mp3"
+    for path in (root / "Game" / "1-11. The Plains - a.mp3", copy):
+        _song(path, TIT2="Dawn", TPE2="Ada", TALB="Game")
+    _song(root / "Game" / "1-12. The Plains - Noon.mp3", TPE2="Ada", TALB="Game")
+    _song(root / "Backup" / "Other.mp3")
     _scan()
     [song] = {t.trackhash for t in _all() if t.title == "Dawn"}
-    with DbEngine.manager(commit=True) as session:
-        session.execute(
-            insert(FavoritesTable).values(hash=f"track_{song}", type="track", timestamp=1, userid=1, extra={})
-        )
-    (root / "Game" / "1-11. The Plains - b.mp3").unlink()
+    _favourite("track", song)
+    copy.unlink()
 
-    job = _merge(api, root / "Game", "Game")
-    assert len(job["result"]["applied"]) == 2
+    assert copy.name in _refused(root, api)
+    _scan()
+    assert len(_merge(api, root / "Game", "Game")["result"]["applied"]) == 2
     _scan()
 
     [new_song] = {t.trackhash for t in _all() if t.title == "Dawn"}
     assert new_song != song
-    with DbEngine.manager() as session:
-        assert session.scalars(select(FavoritesTable.hash)).all() == [f"track_{new_song}"]
+    assert _favourites() == [f"track_{new_song}"]
+
+
+def test_a_copy_renamed_outside_the_app_keeps_what_the_song_has(root, api):
+    """Until the scan it looks deleted, and the edit of the other copy took the favourite to another recording."""
+    from aivinnet.lib.track_edit import edit_track_tags_by_filepath
+
+    long, short = root / "Live" / "Intro.mp3", root / "Game" / "Intro.mp3"
+    for path in (long, short):
+        _song(path, TIT2="Intro", TPE1="Ada", TALB="Game")
+    _song(root / "Game" / "Dawn.mp3", TIT2="Dawn", TPE1="Ada", TALB="Game")
+    _scan()
+    [song] = {t.trackhash for t in _all() if t.title == "Intro"}
+    _favourite("track", song)
+    long.rename(long.with_name("Intro (long).mp3"))
+
+    edit_track_tags_by_filepath(short.as_posix(), {"title": "Dawn"})
+    _scan()
+
+    assert _favourites() == [f"track_{song}"]
+    assert _tracks()["Intro (long).mp3"].trackhash == song
 
 
 def test_files_moved_outside_the_app_keep_their_album_and_artist(root, api):
@@ -565,32 +649,10 @@ def test_a_stop_ends_the_check_of_the_songs_too(root, api, monkeypatch):
     assert len(asked) == 1
 
 
-def _favourite_album(albumhash: str) -> None:
-    from sqlalchemy import insert
-
-    from aivinnet.db.engine import DbEngine
-    from aivinnet.db.userdata import FavoritesTable
-
-    with DbEngine.manager(commit=True) as session:
-        session.execute(
-            insert(FavoritesTable).values(hash=f"album_{albumhash}", type="album", timestamp=1, userid=1, extra={})
-        )
-
-
-def _favourites() -> list[str]:
-    from sqlalchemy import select
-
-    from aivinnet.db.engine import DbEngine
-    from aivinnet.db.userdata import FavoritesTable
-
-    with DbEngine.manager() as session:
-        return list(session.scalars(select(FavoritesTable.hash)))
-
-
 @pytest.mark.parametrize(
     ("other", "frames"),
-    [("07 - Intro.mp3", 39), ("07 - Intro.mp3", 350), ("Intro.mp3", 350)],
-    ids=["another number", "another number and length", "another length"],
+    [("07 - Intro.mp3", 39), ("Intro.mp3", 39), ("1 - Intro.mp3", 350)],
+    ids=["another number", "no number", "another length"],
 )
 def test_two_recordings_of_one_title_are_two_songs(root, api, other, frames):
     """The one without an album artist would arrive at the song of the one that has it."""
@@ -620,65 +682,48 @@ def test_a_copy_of_a_song_that_was_merged_follows_it(root, api):
     assert len({t.trackhash for t in _all()}) == 3
 
 
-def test_the_favourite_of_a_folder_follows_its_last_file(root, api):
-    """The other file was deleted. Its row stands until the next scan, and nothing was left of the album then."""
-    deluxe = root / "Rip (Deluxe Edition)"
-    for n in (1, 2):
-        _song(deluxe / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada")
-    for n in (3, 4, 5):
-        _song(deluxe / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB=deluxe.name)
-    _scan()
-    _favourite_album(_tracks()["1.mp3"].albumhash)
-    (deluxe / "2.mp3").unlink()
-
-    _merge(api, deluxe, "Rip", "Ada")
-    _scan()
-
-    assert _favourites() == [f"album_{_tracks()['3.mp3'].albumhash}"]
-
-
-@pytest.mark.parametrize("still_there", [True, False], ids=["renamed", "renamed and tagged"])
-def test_a_file_renamed_outside_the_app_keeps_the_favourite_of_its_folder(root, api, still_there):
-    """It looks deleted until the scan, but it is what the album of the folder consists of, unless it has a tag now."""
-    from mutagen import id3
-
+@pytest.mark.parametrize("what", ["gone", "renamed", "tagged"])
+def test_the_favourite_of_a_folder_follows_its_files_into_the_album(root, api, what):
+    """Files without an album tag are an album of their own, the folder, until a merge gives them one."""
     folder = root / "Rip"
     for n in (1, 2):
         _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada")
     for n in (3, 4, 5):
         _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Rip")
     _scan()
-    untagged, tagged = _tracks()["1.mp3"].albumhash, _tracks()["3.mp3"].albumhash
-    _favourite_album(untagged)
-    (folder / "2.mp3").rename(folder / "2 new.mp3")
-    if not still_there:
-        tags = id3.ID3(folder / "2 new.mp3")
-        tags.add(id3.TALB(encoding=3, text="Rip"))
-        tags.save(folder / "2 new.mp3")
+    assert _tracks()["1.mp3"].albumhash != _tracks()["3.mp3"].albumhash
+    _favourite("album", _tracks()["1.mp3"].albumhash)
+    if what == "tagged":
+        _retag(folder / "2.mp3", TALB="Rip")
+    else:
+        _outside(folder, what)
 
-    _merge(api, folder, "Rip", "Ada")
+    assert _merge(api, folder, "Rip", "Ada")["state"] == "error"
+    _scan()
+    assert _favourites() == [f"album_{_tracks()['1.mp3'].albumhash}"]
+    assert _merge(api, folder, "Rip", "Ada")["state"] == "done"
     _scan()
 
-    assert _favourites() == [f"album_{untagged if still_there else tagged}"]
-    assert _favourites()[0].removeprefix("album_") in {t.albumhash for t in _all()}
+    [album] = {t.albumhash for t in _all()}
+    assert _favourites() == [f"album_{album}"]
 
 
-@pytest.mark.parametrize("two_names", [True, False], ids=["a tag with two names", "a tag lost since the scan"])
-def test_the_favourite_of_an_edition_does_not_move_to_another_one(root, api, two_names):
-    from mutagen import id3
-
+@pytest.mark.parametrize("lost", ["never there", "seen", "unseen"])
+def test_the_favourite_of_an_edition_does_not_move_to_another_one(root, api, lost):
+    """One file names no album, the other the standard edition. That one has files in another folder."""
     deluxe = root / "Rip (Deluxe Edition)"
-    _song(deluxe / "1.mp3", TIT2="Bonus", TPE1="Ada", **({} if two_names else {"TALB": deluxe.name}))
-    _song(deluxe / "2.mp3", TIT2="Song", TPE1="Ada", TALB=["Rip", deluxe.name] if two_names else "Rip")
+    tag = {} if lost == "never there" else {"TALB": deluxe.name}
+    _song(deluxe / "1.mp3", TIT2="Bonus", TPE1="Ada", **tag)
+    _song(deluxe / "2.mp3", TIT2="Song", TPE1="Ada", TALB=["Rip", deluxe.name] if not tag else "Rip")
     _song(root / "Standard" / "3.mp3", TIT2="Other", TPE1="Ada", TALB="Rip")
     _scan()
     standard = _tracks()["3.mp3"].albumhash
     assert _tracks()["1.mp3"].albumhash != standard
-    _favourite_album(_tracks()["1.mp3"].albumhash)
-    if not two_names:
-        tags = id3.ID3(deluxe / "1.mp3")
-        tags.delall("TALB")
-        tags.save(deluxe / "1.mp3")
+    _favourite("album", _tracks()["1.mp3"].albumhash)
+    if tag:
+        _retag(deluxe / "1.mp3", "TALB", keep_time=lost == "unseen")
+    if lost == "seen":
+        _scan()
 
     assert _merge(api, deluxe, "Rip", "Ada")["state"] == "done"
     _scan()
@@ -687,21 +732,15 @@ def test_the_favourite_of_an_edition_does_not_move_to_another_one(root, api, two
     assert _tracks()["1.mp3"].albumhash != standard
 
 
-def test_the_old_tag_format_beside_the_new_one_is_no_second_name(root, api):
-    """ID3v1 cuts the album to 30 characters, and tinytag reads it only where the new format has none."""
-    from mutagen import id3
-
-    title = "Whispers of the Żubr and Other Long Stories"
-    folder = root / "Inbox"
-    for n in (1, 2, 3):
-        _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB=title)
-        id3.ID3(folder / f"{n}.mp3").save(folder / f"{n}.mp3", v1=2)
+def test_a_backup_of_the_album_does_not_keep_a_file_out_of_it(root, api):
+    """The folder has the name of the album, so its files belong there, however many folders have a copy."""
+    for folder in (root / "Rip", root / "Backup" / "Rip"):
+        for n in range(1, 4):
+            _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Rip")
+        _song(folder / "4.mp3", TIT2="Song 4", TPE1="Ada")
     _scan()
-    assert {t.album for t in _all()} == {title}
-    tags = id3.ID3(folder / "3.mp3")
-    tags.delete(folder / "3.mp3")
-    _song(folder / "3.mp3", TIT2="Song 3", TPE1="Ada")
 
-    assert _merge(api, folder, title, "Bob")["state"] == "done"
+    for folder in (root / "Rip", root / "Backup" / "Rip"):
+        assert _merge(api, folder, "Rip", "Ada")["state"] == "done"
 
-    assert str(id3.ID3(folder / "3.mp3")["TALB"]) == title
+    assert len({t.albumhash for t in _all()}) == 1

@@ -9,7 +9,6 @@ from aivinnet.config import UserConfig
 from aivinnet.db import Base
 from aivinnet.db.engine import DbEngine
 from aivinnet.db.utils import loose_track_folders, track_to_dataclass
-from aivinnet.lib.albumhash import album_hash
 
 # Well below SQLite's 32 766 bound variables per statement.
 _PATHS_PER_STATEMENT = 900
@@ -145,26 +144,6 @@ class TrackTable(Base):
             if also is not None:
                 also(session)
             return result.inserted_primary_key[0]
-
-    @classmethod
-    def filed_by_folder(cls, filepaths: Sequence[str]) -> set[str]:
-        """
-        Those of the files that had no album tag when they were read: their album
-        is the folder (`lib/albumhash.py`). Asked of the stored row, because
-        `mergeAlbums` gives the model another albumhash.
-        """
-        found = set()
-        with DbEngine.manager() as session:
-            for start in range(0, len(filepaths), _PATHS_PER_STATEMENT):
-                rows = session.execute(
-                    select(cls.filepath, cls.folder, cls.albumartists, cls.albumhash).where(
-                        cls.filepath.in_(filepaths[start : start + _PATHS_PER_STATEMENT])
-                    )
-                )
-                found |= {
-                    row.filepath for row in rows if row.albumhash == album_hash(None, row.folder, row.albumartists)
-                }
-        return found
 
     @classmethod
     def remove_tracks_by_filepaths(cls, filepaths: set[str]):

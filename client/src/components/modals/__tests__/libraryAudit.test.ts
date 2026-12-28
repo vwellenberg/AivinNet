@@ -186,6 +186,17 @@ describe('library check dialog', () => {
         expect(toast()).toBe('"Game" is one album now')
     })
 
+    it('claims nothing about the album when the list does not load', async () => {
+        const w = await open({ albums: [split()], ignored: 0, new: [] })
+        mergeAlbum.mockResolvedValue({ result: { applied: ['a'], failed: [] } })
+        getAlbums.mockResolvedValue(null)
+        await w.find('button.merge').trigger('click')
+        await flushPromises()
+
+        expect(useToast().notifs.at(-1)?.text).toBe('The files of "Game" are written')
+        expect(w.text()).toContain('Could not load the check.')
+    })
+
     it('leads from loose songs to their folder: they have no album page', async () => {
         const reasons = ['placeholder_title', 'unknown_artist', 'number_artist', 'placeholder_artist'] as const
         const loose = { ...album('', [...reasons]), albumhash: '', folder: '/music/sort/' }

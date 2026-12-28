@@ -433,19 +433,23 @@ sobald einer schon einem **anderen Song** gehört, auch einer Datei, die ihn im 
 abgibt, oder sobald sich eine Datei nicht lesen lässt. „Anderer Song“ entscheidet nicht der Hash allein
 (`_song_of`): Eine zweite Kopie des Albums oder der Rest eines halb gescheiterten Merges hat vorher einen
 anderen und ist trotzdem derselbe Song. ⚠️ Nennt der Dateiname keinen Interpreten, beweist der gleiche
-Titel nichts: „01 - Intro“ (Album-Interpret Queen) und „07 - Intro“ sind zwei Songs. Dann müssen auch Nummer
-und Länge stimmen (`_is_same_song`). Eine seit dem Scan gelöschte Datei hält die übrigen nicht auf,
-wird aber auch nicht mehr geschrieben. Jeder Schreibvorgang prüft seinen Hash dann noch einmal und
+Titel nichts: „01 - Intro“ (Album-Interpret Queen) und „07 - Intro“ sind zwei Songs. Deshalb müssen immer auch
+Nummer und Länge stimmen (`_is_same_song`). Jeder Schreibvorgang prüft seinen Hash dann noch einmal und
 nimmt sich sonst zurück. Dateien ohne Album-Tag bekommen das Album-Tag der anderen dazu: Ihr Album ist
 der Ordner, und kein Album-Interpret führt die beiden zusammen. ⚠️ Das Tag, wie es in den Dateien steht,
 nie den **angezeigten** Titel: „Rip (Deluxe Edition)“ heißt auf dem Schirm „Rip“, und das ist ein anderes
-Album. Sind sich die anderen nicht einig, nennt eine zwei Alben, oder gehörte die Datei beim Scan noch zu
-einem anderen Album (ihr Tag ist seitdem weg), bleibt sie ohne. Sonst zöge der Favorit der einen Ausgabe zur
-anderen. Das Album bleibt dann geteilt, und der Dialog sagt das, statt Erfolg zu melden.
-⚠️ **Der Favorit eines Ordner-Albums hängt auch an gelöschten Dateien**, bis zum nächsten Scan: Ihre Zeile
-steht noch. `_is_last_of_album` zählt sie nur dort nicht mit, und nur, wenn im Ordner keine Datei liegt, die
-die Bibliothek nicht kennt (dann wurde sie umbenannt). Ein Album mit Tag kann mit seiner Datei umgezogen
-sein, dort zählt sie weiter.
+Album. Sind sich die anderen nicht einig, bleibt die Datei ohne, ebenso, wenn das Tag anders heißt als der
+Ordner und dieses Album auch woanders Dateien hat: Sonst zöge der Favorit der einen Ausgabe zur anderen. Das
+Album bleibt dann geteilt, und der Dialog sagt das, statt Erfolg zu melden.
+⚠️ **„Merge“ verlangt einen Scan, der die Dateien so gesehen hat, wie sie jetzt sind** (`_changed_since_scan`).
+Favoriten und Plays ziehen nach dem um, was die Bibliothek weiß. Eine außerhalb umbenannte Datei sieht für sie
+gelöscht aus, eine ohne ihr Album-Tag wie ein Teil des Albums, und beides ist aus Zeile und Datei allein nicht
+zu unterscheiden. Drei Runden mit je einer Regel pro Fall ließen jedes Mal einen anderen durch. Also nicht
+raten, ob eine Datei gelöscht oder umbenannt wurde, sondern ablehnen und auf „Quick scan“ verweisen.
+Gefragt wird wie der Scan (`run_fast_scandir`, `parse_file_tags`, mtime in ganzen Sekunden): Was er
+überspringt, darf nicht aufhalten, sonst hilft auch kein Scan. Nur eine **neue** Datei zählt also, die
+er auch aufnähme. Der Einzel-Edit verlangt das nicht: Er rührt nur eine Datei an, und eine verschwundene
+Kopie behält dort alles, was am Hash hängt.
 
 - **Ob etwas ein Album ist, sagt das Cover.** „Alle Tracks haben dieselbe Nummer" traf in 13.171
   Tracks 88 Ordner, fast alles Geräusche und eigene Aufnahmen. Mit Cover bleiben 12, alle echt

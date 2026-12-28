@@ -231,10 +231,14 @@ async function merge(album: AuditAlbum) {
     }
     // Written without an error is not one album yet: files that name different
     // albums keep them, and only the list knows.
-    const left = (await load()) && albums.value.find(a => a.key === album.key && a.reasons.includes('split'))
+    if (!(await load())) {
+        new Notification(`The files of "${album.title}" are written`, NotifType.Success)
+        return
+    }
+    const left = albums.value.find(a => a.key === album.key && a.reasons.includes('split'))
     if (left) {
         failures.value[album.key] =
-            `Still ${left.fragments} albums: the files name different ones. Give them the same album with "Edit tags" in a track's menu.`
+            `Still ${left.fragments} albums: the files do not all name the same one. Give them the same album with "Edit tags" in a track's menu.`
         new Notification(`"${album.title}" is still split`, NotifType.Error)
     } else {
         new Notification(`"${album.title}" is one album now`, NotifType.Success)
