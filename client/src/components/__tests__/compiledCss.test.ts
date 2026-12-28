@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest'
+
+import { appSheets, compileScss, cssOf } from './compiledCss'
+
+// The helper other tests stand on: if it read nothing, they would all be green.
+describe('the compiled stylesheet', () => {
+    it('resolves nesting, mixins and lists of selectors', () => {
+        const sheet = compileScss(`
+            @mixin raised { box-shadow: 2px 2px 0 black; }
+            .card { color: red; .title, &.is-open { @include raised; // a comment { color: blue }
+            } }
+        `)
+
+        expect(sheet.of('.card')).toEqual({ color: 'red' })
+        expect(sheet.of('.card .title')).toEqual({ 'box-shadow': '2px 2px 0 black' })
+        expect(sheet.of('.card.is-open')).toEqual(sheet.of('.card .title'))
+        expect(sheet.of('.nowhere')).toEqual({})
+    })
+
+    it('later wins, !important wins over later', () => {
+        const sheet = compileScss('.a { color: red !important; top: 0 } .a { color: blue; top: 1px }')
+
+        expect(sheet.of('.a')).toEqual({ color: 'red !important', top: '1px' })
+    })
+
+    it('keeps what stands under a condition apart', () => {
+        const sheet = compileScss(
+            '.a { top: 0; @media (hover: hover) { top: 1px; @media (max-width: 9px) { top: 2px } } @supports (top: 0) { top: 3px } }'
+        )
+
+        expect(sheet.of('.a')).toEqual({ top: '0' })
+        expect(sheet.of('.a', '(hover: hover)')).toEqual({ top: '1px' })
+        expect(sheet.of('.a', '(hover: hover) and (max-width: 9px)')).toEqual({ top: '2px' })
+        expect(sheet.of('.a', 'supports (top: 0)')).toEqual({ top: '3px' })
+    })
+
+    it('reads keyframes as frames, not as rules', () => {
+        const sheet = compileScss('@keyframes drop { from, 50% { opacity: 0 } to { opacity: 1 } }')
+
+        expect(sheet.keyframes.drop).toEqual({ from: { opacity: '0' }, '50%': { opacity: '0' }, to: { opacity: '1' } })
+        expect(sheet.rules).toEqual([])
+    })
+
+    it('compiles the app: its tokens, every component and the global sheet', () => {
+        const all = appSheets()
+
+        expect(all.size).toBeGreaterThan(200)
+        for (const [file, sheet] of all) expect(sheet.css, file).toBeDefined()
+        expect(cssOf('src/components/shared/SongItem.vue').rules.length).toBeGreaterThan(20)
+        expect(cssOf('src/assets/scss/index.scss').css).toContain('--mem-ground')
+    })
+})
