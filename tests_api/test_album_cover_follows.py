@@ -312,16 +312,25 @@ def test_a_song_that_still_goes_elsewhere_leaves_no_picture(root, taken_away):
     assert _covers() == {("Best", "Ada"): None, ("Opera", "Adda"): RED}
 
 
-def test_a_picture_from_a_file_is_no_chosen_one_any_more(root):
-    """A file that was changed outside the app brings its own, and that may be the wrong one for the others."""
+@pytest.mark.parametrize("change", ["title", "album"])
+def test_a_picture_from_a_file_is_no_chosen_one_any_more(root, change):
+    """
+    A file that was changed outside the app brings its own, and that may be the wrong one for the others.
+
+    With a new album title the same scan has just carried the chosen one along.
+    """
     songs = _album(root / "Best", 2, TPE1="Adda", TPE2="Adda")
     _embed(songs[0], RED)
     _embed(songs[1], GREEN)
     _scan()
     _choose(BLUE, songs[0])
-    _retag(songs[0], TIT2="Another")
+    if change == "title":
+        _retag(songs[0], TIT2="Another")
+    else:
+        for song in songs:
+            _retag(song, TALB="Better")
     _scan()
-    assert _covers() == {("Best", "Adda"): RED}
+    assert BLUE not in _covers().values()
 
     _edit(songs[0], album="Opera")
     _edit(songs[1], album="Concert")

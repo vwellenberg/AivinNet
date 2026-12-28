@@ -589,6 +589,18 @@ class TestCarryChosenAlbumCover:
 
         assert self._read("newer") == self._read("old")
 
+    def test_one_that_a_file_replaces_right_after_it_came(self, tmp_path):
+        """The same scan carries it along and then reads the changed files."""
+        self._write("old", "mine")
+        for path in tmp_path.rglob("old.*"):
+            os.utime(path, (path.stat().st_mtime - 600,) * 2)
+        coverart.carry_chosen_album_cover("old", "new")
+        assert coverart.is_chosen_cover("new")
+
+        self._write("new", "out of a file", chosen=False)
+
+        assert not coverart.is_chosen_cover("new")
+
     def test_only_a_chosen_one(self, tmp_path):
         self._write("old", "out of a file", chosen=False)
         coverart.carry_chosen_album_cover("old", "new")
@@ -638,11 +650,11 @@ class TestCarryChosenAlbumCover:
 
         assert self._read("new") == [None] * 4
 
-    @pytest.mark.parametrize("step", ["copyfile", "replace"])
+    @pytest.mark.parametrize("step", ["copy2", "replace"])
     def test_a_copy_that_fails_leaves_nothing_behind(self, monkeypatch, step):
         self._write("old", "mine")
         done = []
-        owner = coverart.shutil if step == "copyfile" else Path
+        owner = coverart.shutil if step == "copy2" else Path
         real = getattr(owner, step)
 
         def full(*args, **kwargs):
@@ -662,7 +674,7 @@ class TestCarryChosenAlbumCover:
     def test_what_the_user_does_meanwhile_comes_after_it(self, monkeypatch):
         """A scan carries covers on its own thread, and the user removes this one in the middle of it."""
         self._write("old", "mine")
-        real, users = coverart.shutil.copyfile, []
+        real, users = coverart.shutil.copy2, []
 
         def copy(*args, **kwargs):
             if not users:
@@ -672,7 +684,7 @@ class TestCarryChosenAlbumCover:
             return real(*args, **kwargs)
 
         with monkeypatch.context() as patch:
-            patch.setattr(coverart.shutil, "copyfile", copy)
+            patch.setattr(coverart.shutil, "copy2", copy)
             coverart.carry_chosen_album_cover("old", "new")
             users[0].join(10)
 

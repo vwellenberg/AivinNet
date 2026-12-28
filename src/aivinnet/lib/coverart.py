@@ -541,12 +541,19 @@ def is_chosen_cover(albumhash: str) -> bool:
     replaced a chosen one later is much newer than that snapshot, which stays.
     """
     cover = _album_cover_paths(albumhash)[0]
-    tombstone = _album_cover_tombstone(albumhash)
-    # The tombstone's is written each time. The cover's is a copy with the date of
-    # the one before, but all there is from before there were tombstones.
-    snapshot = [path.with_name(path.name + ".undo") for path in (cover, tombstone)]
-    taken = max((path.stat().st_mtime for path in snapshot if path.exists()), default=0)
+    taken = max((mark.stat().st_mtime for mark in _cover_snapshot(albumhash) if mark.exists()), default=0)
     return _has_album_cover(albumhash) and cover.exists() and abs(cover.stat().st_mtime - taken) < _SAVED_WITHIN
+
+
+def _cover_snapshot(albumhash: str) -> list[Path]:
+    """
+    The two files that tell when the snapshot was taken, the newer one counts.
+
+    The tombstone's is written each time. The cover's is a copy with the date of
+    the one before, but all there is from before there were tombstones.
+    """
+    files = (_album_cover_paths(albumhash)[0], _album_cover_tombstone(albumhash))
+    return [path.with_name(path.name + ".undo") for path in files]
 
 
 def _has_album_cover(albumhash: str) -> bool:
@@ -555,7 +562,12 @@ def _has_album_cover(albumhash: str) -> bool:
 
 
 def _copy_album_cover(old: str, new: str) -> None:
-    """All sizes or none, and as chosen as the old one: it goes along the next time as well."""
+    """
+    All sizes or none, and as chosen as the old one: it goes along the next time as well.
+
+    With the date of the choice, on the cover and its snapshot. The same scan may put
+    a picture from a file over it right away, and that would count as chosen else.
+    """
     from aivinnet.settings import Paths
 
     with TemporaryDirectory(dir=Paths().thumbs_path) as folder:
@@ -563,13 +575,16 @@ def _copy_album_cover(old: str, new: str) -> None:
         for source, target in zip(_album_cover_paths(old), _album_cover_paths(new), strict=True):
             if source.exists():
                 temp = Path(folder) / f"{len(staged)}.webp"
-                shutil.copyfile(source, temp)  # with a date of its own, for `is_chosen_cover`
+                shutil.copy2(source, temp)
                 staged.append((temp, target))
 
         backup_album_cover(new)
         try:
             for temp, target in staged:
                 temp.replace(target)
+            chosen_at = _album_cover_paths(new)[0].stat().st_mtime
+            for mark in _cover_snapshot(new):
+                os.utime(mark, (chosen_at, chosen_at))
         except OSError:
             undo_album_cover(new)
             raise

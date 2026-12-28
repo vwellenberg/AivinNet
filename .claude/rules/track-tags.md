@@ -119,7 +119,8 @@ Dateien findet sich dort wieder, ein online gewähltes steht in keiner und war n
 ist es daran, dass seine Rückgängig-Sicherung (`.undo`) **gleich alt** ist (`coverart.is_chosen_cover`). ⚠️ Dass es
 eine gibt, beweist nichts: Sie bleibt liegen, wenn eine geänderte Datei das gewählte Bild ersetzt. In einer echten
 Bibliothek war das bei 21 von 53 Covern so (gewählt: höchstens 0,5 s Abstand, ersetzt: mindestens 500 s). Sie dann
-zu löschen ist auch falsch, denn das „Rückgängig“ braucht sie.
+zu löschen ist auch falsch, denn das „Rückgängig“ braucht sie. Die Mitnahme behält deshalb den **Zeitpunkt der Wahl**:
+Derselbe Scan ersetzt das mitgenommene Cover oft gleich danach durch ein Bild aus der Datei.
 ⚠️ **Nie jedes alte Cover mitnehmen, und nie mit einem Teil des Albums.** Ein Cover bleibt, bis eine geänderte Datei
 ein anderes mitbringt, ein falsches also meist für immer. Mehrere Entwürfe waren großzügiger: Ein Album bekam das
 Bild eines Songs, der woandershin ging, ein gleichnamiger Sampler das des korrigierten Albums, und ein entferntes
