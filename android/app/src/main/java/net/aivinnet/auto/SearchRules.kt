@@ -34,6 +34,11 @@ object SearchRules {
     fun sameName(one: String, other: String): Boolean =
         fold(normalize(one)) == fold(normalize(other))
 
+    /** The one of [items] that [name] means: the exact name first, then without the article ("Beatles"). */
+    fun <T> artistCalled(name: String, items: List<T>, nameOf: (T) -> String): T? =
+        items.firstOrNull { sameName(nameOf(it), name) }
+            ?: items.firstOrNull { bareArtist(nameOf(it)).isNotEmpty() && bareArtist(nameOf(it)) == bareArtist(name) }
+
     /** A title as people say it: folded, without what stands in brackets behind it ("(Remastered)", "(feat. …)"). */
     fun bareTitle(title: String): String = fold(normalize(title)).run { substringBefore(" (").substringBefore(" [") }
 

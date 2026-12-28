@@ -272,4 +272,30 @@ class VoiceRulesTest {
             VoiceRules.pickOfflineArtist(words("Radiohead"), listOf(creep, otherRadiohead)),
         )
     }
+
+    @Test
+    fun `an artist extra does not hide the song in the words`() {
+        val kavinsky = ArtistSummary("a3", "Kavinsky", "")
+        val oddLook = song("a", "Odd Look", "Kavinsky")
+        val nightcall = song("b", "Nightcall", "Kavinsky")
+        val tracks = listOf(oddLook, nightcall)
+        val song = VoiceRequest("Nightcall von Kavinsky", artist = "Kavinsky")
+        val expected = VoicePick.Tracks(listOf(nightcall, oddLook))
+        assertEquals(expected, VoiceRules.pickForQuery(song, tracks, emptyList(), listOf(kavinsky)))
+        assertEquals(VoicePick.Tracks(listOf(nightcall)), VoiceRules.pickOfflineArtist(song, tracks))
+        val everything = VoiceRequest("Songs von Kavinsky", artist = "Kavinsky")
+        assertEquals(VoicePick.Artist("a3"), VoiceRules.pickForQuery(everything, tracks, emptyList(), listOf(kavinsky)))
+    }
+
+    @Test
+    fun `an artist is found without the article, but the exact name comes first`() {
+        val beatles = ArtistSummary("a4", "The Beatles", "")
+        val exact = ArtistSummary("a5", "Beatles", "")
+        for (text in listOf("Beatles", "Songs von Beatles", "Songs von The Beatles")) {
+            assertEquals(text, beatles, VoiceRules.artistNamed(words(text), listOf(beatles)))
+        }
+        assertEquals(exact, VoiceRules.artistNamed(words("Songs von Beatles"), listOf(beatles, exact)))
+        val help = song("c", "Help!", "The Beatles")
+        assertEquals(VoicePick.OfflineArtist(null, listOf(help)), VoiceRules.pickOfflineArtist(words("Songs von Beatles"), listOf(help)))
+    }
 }

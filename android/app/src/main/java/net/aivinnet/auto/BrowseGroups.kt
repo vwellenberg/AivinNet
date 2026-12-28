@@ -15,7 +15,7 @@ object BrowseGroups {
             Heading.ALBUMS.takeIf { results.albums.isNotEmpty() },
         )
         if (results.artists.isEmpty()) return tracksAndAlbums
-        return if (results.artists.any { SearchRules.sameName(results.query, it.name) }) {
+        return if (SearchRules.artistCalled(results.query, results.artists) { it.name } != null) {
             listOf(Heading.ARTISTS) + tracksAndAlbums
         } else {
             tracksAndAlbums + Heading.ARTISTS

@@ -87,8 +87,21 @@ object VoiceRules {
     private fun artistPrefix(query: String): String? =
         ARTIST_PREFIXES.firstOrNull { SearchRules.fold(SearchRules.normalize(query)).startsWith("$it ") }
 
+    /**
+     * The song in the words when the assistant only told the artist apart: "Nightcall von Kavinsky". The words must
+     * hold more than the artist's name, otherwise the artist is meant.
+     */
+    private fun songBeside(request: VoiceRequest, tracks: List<TrackInfo>): TrackInfo? {
+        val artist = request.artist ?: return null
+        val spoken = artistTerms(request.copy(artist = null))
+        if (spoken.isEmpty() || spoken.any { SearchRules.bareArtist(it) == SearchRules.bareArtist(artist) }) return null
+        return tracks.filter { isBy(it.artists, artist) && SearchRules.isNamedIn(request.query, it.title, it.artists) }
+            .maxByOrNull { SearchRules.bareTitle(it.title).length }
+    }
+
+    /** A song that is meant although the words also name [artist]. */
     private fun collidingTitle(request: VoiceRequest, artist: String, tracks: List<TrackInfo>): TrackInfo? {
-        if (request.artist != null || artistPrefix(request.query) != null) return null
+        if (request.artist != null || artistPrefix(request.query) != null) return songBeside(request, tracks)
         return tracks.firstOrNull { track ->
             SearchRules.sameName(track.title, request.query) && track.artists.none { SearchRules.sameName(it, artist) }
         }
@@ -97,15 +110,16 @@ object VoiceRules {
     /** Downloaded tracks have no search limit. Match artist credits exactly and deduplicate across lists. */
     fun pickOfflineArtist(request: VoiceRequest, candidates: List<TrackInfo>): VoicePick? {
         for (term in artistTerms(request)) {
-            val matching = candidates.filter { track -> track.artists.any { SearchRules.sameName(it, term) } }
-            if (matching.isEmpty()) continue
-            val title = collidingTitle(request, term, candidates)
+            // One name for all: the exact one, or the one that only has an article in front.
+            val name = SearchRules.artistCalled(term, candidates.flatMap { it.artists }) { it } ?: continue
+            val matching = candidates.filter { track -> track.artists.any { SearchRules.sameName(it, name) } }
+            val title = collidingTitle(request, name, candidates)
             if (title != null) {
                 val tracks = SearchRules.offlineMatches(request.query, candidates)
                 return VoicePick.Tracks(listOf(title) + tracks.filterNot { it.trackhash == title.trackhash })
             }
             fun artistHash(track: TrackInfo): String? =
-                track.artistHashes.entries.firstOrNull { SearchRules.sameName(it.key, term) }?.value
+                track.artistHashes.entries.firstOrNull { SearchRules.sameName(it.key, name) }?.value
             val hash = matching.firstNotNullOfOrNull(::artistHash)
             val tracks = matching.filter { artistHash(it).let { id -> id == null || id == hash } }
             return VoicePick.OfflineArtist(hash, tracks.distinctBy { it.trackhash })
@@ -116,7 +130,7 @@ object VoiceRules {
     /** Exact artist names only, with the original words tried before stripping a leading phrase. */
     fun artistNamed(request: VoiceRequest, artists: List<ArtistSummary>): ArtistSummary? =
         artistTerms(request).firstNotNullOfOrNull { term ->
-            artists.firstOrNull { SearchRules.sameName(it.name, term) }
+            SearchRules.artistCalled(term, artists) { it.name }
         }
 
     /**

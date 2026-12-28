@@ -176,9 +176,10 @@ The magnifier and the voice search (Google's Assistant or Gemini) find tracks, a
 - **Artists by voice:** "play songs by Radiohead" plays all tracks of the artist, shuffled. It counts as
   a wish for an artist if the Assistant sends only `EXTRA_MEDIA_ARTIST`, or if the words are exactly an
   artist's name, with or without a phrase in front (`VoiceRules.ARTIST_PREFIXES`, German and English). Only
-  the exact name counts: without Queen in the library, "Queen" must not start Queens of the Stone Age, and
+  the exact name counts, give or take a "The" in front: without Queen in the library, "Queen" must not start Queens of the Stone Age, and
   the best tracks play as before. If only the bare name is said and another artist has a song of that
-  title, the song plays.
+  title, the song plays. So does a song in the words ("Nightcall by Kavinsky") when only the artist is
+  told apart.
 - **Playlists by voice:** only the whole name counts, otherwise the app searches for tracks.
 - **Without a network** the downloaded tracks are searched: title, artist or album contain the words,
   ignoring case and accents. Order: the title is the query (or title and artist are in it), starts

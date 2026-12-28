@@ -906,8 +906,8 @@ class PlaybackService : MediaLibraryService() {
     private suspend fun voiceArtists(request: VoiceRequest, searched: String): List<ArtistSummary> {
         for (term in VoiceRules.artistTerms(request)) {
             if (term == searched) continue
-            val exact = searchArtists(term).firstOrNull { SearchRules.sameName(it.name, term) }
-            if (exact != null) return listOf(exact)
+            val artist = SearchRules.artistCalled(term, searchArtists(term)) { it.name }
+            if (artist != null) return listOf(artist)
         }
         return emptyList()
     }
