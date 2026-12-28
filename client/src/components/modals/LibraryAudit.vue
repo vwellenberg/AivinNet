@@ -162,7 +162,9 @@ function reasonHelp(reason: AuditReason, album: AuditAlbum) {
         case 'placeholder_artist':
             return `The artist is a placeholder like "Unknown Artist". ${open} and fix it with "Edit tags" in a track's menu.`
         case 'unknown_artist':
-            return 'No track has an artist tag. Open the album and add one with "Edit tags" in a track\'s menu, or ignore it if the album really has none.'
+            return album.albumhash
+                ? 'No track has an artist tag. Open the album and add one with "Edit tags" in a track\'s menu, or ignore it if the album really has none.'
+                : 'No song has an artist tag. Open the folder and add one with "Edit tags" in a track\'s menu, or ignore them if they really have none.'
         case 'no_track_numbers':
             return 'Every track carries the same number, so their order is random. Open the album and use "Titles & file names" in its menu, or "Edit tags" in a track\'s menu.'
     }

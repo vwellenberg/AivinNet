@@ -339,7 +339,8 @@ def test_covers_that_fail_do_not_lose_the_news(root, api, monkeypatch):
     assert _news(api)["titles"] == ["Second Wind"]
 
 
-def test_an_album_that_is_offline_does_not_cost_the_others_their_cover(root, api, monkeypatch):
+@pytest.mark.parametrize("answer", [FileNotFoundError, PermissionError, OSError])
+def test_an_album_that_is_offline_does_not_cost_the_others_their_cover(root, api, monkeypatch, answer):
     """Without the cover the check cannot tell an album from loose songs, and says nothing."""
     from aivinnet.lib import populate
 
@@ -351,7 +352,7 @@ def test_an_album_that_is_offline_does_not_cost_the_others_their_cover(root, api
 
     def extract_thumb(filepath, *args, **kwargs):
         if "/Gone/" in filepath:
-            raise FileNotFoundError(filepath)
+            raise answer(filepath)
         return real(filepath, *args, **kwargs)
 
     monkeypatch.setattr(populate, "extract_thumb", extract_thumb)

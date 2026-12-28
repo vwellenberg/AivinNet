@@ -168,13 +168,18 @@ describe('library check dialog', () => {
     })
 
     it('leads from loose songs to their folder: they have no album page', async () => {
-        const loose = { ...album('', ['placeholder_title']), albumhash: '', folder: '/music/sort/' }
+        const reasons = ['placeholder_title', 'unknown_artist', 'number_artist', 'placeholder_artist'] as const
+        const loose = { ...album('', [...reasons]), albumhash: '', folder: '/music/sort/' }
         const w = await open({ albums: [loose], ignored: 0, new: [] })
         const go = vi.spyOn(useModal(), 'closeAndNavigate')
 
         expect(w.find('.title').text()).toBe('Songs without an album')
-        expect(w.find('.why').text()).toContain('Open the folder')
-        expect(w.find('.why').text()).not.toContain('album')
+        const help = w.findAll('.why').map(why => why.text())
+        expect(help).toHaveLength(reasons.length)
+        for (const text of help) {
+            expect(text).toContain('Open the folder')
+            expect(text).not.toContain('album')
+        }
         const button = w.findAll('.actions button')[0]
         expect(button.text()).toBe('Open folder')
         await button.trigger('click')

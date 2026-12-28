@@ -98,8 +98,11 @@ def get_image(tracks: list[Track], paths=None):
         name = track.albumhash + ".webp" if track.albumhash else track.image.partition("?")[0]
         try:
             extracted = extract_thumb(track.filepath, name, paths=paths)
-        except FileNotFoundError:
-            continue  # deleted or offline: no reason to leave every other album without its cover
+        except OSError as exc:
+            # Deleted, or a share that does not answer: no reason to leave every
+            # other album without its cover.
+            log.warning("No cover read from %s: %s", track.filepath, exc)
+            continue
 
         if extracted:
             return
