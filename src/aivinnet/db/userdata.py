@@ -1221,14 +1221,13 @@ class SmartPlaylistTable(Base):
         return result.lastrowid
 
     @classmethod
-    def update_of(cls, id: int, userid: int, values: dict[str, Any]) -> bool:
-        result = next(
+    def update_of(cls, id: int, userid: int, values: dict[str, Any]) -> None:
+        next(
             cls.execute(
                 update(cls).where((cls.id == id) & (cls.userid == userid)).values(values),
                 commit=True,
             )
         )
-        return result.rowcount > 0
 
     @classmethod
     def remove_of(cls, id: int, userid: int) -> bool:

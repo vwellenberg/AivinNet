@@ -372,27 +372,3 @@ def get_lyrics_from_tags(trackhash: str) -> Lyrics:
                 return Lyrics(lyrics)
 
     return Lyrics("")
-
-
-def check_lyrics_file(filepath: str, trackhash: str):
-    """
-    Checks if the lyrics file exists for a track
-    """
-
-    lyrics_file = Path(filepath).with_suffix(".lrc")
-    if lyrics_file.exists:
-        return True
-
-    entry = TrackStore.trackhashmap.get(trackhash, None)
-
-    if entry is None:
-        return False
-
-    for track in entry.tracks:
-        if track.trackhash == trackhash and track.filepath != filepath:
-            lyrics_file = Path(track.filepath).with_suffix(".lrc")
-
-            if lyrics_file.exists():
-                return True
-
-    return False

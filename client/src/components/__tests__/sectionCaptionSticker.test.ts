@@ -125,9 +125,8 @@ describe("section captions on the page ground are stickers", () => {
     }
   });
 
-  it.each(HOSTS)("$path either stickers its caption or names its surface", ({ path, source }) => {
-    if (surfaceOf(path)) return;
-
+  // The others name the surface their caption sits on (NOT_ON_THE_GROUND).
+  it.each(HOSTS.filter(host => !surfaceOf(host.path)))("$path stickers its caption", ({ path, source }) => {
     // Comments stripped: the prose above these rules names the mixin, so raw
     // source would stay green after the rule itself was deleted.
     const style = styleBlock(source);
@@ -327,65 +326,67 @@ describe("a caption sticker keeps the page's leading edge", () => {
     }
   });
 
-  it.each(HOSTS)("$path leaves its caption on the leading edge", ({ path, source }) => {
-    if (surfaceOf(path)) return;
-
-    const style = styleBlock(source);
-    for (const tag of headings(source)) {
-      for (const rule of captionRules(style, tag)) {
-        for (const left of sides(rule, "margin").left) {
-          expect(
-            isZero(left),
-            `${path} insets ${tag} by ${left} — a sticker's own padding is the gap to its ` +
-              "text, so a left margin only pushes the chip out of line with the rows below it"
-          ).toBe(true);
+  // One test, not one per file: most captions set neither margin nor padding,
+  // and a test of their own would check nothing. Every message names its file.
+  it("leaves every caption on the leading edge", () => {
+    for (const { path, source } of HOSTS.filter(host => !surfaceOf(host.path))) {
+      const style = styleBlock(source);
+      for (const tag of headings(source)) {
+        for (const rule of captionRules(style, tag)) {
+          for (const left of sides(rule, "margin").left) {
+            expect(
+              isZero(left),
+              `${path} insets ${tag} by ${left} — a sticker's own padding is the gap to its ` +
+                "text, so a left margin only pushes the chip out of line with the rows below it"
+            ).toBe(true);
+          }
         }
-      }
 
-      // A caption's class is app-wide, so a page one directory over can reach
-      // it — and both remaining insets did. Each of those rules answers for
-      // itself: it may not move the plate either.
-      const foreign = foreignRulesTargeting(
-        selectorsFor(tag).filter(selector => selector.startsWith(".")),
-        path
-      );
-      for (const { path: from, declarations } of foreign) {
-        for (const left of sides(declarations, "margin").left) {
-          expect(
-            isZero(left),
-            `${from} insets ${tag} (of ${path}) by ${left} — a caption keeps the page's leading edge`
-          ).toBe(true);
+        // A caption's class is app-wide, so a page one directory over can reach
+        // it — and both remaining insets did. Each of those rules answers for
+        // itself: it may not move the plate either.
+        const foreign = foreignRulesTargeting(
+          selectorsFor(tag).filter(selector => selector.startsWith(".")),
+          path
+        );
+        for (const { path: from, declarations } of foreign) {
+          for (const left of sides(declarations, "margin").left) {
+            expect(
+              isZero(left),
+              `${from} insets ${tag} (of ${path}) by ${left} — a caption keeps the page's leading edge`
+            ).toBe(true);
+          }
         }
-      }
 
-      // Padding is read across every rule that can reach the heading — class
-      // and element alike, here and in the other files — and each FILE answers
-      // for itself. Not cascade-resolved like the margin above: `mem-sticker`
-      // sets the chip in the class rule, and `padding-left: 1rem` on the bare
-      // `h3` or from another page's stylesheet beats it. Per file, because a
-      // symmetric chip in one file must not vouch for a one-sided override in
-      // the next.
-      const perFile = new Map<string, { left: string[]; right: string[] }>();
-      for (const rule of [
-        ...rulesFor(style, tag).map(declarations => ({ path, declarations })),
-        ...foreign,
-      ]) {
-        const own = sides(rule.declarations, "padding");
-        const seen = perFile.get(rule.path) ?? { left: [], right: [] };
-        perFile.set(rule.path, { left: [...seen.left, ...own.left], right: [...seen.right, ...own.right] });
-      }
+        // Padding is read across every rule that can reach the heading — class
+        // and element alike, here and in the other files — and each FILE answers
+        // for itself. Not cascade-resolved like the margin above: `mem-sticker`
+        // sets the chip in the class rule, and `padding-left: 1rem` on the bare
+        // `h3` or from another page's stylesheet beats it. Per file, because a
+        // symmetric chip in one file must not vouch for a one-sided override in
+        // the next.
+        const perFile = new Map<string, { left: string[]; right: string[] }>();
+        for (const rule of [
+          ...rulesFor(style, tag).map(declarations => ({ path, declarations })),
+          ...foreign,
+        ]) {
+          const own = sides(rule.declarations, "padding");
+          const seen = perFile.get(rule.path) ?? { left: [], right: [] };
+          perFile.set(rule.path, { left: [...seen.left, ...own.left], right: [...seen.right, ...own.right] });
+        }
 
-      for (const [from, padding] of perFile) {
-        if (!padding.left.length && !padding.right.length) continue;
-        // The side a file leaves alone comes from the mixin — a DIFFERENT value
-        // than the one being written, which is the lopsidedness itself.
-        const last = (values: string[]) => values[values.length - 1] ?? "from mem-sticker";
-        expect(
-          last(padding.left),
-          `${from} pads ${tag} (of ${path}) unevenly — left ${last(padding.left)}, ` +
-            `right ${last(padding.right)}. mem-sticker sets both sides of the chip; ` +
-            "overriding one alone makes it lopsided"
-        ).toBe(last(padding.right));
+        for (const [from, padding] of perFile) {
+          if (!padding.left.length && !padding.right.length) continue;
+          // The side a file leaves alone comes from the mixin — a DIFFERENT value
+          // than the one being written, which is the lopsidedness itself.
+          const last = (values: string[]) => values[values.length - 1] ?? "from mem-sticker";
+          expect(
+            last(padding.left),
+            `${from} pads ${tag} (of ${path}) unevenly — left ${last(padding.left)}, ` +
+              `right ${last(padding.right)}. mem-sticker sets both sides of the chip; ` +
+              "overriding one alone makes it lopsided"
+          ).toBe(last(padding.right));
+        }
       }
     }
   });

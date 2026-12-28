@@ -87,17 +87,20 @@ describe("an unpainted slot holds no controls", () => {
     expect(withSlot.length, "no #description slot found at all — the parser broke").toBeGreaterThan(2);
   });
 
-  it.each(HOSTS)("$path", ({ path, source }) => {
-    for (const slot of UNPAINTED_SLOTS) {
-      for (const body of slotBodies(source, slot)) {
-        const found = INTERACTIVE.exec(body);
-        expect(
-          found?.[0] ?? null,
-          `${path} puts \`${found?.[0]}\` in the #${slot} slot, which GenericHeader never paints — ` +
-            "it will sit in the DOM at zero size and nobody will be able to reach it. " +
-            "Move it to a slot that is rendered (#after, #right), or drop it."
-        ).toBeNull();
-      }
-    }
+  it("holds nothing to click in a slot that is never painted", () => {
+    const offenders = HOSTS.flatMap(({ path, source }) =>
+      UNPAINTED_SLOTS.flatMap(slot =>
+        slotBodies(source, slot)
+          .map(body => INTERACTIVE.exec(body)?.[0])
+          .filter(Boolean)
+          .map(found => `${path} puts \`${found}\` in the #${slot} slot`)
+      )
+    );
+
+    expect(
+      offenders,
+      "GenericHeader never paints it: it will sit in the DOM at zero size and nobody will be able to " +
+        "reach it. Move it to a slot that is rendered (#after, #right), or drop it."
+    ).toEqual([]);
   });
 });

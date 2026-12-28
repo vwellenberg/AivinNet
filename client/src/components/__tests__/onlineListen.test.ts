@@ -69,6 +69,19 @@ describe('the listen sheet', () => {
         expect(view.findAll('.online-hit')).toHaveLength(2)
     })
 
+    it('while it looks, says that it looks and not that there is none', async () => {
+        let answer!: (_a: object) => void
+        requests.findOnlineLink.mockReturnValue(new Promise(done => (answer = done)))
+        const view = await sheet(song({}, { ...NO_LINK, state: 'unknown' }), { youtube: false })
+        expect(view.text()).toContain(`Looking for a ${LINK_SERVICE} link`)
+        expect(view.text()).not.toContain(`No ${LINK_SERVICE} link`)
+
+        // Looked, and the answer names no link: now it may be said, once the state is known from here only.
+        answer(listenAnswer({ state: 'ready', link: { ...NO_LINK, state: 'unknown' } }))
+        await flushPromises()
+        expect(view.text()).toContain(`No ${LINK_SERVICE} link for this song.`)
+    })
+
     it('a link found by looking is known to the rows as well, and saves the quota', async () => {
         requests.findOnlineLink.mockResolvedValue(listenAnswer({ state: 'ready', link: link('found') }))
         const view = await sheet(song({}, NO_LINK))

@@ -198,6 +198,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    // A test that checks nothing is green whatever the app does.
+    expect: { requireAssertions: true },
     projects: [
       {
         extends: true,

@@ -162,3 +162,29 @@ describe('Devices panel — membership buttons', () => {
         expect(button(w, 'Invite').attributes('disabled')).toBeUndefined()
     })
 })
+
+// The calibration plays a sound on this device and listens for the others: it
+// needs this device in the group and at least one other that can play along.
+describe('Devices panel — "Calibrate sync"', () => {
+    beforeEach(() => {
+        __resetDeviceSyncTestState()
+        setActivePinia(createPinia())
+        localStorage.clear()
+    })
+
+    it.each([
+        ['in a group with another device', true, [device()], true],
+        ['in a group whose other device is offline', true, [device({ online: false })], false],
+        ['alone in the group', true, [device({ joined: false })], false],
+        ['outside a group others play in', false, [device()], false],
+    ])('%s', (_name, joined, others, offered) => {
+        const ds = useDeviceSync()
+        ds.deviceId = 'devA'
+        ds.joined = joined
+        ds.devices = [self({ joined }), ...others]
+
+        const w = mount(Devices)
+
+        expect(w.findAll('button').some(b => b.text() === 'Calibrate sync')).toBe(offered)
+    })
+})

@@ -415,6 +415,17 @@ class TestTheYearBefore:
 
         assert build_previous(plays, facts, UTC, skip=lambda a: a == "va")["artisthash"] is None
 
+    def test_a_compilation_counts_for_who_plays_on_it(self):
+        plays = [Play("va/comp/1/singer", at(3, 1), 100)] * PREVIOUS_MIN_PLAYS
+
+        assert build_previous(plays, facts, UTC, skip=lambda a: a == "va")["artisthash"] == "singer"
+
+    def test_a_track_without_its_own_artists_counts_for_the_albums(self):
+        def bare(trackhash):
+            return TrackFacts(albumhash="x", artists=("a",), track_artists=())
+
+        assert build_previous(self.plays(), bare, UTC)["artisthash"] == "a"
+
 
 def test_the_order_of_the_plays_does_not_matter():
     plays = [

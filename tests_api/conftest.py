@@ -11,6 +11,7 @@ The app config dir is pointed at a temp directory BEFORE anything from
 aivinnet is imported, so no test ever touches a real library.
 """
 
+import copy
 import importlib
 import os
 import sys
@@ -59,6 +60,41 @@ def _create_spec_users():
             exists = session.execute(select(UserTable.id).where(UserTable.id == uid)).first()
             if not exists:
                 session.execute(insert(UserTable).values(id=uid, username=name, password="x", roles=[], extra={}))
+
+
+@pytest.fixture(autouse=True)
+def config_as_it_was():
+    """
+    Give the user config back after every test, in memory and on disk.
+
+    `UserConfig` is one object for the whole run, and setting a field also writes
+    it to settings.json. A test that switched `mergeAlbums` on and left it there
+    turned 27 tests in three other modules red, but only when no module in
+    between happened to reset it: the full run was green, every part of it a
+    matter of luck. Undoing it here covers the next test that forgets.
+
+    Fixtures of a wider scope (`built_app`) run before this one, so what they set
+    up is part of the state that is kept.
+    """
+    from aivinnet.config import UserConfig
+    from aivinnet.settings import Singleton
+
+    config = UserConfig()
+    fields = copy.deepcopy(vars(config))
+    path = Path(config._config_path)
+    written = path.read_bytes() if path.is_file() else None
+
+    yield
+
+    # The same object: modules keep a reference to it from their import.
+    Singleton._instances[UserConfig] = config
+    vars(config).clear()
+    vars(config).update(fields)
+    if written is not None:
+        if not path.is_file() or path.read_bytes() != written:
+            path.write_bytes(written)
+    elif path.is_file():
+        path.unlink()
 
 
 @pytest.fixture()

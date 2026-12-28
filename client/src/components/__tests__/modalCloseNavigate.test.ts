@@ -30,6 +30,12 @@ vi.mock('@/requests/metadata', () => ({
     mergeAuditAlbum: vi.fn(),
 }))
 
+const { deleteSmartPlaylist } = vi.hoisted(() => ({ deleteSmartPlaylist: vi.fn() }))
+vi.mock('@/requests/smartPlaylists', async () => ({
+    ...((await vi.importActual('@/requests/smartPlaylists')) as object),
+    deleteSmartPlaylist,
+}))
+
 import ModalHost from '@/components/modal.vue'
 import useModal from '@/stores/modal'
 
@@ -49,6 +55,8 @@ function makeRouter(): Router {
             },
             { path: '/playlists/:pid', name: 'PlaylistView', component: Page },
             { path: '/refused', name: 'Refused', component: Page, beforeEnter: () => false },
+            { path: '/smart/:smartid', name: 'SmartPlaylistView', component: Page },
+            { path: '/playlists', name: 'PlaylistList', component: Page },
         ],
     })
 }
@@ -177,6 +185,29 @@ describe('closing a modal to go somewhere', () => {
         // Back from here leaves this page instead of landing on a copy of it.
         expect(history.state?.current).toBe('/')
         expect(history.length).toBeGreaterThanOrEqual(before)
+        w.unmount()
+    })
+
+    // Its page is gone with the rules; every other page has nothing to do with it.
+    it.each([
+        ['from its own page goes to the list', '/smart/7', true, '/playlists'],
+        ['from the page of another one stays there', '/smart/8', true, '/smart/8'],
+        ['from a page that only shares the number stays there', '/playlists/7', true, '/playlists/7'],
+        ['that the server refused stays where it is', '/smart/7', false, '/smart/7'],
+    ])('deleting a smart playlist %s', async (_name, page, answer, expected) => {
+        deleteSmartPlaylist.mockResolvedValue(answer)
+        await router.push(page)
+        const w = mount(ModalHost, { global: { plugins: [router] }, attachTo: document.body })
+        const modal = useModal()
+        modal.showDeleteSmartPlaylistModal(7)
+        await settle()
+
+        await w.find('.confirm-modal .confirm').trigger('click')
+        await settle()
+
+        expect(deleteSmartPlaylist).toHaveBeenLastCalledWith(7)
+        expect(router.currentRoute.value.fullPath).toBe(expected)
+        expect(modal.visible).toBe(!answer)
         w.unmount()
     })
 })
