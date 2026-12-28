@@ -136,6 +136,18 @@ def test_orphans_and_pins_neither_count_nor_leave_a_gap(api):
     assert _ids(_home(api)["recents"]) == [_song(1), _song(2)]
 
 
+def test_a_song_a_scan_has_just_emptied_is_left_out(api):
+    from aivinnet.store.tracks import TrackGroup, TrackStore
+
+    # `remove_tracks_by_filepaths` empties a group before it drops the hash.
+    TrackStore.trackhashmap[_song(1)] = TrackGroup([])
+    _favorite("track", _song(1), 50)
+    _favorite("track", _song(2), 30)
+
+    assert _ids(_page(api)["items"]) == [_song(2)]
+    assert _ids(_home(api)["recents"]) == [_song(2)]
+
+
 def test_another_users_favorites_stay_theirs(api):
     _favorite("track", _song(1), 10, userid=1)
     _favorite("track", _song(2), 20, userid=2)

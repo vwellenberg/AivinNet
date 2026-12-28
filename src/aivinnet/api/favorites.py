@@ -128,7 +128,8 @@ def get_recent_favorites() -> list[tuple]:
     for fav in FavoritesTable.get_all(with_user=True):
         entry = get_store_entry(fav.type, fav.hash)
 
-        if entry is not None:
+        # Not `is not None`: a group a scan has just emptied is falsy, and has no best track.
+        if entry:
             pairs.append((fav, entry))
 
     pairs.sort(key=lambda pair: (-pair[0].timestamp, pair[0].type, pair[0].hash))
