@@ -564,6 +564,11 @@ wird jede neue Quelle eingetragen:
   Darum wiederholt der Worker bis zur Frist und fragt derweil ListenBrainz; ein Teil, der nicht kommt, ist
   „failed“ und hält die anderen nicht auf. Nie im Handler warten. ListenBrainz nur dreimal fragen:
   Sonst fehlt MusicBrainz, das dann einspringt, die Zeit.
+- ⚠️ **Langsam ist nicht weg.** Beide Dienste liegen hinter derselben Adresse, und an schlechten Tagen dauert allein
+  der TLS-Aufbau dort bis 8 s, die Antwort danach unter 1 s (2026-12-28). Bei `requests` gilt das Connect-Timeout auch für
+  den TLS-Aufbau (der Fehler heißt trotzdem `ReadTimeout`): Mit 4 s kam keine Anfrage durch, weil jeder Versuch
+  von vorn beginnt. Darum 12 s und **eine** gemeinsame `_session`, die Verbindungen offen hält. Sie nimmt keine Cookies an.
+  Messen: `curl -w '%{time_connect} %{time_appconnect} %{time_total}'`.
 - ⚠️ **Gefundene Links schreibt nur der Worker in die DB** (`engine.defer`), nie unter `OnlineStore._lock`: Während
   eines Scans wartet SQLite bis zu 5 s, und jede Abfrage der App wartete mit.
 - Was für alle gemerkt wird, trägt den Suchtext im Schlüssel (YouTube): Er kommt vom Client.
