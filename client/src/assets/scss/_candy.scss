@@ -1555,12 +1555,14 @@ $mem-hatch-veil-rest: mem-alpha(#000, 1 - $mem-hatch-veil-strength);
 // own box (`inset: 0`): a label with a frame (the duration pill) had its ring
 // veiled where a larger layer spilled over it. It isolates the element, so the
 // veil sits above the texture and below the text. Takes the `::before`.
-@mixin mem-text-veil($left: 4px, $right: 4px) {
+// `$strength`: a card's title block takes `$mem-veil-strength`, so the texture
+// stays under it, faint, as the dots do on the Continue card (user, 2026-12-28).
+@mixin mem-text-veil($left: 4px, $right: 4px, $strength: $mem-hatch-veil-strength) {
   position: relative;
   isolation: isolate;
 
   &::before {
-    @include mem-veil-layer($mem-hatch-veil-strength);
+    @include mem-veil-layer($strength);
     inset: 0;
     border-radius: inherit;
     -webkit-mask-image: linear-gradient(to right, transparent 0, #000 $left, #000 calc(100% - #{$right}), transparent 100%),

@@ -52,7 +52,7 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
 - **`client/.claude/rules/styling.md`** (`*.vue`, `*.scss`; **die längste Regel im Repo**, nie ganz lesen, immer per Gliederung suchen):
   - Aussehen kommt aus einer **Rolle** (`btn-*`, `mem-row-plate`, `candy-raised` …), nie Rahmen +
     Fläche + Zeiger von Hand (Zensus `handDrawnPlates`).
-  - **Schraffur heißt „drückbar" und läuft nie durch Text, auch nicht unter ein Icon** (ums
+  - **Schraffur heißt „drückbar" und läuft nie durch Text (unter dem Titelblock einer Karte stark abgeschwächt, 28 %), auch nicht unter ein Icon** (ums
     Icon bleibt es frei, `btn-primary($veil: glyph)`). Inhaltsliste, in der jede Zeile
     drückbar ist ⇒ `$hatch: false` an **Platte, Hover und Aktiv** (Zensus `rowHover`). Wo sie
     bleibt, unter Text `mem-hatch-clear`.
