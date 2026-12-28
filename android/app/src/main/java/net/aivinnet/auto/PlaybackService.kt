@@ -219,6 +219,7 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(scrobbler)
         player.addListener(RatingTracker())
         player.addListener(queueSaver)
+        player.addListener(PlaybackStatus)
 
         session = MediaLibrarySession.Builder(this, player, LibraryCallback()).build()
 
@@ -247,6 +248,7 @@ class PlaybackService : MediaLibraryService() {
         mainHandler.removeCallbacksAndMessages(null)
         session.release()
         player.release()
+        PlaybackStatus.set(false)
         browseScope.cancel()
         super.onDestroy()
     }

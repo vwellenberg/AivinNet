@@ -3,6 +3,7 @@ package net.aivinnet.auto
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
 /**
@@ -20,6 +21,9 @@ class MiniServer(
 
     /** How many requests wait for an answer that never comes. */
     val waiting: Int get() = synchronized(silent) { silent.size }
+
+    /** The path and the header lines of every request so far. */
+    val requests = CopyOnWriteArrayList<Pair<String, List<String>>>()
     val baseUrl = "http://127.0.0.1:${socket.localPort}"
 
     init {
@@ -34,7 +38,7 @@ class MiniServer(
     private fun serve(client: Socket) {
         val reader = client.getInputStream().bufferedReader()
         val path = reader.readLine().split(' ')[1].substringBefore('?')
-        while (reader.readLine().isNotEmpty()) Unit
+        requests += path to generateSequence { reader.readLine() }.takeWhile { it.isNotEmpty() }.toList()
         if (path in answers && answers[path] == null) {
             synchronized(silent) { silent += client }
             return

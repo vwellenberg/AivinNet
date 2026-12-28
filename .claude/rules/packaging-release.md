@@ -242,6 +242,9 @@ GitHub-Werkzeug, das Releases löscht.
   `android-latest`. Nur `android.yml` darf es bauen: Dessen Laufnummer ist der `versionCode`, und mit der
   Nummer eines anderen Workflows lehnt das Telefon das Update in einer der beiden Richtungen als Downgrade ab.
   Fehlt es, warnt der Lauf nur. Wächter: `TestAndroidAppInRelease`.
+- **Neben dem APK auf `android-latest` liegt `aivinnet-auto.json`** (Version, Größe, SHA-256), daran erkennt die App ein
+  Update. ⚠️ Erst das APK hochladen, dann das JSON, in zwei Befehlen: Andersherum böte die App ein APK an, das noch nicht
+  da ist. Ins Server-Release gehört das JSON nicht. Wächter: `TestAndroidAppUpdatesItself`.
 
 ## Der entpackte Client überlebt das Update — seit v2026.8.3 wird er erneuert
 

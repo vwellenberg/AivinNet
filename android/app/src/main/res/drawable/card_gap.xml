@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The room between two cards. A divider and no margin: which card is the first one changes, and it has none above it. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <size android:height="16dp" />
+</shape>

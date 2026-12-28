@@ -194,6 +194,60 @@ class TestAndroidAppInRelease:
                 assert "gradlew" not in workflow.read_text(encoding="utf-8"), workflow.name
 
 
+class TestAndroidAppUpdatesItself:
+    """The installed app reads aivinnet-auto.json beside the APK and installs what it describes.
+    Workflow and app agree on names nothing else compares: a wrong one is just "no update"."""
+
+    WORKFLOWS = REPO_ROOT / ".github" / "workflows"
+    UPDATE = REPO_ROOT / "android/app/src/main/java/net/aivinnet/auto/update"
+
+    def _publish(self) -> str:
+        text = (self.WORKFLOWS / "android.yml").read_text(encoding="utf-8")
+        name = "- name: Replace the APK on android-latest\n"
+        assert text.count(name) == 1
+        return text.split(name)[1].split("\n      - name: ")[0]
+
+    def _uploads(self) -> list[str]:
+        """What each `gh release upload` sends, in order."""
+        return re.findall(r"^\s*gh release upload android-latest (.+?) --repo", self._publish(), re.MULTILINE)
+
+    def test_the_apk_goes_up_before_the_json_in_a_command_of_its_own(self):
+        assert self._uploads() == ["aivinnet-auto.apk", "aivinnet-auto.json"]
+
+    def test_the_json_is_complete_before_anything_goes_up(self):
+        publish = self._publish()
+        assert publish.index("> aivinnet-auto.json") < publish.index("gh release upload")
+
+    def test_the_workflow_writes_the_keys_the_app_reads(self):
+        written = re.search(r"\.elements\[0\] \| \{(.+?)\}", self._publish())
+        assert written
+        keys = [field.split(":")[0].strip() for field in written.group(1).split(",")]
+        rules = (self.UPDATE / "UpdateRules.kt").read_text(encoding="utf-8")
+        read = re.findall(r'json\.(?:whole|text)\("(\w+)"\)', rules)
+        assert read
+        assert sorted(keys) == sorted(read)
+
+    def test_the_version_comes_from_the_build_record_in_the_artifact(self):
+        text = (self.WORKFLOWS / "android.yml").read_text(encoding="utf-8")
+        upload = text.split("- name: Upload signed APK\n")[1].split("\n  publish:\n")[0]
+        assert "outputs/apk/release/output-metadata.json" in upload
+        assert "apk/output-metadata.json" in self._publish()
+
+    def test_the_app_asks_for_the_uploaded_files(self):
+        source = (self.UPDATE / "UpdateSource.kt").read_text(encoding="utf-8")
+        names = dict(re.findall(r'const val (\w+) = "([^"]+)"', source))
+        assert names["BASE"] == "https://github.com/vwellenberg/AivinNet/releases/download/android-latest"
+        assert [names["APK_NAME"], names["INFO_NAME"]] == self._uploads()
+
+    def test_the_json_stays_out_of_the_server_release(self):
+        """It describes the APK under android-latest, and only that one."""
+        fetched = re.findall(
+            r"gh release download android-latest .*--pattern (\S+)",
+            (self.WORKFLOWS / "build.yml").read_text(encoding="utf-8"),
+        )
+        assert fetched == ["aivinnet-auto.apk"]
+
+
 def _decode_png_rgba(data: bytes) -> tuple[int, int, bytes]:
     """Minimal stdlib PNG decoder: 8-bit RGBA, non-interlaced — what Pillow writes.
 
