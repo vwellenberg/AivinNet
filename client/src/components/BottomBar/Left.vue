@@ -327,10 +327,11 @@ defineEmits<{
         flex-shrink: 0;
 
         // A new track slaps its cover down (the keyed image in the template).
-        // The sticker keyframes are the design's own; the image only replays them.
+        // The sticker keyframes are the design's own; the image only replays them,
+        // on their flat curve: the settle curve swallows the tilt (_button-classes.scss).
         img,
         .station-tile {
-            animation: mem-sticker-slap $motion-settle $motion-curve-settle backwards;
+            animation: mem-sticker-slap $motion-settle ease-out backwards;
         }
 
         // A link is a control: it carries the same 3px offset as the transport
