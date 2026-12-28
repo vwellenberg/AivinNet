@@ -76,7 +76,6 @@
   "src/components/__tests__/primaryGlyphTexture.test.ts",
   "src/components/__tests__/rightGroupAuxState.test.ts",
   "src/components/__tests__/roleHoverGate.test.ts",
-  "src/components/__tests__/rootClassRestyle.test.ts",
   "src/components/__tests__/rowHover.test.ts",
   "src/components/__tests__/scrollPaddingReserve.test.ts",
   "src/components/__tests__/scrollbarGutter.test.ts",
