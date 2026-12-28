@@ -126,7 +126,7 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
 **Android Auto (prototype)**
 - A small Android app puts your mixes, playlists and favourites into the car,
   with voice search, downloads them for dead spots and sends the plays back
-  later. The app's own text is German for now.
+  later. The app is available in English and German.
   [How to install](android/README.md).
 
 **Looks**

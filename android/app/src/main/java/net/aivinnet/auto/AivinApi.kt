@@ -1,6 +1,7 @@
 package net.aivinnet.auto
 
 import android.content.Context
+import androidx.annotation.StringRes
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Interceptor
@@ -40,14 +41,25 @@ internal fun tryNextAddress(code: Int, body: String, guessed: Boolean = false): 
     }
 }
 
-/** Any failed call to the AivinNet server. It is an IOException, so OkHttp and Media3 pass it on. */
-open class AivinException(message: String) : IOException(message)
+/**
+ * A sentence for the user. Looked up only where it is shown: the classes that fail have no Context, and the text
+ * follows the phone's language.
+ */
+class UserText(@StringRes val id: Int, vararg val args: Any) {
+    fun of(context: Context): String = context.getString(id, *args)
+}
+
+/**
+ * Any failed call to the AivinNet server. It is an IOException, so OkHttp and Media3 pass it on. [message] is for the
+ * log. The user reads [text]; without one, the general sentence of the place that shows it.
+ */
+open class AivinException(message: String, val text: UserText? = null) : IOException(message)
 
 /** Not signed in, or the refresh token was refused. The car shows "sign in on the phone". */
 class AuthExpiredException :
-    AivinException("Anmeldung abgelaufen. Bitte auf dem Telefon neu anmelden.")
+    AivinException("Sign-in expired", UserText(R.string.error_login_expired))
 
-class ServerException(val code: Int, message: String) : AivinException(message)
+class ServerException(val code: Int, message: String, text: UserText? = null) : AivinException(message, text)
 
 /** The server has no picture for this (its placeholder, or 404): not a failure to reach it. */
 class NoImageException(message: String) : AivinException(message)
@@ -108,7 +120,11 @@ internal class AuthManager(
                 return false
             }
             if (!response.isSuccessful) {
-                throw ServerException(response.code, "Anmeldung nicht erneuerbar (HTTP ${response.code})")
+                throw ServerException(
+                    response.code,
+                    "Could not renew sign-in (HTTP ${response.code})",
+                    UserText(R.string.error_login_not_renewed, response.code),
+                )
             }
             val tokens = AivinJson.parseLogin(response.body.string())
             store.replaceTokens(refresh, tokens.accessToken, tokens.refreshToken, tokens.server)
@@ -175,10 +191,10 @@ internal class AuthInterceptor(
     private fun authorized(request: Request, login: Login): Request {
         val meant = request.tag(ForAccount::class.java)
         if (meant != null && meant.account != login.account) {
-            throw AivinException("Anfrage für ein anderes Konto als das angemeldete")
+            throw AivinException("Request for another account")
         }
         val url = ServerAddress.now(request.url, login.baseUrl, store.addresses)
-            ?: throw AivinException("Anfrage an einen anderen Server als den angemeldeten")
+            ?: throw AivinException("Request for another server")
         return request.newBuilder().url(url).header("Authorization", "Bearer ${login.accessToken}").build()
     }
 
@@ -231,7 +247,7 @@ class AivinApi private constructor(
     ): LoginResult =
         withContext(Dispatchers.IO) {
             val candidates = ServerUrl.candidates(serverUrl).filter { it.toHttpUrlOrNull() != null }
-            if (candidates.isEmpty()) throw AivinException("Ungültige Server-URL")
+            if (candidates.isEmpty()) throw AivinException("Invalid server URL", UserText(R.string.error_address_invalid))
 
             val body = JSONObject()
                 .put("username", username)
@@ -256,7 +272,8 @@ class AivinApi private constructor(
                     if (tryNextAddress(code, text, guessed)) {
                         secured?.let(waiting::addFirst)
                         throw AivinException(
-                            "Unter dieser Adresse antwortet ein anderer Server, nicht AivinNet. Stimmen Adresse und Port?",
+                            "Address answered by another server",
+                            UserText(R.string.error_other_server),
                         )
                     }
                     if (code !in 200..299) throw loginError(code)
@@ -272,7 +289,7 @@ class AivinApi private constructor(
                     if (failure !is AivinException && failure !is SSLException) failure = e
                 }
             }
-            throw failure ?: AivinException("Server nicht erreichbar")
+            throw failure ?: AivinException("Server not reachable", UserText(R.string.server_unreachable))
         }
 
     fun logout() = store.clear()
@@ -330,7 +347,7 @@ class AivinApi private constructor(
 
     suspend fun playlists(): List<PlaylistSummary> = withContext(Dispatchers.IO) {
         val (code, text) = authedGet("/playlists?no_images=true")
-        if (code !in 200..299) throw ServerException(code, "Playlists nicht abrufbar (HTTP $code)")
+        if (code !in 200..299) throw ServerException(code, "Could not load playlists (HTTP $code)", UserText(R.string.error_playlists, code))
         AivinJson.parsePlaylists(text)
     }
 
@@ -363,15 +380,15 @@ class AivinApi private constructor(
                     runCatching {
                         response.use { r ->
                             when {
-                                r.code == 404 -> throw NoImageException("Kein Bild auf dem Server (HTTP 404)")
-                                r.code !in 200..299 -> throw ServerException(r.code, "Bild nicht abrufbar (HTTP ${r.code})")
-                                r.header(PLACEHOLDER_HEADER) != null -> throw NoImageException("Kein eigenes Bild auf dem Server")
-                                r.body.contentLength() > CoverSpec.MAX_IMAGE_BYTES -> throw AivinException("Bild zu groß")
+                                r.code == 404 -> throw NoImageException("No image on server (HTTP 404)")
+                                r.code !in 200..299 -> throw ServerException(r.code, "Could not load image (HTTP ${r.code})")
+                                r.header(PLACEHOLDER_HEADER) != null -> throw NoImageException("No custom image on server")
+                                r.body.contentLength() > CoverSpec.MAX_IMAGE_BYTES -> throw AivinException("Image too large")
                             }
                             // Bounded even without a Content-Length (chunked): ask for one byte more than
                             // allowed, and refuse when it arrives, before the rest is read into memory.
                             val source = r.body.source()
-                            if (source.request(CoverSpec.MAX_IMAGE_BYTES + 1)) throw AivinException("Bild zu groß")
+                            if (source.request(CoverSpec.MAX_IMAGE_BYTES + 1)) throw AivinException("Image too large")
                             source.buffer.readByteArray()
                         }
                     },
@@ -392,7 +409,7 @@ class AivinApi private constructor(
 
     private fun favorites(): PlaylistDetail {
         val (code, text) = authedGet("/favorites/tracks?start=0&limit=-1")
-        if (code !in 200..299) throw ServerException(code, "Favoriten nicht abrufbar (HTTP $code)")
+        if (code !in 200..299) throw ServerException(code, "Could not load favorites (HTTP $code)", UserText(R.string.error_favorites, code))
         return AivinJson.parseFavorites(text)
     }
 
@@ -406,8 +423,11 @@ class AivinApi private constructor(
         val (code, text) = authedGet("/playlists/$id?limit=-1")
         when {
             code == 404 && AivinJson.isJson(text) -> null
-            code == 404 -> throw AivinException("Playlist nicht abrufbar (HTTP 404, nicht von AivinNet)")
-            code !in 200..299 -> throw ServerException(code, "Playlist nicht abrufbar (HTTP $code)")
+            code == 404 -> throw AivinException(
+                "Could not load playlist (HTTP 404, not from AivinNet)",
+                UserText(R.string.error_playlist_other_server),
+            )
+            code !in 200..299 -> throw ServerException(code, "Could not load playlist (HTTP $code)", UserText(R.string.error_playlist, code))
             else -> AivinJson.parsePlaylistDetail(id, text)
         }
     }
@@ -433,7 +453,7 @@ class AivinApi private constructor(
         val (code, text) = authedGet("/album/$albumhash/tracks")
         when {
             code == 404 -> null
-            code !in 200..299 -> throw ServerException(code, "Album nicht abrufbar (HTTP $code)")
+            code !in 200..299 -> throw ServerException(code, "Could not load album (HTTP $code)", UserText(R.string.error_album, code))
             // The server answers an unknown album with 200 and [] (AlbumStore.get_album_tracks), not 404.
             else -> AivinJson.parseTrackList(text).ifEmpty { null }
         }
@@ -444,12 +464,12 @@ class AivinApi private constructor(
     }
 
     /** The most-played tracks first. An unknown artist normally gives 200 with an empty array. */
-    suspend fun artistTracks(artisthash: String, failure: String): List<TrackInfo>? = withContext(Dispatchers.IO) {
+    suspend fun artistTracks(artisthash: String): List<TrackInfo>? = withContext(Dispatchers.IO) {
         require(MediaIds.isHash(artisthash))
         val (code, text) = authedGet("/artist/$artisthash/tracks")
         when {
             code == 404 -> null
-            code !in 200..299 -> throw ServerException(code, "$failure (HTTP $code)")
+            code !in 200..299 -> throw ServerException(code, "Could not load artist (HTTP $code)", UserText(R.string.search_artist_failed, code))
             else -> AivinJson.parseTrackList(text).ifEmpty { null }
         }
     }
@@ -463,7 +483,7 @@ class AivinApi private constructor(
             .addQueryParameter("limit", limit.toString())
             .build()
         val (code, text) = execute(authedClient, Request.Builder().url(url).get().build())
-        if (code !in 200..299) throw ServerException(code, "Suche nicht abrufbar (HTTP $code)")
+        if (code !in 200..299) throw ServerException(code, "Search failed (HTTP $code)", UserText(R.string.error_search, code))
         return text
     }
 
@@ -477,23 +497,23 @@ class AivinApi private constructor(
             .toString()
             .toRequestBody(JSON_TYPE)
         val request = Request.Builder().url("$base/logger/track/log").post(body).build()
-        requireAccepted(execute(authedClient, request), "Play nicht gemeldet")
+        requireAccepted(execute(authedClient, request), "Could not log play")
     }
 
     /** `POST /ratings/set`: rates the track (1–5), overwriting an earlier rating. */
     suspend fun setRating(trackhash: String, rating: Int) = withContext(Dispatchers.IO) {
-        postJson("/ratings/set", RatingJson.setBody(trackhash, rating), "Bewertung nicht gespeichert")
+        postJson("/ratings/set", RatingJson.setBody(trackhash, rating), "Could not save rating")
     }
 
     /** `POST /ratings/clear`: removes the rating. Clearing an unrated track is a no-op on the server. */
     suspend fun clearRating(trackhash: String) = withContext(Dispatchers.IO) {
-        postJson("/ratings/clear", RatingJson.clearBody(trackhash), "Bewertung nicht entfernt")
+        postJson("/ratings/clear", RatingJson.clearBody(trackhash), "Could not clear rating")
     }
 
     /** `GET /ratings/<trackhash>`: the current rating, or null when the track is unrated. */
     suspend fun ratingOf(trackhash: String): Int? = withContext(Dispatchers.IO) {
         val (code, text) = authedGet("/ratings/$trackhash")
-        if (code !in 200..299) throw ServerException(code, "Bewertung nicht abrufbar (HTTP $code)")
+        if (code !in 200..299) throw ServerException(code, "Could not load rating (HTTP $code)")
         AivinJson.parseRating(text)
     }
 
@@ -512,7 +532,7 @@ class AivinApi private constructor(
      */
     private fun requireAccepted(answer: Pair<Int, String>, failure: String) {
         val (code, body) = answer
-        if (!AivinJson.isJson(body)) throw AivinException("$failure (HTTP $code, nicht von AivinNet)")
+        if (!AivinJson.isJson(body)) throw AivinException("$failure (HTTP $code, not from AivinNet)")
         if (code !in 200..299) throw ServerException(code, "$failure (HTTP $code)")
     }
 
@@ -537,10 +557,10 @@ class AivinApi private constructor(
         }
 
     private fun loginError(code: Int): AivinException = when (code) {
-        401 -> ServerException(code, "Falsches Passwort")
-        404 -> ServerException(code, "Benutzer nicht gefunden")
-        429 -> ServerException(code, "Zu viele Fehlversuche, bitte kurz warten")
-        else -> ServerException(code, "Server antwortete mit HTTP $code")
+        401 -> ServerException(code, "Wrong password", UserText(R.string.error_wrong_password))
+        404 -> ServerException(code, "User not found", UserText(R.string.error_unknown_user))
+        429 -> ServerException(code, "Too many login attempts", UserText(R.string.error_too_many_attempts))
+        else -> ServerException(code, "Login failed (HTTP $code)", UserText(R.string.error_server_answer, code))
     }
 
     companion object {

@@ -17,11 +17,13 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
 import java.net.ConnectException
 import javax.net.ssl.SSLHandshakeException
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,6 +45,12 @@ class PhoneScreenTest {
     private val phone = "w360dp-h800dp-notnight-xhdpi"
     private val worst = "w320dp-h640dp-notnight-xhdpi"
 
+    private fun onBothPhones(qualifiers: String, fontScale: Float = 1f, use: (MainActivity) -> Unit) {
+        for (language in PhoneStates.Language.entries) {
+            PhoneStates.onPhone(qualifiers, fontScale, language, use)
+        }
+    }
+
     private fun views(view: View): Sequence<View> = sequence {
         if (view.visibility != View.VISIBLE) return@sequence
         yield(view)
@@ -62,7 +70,7 @@ class PhoneScreenTest {
     @Test
     fun `everything that can be pressed is at least 48 dp, and has a name`() {
         for ((name, show) in PhoneStates.all) {
-            PhoneStates.onPhone(worst, fontScale = 1.3f) { activity ->
+            onBothPhones(worst, fontScale = 1.3f) { activity ->
                 show(activity)
                 val min = 48 * activity.resources.displayMetrics.density
                 for (view in views(PhoneStates.layOut(activity, whole = true)).filter { it.isClickable }) {
@@ -77,7 +85,7 @@ class PhoneScreenTest {
     @Test
     fun `no text is cut off on a narrow phone with a large font`() {
         for ((name, show) in PhoneStates.all) {
-            PhoneStates.onPhone(worst, fontScale = 1.3f) { activity ->
+            onBothPhones(worst, fontScale = 1.3f) { activity ->
                 show(activity)
                 for (view in views(PhoneStates.layOut(activity, whole = true)).filterIsInstance<TextView>()) {
                     val layout = view.layout ?: continue
@@ -93,14 +101,14 @@ class PhoneScreenTest {
     }
 
     @Test
-    fun `the whole login fits on a phone without scrolling`() = PhoneStates.onPhone(phone) { activity ->
+    fun `the whole login fits on a phone without scrolling`() = onBothPhones(phone) { activity ->
         activity.screen.showSignedOut()
         PhoneStates.layOut(activity)
         assertFalse(activity.findViewById<View>(R.id.scroll).canScrollVertically(1))
     }
 
     @Test
-    fun `the first lists show without scrolling after signing in`() = PhoneStates.onPhone(phone) { activity ->
+    fun `the first lists show without scrolling after signing in`() = onBothPhones(phone) { activity ->
         PhoneStates.all.getValue("signed-in-first")(activity)
         PhoneStates.layOut(activity)
         val visible = activity.rows().count { it.getGlobalVisibleRect(Rect()) }
@@ -110,7 +118,7 @@ class PhoneScreenTest {
     @Test
     fun `the keyboard does not cover the login button`() {
         for (qualifiers in listOf(phone, worst)) {
-            PhoneStates.onPhone(qualifiers) { activity ->
+            onBothPhones(qualifiers) { activity ->
                 activity.screen.showSignedOut()
                 PhoneStates.layOut(activity)
                 activity.findViewById<View>(R.id.password).requestFocus()
@@ -130,7 +138,7 @@ class PhoneScreenTest {
     }
 
     @Test
-    fun `the keyboard leads through the fields and signs in`() = PhoneStates.onPhone(phone) { activity ->
+    fun `the keyboard leads through the fields and signs in`() = onBothPhones(phone) { activity ->
         fun field(id: Int) = activity.findViewById<EditText>(id)
         assertEquals(EditorInfo.IME_ACTION_NEXT, field(R.id.serverUrl).imeOptions and EditorInfo.IME_MASK_ACTION)
         assertEquals(EditorInfo.IME_ACTION_NEXT, field(R.id.username).imeOptions and EditorInfo.IME_MASK_ACTION)
@@ -171,17 +179,59 @@ class PhoneScreenTest {
     }
 
     @Test
-    fun `a failed login is explained in German`() = PhoneStates.onPhone(phone) { activity ->
+    fun `a refused password is explained in both languages`() {
+        MiniServer(
+            mapOf("/auth/login" to """{"msg":"Invalid password"}"""),
+            statusCodes = mapOf("/auth/login" to 401),
+        ).use { server ->
+            for ((language, message) in mapOf(
+                PhoneStates.Language.ENGLISH to "Wrong password",
+                PhoneStates.Language.GERMAN to "Falsches Passwort",
+            )) {
+                PhoneStates.onPhone(phone, language = language) { activity ->
+                    val failure = assertThrows(ServerException::class.java) {
+                        runBlocking { AivinApi.create(activity).login(server.baseUrl, "alice", "wrong") }
+                    }
+                    assertEquals(401, failure.code)
+                    activity.screen.showLoginError(failure)
+                    assertEquals(message, activity.text(R.id.loginMessage))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `network and certificate errors have their own messages`() = onBothPhones(phone) { activity ->
         activity.screen.showSignedOut()
 
-        activity.screen.showLoginError(ServerException(401, "Falsches Passwort"))
-        assertEquals("Falsches Passwort", activity.text(R.id.loginMessage))
+        activity.screen.showLoginError(AivinException("Log-only diagnostic"))
+        assertEquals(activity.getString(R.string.login_no_answer), activity.text(R.id.loginMessage))
 
         activity.screen.showLoginError(ConnectException("Failed to connect to /192.168.1.10:1970"))
         assertEquals(activity.getString(R.string.login_no_answer), activity.text(R.id.loginMessage))
 
         activity.screen.showLoginError(SSLHandshakeException("Trust anchor for certification path not found."))
         assertEquals(activity.getString(R.string.login_no_tls), activity.text(R.id.loginMessage))
+    }
+
+    @Test
+    fun `a saved favourites name is localised on the phone and in the car`() {
+        for ((language, name) in mapOf(
+            PhoneStates.Language.ENGLISH to "Favorites",
+            PhoneStates.Language.GERMAN to "Favoriten",
+        )) {
+            PhoneStates.onPhone(phone, language = language) { activity ->
+                val saved = PhoneStates.copies.snapshots.getValue(MediaIds.FAVORITES)!!
+                assertEquals("Favoriten", saved.name)
+                activity.screen.showSignedIn("mira", PhoneStates.SERVER)
+                activity.screen.showOffline(Catalog(Catalog.Source.UNREACHABLE), PhoneStates.copies)
+                assertEquals(listOf("Mix 1", name, "Playlist 10"), activity.rows().map { it.name() })
+                for (offline in listOf(false, true)) {
+                    val item = BrowseItems(activity).playlist(saved.id, saved.name, saved.tracks.size, offline = offline)
+                    assertEquals(name, item.mediaMetadata.title.toString())
+                }
+            }
+        }
     }
 
     @Test
@@ -213,12 +263,12 @@ class PhoneScreenTest {
         activity.screen.showOffline(many, marked)
         val before = activity.rows()
         assertEquals(60, before.size)
-        assertEquals("0 von 2 Titeln geladen", before[3].status())
+        assertEquals("0 of 2 tracks downloaded", before[3].status())
 
         activity.screen.showOffline(many, marked.copy(completed = setOf("a")))
         val after = activity.rows()
         before.zip(after).forEach { (old, new) -> assertSame(old, new) }
-        assertEquals("1 von 2 Titeln geladen", after[3].status())
+        assertEquals("1 of 2 tracks downloaded", after[3].status())
 
         // A list went away on the server: its row goes, the others stay where they were.
         activity.screen.showOffline(many.copy(playlists = many.playlists.filter { it.id != "5" }), marked)
@@ -292,7 +342,7 @@ class PhoneScreenTest {
             status(PhoneStates.complete.copy(storageLow = true)),
         )
         assertEquals(activity.getString(R.string.offline_status_complete), status(PhoneStates.complete))
-        assertEquals("228 von 462 Titeln geladen", status(partly).let { activity.text(R.id.offlineCount) })
+        assertEquals("228 of 462 tracks downloaded", status(partly).let { activity.text(R.id.offlineCount) })
 
         // Without the server there is nothing to update from.
         activity.screen.showOffline(Catalog(Catalog.Source.UNREACHABLE), partly.copy(phase = SyncPhase.IDLE))

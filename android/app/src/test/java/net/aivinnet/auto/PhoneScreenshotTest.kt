@@ -36,11 +36,13 @@ class PhoneScreenshotTest {
 
     @Test
     fun `every state in every look, at its full length`() {
-        for (look in Look.entries) {
-            for ((name, show) in PhoneStates.all) {
-                PhoneStates.onPhone(look.qualifiers, look.fontScale) {
-                    show(it)
-                    write("$name-${look.name.lowercase()}", PhoneStates.draw(PhoneStates.layOut(it, whole = true)))
+        for (language in PhoneStates.Language.entries) {
+            for (look in Look.entries) {
+                for ((name, show) in PhoneStates.all) {
+                    PhoneStates.onPhone(look.qualifiers, look.fontScale, language) {
+                        show(it)
+                        write("${language.prefix}-$name-${look.name.lowercase()}", PhoneStates.draw(PhoneStates.layOut(it, whole = true)))
+                    }
                 }
             }
         }
@@ -48,52 +50,58 @@ class PhoneScreenshotTest {
 
     @Test
     fun `the keyboard is open`() {
-        for (look in listOf(Look.LIGHT, Look.DARK, Look.NARROW)) {
-            PhoneStates.onPhone(look.qualifiers) {
-                it.screen.showSignedOut()
-                PhoneStates.layOut(it)
-                it.findViewById<View>(R.id.password).requestFocus()
-                val picture = PhoneStates.draw(PhoneStates.layOut(it, keyboardDp = KEYBOARD_DP))
-                val top = picture.height - KEYBOARD_DP * it.resources.displayMetrics.density
-                Canvas(picture).drawRect(0f, top, picture.width.toFloat(), picture.height.toFloat(), Paint().apply { color = GREY })
-                write("keyboard-${look.name.lowercase()}", picture)
+        for (language in PhoneStates.Language.entries) {
+            for (look in listOf(Look.LIGHT, Look.DARK, Look.NARROW)) {
+                PhoneStates.onPhone(look.qualifiers, language = language) {
+                    it.screen.showSignedOut()
+                    PhoneStates.layOut(it)
+                    it.findViewById<View>(R.id.password).requestFocus()
+                    val picture = PhoneStates.draw(PhoneStates.layOut(it, keyboardDp = KEYBOARD_DP))
+                    val top = picture.height - KEYBOARD_DP * it.resources.displayMetrics.density
+                    Canvas(picture).drawRect(0f, top, picture.width.toFloat(), picture.height.toFloat(), Paint().apply { color = GREY })
+                    write("${language.prefix}-keyboard-${look.name.lowercase()}", picture)
+                }
             }
         }
     }
 
     @Test
     fun `turned sideways`() {
-        for ((name, show) in PhoneStates.all.filterKeys { it == "signed-out" || it == "signed-in-lists" }) {
-            PhoneStates.onPhone("w800dp-h360dp-land-notnight-xhdpi") {
-                show(it)
-                write("landscape-$name", PhoneStates.draw(PhoneStates.layOut(it)))
+        for (language in PhoneStates.Language.entries) {
+            for ((name, show) in PhoneStates.all.filterKeys { it == "signed-out" || it == "signed-in-lists" }) {
+                PhoneStates.onPhone("w800dp-h360dp-land-notnight-xhdpi", language = language) {
+                    show(it)
+                    write("${language.prefix}-landscape-$name", PhoneStates.draw(PhoneStates.layOut(it)))
+                }
             }
         }
     }
 
     @Test
     fun `the dialogs`() {
-        val openers = mapOf("account" to R.id.logoutButton, "car-help" to R.id.carHelpButton, "delete" to R.id.deleteOfflineButton)
-        for (look in Look.entries) {
-            for ((name, opener) in openers) {
-                PhoneStates.onPhone(look.qualifiers, look.fontScale) {
-                    PhoneStates.all.getValue("signed-in-lists")(it)
-                    SessionStore.of(it).saveLogin(PhoneStates.SERVER, "mira", "access", "refresh")
-                    it.findViewById<View>(opener).performClick()
-                    val window = assertNotNullAnd(ShadowDialog.getLatestDialog()?.window?.decorView)
-                    val width = it.resources.displayMetrics.widthPixels
-                    window.measure(
-                        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(it.resources.displayMetrics.heightPixels, View.MeasureSpec.AT_MOST),
-                    )
-                    window.layout(0, 0, width, window.measuredHeight)
-                    write("dialog-$name-${look.name.lowercase()}", PhoneStates.draw(window))
-                    val dialog = ShadowDialog.getLatestDialog() as AlertDialog
-                    val widths = listOf(DialogInterface.BUTTON_NEGATIVE, DialogInterface.BUTTON_POSITIVE)
-                        .map(dialog::getButton).filter { button -> button.visibility == View.VISIBLE }.map { button -> button.width }
-                    assertEquals("$name ${look.name}: buttons of one size", 1, widths.toSet().size)
-                    ShadowDialog.getLatestDialog().dismiss()
-                    SessionStore.of(it).clear()
+        for (language in PhoneStates.Language.entries) {
+            val openers = mapOf("account" to R.id.logoutButton, "car-help" to R.id.carHelpButton, "delete" to R.id.deleteOfflineButton)
+            for (look in Look.entries) {
+                for ((name, opener) in openers) {
+                    PhoneStates.onPhone(look.qualifiers, look.fontScale, language) {
+                        PhoneStates.all.getValue("signed-in-lists")(it)
+                        SessionStore.of(it).saveLogin(PhoneStates.SERVER, "mira", "access", "refresh")
+                        it.findViewById<View>(opener).performClick()
+                        val window = assertNotNullAnd(ShadowDialog.getLatestDialog()?.window?.decorView)
+                        val width = it.resources.displayMetrics.widthPixels
+                        window.measure(
+                            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(it.resources.displayMetrics.heightPixels, View.MeasureSpec.AT_MOST),
+                        )
+                        window.layout(0, 0, width, window.measuredHeight)
+                        write("${language.prefix}-dialog-$name-${look.name.lowercase()}", PhoneStates.draw(window))
+                        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+                        val widths = listOf(DialogInterface.BUTTON_NEGATIVE, DialogInterface.BUTTON_POSITIVE)
+                            .map(dialog::getButton).filter { button -> button.visibility == View.VISIBLE }.map { button -> button.width }
+                        assertEquals("$name ${look.name}: buttons of one size", 1, widths.toSet().size)
+                        ShadowDialog.getLatestDialog().dismiss()
+                        SessionStore.of(it).clear()
+                    }
                 }
             }
         }

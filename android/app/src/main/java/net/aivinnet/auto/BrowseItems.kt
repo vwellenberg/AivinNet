@@ -75,7 +75,7 @@ class BrowseItems(private val context: Context) {
         )
         .build()
 
-    /** The text of a group heading, from the German resources. */
+    /** The text of a group heading, in the phone's language. */
     fun heading(heading: BrowseGroups.Heading): String = context.getString(
         when (heading) {
             BrowseGroups.Heading.PINNED -> R.string.group_pinned
@@ -104,20 +104,23 @@ class BrowseItems(private val context: Context) {
         style: ItemStyle = ItemStyle.NONE,
         offline: Boolean = false,
         coverImage: String? = null,
-    ): MediaItem = MediaItem.Builder()
-        .setMediaId(if (offline) MediaIds.offlinePlaylist(id) else MediaIds.playlist(id))
-        .setMediaMetadata(
-            MediaMetadata.Builder()
-                .setTitle(name)
-                .setSubtitle(context.resources.getQuantityString(R.plurals.track_count, count, count))
-                .setArtworkUri(artworkFor(id, name, offline, coverImage))
-                .setIsBrowsable(true)
-                .setIsPlayable(false)
-                .setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST)
-                .styled(style)
-                .build(),
-        )
-        .build()
+    ): MediaItem {
+        val title = playlistDisplayName(context, id, name)
+        return MediaItem.Builder()
+            .setMediaId(if (offline) MediaIds.offlinePlaylist(id) else MediaIds.playlist(id))
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setSubtitle(context.resources.getQuantityString(R.plurals.track_count, count, count))
+                    .setArtworkUri(artworkFor(id, title, offline, coverImage))
+                    .setIsBrowsable(true)
+                    .setIsPlayable(false)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST)
+                    .styled(style)
+                    .build(),
+            )
+            .build()
+    }
 
     /**
      * The picture of a playlist: its own cover when the server has one, otherwise a tile. A mix, a home
@@ -304,3 +307,7 @@ class BrowseItems(private val context: Context) {
 /** The stored form of an item of the player's queue; null for one that [BrowseItems] did not build. */
 @UnstableApi
 fun MediaItem.queueEntry(): QueueEntry? = (localConfiguration?.tag as? TrackInfo)?.let { QueueEntry(mediaId, it) }
+
+/** What a list is called on screen. An offline copy of the favorites holds the name it was saved with, in whatever language. */
+internal fun playlistDisplayName(context: Context, id: String, name: String): String =
+    if (id == MediaIds.FAVORITES) context.getString(R.string.favorites) else name

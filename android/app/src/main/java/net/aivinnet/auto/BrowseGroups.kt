@@ -2,7 +2,7 @@ package net.aivinnet.auto
 
 /**
  * The headings the car shows above groups of browse items. Pure, so the grouping is testable; the
- * German texts are looked up from the resources by [BrowseItems.heading].
+ * texts are looked up from the resources by [BrowseItems.heading].
  */
 object BrowseGroups {
 

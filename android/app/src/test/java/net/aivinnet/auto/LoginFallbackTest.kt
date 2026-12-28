@@ -45,22 +45,22 @@ class LoginFallbackTest {
         assertFalse("typed by the user", tryNextAddress(403, "<html>Forbidden</html>"))
     }
 
-    private fun failureOf(answers: Map<String, String?>): String? = MiniServer(answers).use { server ->
+    private fun failureOf(answers: Map<String, String?>): String = MiniServer(answers).use { server ->
         val api = AivinApi.create(app)
         assertThrows(IOException::class.java) { runBlocking { api.login(server.baseUrl, "alice", "pw") } }
-            .also { assertFalse(api.isLoggedIn) }.message
+            .also { assertFalse(api.isLoggedIn) }
+            .let { requireNotNull((it as AivinException).text).of(app) }
     }
 
-    /** It said "Benutzer nicht gefunden", and the user looked for the mistake in the name. */
+    /** It used to report a missing user, sending people to check their username. */
     @Test
     fun `another web server is not taken for a missing user`() {
-        val message = failureOf(emptyMap()).orEmpty()
-        assertTrue(message, "nicht AivinNet" in message)
+        assertEquals(app.getString(R.string.error_other_server), failureOf(emptyMap()))
     }
 
     @Test
     fun `a page instead of an answer is named too`() {
-        val message = failureOf(mapOf("/auth/login" to "<html>Willkommen im WLAN</html>")).orEmpty()
-        assertEquals("Unerwartete Antwort vom Server – stimmt die Server-URL?", message)
+        val message = failureOf(mapOf("/auth/login" to "<html>Willkommen im WLAN</html>"))
+        assertEquals(app.getString(R.string.error_unexpected_answer), message)
     }
 }

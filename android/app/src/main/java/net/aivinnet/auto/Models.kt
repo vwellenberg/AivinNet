@@ -82,7 +82,7 @@ object AivinJson {
     private inline fun <T> parsing(block: () -> T): T = try {
         block()
     } catch (e: JSONException) {
-        throw AivinException("Unerwartete Antwort vom Server – stimmt die Server-URL?")
+        throw AivinException("Unexpected server response", UserText(R.string.error_unexpected_answer))
     }
 
     /**

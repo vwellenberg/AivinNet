@@ -17,6 +17,11 @@ import org.robolectric.Shadows.shadowOf
 @UnstableApi
 object PhoneStates {
 
+    enum class Language(val prefix: String, val qualifiers: String) {
+        ENGLISH("en", "en-rUS"),
+        GERMAN("de", "de-rDE"),
+    }
+
     private fun tracks(count: Int, from: Int = 0) =
         List(count) { TrackInfo("t${from + it}", "Titel", "Album", listOf("Wer"), 200, "music/$it.mp3", "") }
 
@@ -70,7 +75,7 @@ object PhoneStates {
         "signed-out" to { it.screen.showSignedOut() },
         "signed-out-error" to {
             it.screen.showSignedOut()
-            it.screen.showLoginError(ServerException(401, "Falsches Passwort"))
+            it.screen.showLoginError(ServerException(401, "Wrong password", UserText(R.string.error_wrong_password)))
         },
         "signed-out-busy" to {
             it.screen.showSignedOut()
@@ -101,8 +106,13 @@ object PhoneStates {
     private const val TAILNET_SERVER = "https://server.tail1234.ts.net"
 
     /** A phone screen of [qualifiers], signed out. Nothing asks a server. With `night` in them the user wants it dark. */
-    fun <T> onPhone(qualifiers: String, fontScale: Float = 1f, use: (MainActivity) -> T): T {
-        RuntimeEnvironment.setQualifiers(qualifiers)
+    fun <T> onPhone(
+        qualifiers: String,
+        fontScale: Float = 1f,
+        language: Language = Language.ENGLISH,
+        use: (MainActivity) -> T,
+    ): T {
+        RuntimeEnvironment.setQualifiers("${language.qualifiers}-$qualifiers")
         RuntimeEnvironment.setFontScale(fontScale)
         DarkMode.set(RuntimeEnvironment.getApplication(), "night" in qualifiers.split('-'))
         return Robolectric.buildActivity(MainActivity::class.java).use { use(it.setup().get()) }

@@ -161,11 +161,9 @@ class PhoneScreen(
 
     fun showLoginError(error: IOException) = showLoginMessage(
         when (error) {
-            // Our own messages are written for people, e.g. "Falsches Passwort".
-            is AivinException -> error.message.orEmpty()
             is SSLException -> context.getString(R.string.login_no_tls)
-            // The network's messages are not: "Failed to connect to /192.168.1.10:1970".
-            else -> context.getString(R.string.login_no_answer)
+            // Never the message itself: it is for the log ("Failed to connect to /192.168.1.10:1970").
+            else -> (error as? AivinException)?.text?.of(context) ?: context.getString(R.string.login_no_answer)
         },
     )
 
@@ -249,7 +247,7 @@ class PhoneScreen(
         binding.offlineCount.setTextIfChanged(
             resources.getQuantityString(R.plurals.offline_status_progress, copies.total, copies.loaded, copies.total),
         )
-        binding.offlineStorage.setTextIfChanged(ByteFormat.storage(copies.bytes))
+        binding.offlineStorage.setTextIfChanged(ByteFormat.storage(copies.bytes, resources.configuration.locales[0]))
         binding.offlineBar.max = maxOf(1, copies.total)
         binding.offlineBar.progress = copies.loaded
         binding.offlineStatus.setTextIfChanged(context.getString(statusText(copies, serverAnswers)))
@@ -290,7 +288,7 @@ class PhoneScreen(
                 list.addView(view, index)
             }
             if (row is PhoneRow.Entry) {
-                (view as SwitchRow).show(row.name, statusOf(row), row.marked)
+                (view as SwitchRow).show(playlistDisplayName(context, row.id, row.name), statusOf(row), row.marked)
                 view.hasLine = rows.getOrNull(index - 1) is PhoneRow.Entry
             }
         }

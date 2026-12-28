@@ -344,7 +344,7 @@ class PlaybackService : MediaLibraryService() {
             // Also with a login that has ended: what is on the phone still plays. Without a root the car could not open
             // the app at all, and would not say why.
             if (api.store.dataOwner == null) {
-                LibraryResult.ofError(SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED, params)
+                errorResult(AuthExpiredException(), params)
             } else if (params?.isRecent == true && lastQueue() != null) {
                 // "What played last?" gets a root with that one item. The system's own media controls never get
                 // here: Media3 answers them itself, from onPlaybackResumption. Nothing played yet: the normal
@@ -528,7 +528,7 @@ class PlaybackService : MediaLibraryService() {
                 is MediaRef.ArtistTrack -> artistStart(ref.artisthash, ref.trackhash)
                 is MediaRef.ArtistShuffle -> artistStart(ref.artisthash, trackhash = null, shuffled = true)
                 MediaRef.Resume -> resumption(isForPlayback = true).also {
-                    if (it.mediaItems.isEmpty()) throw AivinException(getString(R.string.search_nothing_to_play))
+                    if (it.mediaItems.isEmpty()) throw AivinException("Nothing to play", UserText(R.string.search_nothing_to_play))
                 }
                 else -> {
                     val resolved = resolve(mediaItems)
@@ -734,7 +734,7 @@ class PlaybackService : MediaLibraryService() {
     private suspend fun albumTracks(albumhash: String, fresh: Boolean): List<TrackInfo> {
         val key = MediaIds.album(albumhash)
         if (!fresh) playlists.get(key)?.let { return it.detail?.tracks.orEmpty() }
-        val tracks = api.albumTracks(albumhash) ?: throw AivinException(getString(R.string.search_album_missing))
+        val tracks = api.albumTracks(albumhash) ?: throw AivinException("Album not found", UserText(R.string.search_album_missing))
         playlists.put(key, PlaylistDetail(id = albumhash, name = "", tracks = tracks))
         return tracks
     }
@@ -751,8 +751,8 @@ class PlaybackService : MediaLibraryService() {
     private suspend fun artistTracks(artisthash: String, fresh: Boolean): List<TrackInfo> {
         val key = MediaIds.artist(artisthash)
         if (!fresh) playlists.get(key)?.let { return it.detail?.tracks.orEmpty() }
-        val tracks = api.artistTracks(artisthash, getString(R.string.search_artist_failed))
-            ?: throw AivinException(getString(R.string.search_artist_missing))
+        val tracks = api.artistTracks(artisthash)
+            ?: throw AivinException("Artist not found", UserText(R.string.search_artist_missing))
         playlists.put(key, PlaylistDetail(id = artisthash, name = "", tracks = tracks))
         return tracks
     }
@@ -779,7 +779,7 @@ class PlaybackService : MediaLibraryService() {
         var tracks = artistTracks(artisthash, fresh = false)
         if (trackhash != null && tracks.none { it.trackhash == trackhash }) tracks = artistTracks(artisthash, fresh = true)
         val start = if (trackhash == null) 0 else tracks.indexOfFirst { it.trackhash == trackhash }
-        if (start < 0) throw AivinException(getString(R.string.search_track_not_by_artist))
+        if (start < 0) throw AivinException("Track not found for artist", UserText(R.string.search_track_not_by_artist))
         return artistQueue(artisthash, tracks, base, start, shuffled)
     }
 
@@ -804,7 +804,7 @@ class PlaybackService : MediaLibraryService() {
     /** A tapped track of a search: the search's track list from that track on. */
     private fun searchStart(trackhash: String): MediaSession.MediaItemsWithStartPosition {
         val base = api.playBaseUrl()
-        val queue = searches.queueOf(trackhash) ?: throw AivinException(getString(R.string.search_track_gone))
+        val queue = searches.queueOf(trackhash) ?: throw AivinException("Search result expired", UserText(R.string.search_track_gone))
         return MediaSession.MediaItemsWithStartPosition(
             queue.tracks.map { browse.searchPlayable(it, base) },
             queue.index,
@@ -818,9 +818,9 @@ class PlaybackService : MediaLibraryService() {
         var tracks = albumTracks(albumhash, fresh = false)
         // The tapped track is not in the kept list (the album changed since): one fresh fetch, as for playlists.
         if (trackhash != null && tracks.none { it.trackhash == trackhash }) tracks = albumTracks(albumhash, fresh = true)
-        if (tracks.isEmpty()) throw AivinException(getString(R.string.search_album_empty))
+        if (tracks.isEmpty()) throw AivinException("Album has no tracks", UserText(R.string.search_album_empty))
         val start = if (trackhash == null) 0 else tracks.indexOfFirst { it.trackhash == trackhash }
-        if (start < 0) throw AivinException(getString(R.string.search_track_not_in_album))
+        if (start < 0) throw AivinException("Track not found in album", UserText(R.string.search_track_not_in_album))
         return MediaSession.MediaItemsWithStartPosition(
             tracks.map { browse.albumPlayable(albumhash, it, base) },
             start,
@@ -898,7 +898,7 @@ class PlaybackService : MediaLibraryService() {
             is VoicePick.Artist -> artistStart(pick.artisthash, trackhash = null, shuffled = true)
             is VoicePick.OfflineArtist -> artistQueue(pick.artisthash, pick.tracks, base, start = 0, shuffled = true)
             is VoicePick.Playlist, VoicePick.None ->
-                throw unavailable ?: AivinException(getString(R.string.search_no_results, query))
+                throw unavailable ?: AivinException("No search results", UserText(R.string.search_no_results, query))
         }
     }
 
@@ -938,7 +938,7 @@ class PlaybackService : MediaLibraryService() {
                 0,
                 C.TIME_UNSET,
             )
-            else -> throw refusal ?: AivinException(getString(R.string.search_nothing_to_play))
+            else -> throw refusal ?: AivinException("Nothing to play", UserText(R.string.search_nothing_to_play))
         }
     }
 
@@ -1217,9 +1217,9 @@ class PlaybackService : MediaLibraryService() {
         if (detail?.tracks?.none { it.trackhash == single.trackhash } != false) {
             detail = playlistOrOffline(single.playlistId, fresh = true).detail
         }
-        detail ?: throw AivinException(getString(R.string.playlist_missing))
+        detail ?: throw AivinException("Playlist not found", UserText(R.string.playlist_missing))
         val start = detail.tracks.indexOfFirst { it.trackhash == single.trackhash }
-        if (start < 0) throw AivinException(getString(R.string.playlist_track_missing))
+        if (start < 0) throw AivinException("Track not found in playlist", UserText(R.string.playlist_track_missing))
         return queueOf(detail, start, base)
     }
 
@@ -1232,8 +1232,8 @@ class PlaybackService : MediaLibraryService() {
         val base = api.playBaseUrl()
         val answer = (if (fromCopy) offlineCopy(id)?.let { PlaylistAnswer(it, fromOffline = true) } else null)
             ?: listToStart(id)
-        val detail = answer.detail ?: throw AivinException(getString(R.string.playlist_missing))
-        if (detail.tracks.isEmpty()) throw AivinException(getString(R.string.search_nothing_to_play))
+        val detail = answer.detail ?: throw AivinException("Playlist not found", UserText(R.string.playlist_missing))
+        if (detail.tracks.isEmpty()) throw AivinException("Nothing to play", UserText(R.string.search_nothing_to_play))
         val list = if (shuffled) detail.copy(tracks = detail.tracks.shuffled()) else detail
         return queueOf(list, start = 0, base, answer.fromOffline)
     }
@@ -1317,7 +1317,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** With a sentence for the driver: with the code alone Media3 sends an English default that says nothing. */
     private fun sessionError(e: Exception): SessionError {
-        val message = if (e is AivinException) e.message else null
+        val message = (e as? AivinException)?.text?.of(this)
         return SessionError(errorCode(e), message ?: getString(R.string.play_no_connection))
     }
 

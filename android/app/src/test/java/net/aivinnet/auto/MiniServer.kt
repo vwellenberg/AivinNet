@@ -9,7 +9,11 @@ import kotlin.concurrent.thread
  * A web server on this machine for tests: [answers] by path (without the query), 404 for the rest. A path that is
  * listed with null is accepted and never answered, like a server behind a dead connection.
  */
-class MiniServer(private val answers: Map<String, String?>, port: Int = 0) : AutoCloseable {
+class MiniServer(
+    private val answers: Map<String, String?>,
+    port: Int = 0,
+    private val statusCodes: Map<String, Int> = emptyMap(),
+) : AutoCloseable {
 
     private val socket = ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))
     private val silent = mutableListOf<Socket>()
@@ -36,7 +40,8 @@ class MiniServer(private val answers: Map<String, String?>, port: Int = 0) : Aut
             return
         }
         val body = (answers[path] ?: """{"msg": "Not found"}""").toByteArray()
-        val status = if (path in answers) "200 OK" else "404 Not Found"
+        val status = statusCodes[path]?.let { "$it Test response" }
+            ?: if (path in answers) "200 OK" else "404 Not Found"
         client.getOutputStream().apply {
             write("HTTP/1.1 $status\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
             write(body)
