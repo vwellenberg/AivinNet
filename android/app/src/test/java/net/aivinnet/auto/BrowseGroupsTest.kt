@@ -72,4 +72,19 @@ class BrowseGroupsTest {
     fun `an empty list has no groups`() {
         assertEquals(emptyList<BrowseGroups.Group<Item>>(), BrowseGroups.playlists(emptyList<Item>()) { it.pinned })
     }
+
+    @Test
+    fun `moving artists above tracks moves the whole group only for an exact name`() {
+        val results = SearchResults(
+            query = " BEYONCE ",
+            tracks = listOf(TrackInfo("ff", "Halo", "I Am… Sasha Fierce", listOf("Beyoncé"), 260, "Halo.flac", "")),
+            albums = listOf(AlbumSummary("ab", "Beyoncé", listOf("Beyoncé"), "")),
+            artists = listOf(ArtistSummary("a1", "Beyoncé Tribute", ""), ArtistSummary("a2", "Beyoncé", "")),
+        )
+        val (tracks, albums, artists) = listOf(BrowseGroups.Heading.TRACKS, BrowseGroups.Heading.ALBUMS, BrowseGroups.Heading.ARTISTS)
+        assertEquals(listOf(artists, tracks, albums), BrowseGroups.searchOrder(results))
+        assertEquals(listOf(tracks, albums, artists), BrowseGroups.searchOrder(results.copy(query = "Beyon")))
+        assertEquals(listOf(tracks, albums), BrowseGroups.searchOrder(results.copy(artists = emptyList())))
+        assertEquals(listOf(tracks), BrowseGroups.searchOrder(results.copy(albums = emptyList(), artists = emptyList(), offline = true)))
+    }
 }

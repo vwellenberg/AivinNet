@@ -85,6 +85,7 @@ class BrowseItems(private val context: Context) {
             BrowseGroups.Heading.STATIONS -> R.string.group_stations
             BrowseGroups.Heading.TRACKS -> R.string.group_search_tracks
             BrowseGroups.Heading.ALBUMS -> R.string.group_search_albums
+            BrowseGroups.Heading.ARTISTS -> R.string.group_search_artists
         },
     )
 
@@ -143,8 +144,12 @@ class BrowseItems(private val context: Context) {
     }
 
     /** The entry above the tracks of a playlist that plays them in random order. */
-    fun shuffle(playlistId: String, offline: Boolean): MediaItem = MediaItem.Builder()
-        .setMediaId(MediaIds.shuffle(playlistId, offline))
+    fun shuffle(playlistId: String, offline: Boolean): MediaItem = shuffleItem(MediaIds.shuffle(playlistId, offline))
+
+    fun artistShuffle(artisthash: String): MediaItem = shuffleItem(MediaIds.artistShuffle(artisthash))
+
+    private fun shuffleItem(mediaId: String): MediaItem = MediaItem.Builder()
+        .setMediaId(mediaId)
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(context.getString(R.string.browse_shuffle))
@@ -214,6 +219,28 @@ class BrowseItems(private val context: Context) {
                 .build(),
         )
         .build()
+
+    fun artist(artist: ArtistSummary, style: ItemStyle): MediaItem = MediaItem.Builder()
+        .setMediaId(MediaIds.artist(artist.artisthash))
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(artist.name)
+                .setArtworkUri(CoverSpec.ofArtist(artist.image)?.let { CoverProvider.uri(context.packageName, it) })
+                .setIsBrowsable(true)
+                .setIsPlayable(false)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_ARTIST)
+                .styled(style)
+                .build(),
+        )
+        .build()
+
+    fun artistTrack(artisthash: String, track: TrackInfo, style: ItemStyle): MediaItem = MediaItem.Builder()
+        .setMediaId(MediaIds.artistTrack(artisthash, track.trackhash))
+        .setMediaMetadata(metadataOf(track).setIsBrowsable(false).setIsPlayable(true).styled(style).build())
+        .build()
+
+    fun artistPlayable(artisthash: String, track: TrackInfo, base: String): MediaItem =
+        playableAs(MediaIds.artistTrack(artisthash, track.trackhash), track, base)
 
     /** Every item the player gets is built here. The tag keeps the track for the stored queue ([queueEntry]). */
     private fun playableAs(mediaId: String, track: TrackInfo, base: String): MediaItem = MediaItem.Builder()

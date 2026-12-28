@@ -164,4 +164,111 @@ class VoiceRulesTest {
             assertEquals(words, null, VoiceRules.playlistNamed(words, lists))
         }
     }
+
+    private val radiohead = ArtistSummary("a123", "Radiohead", "a123.webp")
+    private val otherRadiohead = song("b", "Radiohead", "Other Artist")
+    private val creep = song("c", "Creep", "Radiohead")
+
+    @Test
+    fun `an exact artist wins over their own title and self-titled album`() {
+        val ownSong = song("a", "Radiohead", "Radiohead")
+        val ownAlbum = AlbumSummary("ab", "Radiohead", listOf("Radiohead"), "")
+        val artists = listOf(radiohead)
+        assertEquals(
+            VoicePick.Artist("a123"),
+            VoiceRules.pickForQuery(words("radiohead"), listOf(ownSong, creep), listOf(ownAlbum), artists),
+        )
+        assertEquals(VoicePick.Artist("a123"), VoiceRules.pickForQuery(words("Radiohead"), emptyList(), listOf(ownAlbum), artists))
+        assertEquals(
+            VoicePick.Album("ab"),
+            VoiceRules.pickForQuery(
+                VoiceRequest("Radiohead", artist = "Radiohead", album = "Radiohead"),
+                listOf(ownSong), listOf(ownAlbum), artists,
+            ),
+        )
+    }
+
+    @Test
+    fun `a different artist's same-named song wins only without an artist hint`() {
+        val tracks = listOf(creep, song("a", "Radiohead", "Radiohead"), otherRadiohead)
+        val artists = listOf(radiohead)
+        assertEquals(
+            VoicePick.Tracks(listOf(otherRadiohead) + tracks.dropLast(1)),
+            VoiceRules.pickForQuery(words("  RADIOHEAD  "), tracks, emptyList(), artists),
+        )
+        for (request in listOf(
+            VoiceRequest("Radiohead", artist = "Radiohead"),
+            VoiceRequest("", artist = "Radiohead"),
+            words("songs von Radiohead"),
+        )) {
+            assertEquals(VoicePick.Artist("a123"), VoiceRules.pickForQuery(request, tracks, emptyList(), artists))
+        }
+    }
+
+    @Test
+    fun `German and English leading filler only changes the artist lookup`() {
+        for (prefix in listOf(
+            "Songs von", "Lieder von", "Musik von", "Titel von", "Etwas von", "Was von", "Alles von",
+            "Songs by", "Music by", "Something by", "Künstler", "Artist", "Band", "Songs von Band",
+        )) {
+            val text = "$prefix Radiohead"
+            val request = words(text)
+            assertEquals(text, request.searchTerm)
+            assertEquals(radiohead, VoiceRules.artistNamed(request, listOf(radiohead)))
+        }
+        val realName = ArtistSummary("b234", "Band Radiohead", "")
+        assertEquals(realName, VoiceRules.artistNamed(words("Band Radiohead"), listOf(radiohead, realName)))
+        assertEquals(null, VoiceRules.artistNamed(words("Radiohead songs by"), listOf(radiohead)))
+    }
+
+    @Test
+    fun `a fuzzy artist is never played and title plus artist still starts that title`() {
+        val queens = ArtistSummary("a2", "Queens of the Stone Age", "")
+        val tracks = listOf(song("a", "No One Knows", queens.name))
+        for (request in listOf(words("Queen"), words("Songs von Queen"), VoiceRequest("Queen", artist = "Queen"))) {
+            assertEquals(VoicePick.Tracks(tracks), VoiceRules.pickForQuery(request, tracks, emptyList(), listOf(queens)))
+        }
+        val kavinsky = ArtistSummary("a3", "Kavinsky", "")
+        val nightcall = song("b", "Nightcall", "Kavinsky")
+        val kavinskyTracks = listOf(song("a", "Odd Look", "Kavinsky"), nightcall)
+        for (request in listOf(words("Nightcall von Kavinsky"), VoiceRequest("Nightcall", "Nightcall", "Kavinsky"))) {
+            assertEquals(
+                VoicePick.Tracks(listOf(nightcall, kavinskyTracks.first())),
+                VoiceRules.pickForQuery(request, kavinskyTracks, emptyList(), listOf(kavinsky)),
+            )
+        }
+    }
+
+    @Test
+    fun `offline artist lookup selects every downloaded song including collaborations`() {
+        val tracks = (1..23).map {
+            song(it.toString(), "Song $it", "Beyoncé").copy(
+                artists = listOf("Guest Artist", "Beyoncé"),
+                artistHashes = mapOf("Beyoncé" to "a2"),
+            )
+        }
+        val other = song("ff", "Song", "Beyoncé Tribute")
+        val downloads = tracks + tracks.first() + other
+        assertEquals(
+            VoicePick.OfflineArtist("a2", tracks),
+            VoiceRules.pickOfflineArtist(words("Music by Beyonce"), downloads),
+        )
+        assertEquals(
+            VoicePick.OfflineArtist("a2", tracks),
+            VoiceRules.pickOfflineArtist(VoiceRequest("", artist = "Beyonce"), downloads),
+        )
+        assertEquals(null, VoiceRules.pickOfflineArtist(words("Beyon"), downloads))
+    }
+
+    @Test
+    fun `old offline data works by name and a bare same-named title still wins`() {
+        assertEquals(
+            VoicePick.OfflineArtist(null, listOf(creep)),
+            VoiceRules.pickOfflineArtist(words("Songs von Radiohead"), listOf(otherRadiohead, creep)),
+        )
+        assertEquals(
+            VoicePick.Tracks(listOf(otherRadiohead, creep)),
+            VoiceRules.pickOfflineArtist(words("Radiohead"), listOf(creep, otherRadiohead)),
+        )
+    }
 }

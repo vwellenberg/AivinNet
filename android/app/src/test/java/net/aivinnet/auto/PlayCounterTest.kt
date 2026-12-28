@@ -72,4 +72,14 @@ class PlayCounterTest {
         listen(60)
         assertNull(counter.take(isPlaying = false))
     }
+
+    @Test
+    fun `a track played from an artist counts for that artist`() {
+        start(MediaIds.artistTrack("a123", "b456"))
+        listen(30)
+        assertEquals(
+            QueuedPlay("x|alice", ScrobblePlay("b456", now / 1000, 30, "ar:a123")),
+            counter.take(isPlaying = false),
+        )
+    }
 }

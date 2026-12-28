@@ -472,16 +472,16 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> = browseScope.future {
-            // Only items that carry search words are voice requests here; a bare blank id is dropped by
+            // An artist extra or search words are a voice request here; a bare blank id is dropped by
             // resolve as before, so it cannot pull Mix 1 into the queue or fail the valid ids beside it.
-            val (requests, ids) = mediaItems.partition { it.requestMetadata.searchQuery != null }
+            val (requests, ids) = mediaItems.partition { hasSearchMetadata(it) }
             (resolve(ids) + requests.flatMap { playFromSearch(it).mediaItems }).toMutableList()
         }
 
         /**
          * A single track sets its whole playlist as the queue, starting at that track, so next
-         * and previous work. Several items are resolved one by one. A search or album track takes the
-         * queue of the list it was shown with; an album plays from its first track.
+         * and previous work. Search, album and artist tracks keep the queue they were shown with.
+         * Several items are resolved one by one.
          *
          * A request that is still waiting for the server is dropped, see [PlayRequests].
          *
@@ -525,6 +525,8 @@ class PlaybackService : MediaLibraryService() {
                 is MediaRef.SearchTrack -> searchStart(ref.trackhash)
                 is MediaRef.AlbumTrack -> albumStart(ref.albumhash, ref.trackhash)
                 is MediaRef.Album -> albumStart(ref.albumhash, trackhash = null)
+                is MediaRef.ArtistTrack -> artistStart(ref.artisthash, ref.trackhash)
+                is MediaRef.ArtistShuffle -> artistStart(ref.artisthash, trackhash = null, shuffled = true)
                 MediaRef.Resume -> resumption(isForPlayback = true).also {
                     if (it.mediaItems.isEmpty()) throw AivinException(getString(R.string.search_nothing_to_play))
                 }
@@ -662,15 +664,14 @@ class PlaybackService : MediaLibraryService() {
 
     // endregion
 
-    // region Search and albums
+    // region Search, albums and artists
 
     /**
      * A search for [query]. Without [fresh] a kept answer is reused. Otherwise the server answers with its tracks
-     * and albums, two requests at most, one after the other. Without its answer the offline copies are searched, so
-     * the search still works in a dead spot. If the server refused (login, 4xx/5xx) and nothing on the phone matches,
-     * the refusal is passed on. A failed album search keeps the tracks.
+     * followed by albums and artists, one request at a time. Without its answer the offline copies are searched.
+     * Each optional group can fail independently, except when the login has expired.
      */
-    private suspend fun search(query: String, fresh: Boolean): SearchResults {
+    private suspend fun search(query: String, fresh: Boolean, voice: VoiceRequest? = null): SearchResults {
         val q = SearchRules.normalize(query)
         if (q.isEmpty()) return SearchResults(q, emptyList(), emptyList())
         if (!fresh) searches.get(q)?.let { return it }
@@ -680,7 +681,9 @@ class PlaybackService : MediaLibraryService() {
             Log.i(TAG, "Search answered from the offline copies", e)
             val copies = offlineSearch(q)
             // A refusal, not a dead spot: the car shows it, and nothing is cached for the query.
-            if (e is AivinException && copies.tracks.isEmpty()) throw e
+            if (e is AivinException && copies.tracks.isEmpty()) {
+                if (voice == null || VoiceRules.pickOfflineArtist(voice, offlineTracks()) == null) throw e
+            }
             return copies.also { searches.put(it) }
         }
         // The albums are the second request: if only that one fails, the server's tracks stand.
@@ -692,31 +695,44 @@ class PlaybackService : MediaLibraryService() {
             Log.i(TAG, "Album search failed, showing the tracks only", e)
             emptyList()
         }
-        val results = SearchResults(q, tracks, albums)
-        searches.put(results)
-        return results
+        val artists = searchArtists(q)
+        return SearchResults(q, tracks, albums, artists).also { searches.put(it) }
     }
 
-    /** The downloaded tracks of the offline copies that match [q]. There are no albums without network. */
-    private fun offlineSearch(q: String): SearchResults {
+    private suspend fun searchArtists(query: String): List<ArtistSummary> = try {
+        api.searchArtists(query, SearchRules.ARTIST_LIMIT).take(SearchRules.ARTIST_LIMIT)
+    } catch (e: AuthExpiredException) {
+        throw e
+    } catch (e: IOException) {
+        Log.i(TAG, "Artist search failed", e)
+        emptyList()
+    }
+
+    private fun offlineTracks(): List<TrackInfo> {
         val completed = offline.completedTrackhashes()
-        val candidates = offlineSnapshots().values.filterNotNull().flatMap { OfflineBrowse.playable(it, completed).tracks }
-        return SearchResults(q, SearchRules.offlineMatches(q, candidates), albums = emptyList())
+        return offlineSnapshots().values.filterNotNull().flatMap { OfflineBrowse.playable(it, completed).tracks }
     }
 
-    /** The car's items of a search: the tracks under "Titel", then the albums under "Alben". */
+    private fun offlineSearch(q: String): SearchResults =
+        SearchResults(q, SearchRules.offlineMatches(q, offlineTracks()), albums = emptyList(), offline = true)
+
     private fun searchItems(results: SearchResults): List<MediaItem> {
         val completed = offline.completedTrackhashes()
-        val tracks = results.tracks.map {
-            browse.searchTrack(it, ItemStyle(BrowseGroups.Heading.TRACKS, downloaded = it.trackhash in completed))
+        return BrowseGroups.searchOrder(results).flatMap { heading ->
+            when (heading) {
+                BrowseGroups.Heading.TRACKS -> results.tracks.map {
+                    browse.searchTrack(it, ItemStyle(heading, downloaded = it.trackhash in completed))
+                }
+                BrowseGroups.Heading.ALBUMS -> results.albums.map { browse.album(it, ItemStyle(heading)) }
+                BrowseGroups.Heading.ARTISTS -> results.artists.map { browse.artist(it, ItemStyle(heading)) }
+                else -> emptyList()
+            }
         }
-        val albums = results.albums.map { browse.album(it, ItemStyle(BrowseGroups.Heading.ALBUMS)) }
-        return tracks + albums
     }
 
     /** The tracks of an album, from the list kept for a tap (see [playlists]) or fetched. */
     private suspend fun albumTracks(albumhash: String, fresh: Boolean): List<TrackInfo> {
-        val key = "al:$albumhash"
+        val key = MediaIds.album(albumhash)
         if (!fresh) playlists.get(key)?.let { return it.detail?.tracks.orEmpty() }
         val tracks = api.albumTracks(albumhash) ?: throw AivinException(getString(R.string.search_album_missing))
         playlists.put(key, PlaylistDetail(id = albumhash, name = "", tracks = tracks))
@@ -729,6 +745,56 @@ class PlaybackService : MediaLibraryService() {
         return albumTracks(albumhash, fresh = true).map {
             browse.albumTrack(albumhash, it, ItemStyle(downloaded = it.trackhash in completed))
         }
+    }
+
+    private suspend fun artistTracks(artisthash: String, fresh: Boolean): List<TrackInfo> {
+        val key = MediaIds.artist(artisthash)
+        if (!fresh) playlists.get(key)?.let { return it.detail?.tracks.orEmpty() }
+        val tracks = api.artistTracks(artisthash, getString(R.string.search_artist_failed))
+            ?: throw AivinException(getString(R.string.search_artist_missing))
+        playlists.put(key, PlaylistDetail(id = artisthash, name = "", tracks = tracks))
+        return tracks
+    }
+
+    private suspend fun artistListing(artisthash: String): List<MediaItem> {
+        val tracks = artistTracks(artisthash, fresh = true)
+        val completed = offline.completedTrackhashes()
+        return buildList {
+            if (tracks.size >= 2) add(browse.artistShuffle(artisthash))
+            tracks.take(Paging.MAX_BROWSE_ITEMS - size).forEach {
+                add(browse.artistTrack(artisthash, it, ItemStyle(downloaded = it.trackhash in completed)))
+            }
+        }
+    }
+
+    private suspend fun artistStart(
+        artisthash: String,
+        trackhash: String?,
+        shuffled: Boolean = false,
+    ): MediaSession.MediaItemsWithStartPosition {
+        val base = api.requireBaseUrl()
+        var tracks = artistTracks(artisthash, fresh = false)
+        if (trackhash != null && tracks.none { it.trackhash == trackhash }) tracks = artistTracks(artisthash, fresh = true)
+        val start = if (trackhash == null) 0 else tracks.indexOfFirst { it.trackhash == trackhash }
+        if (start < 0) throw AivinException(getString(R.string.search_track_not_by_artist))
+        return artistQueue(artisthash, tracks, base, start, shuffled)
+    }
+
+    private fun artistQueue(
+        artisthash: String?,
+        tracks: List<TrackInfo>,
+        base: String,
+        start: Int,
+        shuffled: Boolean,
+    ): MediaSession.MediaItemsWithStartPosition {
+        val ordered = if (shuffled) tracks.shuffled() else tracks
+        return MediaSession.MediaItemsWithStartPosition(
+            ordered.map { track ->
+                if (artisthash == null) browse.searchPlayable(track, base) else browse.artistPlayable(artisthash, track, base)
+            },
+            start,
+            C.TIME_UNSET,
+        )
     }
 
     /** A tapped track of a search: the search's track list from that track on. */
@@ -774,29 +840,24 @@ class PlaybackService : MediaLibraryService() {
     /** The search for a voice request. If its title or album alone finds nothing that was named, all its words count. */
     private suspend fun voiceSearch(request: VoiceRequest): SearchResults {
         if (request.searchTerm != request.query) {
-            val narrow = search(request.searchTerm, fresh = true)
+            val narrow = search(request.searchTerm, fresh = true, voice = request)
             if (VoiceRules.isAnswered(request, narrow.tracks, narrow.albums)) return narrow
         }
-        return search(request.query, fresh = true)
+        return search(request.query, fresh = true, voice = request)
     }
 
     /**
      * A voice request: "spiel Nightcall auf AivinNet". The words can name a playlist ("spiel meine Favoriten"), which
-     * then plays. Otherwise the track or the album that they name, or the best match (see [VoiceRules.pickForQuery]).
+     * then plays. Otherwise play the track, album or artist they name, or the best match (see [VoiceRules.pickForQuery]).
      * Nothing matched is an error the car shows. Without words the request plays the first mix, or without network the
      * first offline list.
      */
     private suspend fun playFromSearch(request: MediaItem): MediaSession.MediaItemsWithStartPosition {
         val base = api.playBaseUrl()
         val voice = voiceRequest(request)
-        val query = voice.query
+        val query = voice.query.ifEmpty { voice.artist.orEmpty() }
         if (query.isEmpty()) return playWithoutWords(base)
-        // Both at once: in a dead spot each of them takes its whole timeout.
-        val (named, results) = coroutineScope {
-            val names = async { playlistNames() }
-            val results = voiceSearch(voice)
-            VoiceRules.playlistNamed(voice.playlist ?: query, names.await()) to results
-        }
+        val named = VoiceRules.playlistNamed(voice.playlist ?: query, playlistNames())
         // A list that is named but empty, or that cannot be had now, leaves the word to the songs.
         var unavailable: IOException? = null
         if (named != null) {
@@ -810,16 +871,36 @@ class PlaybackService : MediaLibraryService() {
                 unavailable = e
             }
         }
-        return when (val pick = VoiceRules.pickForQuery(voice, results.tracks, results.albums)) {
+        val spoken = voice.copy(query = query)
+        val results = voiceSearch(spoken)
+        val offlineArtist = if (results.offline) VoiceRules.pickOfflineArtist(spoken, offlineTracks()) else null
+        val artists = if (results.offline || VoiceRules.artistNamed(spoken, results.artists) != null) {
+            results.artists
+        } else {
+            // The original query has already been searched. Only the artist lookup uses the extra or stripped name.
+            voiceArtists(spoken, results.query)
+        }
+        return when (val pick = offlineArtist ?: VoiceRules.pickForQuery(spoken, results.tracks, results.albums, artists)) {
             is VoicePick.Tracks -> MediaSession.MediaItemsWithStartPosition(
                 pick.tracks.map { browse.searchPlayable(it, base) },
                 0,
                 C.TIME_UNSET,
             )
             is VoicePick.Album -> albumStart(pick.albumhash, trackhash = null)
+            is VoicePick.Artist -> artistStart(pick.artisthash, trackhash = null, shuffled = true)
+            is VoicePick.OfflineArtist -> artistQueue(pick.artisthash, pick.tracks, base, start = 0, shuffled = true)
             is VoicePick.Playlist, VoicePick.None ->
                 throw unavailable ?: AivinException(getString(R.string.search_no_results, query))
         }
+    }
+
+    private suspend fun voiceArtists(request: VoiceRequest, searched: String): List<ArtistSummary> {
+        for (term in VoiceRules.artistTerms(request)) {
+            if (term == searched) continue
+            val exact = searchArtists(term).firstOrNull { SearchRules.sameName(it.name, term) }
+            if (exact != null) return listOf(exact)
+        }
+        return emptyList()
     }
 
     /** The names of the user's playlists by id; without the server or a login, of the offline ones. */
@@ -856,8 +937,15 @@ class PlaybackService : MediaLibraryService() {
      * Whether [item], set alone as the queue, is a voice request: the words in its request metadata, or no
      * media id at all ("spiel AivinNet" arrives without one).
      */
-    private fun isSearchRequest(item: MediaItem): Boolean =
-        item.requestMetadata.searchQuery != null || item.mediaId.isBlank()
+    private fun isSearchRequest(item: MediaItem): Boolean = hasSearchMetadata(item) || item.mediaId.isBlank()
+
+    private fun hasSearchMetadata(item: MediaItem): Boolean {
+        if (item.requestMetadata.searchQuery != null) return true
+        val extras = item.requestMetadata.extras ?: return false
+        return !extras.getString(MediaStore.EXTRA_MEDIA_ARTIST).isNullOrBlank() &&
+            extras.getString(MediaStore.EXTRA_MEDIA_TITLE).isNullOrBlank() &&
+            extras.getString(MediaStore.EXTRA_MEDIA_ALBUM).isNullOrBlank()
+    }
 
     // endregion
 
@@ -877,6 +965,7 @@ class PlaybackService : MediaLibraryService() {
         MediaRef.Playlists -> playlistsFolder(parentId)
         is MediaRef.Playlist -> playlistTracks(parentId, ref.id)
         is MediaRef.Album -> albumListing(ref.albumhash)
+        is MediaRef.Artist -> artistListing(ref.artisthash)
         // The offline folder reads only the snapshots and the download index: it works without any network.
         MediaRef.Offline -> offlineListing(offlineBadges()) { true }
         MediaRef.Recent -> listOfNotNull(lastQueue()?.let { browse.resume(it.current.track) })
@@ -1193,6 +1282,12 @@ class PlaybackService : MediaLibraryService() {
                         ?: continue
                     out += browse.albumPlayable(ref.albumhash, track, base)
                 }
+                is MediaRef.ArtistTrack -> {
+                    val track = artistTracks(ref.artisthash, fresh = false).firstOrNull { it.trackhash == ref.trackhash }
+                        ?: continue
+                    out += browse.artistPlayable(ref.artisthash, track, base)
+                }
+                is MediaRef.ArtistShuffle -> out += artistStart(ref.artisthash, trackhash = null, shuffled = true).mediaItems
                 else -> continue
             }
         }

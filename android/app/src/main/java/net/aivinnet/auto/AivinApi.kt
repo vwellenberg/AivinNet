@@ -439,6 +439,21 @@ class AivinApi private constructor(
         }
     }
 
+    suspend fun searchArtists(query: String, limit: Int): List<ArtistSummary> = withContext(Dispatchers.IO) {
+        AivinJson.parseSearchArtists(searchGet(query, "artists", limit))
+    }
+
+    /** The most-played tracks first. An unknown artist normally gives 200 with an empty array. */
+    suspend fun artistTracks(artisthash: String, failure: String): List<TrackInfo>? = withContext(Dispatchers.IO) {
+        require(MediaIds.isHash(artisthash))
+        val (code, text) = authedGet("/artist/$artisthash/tracks")
+        when {
+            code == 404 -> null
+            code !in 200..299 -> throw ServerException(code, "$failure (HTTP $code)")
+            else -> AivinJson.parseTrackList(text).ifEmpty { null }
+        }
+    }
+
     /** The search endpoint with the query encoded by [HttpUrl], never spliced into the path. */
     private fun searchGet(query: String, itemtype: String, limit: Int): String {
         val url = requireBaseUrl().toHttpUrl().newBuilder()

@@ -70,7 +70,9 @@ class CarAnswersTest {
         val engine = OfflineEngine.get(app)
         val account = requireNotNull(SessionStore.of(app).accountKey)
         val titles = mapOf("a" to "Titel a", "b" to "Titel b", "c" to "Favorites")
-        val tracks = titles.map { (hash, title) -> TrackInfo(hash, title, "Album", listOf("Wer"), 200, "music/$hash.mp3", "") }
+        val tracks = titles.map { (hash, title) ->
+            TrackInfo(hash, title, "Album", listOf("Wer"), 200, "music/$hash.mp3", "", mapOf("Wer" to "a1"))
+        }
         engine.store.update {
             it.withOffline(account, "7").withSnapshot(account, "7", PlaylistDetail("7", "Reise", tracks))
         }
@@ -156,6 +158,18 @@ class CarAnswersTest {
         waitFor("the song by its artist") { player.mediaItemCount == 1 }
         assertEquals(MediaIds.searchTrack("a"), player.ids().single())
 
+        val offlineSearch = await("the offline search", browser.search("Wer", null))
+        assertEquals(LibraryResult.RESULT_SUCCESS, offlineSearch.resultCode)
+        val hits = await("the offline results", browser.getSearchResult("Wer", 0, 25, null)).value
+        assertEquals(listOf(MediaIds.searchTrack("a"), MediaIds.searchTrack("c")), hits?.map { it.mediaId })
+
+        player.clearMediaItems()
+        val byArtist = MediaItem.RequestMetadata.Builder().setSearchQuery("Songs von Wer").build()
+        browser.setMediaItem(MediaItem.Builder().setRequestMetadata(byArtist).build())
+        waitFor("the downloaded artist tracks") { player.mediaItemCount == 2 }
+        assertEquals(setOf(MediaIds.artistTrack("a1", "a"), MediaIds.artistTrack("a1", "c")), player.ids().toSet())
+        assertEquals(0, player.currentMediaItemIndex)
+
         // Nothing on the phone for this one: the reason reaches the car.
         assertEquals(emptyList<SessionError>(), errors)
         browser.setMediaItem(item(MediaIds.track("99", "x")))
@@ -165,7 +179,29 @@ class CarAnswersTest {
 
         // Opened with the server there, then a dead spot: the kept list has all tracks, the phone only two.
         player.clearMediaItems()
-        MiniServer(mapOf("/playlists/7" to PLAYLIST), PORT).use {
+        MiniServer(
+            mapOf("/playlists/7" to PLAYLIST, "/artist/a1/tracks" to ARTIST_TRACKS, "/artist/a2/tracks" to "[]"),
+            PORT,
+        ).use {
+            val found = await("the artist folder", browser.getChildren(MediaIds.artist("a1"), 0, 10, null)).value
+            val artistIds = listOf("c", "a", "b").map { MediaIds.artistTrack("a1", it) }
+            assertEquals(listOf(MediaIds.artistShuffle("a1")) + artistIds, found?.map { it.mediaId })
+            browser.setMediaItem(item(artistIds[1]))
+            waitFor("the full artist queue") { player.mediaItemCount == 3 }
+            assertEquals(artistIds, player.ids())
+            assertEquals(1, player.currentMediaItemIndex)
+            player.clearMediaItems()
+            browser.setMediaItem(item(MediaIds.artistShuffle("a1")))
+            waitFor("the shuffled artist queue") { player.mediaItemCount == 3 }
+            assertEquals(artistIds.toSet(), player.ids().toSet())
+            assertEquals(0, player.currentMediaItemIndex)
+            player.clearMediaItems()
+
+            for (hash in listOf("a2", "a3")) {
+                val missing = await("a missing artist", browser.getChildren(MediaIds.artist(hash), 0, 10, null))
+                assertEquals(app.getString(R.string.search_artist_missing), missing.sessionError?.message)
+            }
+
             val online = await("the list", browser.getChildren(MediaIds.playlist("7"), 0, 10, null)).value
             val all = listOf("a", "b", "c").map { MediaIds.track("7", it) }
             assertEquals(listOf(MediaIds.shuffle("7")) + all, online?.map { it.mediaId })
@@ -222,9 +258,13 @@ class CarAnswersTest {
         val PORT = MiniServer.freePort()
         val SERVER = "http://127.0.0.1:$PORT"
 
-        val PLAYLIST = listOf("a", "b", "c").joinToString(",", """{"info": {"name": "Reise"}, "tracks": [""", "]}") {
-            """{"trackhash": "$it", "title": "Titel $it", "album": "Album", "filepath": "music/$it.mp3", "duration": 200,
-                "artists": [{"name": "Wer"}]}"""
-        }
+        private fun trackJson(hash: String) =
+            """{"trackhash": "$hash", "title": "Titel $hash", "album": "Album", "filepath": "music/$hash.mp3", "duration": 200,
+                "artists": [{"name": "Wer", "artisthash": "a1"}]}"""
+
+        val PLAYLIST = listOf("a", "b", "c").joinToString(
+            ",", """{"info": {"name": "Reise"}, "tracks": [""", "]}", transform = ::trackJson,
+        )
+        val ARTIST_TRACKS = listOf("c", "a", "b").joinToString(",", "[", "]", transform = ::trackJson)
     }
 }

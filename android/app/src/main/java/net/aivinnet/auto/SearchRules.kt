@@ -3,12 +3,9 @@ package net.aivinnet.auto
 import java.text.Normalizer
 
 /**
- * The rules of search that do not need the server: how a query is cleaned up, and which downloaded
- * tracks answer it when there is no network. Pure, so they run in JVM unit tests.
- *
- * With a network the server ranks the results ([AivinApi.searchTracks]); these rules only ever see the
- * offline copies. Matching is case- and accent-insensitive, because a voice query rarely has the
- * spelling of the tag ("Beyonce" for "Beyoncé").
+ * The rules of search that do not need the server: query and name comparison, and which downloaded
+ * tracks answer a search without network. The server ranks online results ([AivinApi.searchTracks]).
+ * Matching is case- and accent-insensitive ("Beyonce" for "Beyoncé").
  */
 object SearchRules {
 
@@ -17,6 +14,8 @@ object SearchRules {
 
     /** Albums the car lists for one search: the group "Alben". */
     const val ALBUM_LIMIT = 8
+
+    const val ARTIST_LIMIT = 3
 
     /** Searches kept for the browse and the queue of a tapped result (see [SearchCache]). */
     const val CACHED_QUERIES = 3
@@ -30,6 +29,10 @@ object SearchRules {
     /** Lower case with the accents removed, the form both sides of a match are compared in. */
     fun fold(text: String): String =
         COMBINING_MARKS.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase()
+
+    /** Exact name comparison for artist selection, including any leading words of the name. */
+    fun sameName(one: String, other: String): Boolean =
+        fold(normalize(one)) == fold(normalize(other))
 
     /** A title as people say it: folded, without what stands in brackets behind it ("(Remastered)", "(feat. …)"). */
     fun bareTitle(title: String): String = fold(normalize(title)).run { substringBefore(" (").substringBefore(" [") }

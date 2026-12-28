@@ -165,4 +165,14 @@ class CoverSpecTest {
         assertEquals(4, CoverSpec.sampleSize(3000, 2000))
         assertEquals(4, CoverSpec.sampleSize(4000, 4000))
     }
+
+    @Test
+    fun `artist art uses its own validated image route and cache entry`() {
+        val artist = CoverSpec.ofArtist(album)!!
+        assertEquals(artist, cover("cover", "artist", album))
+        assertEquals(listOf("img", "artist", album), CoverSpec.serverSegments(artist))
+        assertTrue(CoverSpec.cacheName(artist) != CoverSpec.cacheName(CoverSpec.ofTrack(album)!!))
+        assertNull(cover("cover", "artist", album, pathhash = "abc123"))
+        assertNull(CoverSpec.ofArtist("../artist.webp"))
+    }
 }

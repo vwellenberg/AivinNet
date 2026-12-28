@@ -37,6 +37,7 @@ class ResumeStoreTest {
             QueueEntry(MediaIds.track("mix1", "a"), track("a")),
             QueueEntry(MediaIds.albumTrack("f00", "b"), track("b")),
             QueueEntry(MediaIds.searchTrack("c"), track("c")),
+            QueueEntry(MediaIds.artistTrack("a123", "d"), track("d").copy(artistHashes = mapOf("Eins" to "a123"))),
         ),
         index = 1,
         positionMs = 83_000,
@@ -86,7 +87,7 @@ class ResumeStoreTest {
 
     @Test
     fun `an index outside the queue starts it from the top`() {
-        val outside = ResumeJson.encode(state).replace("\"index\":1", "\"index\":3")
+        val outside = ResumeJson.encode(state).replace("\"index\":1", "\"index\":4")
 
         assertEquals(state.copy(index = 0, positionMs = 0), ResumeJson.decode(outside))
     }

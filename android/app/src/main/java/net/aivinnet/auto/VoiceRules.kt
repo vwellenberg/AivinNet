@@ -29,6 +29,11 @@ sealed interface VoicePick {
     /** The request names this album, or no track matched it: play its tracks. */
     data class Album(val albumhash: String) : VoicePick
 
+    data class Artist(val artisthash: String) : VoicePick
+
+    /** A local artist queue. Old snapshots may not have the server's artist ID yet. */
+    data class OfflineArtist(val artisthash: String?, val tracks: List<TrackInfo>) : VoicePick
+
     /** Nothing to play. */
     data object None : VoicePick
 }
@@ -62,13 +67,74 @@ object VoiceRules {
     private val BEFORE_A_NAME = LIST_WORDS + setOf("mein", "meine", "der", "die", "das", "my", "the")
     private val FAVORITES = setOf("favoriten", "favorites", "lieblingslieder", "lieblingssongs", "lieblingstitel")
 
+    private val ARTIST_PREFIXES = listOf(
+        "songs von", "lieder von", "musik von", "titel von", "etwas von", "was von", "alles von",
+        "songs by", "music by", "something by", "all by", "kunstler", "artist", "band",
+    )
+
+    /** Only the artist lookup strips prefixes; title and album searches still use [VoiceRequest.searchTerm]. */
+    fun artistTerms(request: VoiceRequest): List<String> {
+        if (request.title != null || request.album != null) return emptyList()
+        request.artist?.let { return listOf(it) }
+        return generateSequence(SearchRules.normalize(request.query).takeIf { it.isNotEmpty() }) { term ->
+            artistPrefix(term)?.let { prefix ->
+                term.split(' ').drop(prefix.count { it == ' ' } + 1).joinToString(" ")
+            }
+        }.toList()
+    }
+
+    private fun artistPrefix(query: String): String? =
+        ARTIST_PREFIXES.firstOrNull { SearchRules.fold(SearchRules.normalize(query)).startsWith("$it ") }
+
+    private fun collidingTitle(request: VoiceRequest, artist: String, tracks: List<TrackInfo>): TrackInfo? {
+        if (request.artist != null || artistPrefix(request.query) != null) return null
+        return tracks.firstOrNull { track ->
+            SearchRules.sameName(track.title, request.query) && track.artists.none { SearchRules.sameName(it, artist) }
+        }
+    }
+
+    /** Downloaded tracks have no search limit. Match artist credits exactly and deduplicate across lists. */
+    fun pickOfflineArtist(request: VoiceRequest, candidates: List<TrackInfo>): VoicePick? {
+        for (term in artistTerms(request)) {
+            val matching = candidates.filter { track -> track.artists.any { SearchRules.sameName(it, term) } }
+            if (matching.isEmpty()) continue
+            val title = collidingTitle(request, term, candidates)
+            if (title != null) {
+                val tracks = SearchRules.offlineMatches(request.query, candidates)
+                return VoicePick.Tracks(listOf(title) + tracks.filterNot { it.trackhash == title.trackhash })
+            }
+            fun artistHash(track: TrackInfo): String? =
+                track.artistHashes.entries.firstOrNull { SearchRules.sameName(it.key, term) }?.value
+            val hash = matching.firstNotNullOfOrNull(::artistHash)
+            val tracks = matching.filter { artistHash(it).let { id -> id == null || id == hash } }
+            return VoicePick.OfflineArtist(hash, tracks.distinctBy { it.trackhash })
+        }
+        return null
+    }
+
+    /** Exact artist names only, with the original words tried before stripping a leading phrase. */
+    fun artistNamed(request: VoiceRequest, artists: List<ArtistSummary>): ArtistSummary? =
+        artistTerms(request).firstNotNullOfOrNull { term ->
+            artists.firstOrNull { SearchRules.sameName(it.name, term) }
+        }
+
     /**
      * What [request] plays. A track or an album that it names wins over the order of the server, which ranks the
      * artist as high as the title: "Nightcall von Kavinsky" would start with the artist's most played track, and
      * an album with its longest one. Otherwise the best match starts and the others follow, and without any track
      * the first album plays.
      */
-    fun pickForQuery(request: VoiceRequest, tracks: List<TrackInfo>, albums: List<AlbumSummary>): VoicePick {
+    fun pickForQuery(
+        request: VoiceRequest,
+        tracks: List<TrackInfo>,
+        albums: List<AlbumSummary>,
+        artists: List<ArtistSummary> = emptyList(),
+    ): VoicePick {
+        val artist = artistNamed(request, artists)
+        if (artist != null) {
+            val title = collidingTitle(request, artist.name, tracks) ?: return VoicePick.Artist(artist.artisthash)
+            return VoicePick.Tracks(listOf(title) + (tracks - title))
+        }
         val named = namedTracks(request, tracks)
         val album = albums.firstOrNull { isNamed(request, it) }
         return when {

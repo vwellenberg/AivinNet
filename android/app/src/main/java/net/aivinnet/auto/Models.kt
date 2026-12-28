@@ -38,6 +38,8 @@ data class TrackInfo(
     val duration: Int,
     val filepath: String,
     val image: String,
+    /** Artist names and their server IDs. Older offline snapshots only have [artists]. */
+    val artistHashes: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -50,6 +52,9 @@ data class AlbumSummary(
     val artists: List<String>,
     val image: String,
 )
+
+/** An artist card from `GET /search/?itemtype=artists`. */
+data class ArtistSummary(val artisthash: String, val name: String, val image: String)
 
 /** `GET /playlists/<id>?limit=-1`: `info.name` plus the resolvable tracks. */
 data class PlaylistDetail(
@@ -167,7 +172,21 @@ object AivinJson {
         }
     }
 
-    /** `GET /album/<albumhash>/tracks`: a bare JSON array of tracks. */
+    fun parseSearchArtists(body: String): List<ArtistSummary> = parsing {
+        val results = JSONObject(body).optJSONArray("results") ?: JSONArray()
+        (0 until results.length()).mapNotNull { index ->
+            val artist = results.getJSONObject(index)
+            val hash = artist.getString("artisthash")
+            val name = artist.getString("name")
+            if (MediaIds.isHash(hash) && name.isNotBlank()) {
+                ArtistSummary(hash, name, artist.optString("image", ""))
+            } else {
+                null
+            }
+        }
+    }
+
+    /** The album and artist track endpoints both return a bare JSON array. */
     fun parseTrackList(body: String): List<TrackInfo> = parsing {
         trackArray(JSONArray(body))
     }
@@ -177,13 +196,17 @@ object AivinJson {
 
     private fun parseTrack(track: JSONObject): TrackInfo {
         val artists = track.optJSONArray("artists") ?: JSONArray()
+        val credits = (0 until artists.length()).mapNotNull { artists.optJSONObject(it) }
         return TrackInfo(
             trackhash = track.getString("trackhash"),
             title = track.optString("title", ""),
             album = track.optString("album", ""),
-            artists = (0 until artists.length())
-                .mapNotNull { artists.optJSONObject(it)?.optString("name", "") }
-                .filter { it.isNotBlank() },
+            artists = credits.map { it.optString("name") }.filter { it.isNotBlank() },
+            artistHashes = credits.mapNotNull {
+                val name = it.optString("name")
+                val hash = it.optString("artisthash")
+                if (name.isNotBlank() && MediaIds.isHash(hash)) name to hash else null
+            }.toMap(),
             duration = track.optInt("duration", 0),
             filepath = track.getString("filepath"),
             image = track.optString("image", ""),
