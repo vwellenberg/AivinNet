@@ -115,6 +115,7 @@ def _pull(**changes):
         "headRefName": "dependabot/npm_and_yarn/client/client-7424802b45",
         "headRefOid": "a" * 40,
         "mergeStateStatus": "CLEAN",
+        "mergeCommit": None,
     }
     return pull | changes
 
@@ -189,17 +190,23 @@ class TestWhyNot:
             assert name in merge_updates.why_not(pull, [_commit()], (tests - {name}).__contains__)
 
 
-MASTER = "e" * 40
+BEFORE = "e" * 40  # master before the night
+
+
+def _merge_commit(number):
+    return f"{number:040d}"
 
 
 class FakeGh:
     """Answers `gh` from a list of pull requests, and writes down what was changed."""
 
-    def __init__(self, *pulls, fail=(), live=MASTER, master_ends="success", failed=()):
+    def __init__(self, *pulls, fail=(), live=BEFORE, master_ends=("success",), failed=(), stale=0):
         self.pulls = {pull["number"]: pull for pull in pulls}
         self.fail = fail  # parts of commands that are refused
         self.live = live
-        self.master_ends = master_ends
+        self.head = BEFORE
+        self.stale = stale  # how often the head from before is still named after a merge
+        self.master_ends = list(master_ends)  # one per look, "" while they run
         self.failed = failed  # workflows that are red on a pull request
         self.done = []
 
@@ -207,29 +214,47 @@ class FakeGh:
         text = " ".join(args)
         if any(part in text for part in self.fail):
             raise merge_updates.GhError(f"refused: {text}")
+        assert "owner/name" in text
         if args[:2] == ("pr", "list"):
+            assert args[args.index("--author") + 1] == "app/dependabot" and "--state" not in args
             return json.dumps([{"number": number} for number in self.pulls])
         if args[:2] == ("pr", "view"):
-            return json.dumps(self.pulls[int(args[2])])
+            fields = args[args.index("--json") + 1].split(",")
+            return json.dumps({field: self.pulls[int(args[2])][field] for field in fields})
         if text.endswith("/commits/deploy"):
             return json.dumps({"sha": "d" * 40, "parents": [{"sha": self.live}]})
         if text.endswith("/commits/master"):
-            return json.dumps({"sha": MASTER})
+            return json.dumps({"sha": self._master()})
         if text.endswith("/commits"):
             return json.dumps([_commit()])
         if args[:2] == ("run", "list"):
             return json.dumps(self._runs(args))
+
         self.done.append(text)
+        if found := re.search(r"pulls/(\d+)/merge", text):
+            number = int(found.group(1))
+            self.head = _merge_commit(number)
+            self.pulls[number] |= {"state": "MERGED", "mergeCommit": {"oid": self.head}}
+            return json.dumps({"sha": self.head, "merged": True})
+        assert re.fullmatch(r"workflow run \S+ --repo owner/name --ref master", text), text
         return ""
+
+    def _master(self):
+        if self.merged() and self.stale:
+            self.stale -= 1
+            return BEFORE
+        return self.head
 
     def _runs(self, args):
         workflow, sha, event = (args[args.index(name) + 1] for name in ("--workflow", "--commit", "--event"))
         if event == "pull_request":
             assert sha == "a" * 40
             return [{"conclusion": "failure" if workflow in self.failed else "success"}]
-        assert (workflow, sha, event) == ("ci.yml", MASTER, "workflow_dispatch")
+        assert (workflow, event) == ("ci.yml", "workflow_dispatch")
+        if sha == BEFORE:
+            return [{"conclusion": "success"}]  # the night before
         assert self.dispatched() == ["ci.yml"], "nothing is deployed before the tests are through"
-        return [] if self.master_ends is None else [{"conclusion": self.master_ends}]
+        return [{"conclusion": self.master_ends.pop(0)}] if self.master_ends else []
 
     def dispatched(self):
         return [found.group(1) for text in self.done if (found := re.match(r"workflow run (\S+)", text))]
@@ -268,10 +293,59 @@ class TestMain:
 
         assert gh.dispatched() == ["ci.yml", "deploy.yml", "android.yml"]
 
+    def test_the_app_is_named_if_the_tests_are_red(self, monkeypatch, capsys):
+        """Deploying by hand later does not build it."""
+        gh = FakeGh(_pull(number=1, headRefName="dependabot/gradle/android/android-1"), master_ends=["failure"])
+
+        assert _run(monkeypatch, gh) == 1
+
+        assert "Still to be started: deploy.yml, android.yml" in capsys.readouterr().out
+
+    def test_it_waits_for_the_tests(self, monkeypatch):
+        gh = FakeGh(_pull(number=1), master_ends=["", "", "", "success"])
+
+        assert _run(monkeypatch, gh) == 0
+
+        assert gh.dispatched() == ["ci.yml", "deploy.yml"]
+
+    @pytest.mark.parametrize("stale", [1, 5])
+    def test_the_tests_of_last_night_do_not_count(self, monkeypatch, stale):
+        """GitHub may still name the head from before the merge, and that one passed."""
+        gh = FakeGh(_pull(number=1), stale=stale, master_ends=["failure"])
+
+        assert _run(monkeypatch, gh) == 1
+
+        assert gh.dispatched() == ["ci.yml"]
+
+    def test_a_master_that_never_shows_the_merge_is_reported(self, monkeypatch, capsys):
+        gh = FakeGh(_pull(number=1), stale=1000)
+
+        assert _run(monkeypatch, gh) == 1
+
+        assert gh.dispatched() == []
+        assert "Still to be started: deploy.yml" in capsys.readouterr().out
+
+    @pytest.mark.parametrize(("deployed", "goes_on"), [("a rollback", False), ("a merge by hand", True)])
+    def test_what_somebody_deploys_during_the_tests_counts(self, monkeypatch, deployed, goes_on):
+        gh = FakeGh(_pull(number=1))
+
+        def meanwhile(*args):
+            answer = gh(*args)
+            if "ci.yml" in args and args[0] == "workflow":
+                gh.live = "b" * 40
+                gh.later = "b" * 40 if goes_on else gh.head
+            if args[:2] == ("run", "list") and "workflow_dispatch" in args:
+                gh.head = gh.later
+            return answer
+
+        assert _run(monkeypatch, meanwhile) == (0 if goes_on else 1)
+
+        assert ("deploy.yml" in gh.dispatched()) == goes_on
+
     @pytest.mark.parametrize("ends", ["failure", "cancelled", "", None])
     def test_two_updates_that_do_not_go_together_are_not_deployed(self, monkeypatch, capsys, ends):
         """Each was green, on a master without the other. None: the run never shows up."""
-        gh = FakeGh(_pull(number=1), _pull(number=2), master_ends=ends)
+        gh = FakeGh(_pull(number=1), _pull(number=2), master_ends=[] if ends is None else [ends])
 
         assert _run(monkeypatch, gh) == 1
 
@@ -334,13 +408,26 @@ class TestMain:
         def lost(*args):
             answer = gh(*args)
             if "pulls/1/merge" in " ".join(args):
-                gh.pulls[1]["state"] = "MERGED"
                 raise merge_updates.GhError("gh api took too long")
             return answer
 
         assert _run(monkeypatch, lost) == 0
 
+        assert gh.merged() == [1], "once"
         assert gh.dispatched() == ["ci.yml", "deploy.yml"]
+
+    def test_a_merge_right_after_another_one_is_tried_again(self, monkeypatch):
+        gh, refused = FakeGh(_pull(number=1), _pull(number=2)), []
+
+        def moved(*args):
+            if "pulls/2/merge" in " ".join(args) and not refused:
+                refused.append(args)
+                raise merge_updates.GhError("Base branch was modified. Review and try the merge again. (HTTP 405)")
+            return gh(*args)
+
+        assert _run(monkeypatch, moved) == 0
+
+        assert gh.merged() == [1, 2]
 
     def test_a_deploy_that_does_not_start_is_tried_again(self, monkeypatch):
         gh, refused = FakeGh(_pull(number=1)), []
@@ -378,21 +465,36 @@ class TestMain:
             merge_updates.gh("pr", "list")
 
 
-class TestWorkflow:
-    @pytest.mark.parametrize("name", ["ci.yml", "deploy.yml", "android.yml"])
-    def test_what_it_starts_can_be_started_and_runs_on_a_push_as_well(self, name):
-        """The second half: when a workflow no longer starts with a push to master, it is not to be started here."""
-        text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
-        assert re.search(r"^  workflow_dispatch:", text, re.MULTILINE)
-        assert re.search(r"^  push:\n    branches: \[master", text, re.MULTILINE)
+def _starts_with_a_push(workflow: str) -> bool:
+    """Whether a push to master starts it. A line scan: the fast lane has no YAML parser."""
+    found = re.search(r"^  push:.*\n((?:    .*\n|\s*\n)*)", workflow, re.MULTILINE)
+    if not found:
+        return False
+    return "master" in found.group(1) or not re.search(r"^    (branches|tags):", found.group(1), re.MULTILINE)
 
+
+class TestWorkflow:
     def test_it_starts_all_that_a_push_to_master_starts(self):
-        on_push = {
-            path.name
-            for path in (ROOT / ".github" / "workflows").glob("*.yml")
-            if re.search(r"^  push:\n    branches: \[master", path.read_text(encoding="utf-8"), re.MULTILINE)
-        }
-        assert on_push == {"deploy.yml"}.union(*merge_updates.TESTED_BY.values())
+        started = {"deploy.yml"}.union(*merge_updates.TESTED_BY.values())
+        texts = {path.name: path.read_text(encoding="utf-8") for path in WORKFLOW.parent.glob("*.yml")}
+
+        assert {name for name, text in texts.items() if _starts_with_a_push(text)} == started
+        for name in started:
+            assert re.search(r"^  workflow_dispatch:", texts[name], re.MULTILINE), name
+
+    @pytest.mark.parametrize(
+        ("on", "starts"),
+        [
+            ("  push:\n    branches: [dev, master]\n", True),
+            ("  push:\n    branches:\n      - master\n", True),
+            ("  push:\n  workflow_dispatch:\n", True),  # every branch
+            ("  push:\n    branches: [dev]\n  pull_request:\n    branches: [master]\n", False),
+            ("  push:\n    tags: [v*]\n", False),
+            ("  workflow_dispatch:\n", False),
+        ],
+    )
+    def test_the_scan_sees_a_push_to_master(self, on, starts):
+        assert _starts_with_a_push(f"name: x\non:\n{on}\njobs:\n") == starts
 
     def test_the_job_outlives_the_tests_it_waits_for(self):
         minutes = int(re.search(r"timeout-minutes: (\d+)", WORKFLOW.read_text(encoding="utf-8")).group(1))

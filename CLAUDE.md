@@ -215,8 +215,9 @@ git fetch --prune && git branch -D <branch>
   des Laufs. ⚠️ **Dafür nie `--auto` in einem Workflow:** Ein Merge mit dem Token eines Workflows löst keinen anderen
   Workflow aus, das Update käme ohne jeden Fehler nie auf den Server. Das Skript startet deshalb selbst, was ein Push auf
   `master` startet: erst die CI (mehrere Updates einer Nacht wurden nie zusammen getestet), und nur bei Grün Deploy und
-  App-Build. Läuft auf dem Server nicht der neueste `master` (Rollback, rote CI), pausiert es und ist jede Nacht rot, bis
-  wieder jemand mergt oder deployt. Wer einen Workflow mit `push: master` anlegt, nimmt ihn dort auf (Wächter im Test).
+  App-Build. Ist nicht der neueste `master` deployt (Rollback, rote CI), pausiert es und ist jede Nacht rot, bis wieder
+  jemand mergt oder deployt. ⚠️ Scheitert ein Deploy erst auf dem Server (`FAILED` im Journal), sieht GitHub das nicht:
+  Der Lauf bleibt grün. Wer einen Workflow mit `push: master` anlegt, nimmt ihn im Skript auf (Wächter im Test).
   Bis 2026-10-23 stand dort nur `github-actions`: Für Bibliotheken gab es Alerts, aber nie einen
   PR, und Pillow lag 35 Advisories zurück (#573).
 - **Vendored Code:** `src/aivinnet/lib/pydub/` ist Third-Party, von Linting/Mypy ausgeschlossen — und

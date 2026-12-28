@@ -129,7 +129,7 @@ def why_not(pull: dict[str, Any], commits: list[dict[str, Any]], passed: Callabl
         return reason
     if pull["mergeStateStatus"] != "CLEAN":
         return f"a check is not green, or it conflicts ({pull['mergeStateStatus']})"
-    # CLEAN says nothing about a check that is not required, or has not started.
+    # CLEAN says nothing about a check that is not required and has not started.
     for workflow in tests:
         if not passed(workflow):
             return f"{workflow} has not passed"
@@ -161,18 +161,27 @@ def _look_at(repo: str, number: int) -> dict[str, Any]:
     return pull
 
 
-def _merge(repo: str, pull: dict[str, Any]) -> None:
+def _merge(repo: str, pull: dict[str, Any]) -> str:
+    """The commit on master it became."""
     number = pull["number"]
-    try:
-        # With the commit that was looked at: GitHub refuses if there is a newer one.
-        gh(
-            *("api", "-X", "PUT", f"repos/{repo}/pulls/{number}/merge", "-f", "merge_method=squash"),
-            *("-f", f"sha={pull['headRefOid']}", "-f", f"commit_title={pull['title']} (#{number})"),
-        )
-    except GhError:
-        # Only the answer may have been lost, and then it has to be deployed.
-        if json.loads(_again("pr", "view", str(number), "--repo", repo, "--json", "state"))["state"] != "MERGED":
-            raise
+    for wait in (15, 0):
+        try:
+            # With the commit that was looked at: GitHub refuses if there is a newer one.
+            answer = gh(
+                *("api", "-X", "PUT", f"repos/{repo}/pulls/{number}/merge", "-f", "merge_method=squash"),
+                *("-f", f"sha={pull['headRefOid']}", "-f", f"commit_title={pull['title']} (#{number})"),
+            )
+            return json.loads(answer)["sha"]
+        except GhError:
+            # Only the answer may have been lost, and then it has to be deployed.
+            now = json.loads(_again("pr", "view", str(number), "--repo", repo, "--json", "state,mergeCommit"))
+            if now["state"] == "MERGED":
+                return now["mergeCommit"]["oid"]
+            if not wait:
+                raise
+        # Right after another merge GitHub may refuse because master has just moved.
+        time.sleep(wait)
+    raise AssertionError("unreachable")
 
 
 def _commit(repo: str, ref: str) -> dict[str, Any]:
@@ -186,12 +195,18 @@ def _say(line: str) -> None:
             summary.write(f"- {line}\n")
 
 
+def _asked_for(repo: str) -> str:
+    """The commit the server was last told to run: the parent of the newest one on `deploy` (deploy.yml)."""
+    return _commit(repo, "deploy")["parents"][0]["sha"]
+
+
 def main(repo: str, dry_run: bool) -> int:
-    # deploy.yml: the parent of the newest commit on `deploy` is what the server runs. After a
-    # rollback, or tests that failed here the night before, that is not master. One more merge
-    # would deploy master again, with what was wrong with it.
-    if _commit(repo, "deploy")["parents"][0]["sha"] != _commit(repo, "master")["sha"]:
-        _say("Paused: the server does not run the newest master. The next merge or Actions → Deploy ends that")
+    # After a rollback, or tests that failed here the night before, that is not master. One more
+    # merge would deploy master again, with what was wrong with it. (A deploy that failed on the
+    # server itself is not seen from here, only in its journal.)
+    master = _commit(repo, "master")["sha"]
+    if _asked_for(repo) != master:
+        _say("Paused: the newest master is not deployed. The next merge or Actions → Deploy ends that")
         return 1
 
     found = _again("pr", "list", "--repo", repo, "--author", "app/dependabot", "--limit", "50", "--json", "number")
@@ -201,6 +216,7 @@ def main(repo: str, dry_run: bool) -> int:
 
     failed = False
     start: set[str] = set()
+    heads = [master]  # of master, one after the other
     for number in numbers:
         label = f"#{number}"
         try:
@@ -214,7 +230,7 @@ def main(repo: str, dry_run: bool) -> int:
             elif dry_run:
                 _say(f"would merge: {label}")
             else:
-                _merge(repo, pull)
+                heads.append(_merge(repo, pull))
                 start.update(_tested_by(pull))
                 _say(f"merged: {label}")
         except GhError as error:
@@ -222,26 +238,40 @@ def main(repo: str, dry_run: bool) -> int:
             failed = True
 
     if start:
+        others = sorted(start - {"ci.yml"})
         try:
-            _deploy(repo, start - {"ci.yml"})
+            _deploy(repo, heads, others)
         except GhError as error:
-            _say(f"Merged, but not deployed: {error}")
+            _say(f"Merged, but not deployed: {error}. Still to be started: {', '.join(['deploy.yml', *others])}")
             failed = True
     return int(failed)
 
 
-def _deploy(repo: str, others: set[str]) -> None:
+def _deploy(repo: str, heads: list[str], others: list[str]) -> None:
     """Test what came out of the merges, then start what a push to master starts."""
-    sha = _commit(repo, "master")["sha"]
+    # GitHub may still answer with an older head for a moment. That one can have passed the
+    # tests, last night, and would be taken for this one.
+    for _ in range(10):
+        master = _commit(repo, "master")["sha"]
+        if master not in heads[:-1]:
+            break
+        time.sleep(10)
+    else:
+        raise GhError("master does not show the merges")
+
     _again("workflow", "run", "ci.yml", "--repo", repo, "--ref", "master")
     for _ in range(LOOKS):
         time.sleep(LOOK_EVERY)
-        if result := _result(repo, "ci.yml", sha, "workflow_dispatch"):
+        if result := _result(repo, "ci.yml", master, "workflow_dispatch"):
             break
     if result != "success":
         raise GhError(f"the tests of master ended with: {result or 'no result in time'}")
+
+    # A merge by hand in the meantime has asked for its own. Anything else is a rollback.
+    if _asked_for(repo) not in (heads[0], _commit(repo, "master")["sha"]):
+        raise GhError("another commit was deployed in the meantime")
     # Without a commit: master's head, so a merge that came in between is not rolled back.
-    for workflow in ("deploy.yml", *sorted(others)):
+    for workflow in ("deploy.yml", *others):
         _again("workflow", "run", workflow, "--repo", repo, "--ref", "master")
     _say("All tests passed on master, deploy started")
 
