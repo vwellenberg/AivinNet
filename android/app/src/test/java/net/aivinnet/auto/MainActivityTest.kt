@@ -132,7 +132,7 @@ class MainActivityTest {
         val version = app.packageManager.getPackageInfo(app.packageName, 0).versionName
         assertTrue("$version", version.orEmpty().startsWith("0.1."))
         onScreen { activity ->
-            activity.findViewById<Button>(R.id.logoutButton).performClick()
+            activity.findViewById<View>(R.id.logoutButton).performClick()
             val message = ShadowDialog.getLatestDialog().findViewById<TextView>(android.R.id.message).text.toString()
             assertTrue(message, message.startsWith("Server: http://127.0.0.1:${running.port}\nVersion: $version\n"))
         }
