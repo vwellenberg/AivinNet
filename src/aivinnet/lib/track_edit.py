@@ -20,7 +20,9 @@ import logging
 import os
 import shutil
 from dataclasses import dataclass
+from functools import cache
 from itertools import combinations
+from pathlib import Path
 from typing import NamedTuple
 
 from aivinnet.config import UserConfig
@@ -29,6 +31,7 @@ from aivinnet.db.utils import track_to_dataclass
 from aivinnet.lib import tag_writer
 from aivinnet.lib.albumhash import album_hash
 from aivinnet.lib.filename_meta import leading_number
+from aivinnet.lib.home.recent_folders import root_prefixes
 from aivinnet.lib.reference_migration import (
     migrate_identity_references,
     migrate_track_references,
@@ -345,39 +348,47 @@ def _changed_since_scan(tracks: list[Track]) -> str | None:
     like part of the album, and what followed the wrong one of the two is not to
     be told apart again. Each such case had a rule of its own, and each rule let
     another case through. The scan has the answer to all of them, so it goes first.
-    """
-    rows = {t.filepath: t for t in tracks}
-    folders = {t.folder for t in tracks}
-    rows |= {t.filepath: t for t in TrackStore.get_flat_list() if t.folder in folders}
-    there: set[str] = set()
-    for folder in folders:
-        # Listed like the scan does, or a file it skips would be new for ever.
-        unreadable: set[str] = set()
-        there.update(run_fast_scandir(folder, exclude=UserConfig().excludeDirs, unreadable=unreadable)[1])
-        if unreadable:
-            raise TrackEditError(f'Nothing was changed: "{folder}" cannot be read.')
 
+    ⚠️ Only what a scan would settle may count (`tagger.filter_modded`,
+    `ScanScope`), or the merge is refused for ever.
+    """
+    library = TrackStore.get_flat_list()
+    folders = {t.folder for t in tracks}
+    rows = {t.filepath: t for t in library if t.folder in folders}
+    listed = {path for folder in folders for path in run_fast_scandir(folder)[1]}
+    known = {t.filepath for t in TrackStore.get_tracks_by_filepaths(listed)}
+    unread = listed - known
     for path, track in rows.items():
         _raise_if_stopping()
         try:
             if track.last_mod != round(os.path.getmtime(path)):
-                return path
-        except OSError:
+                unread.add(path)
+        except (FileNotFoundError, NotADirectoryError):
             return path
-
-    known = {t.filepath for t in TrackStore.get_tracks_by_filepaths(there)}
-    for path in sorted(there - known):
+        except OSError:
+            continue
+    for path in sorted(unread):
         _raise_if_stopping()
-        # One that is no audio file never gets into the library.
+        # The scan skips a file it cannot read, and leaves the row it may have.
         if parse_file_tags(path, UserConfig()) is not None:
             return path
 
+    roots = root_prefixes(UserConfig().rootDirs, Path.home())
+
+    @cache
+    def has_music(root: str) -> bool:
+        return any(t.filepath.startswith(root) and os.path.exists(t.filepath) for t in library)
+
     songs, albums = {t.trackhash for t in tracks}, {t.albumhash for t in tracks} - {""}
-    for other in TrackStore.get_flat_list():
-        if other.trackhash in songs or other.albumhash in albums:
-            _raise_if_stopping()
-            # The folder has to answer: a drive that is offline has deleted nothing.
-            if os.path.isdir(os.path.dirname(other.filepath)) and not os.path.exists(other.filepath):
+    for other in library:
+        if other.trackhash not in songs and other.albumhash not in albums:
+            continue
+        _raise_if_stopping()
+        # A drive that is offline has deleted nothing: its folder has to be
+        # there, and some other music below the same root.
+        if os.path.isdir(os.path.dirname(other.filepath)) and not os.path.exists(other.filepath):
+            root = max((root for root in roots if other.filepath.startswith(root)), key=len, default="")
+            if has_music(root):
                 return other.filepath
     return None
 
@@ -389,17 +400,18 @@ class _Song(NamedTuple):
     """The trackhash without the album artist standing in (`_song_of`)."""
     trackhash: str
     """The one it has today."""
-    disc: int | None
-    track: int | None
-    duration: int
+    disc: int | None = None
+    track: int | None = None
+    duration: int = 0
 
 
 def _is_same_song(one: _Song, other: _Song) -> bool:
     """
     Whether two files may end up on one trackhash. On one today they are one song
-    to the library already. If not, what the files say has to be the same, and
-    they have to be the same recording: "01 - Intro" by the album artist and "07 -
-    Intro", or one of a second and one of nine, are two songs of one title.
+    to the library already. If not, what the files say has to be the same. Where
+    they name no artist that is only a title, so they have to be the same recording
+    as well: "01 - Intro" by the album artist and "07 - Intro", or one of a second
+    and one of nine, are two songs.
     """
     if one.trackhash == other.trackhash:
         return True
@@ -432,13 +444,15 @@ def _song_of(track: Track, tags: dict | None, numbers_in, target: str) -> _Song:
     disc, number = leading_number(os.path.basename(track.filepath)) or (None, None)
     song = track.trackhash
     if tags is not None:
+        if _as_track(tags, 0).trackhash == track.trackhash:
+            alone = get_tags(track.filepath, UserConfig(), numbers_in, use_album_artist=False)
+            if alone["artists"] != "Unknown":
+                return _Song(_as_track(alone, 0).trackhash, track.trackhash)
+            if track.trackhash == target:
+                song = _as_track(alone, 0).trackhash
         track_tag, disc_tag, _title = own_numbers(track.filepath)
         number = number if track_tag is None else track_tag
         disc = disc if disc_tag is None else disc_tag
-        if _as_track(tags, 0).trackhash == track.trackhash:
-            alone = get_tags(track.filepath, UserConfig(), numbers_in, use_album_artist=False)
-            if alone["artists"] != "Unknown" or track.trackhash == target:
-                song = _as_track(alone, 0).trackhash
     return _Song(song, track.trackhash, disc, number, track.duration)
 
 
@@ -466,6 +480,9 @@ def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> list
     favourite of the folder to the standard edition.
     """
     tracks = TrackStore.get_tracks_by_filepaths(filepaths)
+    if {t.filepath for t in tracks} != set(filepaths):
+        # A scan that ran while this waited for the library has moved them.
+        raise TrackEditError("Nothing was changed: the album is not the one on the list any more. Open the list again.")
     changed = _changed_since_scan(tracks)
     if changed is not None:
         raise TrackEditError(
@@ -491,6 +508,8 @@ def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> list
             album_tags.setdefault(album_hash(tags["album"], "", ""), tags["album"])
 
     shared_tag = {"album": next(iter(album_tags.values()))} if len(album_tags) == 1 else {}
+    folders = {t.folder for t in tracks}
+    elsewhere = {t.albumhash for t in TrackStore.get_flat_list() if t.folder not in folders}
     planned: list[tuple[Track, dict, str]] = []
     for track, has_artist, has_album in read:
         after = {**found[track.filepath], **({} if has_artist else {"artists": albumartist})}
@@ -499,9 +518,7 @@ def plan_album_merge(filepaths: list[str], title: str, albumartist: str) -> list
             album = {"albumartists": albumartist, "albumhash": album_hash(shared_tag["album"], "", albumartist)}
             joined = _as_track({**after, **shared_tag, **album}, 0).albumhash
             is_its_name = album_hash(after["album"], "", "") == album_hash(shared_tag["album"], "", "")
-            if is_its_name or not any(
-                t.albumhash == joined and t.folder != track.folder for t in TrackStore.get_flat_list()
-            ):
+            if is_its_name or joined not in elsewhere:
                 tag = shared_tag
         planned.append((track, tag, _as_track({**after, **tag}, 0).trackhash))
 

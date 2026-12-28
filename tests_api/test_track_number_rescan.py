@@ -633,6 +633,28 @@ def test_a_disc_tag_written_outside_the_app_is_not_replaced_by_the_one_in_the_na
     assert _position("2-02. Dusk.mp3") == (3, 7)
 
 
+def test_a_file_that_cannot_be_read_is_an_error_of_that_file_only(root, monkeypatch):
+    """`api.metadata._apply` goes on with the next file after a TrackEditError, and stops at anything else."""
+    from aivinnet.lib import index, track_edit
+
+    for name in DISCS:
+        _untagged(root / "Game" / name)
+    index._index_everything()
+    path = root / "Game" / "2-02. Dusk.mp3"
+    before = path.read_bytes()
+
+    def broken(filepath):
+        raise OSError("input/output error")
+
+    monkeypatch.setattr(track_edit, "own_numbers", broken)
+
+    with pytest.raises(track_edit.TrackEditError, match="cannot be read"):
+        track_edit.edit_track_tags_by_filepath(path.as_posix(), {"track": 7})
+
+    assert path.read_bytes() == before
+    assert not path.with_name(path.name + ".bak").exists()
+
+
 def test_a_title_written_outside_the_app_keeps_its_number_too(root):
     """The library has "2-10. File", the file "2-10. Music Bank": with disc 2 as a tag, both were "Music Bank"."""
     from mutagen import id3

@@ -433,7 +433,7 @@ sobald einer schon einem **anderen Song** gehört, auch einer Datei, die ihn im 
 abgibt, oder sobald sich eine Datei nicht lesen lässt. „Anderer Song“ entscheidet nicht der Hash allein
 (`_song_of`): Eine zweite Kopie des Albums oder der Rest eines halb gescheiterten Merges hat vorher einen
 anderen und ist trotzdem derselbe Song. ⚠️ Nennt der Dateiname keinen Interpreten, beweist der gleiche
-Titel nichts: „01 - Intro“ (Album-Interpret Queen) und „07 - Intro“ sind zwei Songs. Deshalb müssen immer auch
+Titel nichts: „01 - Intro“ (Album-Interpret Queen) und „07 - Intro“ sind zwei Songs. Dann müssen auch
 Nummer und Länge stimmen (`_is_same_song`). Jeder Schreibvorgang prüft seinen Hash dann noch einmal und
 nimmt sich sonst zurück. Dateien ohne Album-Tag bekommen das Album-Tag der anderen dazu: Ihr Album ist
 der Ordner, und kein Album-Interpret führt die beiden zusammen. ⚠️ Das Tag, wie es in den Dateien steht,
@@ -446,10 +446,12 @@ Favoriten und Plays ziehen nach dem um, was die Bibliothek weiß. Eine außerhal
 gelöscht aus, eine ohne ihr Album-Tag wie ein Teil des Albums, und beides ist aus Zeile und Datei allein nicht
 zu unterscheiden. Drei Runden mit je einer Regel pro Fall ließen jedes Mal einen anderen durch. Also nicht
 raten, ob eine Datei gelöscht oder umbenannt wurde, sondern ablehnen und auf „Quick scan“ verweisen.
-Gefragt wird wie der Scan (`run_fast_scandir`, `parse_file_tags`, mtime in ganzen Sekunden): Was er
-überspringt, darf nicht aufhalten, sonst hilft auch kein Scan. Nur eine **neue** Datei zählt also, die
-er auch aufnähme. Der Einzel-Edit verlangt das nicht: Er rührt nur eine Datei an, und eine verschwundene
-Kopie behält dort alles, was am Hash hängt.
+⚠️ **Zählen darf nur, was ein Scan auch erledigt**, sonst ist das Album für immer gesperrt. Zwei Fälle
+waren es: eine Datei, die der Scan nicht lesen kann (er lässt ihre Zeile samt alter mtime stehen, also
+entscheidet `parse_file_tags`), und eine verschwundene Kopie unter einem Musikordner ohne Musik (er
+hält ihn für offline und behält die Zeilen, `ScanScope`). Wer die Regeln des Scans ändert, ändert sie hier mit.
+Der Einzel-Edit verlangt keinen Scan: Er rührt nur eine Datei an, und eine verschwundene Kopie behält dort
+alles, was am Hash hängt.
 
 - **Ob etwas ein Album ist, sagt das Cover.** „Alle Tracks haben dieselbe Nummer" traf in 13.171
   Tracks 88 Ordner, fast alles Geräusche und eigene Aufnahmen. Mit Cover bleiben 12, alle echt
