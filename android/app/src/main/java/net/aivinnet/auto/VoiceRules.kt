@@ -154,7 +154,8 @@ object VoiceRules {
         val album = albums.firstOrNull { isNamed(request, it) }
         return when {
             named.isNotEmpty() -> VoicePick.Tracks(named + (tracks - named.toSet()))
-            album != null && !isArtist(request.query, tracks) -> VoicePick.Album(album.albumhash)
+            // An album the assistant told apart is meant, also when it is called like its band.
+            album != null && (request.album != null || !isArtist(request.query, tracks)) -> VoicePick.Album(album.albumhash)
             tracks.isNotEmpty() -> VoicePick.Tracks(tracks)
             albums.isNotEmpty() -> VoicePick.Album(albums.first().albumhash)
             else -> VoicePick.None
