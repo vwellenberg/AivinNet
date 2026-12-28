@@ -446,10 +446,11 @@ Favoriten und Plays ziehen nach dem um, was die Bibliothek weiß. Eine außerhal
 gelöscht aus, eine ohne ihr Album-Tag wie ein Teil des Albums, und beides ist aus Zeile und Datei allein nicht
 zu unterscheiden. Drei Runden mit je einer Regel pro Fall ließen jedes Mal einen anderen durch. Also nicht
 raten, ob eine Datei gelöscht oder umbenannt wurde, sondern ablehnen und auf „Quick scan“ verweisen.
-⚠️ **Zählen darf nur, was ein Scan auch erledigt**, sonst ist das Album für immer gesperrt. Zwei Fälle
-waren es: eine Datei, die der Scan nicht lesen kann (er lässt ihre Zeile samt alter mtime stehen, also
-entscheidet `parse_file_tags`), und eine verschwundene Kopie unter einem Musikordner ohne Musik (er
-hält ihn für offline und behält die Zeilen, `ScanScope`). Wer die Regeln des Scans ändert, ändert sie hier mit.
+⚠️ **Zählen darf nur, was ein Scan auch erledigt**, sonst ist das Album für immer gesperrt. Er überspringt
+Dateien, die er nicht lesen kann (und lässt ihre Zeile samt alter mtime stehen), schaut nicht in jeden Ordner
+und behält die Zeilen eines Musikordners ohne Musik (vielleicht offline). Nachgebaut war das zweimal falsch.
+Deshalb fragt der Merge den Scan selbst: `parse_file_tags` und `tagger.scan_scope`, dieselbe Stelle, mit der
+jeder Scan beginnt.
 Der Einzel-Edit verlangt keinen Scan: Er rührt nur eine Datei an, und eine verschwundene Kopie behält dort
 alles, was am Hash hängt.
 

@@ -19,10 +19,9 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+from collections.abc import Iterator
 from dataclasses import dataclass
-from functools import cache
 from itertools import combinations
-from pathlib import Path
 from typing import NamedTuple
 
 from aivinnet.config import UserConfig
@@ -31,14 +30,13 @@ from aivinnet.db.utils import track_to_dataclass
 from aivinnet.lib import tag_writer
 from aivinnet.lib.albumhash import album_hash
 from aivinnet.lib.filename_meta import leading_number
-from aivinnet.lib.home.recent_folders import root_prefixes
 from aivinnet.lib.reference_migration import (
     migrate_identity_references,
     migrate_track_references,
     migrate_track_references_many,
 )
 from aivinnet.lib.shared_album_artist import adopt_shared_album_artist
-from aivinnet.lib.tagger import create_albums, create_artists, parse_file_tags
+from aivinnet.lib.tagger import create_albums, create_artists, parse_file_tags, scan_scope
 from aivinnet.lib.taglib import extract_thumb, folder_numbers_once, get_tags, has_own_names, number_mark, own_numbers
 from aivinnet.models import Track
 from aivinnet.store.albums import AlbumStore
@@ -337,11 +335,44 @@ def _raise_if_stopping() -> None:
         raise TrackEditError("Nothing was changed: the server is stopping.")
 
 
+def _unseen_files(tracks: list[Track]) -> Iterator[str]:
+    """
+    The files that are not what the library has read, in the folder of these
+    tracks: gone, changed or new. And those gone from another folder that has a
+    copy of their songs or a part of their albums.
+    """
+    library = TrackStore.get_flat_list()
+    folders = {t.folder for t in tracks}
+    listed = {path for folder in folders for path in run_fast_scandir(folder)[1]}
+    unread = listed - {t.filepath for t in TrackStore.get_tracks_by_filepaths(listed)}
+    for track in library:
+        if track.folder in folders:
+            _raise_if_stopping()
+            try:
+                if track.last_mod != round(os.path.getmtime(track.filepath)):
+                    unread.add(track.filepath)
+            except (FileNotFoundError, NotADirectoryError):
+                yield track.filepath
+            except OSError:
+                continue
+    for path in sorted(unread):
+        _raise_if_stopping()
+        # The scan skips a file it cannot read, and leaves the row it may have.
+        if parse_file_tags(path, UserConfig()) is not None:
+            yield path
+
+    songs, albums = {t.trackhash for t in tracks}, {t.albumhash for t in tracks} - {""}
+    for other in library:
+        if other.trackhash in songs or other.albumhash in albums:
+            _raise_if_stopping()
+            # A folder that is gone as well may be a drive that is offline.
+            if os.path.isdir(os.path.dirname(other.filepath)) and not os.path.exists(other.filepath):
+                yield other.filepath
+
+
 def _changed_since_scan(tracks: list[Track]) -> str | None:
     """
-    A file that the library has not read as it is now, or None if there is none:
-    changed, gone or new in the folder of these tracks, or gone from another
-    folder that has a copy of their songs or a part of their albums.
+    A file that the library has to read before these tracks can be merged, or None.
 
     ⚠️ A merge moves favourites and plays by what the library knows. A file that
     was renamed outside the app looks deleted, one that lost its album tag looks
@@ -349,47 +380,18 @@ def _changed_since_scan(tracks: list[Track]) -> str | None:
     be told apart again. Each such case had a rule of its own, and each rule let
     another case through. The scan has the answer to all of them, so it goes first.
 
-    ⚠️ Only what a scan would settle may count (`tagger.filter_modded`,
-    `ScanScope`), or the merge is refused for ever.
+    But only where it has one, or the merge is refused for ever: it leaves the
+    rows of a music folder without any music alone, and does not look into every
+    folder. So the scan itself is asked (`tagger.scan_scope`), and only if there
+    is such a file, because that lists the whole library.
     """
-    library = TrackStore.get_flat_list()
-    folders = {t.folder for t in tracks}
-    rows = {t.filepath: t for t in library if t.folder in folders}
-    listed = {path for folder in folders for path in run_fast_scandir(folder)[1]}
-    known = {t.filepath for t in TrackStore.get_tracks_by_filepaths(listed)}
-    unread = listed - known
-    for path, track in rows.items():
-        _raise_if_stopping()
-        try:
-            if track.last_mod != round(os.path.getmtime(path)):
-                unread.add(path)
-        except (FileNotFoundError, NotADirectoryError):
+    scope = None
+    for path in _unseen_files(tracks):
+        scope = scope or scan_scope()
+        if scope is None:
+            return None
+        if path in scope.found if os.path.exists(path) else scope.verdict(path) != "keep":
             return path
-        except OSError:
-            continue
-    for path in sorted(unread):
-        _raise_if_stopping()
-        # The scan skips a file it cannot read, and leaves the row it may have.
-        if parse_file_tags(path, UserConfig()) is not None:
-            return path
-
-    roots = root_prefixes(UserConfig().rootDirs, Path.home())
-
-    @cache
-    def has_music(root: str) -> bool:
-        return any(t.filepath.startswith(root) and os.path.exists(t.filepath) for t in library)
-
-    songs, albums = {t.trackhash for t in tracks}, {t.albumhash for t in tracks} - {""}
-    for other in library:
-        if other.trackhash not in songs and other.albumhash not in albums:
-            continue
-        _raise_if_stopping()
-        # A drive that is offline has deleted nothing: its folder has to be
-        # there, and some other music below the same root.
-        if os.path.isdir(os.path.dirname(other.filepath)) and not os.path.exists(other.filepath):
-            root = max((root for root in roots if other.filepath.startswith(root)), key=len, default="")
-            if has_music(root):
-                return other.filepath
     return None
 
 

@@ -498,6 +498,68 @@ def test_a_copy_below_a_root_without_music_does_not_stop_a_merge(root, api, monk
     assert _merge(api, root / "Game", "Game")["result"]["failed"] == []
 
 
+def test_nor_does_a_copy_outside_every_root(root, api, monkeypatch, tmp_path):
+    """While one of the roots has no music, the scan keeps the rows that belong to none: it may be that one."""
+    from aivinnet.config import UserConfig
+
+    place = tmp_path.resolve()
+    folders = [root, place / "inbox", place / "old"]
+    monkeypatch.setattr(UserConfig(), "rootDirs", [folder.as_posix() for folder in folders])
+    (place / "inbox").mkdir()
+    for folder in (root, place / "old"):
+        for n in (1, 2):
+            _song(folder / "Game" / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Game")
+    _scan()
+    for path in (place / "old" / "Game").iterdir():
+        path.unlink()
+    monkeypatch.setattr(UserConfig(), "rootDirs", [folder.as_posix() for folder in folders[:2]])
+    _scan()
+    assert len(_all()) == 4, "the premise"
+
+    assert _merge(api, root / "Game", "Game")["result"]["failed"] == []
+
+
+def test_a_copy_that_made_room_for_new_music_does(root, api, monkeypatch, tmp_path):
+    """The library knows no music in that root, but the scan will find some and drop the row of the copy."""
+    from aivinnet.config import UserConfig
+
+    inbox = tmp_path.resolve() / "inbox"
+    monkeypatch.setattr(UserConfig(), "rootDirs", [root.as_posix(), inbox.as_posix()])
+    for path in (root / "Game" / "1.mp3", inbox / "copy.mp3"):
+        _song(path, TIT2="Song 1", TPE2="Ada", TALB="Game")
+    _scan()
+    [song] = {t.trackhash for t in _all()}
+    _favourite("track", song)
+    (inbox / "copy.mp3").unlink()
+    _song(inbox / "new.mp3", TIT2="New", TPE1="Bob", TALB="Other")
+
+    assert '"copy.mp3"' in _refused(root, api)
+    _scan()
+    assert _merge(api, root / "Game", "Game")["result"]["failed"] == []
+    _scan()
+
+    assert _favourites() == [f"track_{_tracks()['1.mp3'].trackhash}"] != [f"track_{song}"]
+
+
+def test_a_new_file_where_the_scan_does_not_look_does_not_stop_a_merge(root, api, monkeypatch):
+    """The folder was a root of its own once. From the one above it the scan never gets there."""
+    from aivinnet.config import UserConfig
+
+    folder = root / "src" / "Game"
+    monkeypatch.setattr(UserConfig(), "rootDirs", [root.as_posix(), folder.as_posix()])
+    _song(root / "Rip" / "1.mp3")
+    for n in (1, 2, 3):
+        _song(folder / f"{n}.mp3", TIT2=f"Song {n}", TPE1="Ada", TALB="Game")
+    _scan()
+    monkeypatch.setattr(UserConfig(), "rootDirs", [root.as_posix()])
+    _song(folder / "4.mp3", TIT2="Song 4", TPE1="Ada", TALB="Game")
+    _retag(folder / "3.mp3", TIT2="Song three")
+    _scan()
+    assert "3.mp3" in _tracks() and "4.mp3" not in _tracks(), "the premise"
+
+    assert _merge(api, folder, "Game")["result"]["failed"] == []
+
+
 def test_an_album_that_a_scan_moved_meanwhile_is_not_reported_as_merged(root, api, monkeypatch):
     """The merge waits for the library. With all files renamed by then it wrote nothing, and nothing had failed."""
     from aivinnet.lib import library_lock
@@ -780,7 +842,8 @@ def test_two_recordings_of_one_title_are_two_songs(root, api, other, frames, tag
 
 def test_a_copy_of_a_song_that_was_merged_follows_it(root, api):
     """The same number and length: one song, and a merge that stopped between the two can go on."""
-    for name in ("01 - Intro.mp3", "02 - Evening.mp3", "03 - Ballad.mp3"):
+    _song(root / "Game" / "01 - Intro.mp3", TPE2="Queen", TPOS="1")  # and nobody says the copy is of another disc
+    for name in ("02 - Evening.mp3", "03 - Ballad.mp3"):
         _song(root / "Game" / name, TPE2="Queen")
     # Another format of it is a little longer.
     (root / "Game" / "1 - Intro.mp3").write_bytes(FRAME * 80)
