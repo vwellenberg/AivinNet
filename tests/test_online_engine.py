@@ -7,7 +7,9 @@ real services; nothing here leaves the machine.
 import sys
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import requests
@@ -120,6 +122,24 @@ class TestSearch:
         done = finish(engine, engine.search(1, "bonobo kerala"), seconds=8)
         assert done["parts"]["songs"]["items"][0]["title"] == "Kerala"
         assert network.paths().count("recording-search/json") == 3
+
+    def test_listenbrainz_is_not_asked_again_after_its_time(self, engine, network, monkeypatch):
+        """It said "busy" at once, but slow requests to MusicBrainz went before the repetition."""
+        now = [1.0]
+        engine.clock = lambda: now[0]
+
+        def slow(call, headers):
+            if call.service == MUSICBRAINZ:
+                now[0] += 6
+            return network(call, headers)
+
+        engine.transport = slow
+        monkeypatch.setattr(online_engine.catalog, "retry_delay", lambda *a: 0.0 if a[0] == 503 else None)
+        network.down[LISTENBRAINZ] = Response(503, None, "1")
+        done = finish(engine, engine.search(1, "bonobo kerala"))
+        assert done["parts"]["songs"]["state"] == "ready"
+        assert done["failed"] == [{"source": "listenbrainz", "reason": "busy"}]
+        assert network.paths().count("recording-search/json") == 1
 
     def test_a_slow_listenbrainz_is_not_waited_for_again(self, engine, network, monkeypatch):
         now = [0.0]
@@ -518,6 +538,12 @@ class TestStop:
         assert written == []
 
 
+def test_a_request_within_its_limits_is_not_called_stuck():
+    """One sent right before the deadline may still take this long, and then succeed."""
+    longest = 2 * online_engine.CONNECT_TIMEOUT + online_engine.READ_TIMEOUT + online_engine.RESPONSE_SECONDS
+    assert longest <= online_engine.STUCK_GRACE_SECONDS
+
+
 class FakeAnswer:
     def __init__(self, body=b"{}", status=200, chunks=None):
         self.status_code, self.headers, self.chunks = status, {"Retry-After": "3"}, chunks or [body]
@@ -546,13 +572,13 @@ class TestFetch:
                 raise answer
             return answer
 
-        monkeypatch.setattr(requests, "request", request)
+        monkeypatch.setattr(online_engine._session, "request", request)
         return online_engine.fetch(self.CALL, {"X-Goog-Api-Key": KEY}), seen
 
     def test_a_request(self, monkeypatch):
         response, seen = self.sent(monkeypatch, FakeAnswer(b'{"a": 1}'))
         assert response == Response(200, {"a": 1}, "3")
-        assert seen["timeout"] == (4.0, 8.0)
+        assert seen["timeout"] == (12.0, 8.0)
         # `requests` would hand the key to wherever a redirect points.
         assert seen["allow_redirects"] is False
         assert KEY not in seen["url"] + repr(seen["params"])
@@ -562,6 +588,18 @@ class TestFetch:
         assert self.sent(monkeypatch, FakeAnswer(chunks=[b"x" * 6] * 3))[0] == Response(None)
         monkeypatch.setattr(online_engine, "RESPONSE_SECONDS", -1)
         assert self.sent(monkeypatch, FakeAnswer(b"1"))[0] == Response(None)
+
+    def test_a_slow_connection_is_not_a_slow_answer(self, monkeypatch):
+        """Connecting has its own limit. What it took must not make the answer late."""
+        now = [0.0]
+        monkeypatch.setattr(online_engine, "time", SimpleNamespace(monotonic=lambda: now[0]))
+
+        def request(*_, **__):
+            now[0] += online_engine.RESPONSE_SECONDS + 1
+            return FakeAnswer(b'{"a": 1}')
+
+        monkeypatch.setattr(online_engine._session, "request", request)
+        assert online_engine.fetch(self.CALL, {}) == Response(200, {"a": 1}, "3")
 
     def test_no_json(self, monkeypatch):
         assert self.sent(monkeypatch, FakeAnswer(b"<html>", 503))[0] == Response(503, None, "3")
@@ -573,3 +611,61 @@ class TestFetch:
         assert "ConnectionError" in caplog.text
         assert KEY not in caplog.text
         assert "taste" not in caplog.text
+
+
+class TestConnection:
+    """
+    `fetch` against a real server on this machine. A new connection to ListenBrainz
+    or MusicBrainz took up to eleven seconds on 2026-12-28, an answer over an open
+    one a quarter of a second.
+    """
+
+    @pytest.fixture()
+    def server(self, monkeypatch):
+        seen = []
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def do_GET(self):
+                seen.append((self.client_address, self.headers.get("Cookie")))
+                self.send_response(503 if "busy" in self.path else 200)
+                self.send_header("Set-Cookie", "who=you; Path=/")
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+            def log_message(self, *_):
+                pass
+
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        httpd.daemon_threads = True
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        # A proxy of this machine must not be asked for the way to this machine.
+        monkeypatch.setattr(online_engine._session, "trust_env", False)
+        monkeypatch.setitem(online_engine.BASE_URLS, MUSICBRAINZ, f"http://127.0.0.1:{httpd.server_port}/")
+        yield seen
+        online_engine._session.close()
+        httpd.shutdown()
+        httpd.server_close()
+
+    def test_it_is_kept_for_the_next_request(self, server):
+        # "busy" is what MusicBrainz says most of the time, and what is asked again.
+        for path, status in (("busy", 503), ("artist", 200), ("artist", 200)):
+            assert online_engine.fetch(Call(MUSICBRAINZ, path), {}) == Response(status, {})
+        assert len({address for address, _ in server}) == 1
+
+    def test_another_thread_uses_it_too(self, server):
+        """The weekly playlists send each request on a thread of its own."""
+        for _ in range(2):
+            thread = threading.Thread(target=online_engine.fetch, args=(Call(MUSICBRAINZ, "artist"), {}))
+            thread.start()
+            thread.join(5)
+        assert len(server) == 2
+        assert len({address for address, _ in server}) == 1
+
+    def test_no_cookie_is_kept_with_it(self, server):
+        """A cookie would tie together what the users of this server ask for."""
+        for _ in range(2):
+            online_engine.fetch(Call(MUSICBRAINZ, "artist"), {})
+        assert [cookie for _, cookie in server] == [None, None]

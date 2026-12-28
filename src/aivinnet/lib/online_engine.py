@@ -38,6 +38,7 @@ import uuid
 from collections import OrderedDict
 from collections.abc import Callable, Generator, Iterable
 from dataclasses import dataclass, field
+from http.cookiejar import DefaultCookiePolicy
 from typing import Any
 
 import requests
@@ -61,20 +62,28 @@ BASE_URLS = {
     LISTENBRAINZ_API: "https://api.listenbrainz.org/1/",
 }
 
-CONNECT_TIMEOUT = 4.0
+# Once for reaching the server and once more for the TLS handshake. ⚠️ On a bad day
+# the handshake alone takes ListenBrainz and MusicBrainz eight seconds, while an
+# answer is there at once (2026-12-28). Giving up earlier never gets through: the
+# next try starts from the beginning.
+CONNECT_TIMEOUT = 12.0
 READ_TIMEOUT = 8.0
-# For a whole answer: `requests` only limits the wait for the NEXT byte.
+# For the body of an answer: `requests` only limits the wait for the NEXT byte.
 RESPONSE_SECONDS = 12.0
 # The largest seen was 0.8 MB: 100 albums with every pressing.
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
 # MusicBrainz stands in for ListenBrainz, so a job must not spend its time here.
+# No try STARTS later than this; one under way may still finish.
 LISTENBRAINZ_TRIES = 3
 LISTENBRAINZ_SECONDS = 8.0
 
 JOB_SECONDS = 30.0
 BACKGROUND_SECONDS = 180.0
-STUCK_GRACE_SECONDS = 15.0
+# As long as a request may take that was sent right before the deadline: reaching the
+# server, the handshake, the wait for the answer, its body. Less would report a
+# failure that turns into a result a moment later.
+STUCK_GRACE_SECONDS = 2 * CONNECT_TIMEOUT + READ_TIMEOUT + RESPONSE_SECONDS
 MAX_JOBS = 200
 MAX_BACKGROUND_PER_USER = 20
 
@@ -131,6 +140,14 @@ Link = dict[str, Any]
 Wanted = tuple[str, str, str | None]
 
 
+# Keeps connections open, so that only the first of several requests pays for the
+# handshake. Used from several threads, which is why nothing is ever set on it:
+# headers go with the request, and no cookie is accepted. One would also tie
+# together what different users of this server ask for.
+_session = requests.Session()
+_session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+
+
 def fetch(call: Call, headers: dict[str, str]) -> Response:
     """
     Send one request. Never raises.
@@ -138,9 +155,8 @@ def fetch(call: Call, headers: dict[str, str]) -> Response:
     ⚠️ No redirects: `requests` would carry the YouTube key along to wherever
     one points, it only drops the `Authorization` header by itself.
     """
-    started = time.monotonic()
     try:
-        with requests.request(
+        with _session.request(
             "GET" if call.json is None else "POST",
             BASE_URLS[call.service] + call.path,
             params=call.params,
@@ -150,6 +166,8 @@ def fetch(call: Call, headers: dict[str, str]) -> Response:
             allow_redirects=False,
             stream=True,
         ) as response:
+            # From here on: connecting and waiting for the answer have limits of their own.
+            started = time.monotonic()
             body = bytearray()
             for chunk in response.iter_content(65536):
                 body += chunk
@@ -487,7 +505,7 @@ class OnlineEngine:
     def _take(self, step: Step) -> None:
         """One request for one step: repeat it later, or hand its flow the answer."""
         job, call = step.job, step.call
-        if self.clock() >= job.deadline:
+        if self.clock() >= job.deadline or self._too_late(step):
             answer = Answer(error=step.error)
         else:
             if step.started is None:
@@ -509,6 +527,12 @@ class OnlineEngine:
         if answer.error and not call.optional:
             job.failed = {**job.failed, call.service: answer.error}
         self._advance(job, step.flow, answer)
+
+    def _too_late(self, step: Step) -> bool:
+        """ListenBrainz' time is over: slow requests of others went before this repetition."""
+        if step.call.service != LISTENBRAINZ or step.started is None:
+            return False
+        return self.clock() >= step.started + LISTENBRAINZ_SECONDS
 
     def _send(self, call: Call) -> Response:
         headers = {"User-Agent": self.user_agent, "Accept": "application/json"}
