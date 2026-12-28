@@ -435,6 +435,10 @@ def download_cover(url: str) -> bytes | None:
 # or removes one, and a scan or an edit on another thread when it carries one along.
 _COVER_FILES = threading.RLock()
 
+# Seconds between the snapshot of a save and its cover. In a real library it was
+# below 0.5, and at least 500 for a cover that a file had replaced since.
+_SAVED_WITHIN = 10
+
 
 def _one_at_a_time(func):
     @functools.wraps(func)
@@ -532,12 +536,17 @@ def is_chosen_cover(albumhash: str) -> bool:
     """
     Whether the user chose this cover, so that it may be in no file.
 
-    Every save leaves a snapshot for its undo (`backup_album_cover`), and a picture
-    from a file takes that away again (`taglib.extract_thumb`). A removal leaves one
-    as well, but then there is no cover.
+    Every save takes a snapshot for its undo right before it writes the cover
+    (`backup_album_cover`), and nothing else does. A picture from a file that
+    replaced a chosen one later is much newer than that snapshot, which stays.
     """
-    largest = _album_cover_paths(albumhash)[0]
-    return largest.with_name(largest.name + ".undo").exists() and _has_album_cover(albumhash)
+    cover = _album_cover_paths(albumhash)[0]
+    tombstone = _album_cover_tombstone(albumhash)
+    # The tombstone's is written each time. The cover's is a copy with the date of
+    # the one before, but all there is from before there were tombstones.
+    snapshot = [path.with_name(path.name + ".undo") for path in (cover, tombstone)]
+    taken = max((path.stat().st_mtime for path in snapshot if path.exists()), default=0)
+    return _has_album_cover(albumhash) and cover.exists() and abs(cover.stat().st_mtime - taken) < _SAVED_WITHIN
 
 
 def _has_album_cover(albumhash: str) -> bool:
@@ -554,7 +563,7 @@ def _copy_album_cover(old: str, new: str) -> None:
         for source, target in zip(_album_cover_paths(old), _album_cover_paths(new), strict=True):
             if source.exists():
                 temp = Path(folder) / f"{len(staged)}.webp"
-                shutil.copy2(source, temp)
+                shutil.copyfile(source, temp)  # with a date of its own, for `is_chosen_cover`
                 staged.append((temp, target))
 
         backup_album_cover(new)

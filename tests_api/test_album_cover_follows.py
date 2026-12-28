@@ -72,10 +72,14 @@ def _embed(path, color) -> None:
 
 
 def _choose(color, song) -> None:
-    """The cover the user picks online for the album of `song`: it is in no file."""
+    """The cover the user picked online an hour ago for the album of `song`: it is in no file."""
     from aivinnet.lib.coverart import save_album_cover_bytes
+    from aivinnet.settings import Paths
 
     assert save_album_cover_bytes(_album_of(song), _picture(color))
+    for file in Paths().thumbs_path.rglob(f"{_album_of(song)}.*"):
+        written = file.stat().st_mtime
+        os.utime(file, (written - 3600, written - 3600))
 
 
 def _shown(item):
@@ -116,23 +120,19 @@ def _cover_of(song):
 
 
 @later
-@pytest.mark.parametrize("picture", [0, 1, 2])
+@pytest.mark.parametrize("picture", [0, 1, 2, 3])
 @pytest.mark.parametrize("name", ["artist", "album artist, no artist"])
 def test_an_artist_corrected_song_by_song_leaves_no_album_without_a_cover(root, name, picture, later):
-    """Only one song has a picture, and it may be one that was corrected before the album has the name."""
+    """Only one song has a picture. If that one waited for the scan, the album has none until then."""
     frames, fields, _outside = NAMES[name]
     songs = _album(root / "Best", 4, **frames)
     _embed(songs[picture], RED)
     _scan()
 
-    for song in songs[:3]:
+    for song in songs:
         _edit(song, **fields)
-        # What it is called halfway: too many albums are, so that one waits.
-        assert {cover for album, cover in _covers().items() if album[1] != "Various Artists"} <= {RED}, _covers()
-    assert _covers()[("Best", "Ada")] == RED, "at once"
-    _edit(songs[3], **fields)
-
     later()
+
     assert _covers() == {("Best", "Ada"): RED}
 
 
@@ -328,6 +328,44 @@ def test_a_picture_from_a_file_is_no_chosen_one_any_more(root):
     _scan()
 
     assert _covers() == {("Opera", "Adda"): RED, ("Concert", "Adda"): GREEN}
+
+
+@pytest.mark.parametrize("before", [BLUE, "removed"])
+def test_a_scan_leaves_the_undo_alone(root, before):
+    from aivinnet.lib.coverart import remove_album_cover, undo_album_cover
+
+    songs = _album(root / "Best", 2, TPE1="Adda", TPE2="Adda")
+    _embed(songs[0], RED)
+    _scan()
+    if before == BLUE:
+        _choose(BLUE, songs[0])
+    else:
+        remove_album_cover(_album_of(songs[0]))
+    _choose(GREEN, songs[0])
+    _retag(songs[0], TIT2="Another")
+    _scan()
+    assert _covers() == {("Best", "Adda"): RED}
+
+    assert undo_album_cover(_album_of(songs[0]))
+
+    assert _covers() == {("Best", "Adda"): BLUE if before == BLUE else None}
+
+
+def test_a_song_nobody_edited_leaves_no_picture(root):
+    """After the first edit the whole album would become Ada's with the next scan. The later ones change that."""
+    songs = [root / "Best" / f"{n}.mp3" for n in range(1, 6)]
+    for song, artist in zip(songs, ("Ada", "Adda", "Adda", "Ada", "Adda"), strict=True):
+        _song(song, TIT2=song.stem, TPE1=artist, TALB="Best")
+    _embed(songs[0], RED)
+    _embed(songs[2], GREEN)
+    _scan()
+
+    _edit(songs[1], artists=["Ada"])
+    _edit(songs[3], artists=["Adda"])
+    _edit(songs[2], albumartists=["Ada"])
+    _scan()
+
+    assert _covers() == {("Best", "Ada"): GREEN, ("Best", "Various Artists"): RED}
 
 
 @pytest.mark.parametrize("by", ["edit", "scan"])

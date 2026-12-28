@@ -172,32 +172,29 @@ def _give_the_album_a_cover(old_track: Track, new_track: Track, tags: dict) -> N
 
     Nothing is overwritten: a tag edit does not change the picture in the file. With
     overwrite every edit put the file's (often small) embedded art back over a cover
-    the user had chosen (#296). But an album hash that is new has no cover yet:
-
-    - If nobody stays behind in the old album, this is that album under another name,
-      and the cover its user chose goes along.
-    - Else it takes the picture of the song, or of one that was corrected before it.
+    the user had chosen (#296). A new album hash has no cover yet and takes the picture
+    of the song. But if nobody stays behind in the old album, this is that album under
+    another name, and the cover its user chose goes along.
 
     Corrected song by song the album is there already when the last one comes. Then the
-    chosen cover only fills a gap. An album that only becomes "Various Artists" gets
-    none but that of the song: see `rescan_remap.renamed_albums`.
+    chosen cover only fills a gap. It never goes to an album that only becomes "Various
+    Artists": see `rescan_remap.renamed_albums`.
+
+    ⚠️ Never the picture of a song that waits for the next scan to be in the album. The
+    next edit can send it elsewhere, and its picture would stay. That scan asks them all.
     """
     old, new = old_track.albumhash, new_track.albumhash
     filepath, name = tags["filepath"], tags["albumhash"] + ".webp"
     was_various = is_various(", ".join(a["name"] for a in old_track.albumartists))
-    renamed = bool(old and new and old != new and (was_various or not is_various(tags["albumartists"])))
+    renamed = old and new and old != new and (was_various or not is_various(tags["albumartists"]))
     chosen = renamed and is_chosen_cover(old)
     there = AlbumStore.albummap.get(new)
 
     if chosen and there is None and _nobody_stays_behind(old, tags):
         carry_chosen_album_cover(old, new)
-    if extract_thumb(filepath, name, overwrite=False) or not renamed:
+    if extract_thumb(filepath, name, overwrite=False) or not chosen or there is None:
         return
-    if there is None:
-        for file in _corrected_before(new_track, tags):
-            if extract_thumb(file, name, overwrite=False):
-                return
-    elif chosen and not album_has_artwork(new, there.album.pathhash) and _nobody_stays_behind(old, tags):
+    if not album_has_artwork(new, there.album.pathhash) and _nobody_stays_behind(old, tags):
         carry_chosen_album_cover(old, new)
 
 
@@ -213,23 +210,6 @@ def _nobody_stays_behind(old_albumhash: str, tags: dict) -> bool:
     one_of_each = {(track.folder, track.og_album): track.filepath for track in others}
     hashes = album_hashes_to_come(one_of_each.values())
     return all(track.filepath in hashes and hashes[track.filepath].to_come == tags["albumhash"] for track in others)
-
-
-def _corrected_before(new_track: Track, tags: dict) -> list[str]:
-    """
-    The songs that name the artist of this new album themselves and wait for the next scan to be in it.
-
-    Nobody asked them for a picture for it when they were edited. The other ones that
-    wait are asked with their own edit or by that scan: they may still go elsewhere.
-    """
-    hashes = album_hashes_to_come([tags["filepath"]])
-    waiting = [path for path, (now, to_come) in hashes.items() if now != to_come == tags["albumhash"]]
-    named = {artist["artisthash"] for artist in new_track.albumartists}
-    return [
-        track.filepath
-        for track in TrackStore.get_tracks_by_filepaths(waiting)
-        if named & {artist["artisthash"] for artist in track.artists}
-    ]
 
 
 def _carry_favourite_users(kind: str, old_entry, old_hash: str, new_hash: str) -> None:

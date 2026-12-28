@@ -225,11 +225,6 @@ def extract_thumb(filepath: str, webp_path: str, overwrite=False, paths: Paths =
                     resized.close()
                 for temp, (path, _) in zip(staged, images, strict=True):
                     temp.replace(path)
-            # The cover a user chose is gone now, and with it what an undo of that
-            # would restore. It is also how `coverart.is_chosen_cover` knows one.
-            for path in (*(path for path, _ in images), paths.thumbs_path / webp_path.replace(".webp", ".removed")):
-                with suppress(OSError):
-                    path.with_name(path.name + ".undo").unlink(missing_ok=True)
         finally:
             if source is not img:
                 source.close()

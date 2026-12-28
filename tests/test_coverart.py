@@ -1,5 +1,6 @@
 """Tests for aivinnet.lib.coverart (online cover search)."""
 
+import os
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -555,6 +556,39 @@ class TestCarryChosenAlbumCover:
         assert self._read("newer") == self._read("new") == self._read("old")
         assert None not in self._read("old")
 
+    @pytest.mark.parametrize("tombstone", [True, False], ids=["now", "before there were tombstones"])
+    def test_not_one_that_a_file_replaced(self, tmp_path, tombstone):
+        """The snapshot for the undo is still there then, in libraries from before this as well."""
+        self._write("old", "mine")
+        if not tombstone:
+            (tmp_path / "old.removed.undo").unlink()
+        assert coverart.is_chosen_cover("old")
+
+        for path in coverart._album_cover_paths("old"):
+            os.utime(path, (path.stat().st_mtime + 600,) * 2)
+        coverart.carry_chosen_album_cover("old", "new")
+
+        assert self._read("new") == [None] * 4
+
+    def test_not_one_that_a_failed_save_left(self):
+        """It took the snapshot already, but the cover is the one from before."""
+        self._write("old", "out of a file", chosen=False)
+        for path in coverart._album_cover_paths("old"):
+            os.utime(path, (path.stat().st_mtime - 600,) * 2)
+        coverart.backup_album_cover("old")
+
+        assert not coverart.is_chosen_cover("old")
+
+    def test_one_that_was_chosen_long_ago(self, tmp_path):
+        self._write("old", "mine")
+        for path in tmp_path.rglob("old.*"):
+            os.utime(path, (path.stat().st_mtime - 600,) * 2)
+
+        coverart.carry_chosen_album_cover("old", "new")
+        coverart.carry_chosen_album_cover("new", "newer")
+
+        assert self._read("newer") == self._read("old")
+
     def test_only_a_chosen_one(self, tmp_path):
         self._write("old", "out of a file", chosen=False)
         coverart.carry_chosen_album_cover("old", "new")
@@ -604,11 +638,11 @@ class TestCarryChosenAlbumCover:
 
         assert self._read("new") == [None] * 4
 
-    @pytest.mark.parametrize("step", ["copy2", "replace"])
+    @pytest.mark.parametrize("step", ["copyfile", "replace"])
     def test_a_copy_that_fails_leaves_nothing_behind(self, monkeypatch, step):
         self._write("old", "mine")
         done = []
-        owner = coverart.shutil if step == "copy2" else Path
+        owner = coverart.shutil if step == "copyfile" else Path
         real = getattr(owner, step)
 
         def full(*args, **kwargs):
@@ -628,17 +662,17 @@ class TestCarryChosenAlbumCover:
     def test_what_the_user_does_meanwhile_comes_after_it(self, monkeypatch):
         """A scan carries covers on its own thread, and the user removes this one in the middle of it."""
         self._write("old", "mine")
-        real, users = coverart.shutil.copy2, []
+        real, users = coverart.shutil.copyfile, []
 
-        def copy(*args):
+        def copy(*args, **kwargs):
             if not users:
                 users.append(threading.Thread(target=coverart.remove_album_cover, args=("new",)))
                 users[0].start()
                 users[0].join(0.3)
-            return real(*args)
+            return real(*args, **kwargs)
 
         with monkeypatch.context() as patch:
-            patch.setattr(coverart.shutil, "copy2", copy)
+            patch.setattr(coverart.shutil, "copyfile", copy)
             coverart.carry_chosen_album_cover("old", "new")
             users[0].join(10)
 
