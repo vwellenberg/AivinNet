@@ -216,20 +216,16 @@ def test_the_tag_editor_goes_by_the_same_rule(root):
 
 
 def test_an_album_artist_corrected_in_the_tag_editor_takes_the_favourite_along(root):
-    """The album had decided on it, the file had no tag for it. Typing another one is a correction all the same."""
+    """It only repeated an artist, so it was no evidence. Typing another one is a correction all the same."""
     from aivinnet.lib.track_edit import edit_track_tags_by_filepath
 
-    songs = _album(root / "Best", TPE1="Adda")
-    guest = root / "Best" / "9.mp3"
-    _song(guest, TIT2="Guest", TPE1="Eve", TALB="Best")
+    [song] = _album(root / "Best", 1, TPE1="Eve; Adda", TPE2="Adda")
     _scan()
     _favourite("artist", ADDA)
 
-    for song in songs:
-        edit_track_tags_by_filepath(song.as_posix(), {"artists": ["Ada"], "albumartists": ["Ada"]})
-    assert _favourites() == [f"artist_{ADDA}"], "the premise: the guest's album artist is still Adda"
-    edit_track_tags_by_filepath(guest.as_posix(), {"albumartists": ["Ada"]})
+    edit_track_tags_by_filepath(song.as_posix(), {"artists": ["Eve"], "albumartists": ["Ada"]})
 
+    assert _artists() == {"Eve", "Ada"}, "the premise"
     assert _favourites() == [f"artist_{ADA}"]
 
 

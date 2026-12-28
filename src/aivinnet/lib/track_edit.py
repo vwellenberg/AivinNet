@@ -38,8 +38,8 @@ from aivinnet.lib.reference_migration import (
     migrate_track_references_many,
 )
 from aivinnet.lib.rescan_remap import artist_names, remap_artists_by_path
-from aivinnet.lib.shared_album_artist import adopt_shared_album_artist
-from aivinnet.lib.tagger import create_albums, create_artists, parse_file_tags, scan_scope
+from aivinnet.lib.shared_album_artist import adopt_shared_album_artist, album_artist_to_come
+from aivinnet.lib.tagger import carry_chosen_pictures, create_albums, create_artists, parse_file_tags, scan_scope
 from aivinnet.lib.taglib import (
     extract_thumb,
     folder_numbers_once,
@@ -93,8 +93,35 @@ def _identity_artist_hashes(track: Track) -> set[str]:
     return hashes
 
 
+def _still_named(old_artist: str, new_artist: str, tags: dict) -> bool:
+    """
+    Whether a file other than the edited one still has the old artist, now that this one has the new.
+
+    An album without album artist tags decides on one album artist, and its other
+    files keep that until the next scan (`lib/shared_album_artist.py`). Corrected
+    song by song, the first ones still had the old name after the last one, and
+    the artist never went. Such a file does not count if its album decides on the
+    new artist now. If it decides on anybody else, nobody knows what became of the
+    old one: it may have been split up song by song. `tags` is the row this edit writes.
+    """
+    waiting: dict[tuple[str, str], str] = {}
+    for track in TrackStore.get_flat_list():
+        if track.filepath == tags["filepath"] or old_artist not in _identity_artist_hashes(track):
+            continue
+        names = artist_names(track)
+        if old_artist in names.artists or old_artist in names.albumartists:
+            return True
+        waiting[(track.folder, track.og_album)] = track.filepath
+
+    for filepath in waiting.values():
+        decided = _as_track({**tags, "albumartists": album_artist_to_come(filepath, tags)}, 0)
+        if new_artist not in {a["artisthash"] for a in decided.albumartists}:
+            return True
+    return False
+
+
 def _retired_identities(
-    old_track: Track, new_track: Track, filepath: str, wrote_album_artist: bool = False
+    old_track: Track, new_track: Track, tags: dict, wrote_album_artist: bool = False
 ) -> list[tuple[str, str, str]]:
     """
     ``(kind, old_hash, new_hash)`` for each album or artist this edit takes the
@@ -106,8 +133,9 @@ def _retired_identities(
     longer existed: gone from Favorites, still in the count (#296). They move
     with the last file; until then the old album still exists and keeps them.
     What an artist becomes is the same question as in a scan, and has the same
-    answer (`rescan_remap.remap_artists_by_path`).
+    answer (`rescan_remap.remap_artists_by_path`). `tags` is the row of `new_track`.
     """
+    filepath = tags["filepath"]
     moves: list[tuple[str, str, str]] = []
 
     if (
@@ -126,15 +154,13 @@ def _retired_identities(
         had, has = had.as_typed(), has.as_typed()
     renamed = remap_artists_by_path({filepath: had}, {filepath: has})
     for old_artist, new_artist in renamed.items():
-        if not any(
-            t.filepath != filepath and old_artist in _identity_artist_hashes(t) for t in TrackStore.get_flat_list()
-        ):
+        if not _still_named(old_artist, new_artist, tags):
             moves.append(("artist", old_artist, new_artist))
 
     return moves
 
 
-def _carry_favourite_users(kind: str, old_entry, new_hash: str) -> None:
+def _carry_favourite_users(kind: str, old_entry, old_hash: str, new_hash: str) -> None:
     """The retired album/artist's favourite users onto its successor in the store."""
     if old_entry is None:
         return
@@ -147,6 +173,9 @@ def _carry_favourite_users(kind: str, old_entry, new_hash: str) -> None:
     for userid in old_item.fav_userids:
         if userid not in new_item.fav_userids:
             new_item.fav_userids.append(userid)
+    # The old name may be listed until the next scan (`_still_named`), without what has moved.
+    if kind == "artist" and old_hash in ArtistStore.artistmap:
+        ArtistStore.artistmap[old_hash].artist.fav_userids = []
 
 
 # State the stores derive at startup from OTHER tables (favorites, scrobbles,
@@ -756,7 +785,7 @@ def _edit(
         # (ReferenceBatch); everything else moves with its row, right here.
         wait = repoint and batch is not None and batch.must_wait(filepath, new_trackhash)
 
-        retired = _retired_identities(old_track, new_track, filepath, bool(fields.get("albumartists")))
+        retired = _retired_identities(old_track, new_track, tags, bool(fields.get("albumartists")))
 
         def also(session) -> None:
             if repoint and not wait:
@@ -798,6 +827,7 @@ def _edit(
         extract_thumb(filepath, tags["albumhash"] + ".webp", overwrite=False)
     except Exception as exc:
         log.warning("Track edit of %s: could not refresh the thumbnail: %s", filepath, exc)
+    carry_chosen_pictures({old: new for kind, old, new in retired if kind == "artist"})
 
     # The edit succeeded and is reported as such even if a view fails to
     # follow: the stores are a cache of the database, and the next scan
@@ -816,8 +846,8 @@ def _edit(
             _reconcile_album(albumhash)
         for artisthash in old_artist_hashes | _identity_artist_hashes(new_track):
             _reconcile_artist(artisthash)
-        for (kind, _old_hash, new_hash), old_entry in retiring.items():
-            _carry_favourite_users(kind, old_entry, new_hash)
+        for (kind, old_hash, new_hash), old_entry in retiring.items():
+            _carry_favourite_users(kind, old_entry, old_hash, new_hash)
     except Exception:
         log.exception("Track edit of %s is saved, but the library view is stale until the next scan", filepath)
 

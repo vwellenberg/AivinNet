@@ -155,29 +155,25 @@ def _ensure_thumbnails(thumb_source: dict[str, str]) -> None:
             log.warning("Could not take the thumbnail of %s: %s", filepath, exc)
 
 
-def adopt_shared_album_artist(tags: dict[str, Any]) -> None:
-    """
-    Let a file that was just edited take the album artist its siblings decide on.
-
-    The siblings are not rewritten here. If the edit changes the group's decision
-    (a small group, a new artist), they follow at the next scan or start.
-    """
-    from sqlalchemy import select
-
-    from aivinnet.db.engine import DbEngine
-    from aivinnet.db.libdata import TrackTable
-
-    if not takes_shared_album_artist(
+def _takes_part(tags: dict[str, Any]) -> bool:
+    return takes_shared_album_artist(
         artists=tags["artists"],
         albumartists=tags["albumartists"],
         folder=tags["folder"],
         albumhash=tags["albumhash"],
         extra=tags.get("extra"),
-    ):
-        return
+    )
+
+
+def _artists_of_the_others(folder: str, album: str, filepath: str) -> list[str]:
+    """What the files of an album name as their artist that decide on its album artist, without `filepath`."""
+    from sqlalchemy import select
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.libdata import TrackTable
 
     with DbEngine.manager() as conn:
-        siblings = conn.execute(
+        rows = conn.execute(
             select(
                 TrackTable.artists,
                 TrackTable.albumartists,
@@ -185,23 +181,27 @@ def adopt_shared_album_artist(tags: dict[str, Any]) -> None:
                 TrackTable.albumhash,
                 TrackTable.extra,
             ).where(
-                TrackTable.folder == tags["folder"],
-                TrackTable.album == tags["album"],
-                TrackTable.filepath != tags["filepath"],
+                TrackTable.folder == folder,
+                TrackTable.album == album,
+                TrackTable.filepath != filepath,
             )
-        ).all()
+        ).mappings()
+        return [row["artists"] for row in rows if _takes_part(dict(row))]
 
-    artists = [tags["artists"]]
-    for sibling in siblings:
-        if takes_shared_album_artist(
-            artists=sibling.artists,
-            albumartists=sibling.albumartists,
-            folder=sibling.folder,
-            albumhash=sibling.albumhash,
-            extra=sibling.extra,
-        ):
-            artists.append(sibling.artists)
 
+def adopt_shared_album_artist(tags: dict[str, Any]) -> None:
+    """
+    Let a file that was just edited take the album artist its siblings decide on.
+
+    The siblings are not rewritten here. If the edit changes the group's decision
+    (a small group, a new artist), they follow at the next scan or start.
+    ⚠️ Not at once: an album corrected song by song is "Various Artists" halfway,
+    and one with that title may exist. The favourites of the two would be one.
+    """
+    if not _takes_part(tags):
+        return
+
+    artists = [tags["artists"], *_artists_of_the_others(tags["folder"], tags["album"], tags["filepath"])]
     decided = shared_album_artist(artists, UserConfig())
     if decided == tags["albumartists"]:
         return
@@ -209,3 +209,27 @@ def adopt_shared_album_artist(tags: dict[str, Any]) -> None:
     tags["albumartists"] = decided
     tags["albumhash"] = album_hash(tags["album"], tags["folder"], decided)
     tags["extra"] = {**(tags.get("extra") or {}), SHARED_ALBUM_ARTIST_KEY: True}
+
+
+def album_artist_to_come(filepath: str, tags: dict[str, Any]) -> str:
+    """
+    The album artist the next scan gives the album `filepath` is in.
+    `tags` is the row of the file that is being edited, which is not written yet.
+    """
+    from sqlalchemy import select
+
+    from aivinnet.db.engine import DbEngine
+    from aivinnet.db.libdata import TrackTable
+
+    with DbEngine.manager() as conn:
+        row = conn.execute(
+            select(TrackTable.folder, TrackTable.album).where(TrackTable.filepath == filepath)
+        ).one_or_none()
+    if row is None:
+        return ""
+
+    folder, album = row
+    artists = _artists_of_the_others(folder, album, tags["filepath"])
+    if (tags["folder"], tags["album"]) == (folder, album) and _takes_part(tags):
+        artists.append(tags["artists"])
+    return shared_album_artist(artists, UserConfig())

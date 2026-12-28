@@ -97,14 +97,14 @@ def _settle_albums(removed: set[str], results: list[dict]) -> tuple[list[dict], 
     return [kept[path] | values for path, values in changes.items()], any_changed
 
 
-def _carry_chosen_pictures(renamed: dict[str, str]) -> None:
+def carry_chosen_pictures(renamed: dict[str, str]) -> None:
     """
     Give a renamed artist the picture its user chose for the old name.
 
     Only a chosen one: a picture found online belongs to the name that was
-    looked up, and the new name is looked up after this scan. So is one whose
+    looked up, and the new name is looked up after the next scan. So is one whose
     old picture was taken away. A picture the new name has already stays. Never
-    raises, a scan does not fail over a picture.
+    raises, neither a scan nor an edit fails over a picture.
     """
     from aivinnet.lib.artist_image import is_user_set
 
@@ -153,7 +153,7 @@ def _apply_scan(
 
     TrackTable.apply_scan(removed, results, carry, settled or [])
     # After it: a picture marked as chosen for a name the library does not have yet would stay there.
-    _carry_chosen_pictures(artist_mapping)
+    carry_chosen_pictures(artist_mapping)
     if mapping or album_mapping or artist_mapping:
         log.info(
             "Scan carried references for %d tracks, %d albums and %d artists",
