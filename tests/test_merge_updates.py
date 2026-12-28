@@ -116,6 +116,7 @@ def _pull(**changes):
         "headRefOid": "a" * 40,
         "mergeStateStatus": "CLEAN",
         "mergeCommit": None,
+        "files": [{"path": "pyproject.toml"}, {"path": "uv.lock"}],
     }
     return pull | changes
 
@@ -156,6 +157,14 @@ class TestWhyNot:
     )
     def test_nothing_else_does(self, changes):
         assert merge_updates.why_not(_pull(**changes), [_commit()], _green)
+
+    def test_not_what_reaches_into_the_mcp_server(self):
+        """A uv branch can carry mcp_server/requirements.txt along (#1194), and no check installs that."""
+        pull = _pull(
+            headRefName="dependabot/uv/python-8048a1f7e4",
+            files=[{"path": "uv.lock"}, {"path": "mcp_server/requirements.txt"}],
+        )
+        assert "mcp_server/" in (merge_updates.why_not(pull, [_commit()], _green) or "")
 
     @pytest.mark.parametrize("state", ["BLOCKED", "UNSTABLE", "DIRTY", "BEHIND", "UNKNOWN", "DRAFT", ""])
     def test_only_with_every_check_green_and_no_conflict(self, state):
