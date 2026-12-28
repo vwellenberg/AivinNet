@@ -120,6 +120,20 @@ class UpdateFlowTest {
         shadowOf(app).checkActivities(false)
     }
 
+    @Test
+    fun `a phone that cannot show Android's question says so`() {
+        allowInstalling(true)
+        onScreen { screen ->
+            val session = screen.install()
+            shadowOf(app).checkActivities(true)
+            AppUpdater.get(app)
+                .onResult(session, PackageInstaller.STATUS_PENDING_USER_ACTION, message = null, dialog = Intent("test.QUESTION"))
+            screen.waitForText(R.string.update_failed_refused)
+            assertTrue(screen.button.isEnabled)
+            shadowOf(app).checkActivities(false)
+        }
+    }
+
     /** Android 11 does that when the user allows it. */
     @Test
     fun `the update goes on although Android ended the app for the permission`() = onScreen { screen ->

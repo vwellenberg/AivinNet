@@ -60,7 +60,16 @@ class UpdateFlow(private val activity: ComponentActivity, binding: CardUpdateBin
 
     /** Only in front: from the background Android would not open its dialog. */
     private fun askUser() {
-        updater.takeDialog()?.let { activity.startActivity(it) }
+        val dialog = updater.takeDialog() ?: return
+        try {
+            activity.startActivity(dialog)
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "This phone cannot ask about the installation", e)
+            updater.onDialogRefused()
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Android does not let the app ask about the installation", e)
+            updater.onDialogRefused()
+        }
     }
 
     /** The permission comes before the download, which would be for nothing without it. */

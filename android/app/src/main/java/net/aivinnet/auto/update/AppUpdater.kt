@@ -196,6 +196,13 @@ class AppUpdater internal constructor(
         return state.dialog
     }
 
+    /** Android's question could not be shown, so its session will never have an answer. */
+    fun onDialogRefused() {
+        val info = current.value.info ?: return
+        session = null
+        current.value = UpdateState.Failed(info, UpdateState.Reason.REFUSED)
+    }
+
     /** The screen is in front again. Before the update is with Android that says nothing. */
     fun onScreenReturned() {
         val state = current.value
