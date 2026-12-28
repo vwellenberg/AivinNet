@@ -57,6 +57,9 @@ import updatePageTitle from '@/utils/updatePageTitle'
 import CardGridPage from './SearchView/CardGridPage.vue'
 
 const PAGE = 60
+// A favorite removed meanwhile (the tile's own menu does it) moves the rest up:
+// each page starts this much earlier, and `seen` drops the repeats.
+const OVERLAP = 10
 
 updatePageTitle('Recently favorited')
 
@@ -81,7 +84,8 @@ async function load() {
     failed.value = false
 
     try {
-        const data = await getRecentFavs(offset.value, PAGE)
+        const start = Math.max(0, offset.value - OVERLAP)
+        const data = await getRecentFavs(start, PAGE)
         if (closed) return
 
         // `useAxios` does not reject: a failed request has no list.
@@ -90,7 +94,7 @@ async function load() {
             return
         }
 
-        offset.value += data.items.length
+        offset.value = start + data.items.length
         total.value = data.total
         ended.value = !data.items.length
         loaded.value = true

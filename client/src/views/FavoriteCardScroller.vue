@@ -66,18 +66,17 @@ async function loadMore() {
     waitingForMore = true
     try {
         const data = await (type == 'artist' ? getFavArtists(page.offset, PAGE) : getFavAlbums(page.offset, PAGE))
-        // `useAxios` does not reject: a failed request has no data.
-        if (!data) return
+        // `useAxios` does not reject: a failed request has no list, but may
+        // well have a body. Checked before the total and the offset move.
+        const list = (data as { albums?: Album[]; artists?: Artist[] } | undefined)?.[`${type}s`] as any[] | undefined
+        if (!Array.isArray(list)) return
 
         // Only the first page carries the total, the others say -1.
         if (data.total !== -1) page.total = data.total
         page.offset += PAGE
 
-        if ('artists' in data) {
-            artists.value.push(...data.artists)
-        } else {
-            albums.value.push(...data.albums)
-        }
+        if (type == 'artist') artists.value.push(...list)
+        else albums.value.push(...list)
     } finally {
         waitingForMore = false
     }

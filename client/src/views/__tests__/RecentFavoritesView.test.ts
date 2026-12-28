@@ -51,6 +51,15 @@ async function open() {
 }
 type Page = Awaited<ReturnType<typeof open>>
 const rows = (w: Page) => w.findAll('.cardrow').map(r => r.text())
+const drawn = (w: Page) => rows(w).join(',').split(',')
+/** A server with `n` favorites; the returned list can change between pages. */
+function serve(n: number) {
+    const list = Array.from({ length: n }, (_, i) => track(i))
+    getRecentFavs.mockImplementation((start: number, limit: number) =>
+        Promise.resolve({ items: list.slice(start, start + limit), total: list.length })
+    )
+    return list
+}
 const scrollOn = async (w: Page) => {
     await w.get('.sentinel').trigger('click')
     await flushPromises()
@@ -76,19 +85,27 @@ describe('the Recently favorited page', () => {
     })
 
     it('loads the next page from the server offset, drops a repeat, and stops at the end', async () => {
-        getRecentFavs.mockResolvedValueOnce({ items: [track(1), track(2)], total: 4 })
-        // A favorite added meanwhile: t2 comes a second time.
-        getRecentFavs.mockResolvedValueOnce({ items: [track(2), track(3)], total: 5 })
-        getRecentFavs.mockResolvedValueOnce({ items: [track(4)], total: 5 })
+        const list = serve(130)
         const w = await open()
+        // A favorite added meanwhile: everything moves down by one.
+        list.unshift(track(999))
 
         await scrollOn(w)
-        expect(getRecentFavs).toHaveBeenLastCalledWith(2, 60)
-        expect(rows(w)).toEqual(['t1,t2', 't3'])
+        expect(getRecentFavs).toHaveBeenLastCalledWith(50, 60)
+        await scrollOn(w)
+        expect(getRecentFavs).toHaveBeenLastCalledWith(100, 60)
+        expect(drawn(w)).toEqual(Array.from({ length: 130 }, (_, i) => `t${i}`))
+        expect(w.find('.sentinel').exists()).toBe(false)
+    })
+
+    it('skips nothing when a favorite is removed between two pages', async () => {
+        const list = serve(130)
+        const w = await open()
+        list.splice(5, 1)
 
         await scrollOn(w)
-        expect(getRecentFavs).toHaveBeenLastCalledWith(4, 60)
-        expect(rows(w)).toEqual(['t1,t2', 't3,t4'])
+        await scrollOn(w)
+        expect(drawn(w)).toEqual(Array.from({ length: 130 }, (_, i) => `t${i}`))
         expect(w.find('.sentinel').exists()).toBe(false)
     })
 
@@ -136,10 +153,9 @@ describe('the Recently favorited page', () => {
         // No sentinel while failed: it would ask again and again by itself.
         expect(w.find('.sentinel').exists()).toBe(false)
 
-        getRecentFavs.mockResolvedValueOnce({ items: [track(3)], total: 3 })
+        getRecentFavs.mockResolvedValueOnce({ items: [track(1), track(2), track(3)], total: 3 })
         await w.get('.more-failed .retry').trigger('click')
         await flushPromises()
-        expect(getRecentFavs).toHaveBeenLastCalledWith(2, 60)
         expect(rows(w)).toEqual(['t1,t2', 't3'])
         expect(w.find('.retry').exists()).toBe(false)
     })

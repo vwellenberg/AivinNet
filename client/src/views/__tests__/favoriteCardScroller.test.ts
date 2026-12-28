@@ -68,9 +68,12 @@ describe('the favorite albums grid', () => {
         expect(w.find('.sentinel').exists()).toBe(false)
     })
 
-    it('can ask again for a page that failed', async () => {
+    it.each([
+        ['no answer', undefined],
+        ['an error body', { msg: 'Internal Server Error' }],
+    ])('can ask again for a page that failed with %s', async (_, answer) => {
         getFavAlbums.mockResolvedValueOnce({ albums: albums(50), total: 60 })
-        getFavAlbums.mockResolvedValueOnce(undefined)
+        getFavAlbums.mockResolvedValueOnce(answer)
         getFavAlbums.mockResolvedValueOnce({ albums: albums(10), total: -1 })
         const w = mount(FavoriteCardScroller, { global: { stubs } })
         await flushPromises()
