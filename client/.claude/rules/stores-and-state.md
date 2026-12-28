@@ -100,6 +100,9 @@ Sitzung geändert hat; das mitgelieferte Flag bleibt der Rückfall.
 - **Gemessen** (1440px, Suchergebnis, Favorit aus der Leiste gesetzt): vorher Zeilen-Herz
   `visibility: hidden`, Leisten-Herz `fill: rgb(23,23,26)`; nachher beide `rgb(47,191,163)` und
   sichtbar. Gegenprobe auf `master` reproduziert beide Symptome.
+- **Das Herz einer favorisierten Zeile kennt keine Ausnahme pro Seite.** Die Favoriten-Seite blendete
+  es aus („dort ist jede Zeile einer"). Falsch: Eine Zeile, deren Herz man zurücknimmt, bleibt bis zum
+  Neuladen stehen, und die Leiste zeigte ein Herz, das der Zeile fehlte. Es entscheidet nur der Schalter.
 
 ## ⚠️ Ein neuer Default erreicht keinen bestehenden Browser
 
