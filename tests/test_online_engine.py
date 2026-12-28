@@ -81,6 +81,33 @@ def wait_for(condition):
         time.sleep(0.002)
 
 
+def takes(engine, network, service, seconds):
+    """A made-up clock that stands still, except that every request to `service` takes `seconds`."""
+    now = [1.0]
+
+    def transport(call, headers):
+        if call.service == service:
+            now[0] += seconds
+        return network(call, headers)
+
+    engine.clock = lambda: now[0]
+    engine.transport = transport
+
+
+def search_with_all_parts(engine, network, query):
+    """
+    Start a search whose first answer comes when all its parts wait in the queue.
+
+    ⚠️ For every test with a made-up clock. The worker starts with the first part, while
+    `search` still adds the others. What it repeats without a wait is then repeated before
+    they are there, at a time that stands still: the thread that was faster decided the result.
+    """
+    network.gate.clear()
+    job = engine.search(1, query)
+    network.gate.set()
+    return job
+
+
 class TestSearch:
     def test_everything_answers(self, engine, network):
         done = finish(engine, engine.search(1, "M83"))
@@ -125,36 +152,20 @@ class TestSearch:
 
     def test_listenbrainz_is_not_asked_again_after_its_time(self, engine, network, monkeypatch):
         """It said "busy" at once, but slow requests to MusicBrainz went before the repetition."""
-        now = [1.0]
-        engine.clock = lambda: now[0]
-
-        def slow(call, headers):
-            if call.service == MUSICBRAINZ:
-                now[0] += 6
-            return network(call, headers)
-
-        engine.transport = slow
+        takes(engine, network, MUSICBRAINZ, 6)
         monkeypatch.setattr(online_engine.catalog, "retry_delay", lambda *a: 0.0 if a[0] == 503 else None)
         network.down[LISTENBRAINZ] = Response(503, None, "1")
-        done = finish(engine, engine.search(1, "bonobo kerala"))
+        done = finish(engine, search_with_all_parts(engine, network, "bonobo kerala"))
         assert done["parts"]["songs"]["state"] == "ready"
         assert done["failed"] == [{"source": "listenbrainz", "reason": "busy"}]
         assert network.paths().count("recording-search/json") == 1
 
     def test_a_slow_listenbrainz_is_not_waited_for_again(self, engine, network, monkeypatch):
-        now = [0.0]
-        engine.clock = lambda: now[0]
-
-        def slow(call, headers):
-            if call.service == LISTENBRAINZ:
-                now[0] += 9
-            return network(call, headers)
-
-        engine.transport = slow
+        takes(engine, network, LISTENBRAINZ, 9)
         # The real rule for ListenBrainz' eight seconds: no wait fits into what is left of them.
         monkeypatch.setattr(online_engine.catalog, "retry_delay", lambda *a: 0.0 if a[-1] > 0 else None)
         network.down[LISTENBRAINZ] = Response(None)
-        done = finish(engine, engine.search(1, "bonobo kerala"))
+        done = finish(engine, search_with_all_parts(engine, network, "bonobo kerala"))
         assert done["parts"]["songs"]["state"] == "ready"
         assert network.paths().count("recording-search/json") == 1
 
@@ -297,10 +308,10 @@ class TestConsent:
 
 class TestDeadlines:
     def test_open_parts_fail_when_time_is_up(self, network, engine, monkeypatch):
-        monkeypatch.setattr(online_engine, "JOB_SECONDS", 0.05)
-        monkeypatch.setattr(online_engine.catalog, "retry_delay", lambda *_: 0.01)
+        takes(engine, network, MUSICBRAINZ, online_engine.JOB_SECONDS / 3)
+        monkeypatch.setattr(online_engine.catalog, "retry_delay", lambda *_: 0.0)
         network.down[MUSICBRAINZ] = Response(503)
-        done = finish(engine, engine.search(1, "m83"))
+        done = finish(engine, search_with_all_parts(engine, network, "m83"))
         assert done["parts"]["albums"] == {"state": "failed", "reason": "busy"}
 
     def test_a_stuck_worker_does_not_keep_the_client_waiting(self, network, engine):

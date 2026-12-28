@@ -55,7 +55,6 @@
             :rating="track.rating ?? null"
             :help_text="showPlaysColumn ? undefined : track.help_text"
             :is_fav="is_fav"
-            :showFavIcon="!isFavoritesPage"
             :highlightFavoriteTracks="settings.highlightFavoriteTracks"
             @showMenu="showMenu"
             @toggleFav="addToFav(track.trackhash)"
@@ -65,7 +64,6 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 
 import { dropSources, favType } from '@/enums'
 import { showTrackContextMenu as showContext } from '@/helpers/contextMenuHandler'
@@ -272,9 +270,6 @@ function addToFav(trackhash: string) {
         () => null
     )
 }
-
-const route = useRoute()
-const isFavoritesPage = route.path.startsWith('/favorites')
 </script>
 
 <style lang="scss">

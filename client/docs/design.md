@@ -83,6 +83,8 @@
   Schraffur und Hover.
 - **Nie durch Text.** Unter einem Label ist die Fläche frei (Schleier/Maske, weich ausgeblendet):
   breite Elemente `mem-hatch-clear` auf dem Label, kleine Wort-Buttons `mem-label-hatch` (Ring).
+  **Ausnahme Karte mit Titelblock** (Continue, Wochenlisten): Unter großem Titel bleibt die Textur
+  stark abgeschwächt stehen (28 %, `$mem-veil-strength`), Punkte wie Streusel. Ganz leer wirkt sie wie ein Loch.
 - **Nie unter einem Icon.** Ein Icon-Button trägt die Textur auf der Fläche, **ums Icon bleibt
   es frei**: `btn-action` deckt den Glyph ab, `btn-primary` mit `$veil: glyph` (Maske so groß wie
   der Glyph, Textur als Ring außen).
@@ -157,9 +159,16 @@ Desktop mit Pfeilen.
 
 ## Wochenlisten (From ListenBrainz)
 
-Eine Liste ist ein **Line-up-Plakat**: Fläche in ihrer Farbe (Exploration lavendel, Jams koralle, beide abgetönt), darin ein
-Papierfeld mit den Interpreten in drei Zeilen, nach unten kleiner. Gelb markiert ist, von wem ein Song in der Bibliothek liegt,
-wie die Zahl darüber. Ein Name steht ganz da oder gar nicht (`WeeklyLineUp.vue`).
+Die Schwester von „Star of the week“: links ein Bild im Strahlenkranz (Exploration ein **Kompass**, Jams eine
+**Schallplatte**; `WeeklyDial.vue`), daneben der Name, rechts die Interpreten als leicht schräge Sticker. Fläche in der
+Farbe der Liste (Exploration lavendel, Jams koralle, beide abgetönt) mit Streuseln. Gelb ist, von wem ein Song in der
+Bibliothek liegt, wie die Zahl unter dem Namen. Beim Hover dreht sich Nadel bzw. Platte einmal herum, die Streusel rutschen.
+Im Dunkelmodus ist die Fläche ein dunkles Panel mit 24 % ihrer Farbe (wie die Continue-Karten), Schrift hell, Strahlenkranz und
+Sticker abgedunkelt; nur Gelb bleibt.
+Kein Name wird abgeschnitten: Was nicht mehr in eine ganze Reihe passt, fehlt. Wo rechts kein Platz
+ist (zwei Listen nebeneinander, Tablet, Handy), stehen die Interpreten unter dem Namen.
+
+**Eine Karte, die als Ganzes ein Link ist, trägt Textur und antwortet auf den Zeiger** (Zensus: `wholeCardLink.test.ts`).
 
 ## Radio-Kacheln
 

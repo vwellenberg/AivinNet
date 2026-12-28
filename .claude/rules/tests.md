@@ -163,6 +163,13 @@ lieferten das Zweite. Der Test aus #411 war deshalb auf `master` zufällig grün
 nächsten PR rot. Grenzfälle direkt aus dem Zeitstempel rechnen (`pendulum.from_timestamp`). Der
 Test ruft die Funktion mehrfach auf, denn ein einzelner Aufruf beweist hier nichts.
 
+⚠️ **Eine erfundene Uhr ordnet keine Threads.** Zwei Tests der Online-Suche waren wackelig (unter Last 26 % bzw. 6 % rot):
+`search()` meldet drei Teile nacheinander an, der Worker läuft aber schon ab dem ersten. Mit Wartezeit 0 und stehender
+Uhr wiederholte er den ersten Teil, bevor die anderen da waren, und welcher Thread schneller war, entschied das Ergebnis. Eine echte,
+aber sehr kurze Frist (0,05 s) ist derselbe Würfel. Den Worker darum in seiner ersten Anfrage festhalten, bis alles
+angemeldet ist (`search_with_all_parts` in `test_online_engine.py`), nie die Prüfung lockern oder schlafen. Verdacht
+prüfen: denselben Test per Plugin (`pytest_generate_tests`, `range(1000)`) mit `-n 4` wiederholen, das dauert Sekunden.
+
 ## Was in welchen PR gehört (Pflicht)
 
 - **Bugfix ⇒ Regressionstest**, der den Bug reproduziert: vor dem Fix rot, danach grün.

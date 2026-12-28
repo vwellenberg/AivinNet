@@ -524,7 +524,7 @@ def split(weekly: WeeklyList, found: Mapping[str, str]) -> tuple[list[str], list
 
 def line_up(weekly: WeeklyList, found: Mapping[str, str]) -> list[dict[str, Any]]:
     """
-    Who plays in the list, for the poster on Home: the first artist of every song
+    Who plays in the list, for the card on Home: the first artist of every song
     once, in the list's order. `here`: the library has one of their songs in it.
     """
     acts: dict[str, dict[str, Any]] = {}

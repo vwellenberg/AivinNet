@@ -91,7 +91,9 @@ describe("mem-text-veil (label covers and card captions)", () => {
 
   it("veils on a pseudo-element, isolated, in the surface's fill at the hatch strength", () => {
     expect(veil).toMatch(/isolation: isolate;/);
-    expect(veil).toMatch(/&::before\s*\{\s*@include mem-veil-layer\(\$mem-hatch-veil-strength\);/);
+    // The default, which every label takes; a card's title block passes its own.
+    expect(CANDY).toMatch(/@mixin mem-text-veil\([^)]*\$strength: \$mem-hatch-veil-strength\)/);
+    expect(veil).toMatch(/&::before\s*\{\s*@include mem-veil-layer\(\$strength\);/);
     const layer = mixin(CANDY, "mem-veil-layer");
     expect(layer).toMatch(/background-color: var\(--row-fill, #\{\$mem-panel\}\);/);
     expect(layer).toMatch(/opacity: \$strength;/);

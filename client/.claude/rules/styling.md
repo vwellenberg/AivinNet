@@ -408,6 +408,11 @@ Drei Bedingungen, alle tragend:
    Auslauf und Ring. Und ein größerer Hof über das Label hinaus (negativer `inset`) wird von
    `overflow: hidden` (Ellipsen!) abgeschnitten und überdeckt sonst den Rahmen der Zeit-Pille —
    wer mehr Abstand nach oben/unten will, muss das **Polster** des Labels ändern, nicht den Schleier.
+   ⚠️ **Eine Karte mit Titelblock ist kein Label** (Nutzer, 2026-12-28, Wochenlisten auf Home: „da sind
+   ja gar keine Streusel dahinter, die sollten nur stark abgeschwächt sein, wie bei Continue"). Der Block
+   ist so groß, dass die freie Fläche als Loch in der Textur auffällt, und der große fette Titel trägt den
+   Rest. Dort `mem-text-veil(…, $strength: $mem-veil-strength)` (0.72 wie unter Punkten), nur so breit wie
+   der Text. `mem-dots-veil` nur, wo nichts daneben steht: Er läuft 14 px über und wäscht Bild und Sticker aus.
    Welche Umsetzung gilt, entscheidet weiter die **Fläche**:
 
    - **Breites Element, dessen Text nur einen Teil einnimmt** (Sidebar-Zeile, Navigations-Zeile,
