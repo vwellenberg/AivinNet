@@ -40,7 +40,7 @@
         <!-- The wrapper holds the row's arrows OUTSIDE the scroller, so they stay put
              while the cards move. Without `scroll` it is a plain block and changes
              nothing (the phone's swipe row included). -->
-        <div ref="wrap" class="recentwrap" :class="{ 'is-scrolling': scrolls, 'is-tight': scrolls && tight }" :style="scrolls ? arrowStyle : undefined">
+        <div ref="wrap" class="recentwrap" :class="{ 'is-scrolling': scrolls, 'is-tight': scrolls && tight, 'has-artists': hasArtists }" :style="scrolls ? arrowStyle : undefined">
             <button
                 v-if="scrolls && edges.canPrev.value"
                 type="button"
@@ -206,6 +206,10 @@ const arrowBottom = ref<number | null>(null)
 // A cover this low (px) has no room for an arrow BETWEEN the stamp in its top
 // corner and the play disc in the bottom one: 49 + 44 + 78. Small tile sizes.
 const TIGHT_COVER = 172
+// An artist's disc stands higher, above the name tag: 49 + 44 + 68 plus a
+// quarter of the cover, less the 24 it hangs below that (Global/cards.scss).
+const TIGHT_COVER_ARTISTS = 184
+const hasArtists = computed(() => props.items.some(i => i.type === 'artist'))
 const tight = ref(false)
 const arrowStyle = computed(() =>
     arrowMid.value === null ? undefined : { '--arrow-mid': `${arrowMid.value}px`, '--arrow-bottom': `${arrowBottom.value}px` }
@@ -226,7 +230,7 @@ function measureArrows() {
 
     arrowMid.value = top + art.offsetHeight / 2
     arrowBottom.value = top + art.offsetHeight
-    tight.value = art.offsetHeight < TIGHT_COVER
+    tight.value = art.offsetHeight < (hasArtists.value ? TIGHT_COVER_ARTISTS : TIGHT_COVER)
 }
 
 const itemlist = computed(() => {
@@ -668,6 +672,19 @@ $row-caption-pad-y: 0.5rem;
             margin: -1.375rem 0 0;
         }
 
+        // An artist's disc stands a quarter up the portrait, above the name tag
+        // (Global/cards.scss): half of middle-to-bottom, the same `max()`.
+        &.has-artists .rownav {
+            top: min(
+                var(--arrow-mid, 50%),
+                calc(
+                    var(--arrow-bottom, 100%) -
+                        max((var(--arrow-bottom, 100%) - var(--arrow-mid, 50%)) / 2 - 1.5rem, #{$artist-disc-floor}) -
+                        #{$card-play-desk} - 0.25rem - 1.375rem
+                )
+            );
+        }
+
         // No room between stamp and disc: the cover's middle, pushed outwards
         // into the page's gutter, so both keep all but a corner.
         &.is-tight .rownav {
@@ -680,6 +697,11 @@ $row-caption-pad-y: 0.5rem;
             &.next {
                 right: -0.75rem;
             }
+        }
+
+        // The middle between the stamp and an artist's higher disc.
+        &.is-tight.has-artists .rownav {
+            top: calc(var(--arrow-mid, 50%) - 1rem);
         }
     }
 

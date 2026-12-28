@@ -439,17 +439,24 @@ img.landing-cover[data-cover-failed] {
 // alone in a box built for three lines. The artist's plate is a tag instead:
 // as wide as its words, centred, standing on the portrait's lower rim.
 //
-// The same everywhere an artist tile appears, mixed rows included: the tile is
-// shorter than its neighbours there, but it is one shape in the whole app.
+// The same everywhere an artist tile appears, mixed rows included: one shape in
+// the whole app. (There the tile keeps its neighbours' height, see the row
+// geometry below.)
 // ---------------------------------------------------------------------------
-$artist-tag-overlap: 0.875rem;
-
 .artist-card {
+    // The column is the tile's width and never the tag's. An implicit `auto`
+    // column takes its minimum from the items, and WebKit counts a
+    // `fit-content` item with its whole unbroken name: a long one would widen
+    // the portrait along with it instead of ending in "…".
+    grid-template-columns: minmax(0, 1fr);
+
     .card-plate {
         // Positioned, so it paints over the portrait (itself positioned, and
         // earlier in the tile). The play disc's z-index keeps it on top of both.
         position: relative;
         justify-self: center;
+        // Never stretched: a negative margin would stretch it by its own amount.
+        align-self: start;
         align-items: center;
         width: fit-content;
         max-width: 100%;
@@ -484,11 +491,11 @@ $artist-tag-overlap: 0.875rem;
     // holds the distance on the smallest tile size, where 25% is not enough.
     .card-art.is-round > .play-btn {
         right: calc(6.7% - 1.19rem);
-        bottom: max(25% - 1.375rem, #{$artist-tag-overlap + 0.25rem});
+        bottom: max(25% - 1.375rem, #{$artist-disc-floor});
 
         @include desktopPage {
             right: calc(6.7% - #{$card-play-desk * 0.5 - 0.866rem});
-            bottom: max(25% - #{$card-play-desk * 0.5 - 0.5rem}, #{$artist-tag-overlap + 0.25rem});
+            bottom: max(25% - #{$card-play-desk * 0.5 - 0.5rem}, #{$artist-disc-floor});
         }
     }
 }
@@ -499,6 +506,8 @@ $artist-tag-overlap: 0.875rem;
 // pinned to one height instead of sizing to whichever card happens to carry a
 // help text. Grid pages show a single card type and keep the flow above.
 // ---------------------------------------------------------------------------
+$card-plate-floor: 5.5rem;
+
 .cardscroller {
     #{$card-types} {
         // The plate's floor, not its ceiling. Cards with fewer lines keep the
@@ -526,7 +535,7 @@ $artist-tag-overlap: 0.875rem;
         // are implicit (see the anatomy above), because a look may hide the
         // type label and a counted template then floors the wrong track.
         .card-plate {
-            min-height: 5.5rem;
+            min-height: $card-plate-floor;
         }
     }
 
@@ -534,6 +543,21 @@ $artist-tag-overlap: 0.875rem;
     // there is no plate edge to line up with the neighbours'.
     .artist-card .card-plate {
         min-height: 0;
+    }
+
+    // Beside other types the tile is still as tall as they are: a scroll row
+    // renders its first cards alone, and if those were all artists the row
+    // would grow, and push the page down, once the first album joined. The
+    // portrait holds the room of the plate it does not have, and the tag, taken
+    // back up by the same amount, adds none of its own.
+    &:not(.row-is-artist) .artist-card {
+        .card-art {
+            margin-bottom: $card-plate-floor;
+        }
+
+        .card-plate {
+            margin-top: calc(-1rem - #{$card-plate-floor + $artist-tag-overlap});
+        }
     }
 
     // Version tags vary per album and would rock the fixed plate; they stay on

@@ -27,7 +27,9 @@
         <div class="card-plate">
             <div v-if="artist.help_text && !isTypeEcho(artist.help_text, 'artist')" class="rhelp artist">
                 <span class="help" :class="{ keep: !artist.time }">{{ artist.help_text }}</span>
-                <span class="time">{{ artist.time }}</span>
+                <!-- Only with a time: the line is centred, and an empty span
+                     still takes its padding (Global/cards.scss). -->
+                <span v-if="artist.time" class="time">{{ artist.time }}</span>
             </div>
             <div class="artist-name">
                 {{ artist.name }}

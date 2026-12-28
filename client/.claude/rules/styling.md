@@ -1105,7 +1105,11 @@ als das Grid Spalten hat, und die überzählige bricht in eine zweite Zeile um. 
   runden Porträts sitzt er auf dem Kreisrand bei 45° (14,645 % von der Box-Kante), ebenso etwas
   nach innen; die Ecke der Box liegt außerhalb des Kreises. Auf der **Artist-Kachel** bei 30° unter
   der Mitte, weil dort das Namensschild auf dem unteren Rand steht (Nutzer, 2026-12-28): Schild so
-  breit wie der Text, mittig, 0,875 rem über dem Bild. `$artist-tag-overlap` hält beide auseinander.
+  breit wie der Text, mittig, 0,875 rem über dem Bild. `$artist-tag-overlap` hält beide auseinander,
+  die Pfeile einer Scrollreihe rechnen mit derselben Höhe (`has-artists`). In gemischten Reihen hält das
+  Porträt den Platz der fehlenden Platte frei, sonst springt die Reihe, wenn das erste Album dazukommt.
+  ⚠️ Ein `fit-content`-Kind in einer impliziten Grid-Spalte zählt in WebKit mit dem ganzen Text als
+  Mindestbreite und dehnt die Kachel: Spalte auf `minmax(0, 1fr)`.
   ⚠️ Eine Platte in Textbreite wechselt ihre Breite, wenn eine Zeile per `display` getauscht wird
   (Hilfstext ↔ Zeit beim Hover): beide in eine Grid-Zelle, Tausch per `visibility`. Zensus: `artistNameTag.test.ts`. Dafür clippt `.card-art` nicht mehr;
   was die Fläche füllt (Cover, Collage, Glyph), rundet und clippt sich selbst auf den
