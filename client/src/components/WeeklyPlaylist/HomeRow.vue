@@ -1,6 +1,6 @@
 <template>
     <!-- "From ListenBrainz" (#1149). A row like the others by its caption; most of a
-         list is not in the library, so it is two posters that say who plays, and who plays here. -->
+         list is not in the library, so it is two cards that say who plays, and who plays here. -->
     <div class="cardscroller home-weekly">
         <div class="rinfo">
             <div class="rtitle">

@@ -83,37 +83,28 @@ describe('the row on Home', () => {
         expect(second.find('.weekly-play').exists()).toBe(false)
     })
 
-    it('leaves the poster out for a server that does not say who plays', () => {
-        expect(row({ lists: [jams] }).find('.weekly-lineup').exists()).toBe(false)
-        const artists = [{ name: 'C418', here: true }]
-        expect(row({ lists: [{ ...jams, artists }] }).find('.weekly-lineup').exists()).toBe(true)
+    it('leaves the names out for a server that does not say who plays', () => {
+        expect(row({ lists: [jams] }).find('.weekly-artists').exists()).toBe(false)
     })
 
-    it('sets the names anew when the font changes and the plate does not', async () => {
-        const observed: Element[] = []
-        let answer = () => {}
-        class Observer {
-            // eslint-disable-next-line no-unused-vars
-            constructor(callback: (entries: unknown[], observer: unknown) => void) {
-                answer = () => callback([], this)
-            }
-            observe = (element: Element) => void observed.push(element)
-            disconnect() {}
-        }
-        vi.stubGlobal('ResizeObserver', Observer)
-        const artists = [{ name: 'C418', here: true }, { name: 'Alien Ant Farm', here: false }]
+    it('leads with two you have, marked, and keeps the order after them', () => {
+        const artists = [
+            { name: 'Alien Ant Farm', here: false },
+            { name: 'C418', here: true },
+            { name: 'Vicetone', here: false },
+            { name: 'Muse', here: true },
+            { name: 'Opeth', here: true },
+        ]
         const view = row({ lists: [{ ...jams, artists }] })
-        await flushPromises()
-        // The plate keeps its width, so something as wide as its words has to be watched.
-        expect(observed.map(element => element.className)).toEqual(['weekly-lines', 'weekly-probe'])
-        expect(view.findAll('.weekly-line')).toHaveLength(0)
+        const names = view.findAll('.weekly-artists > *')
+        expect(names.map(name => name.text())).toEqual(['C418', 'Muse', 'Alien Ant Farm', 'Vicetone', 'Opeth'])
+        expect(view.findAll('.weekly-artists .here').map(name => name.text())).toEqual(['C418', 'Muse', 'Opeth'])
+    })
 
-        vi.spyOn(view.find('.weekly-lines').element, 'clientWidth', 'get').mockReturnValue(320)
-        answer()
-        await flushPromises()
-        expect(view.findAll('.weekly-line mark').map(name => name.text())).toEqual(['C418'])
-        expect(view.findAll('.weekly-line').map(line => line.text()).join('|')).toContain('Alien Ant Farm')
-        vi.unstubAllGlobals()
+    it('has a picture for each of the two lists', () => {
+        const [first, second] = row({ lists: [jams, exploration] }).findAll('.weekly-card')
+        expect(first.find('.groove').exists()).toBe(true)
+        expect(second.find('.north').exists()).toBe(true)
     })
 
     it('plays the generated playlist of the list', async () => {

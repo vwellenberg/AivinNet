@@ -174,4 +174,13 @@ describe('dark mode: darker and quieter', () => {
             expect(src, f).not.toMatch(/outline: [^;]*\$focus-ring-w[^;]*\$mem-line;/)
         }
     })
+
+    it('takes the weekly cards down to a dark panel, words and sunburst with it (2026-12-28)', () => {
+        const card = read('src/components/WeeklyPlaylist/WeeklyCard.vue')
+        const night = /body\.theme-dark:not\(\.theme-stream\) & \{([\s\S]*?)\n {4}\}/.exec(card)?.[1] ?? ''
+        expect(night).toMatch(/--row-fill: color-mix\(in srgb, var\(--accent\) 24%, #\{\$mem-panel\}\)/)
+        expect(night).toMatch(/[^-]color: \$mem-text;/)
+        for (const part of ['--dial-ray', '--dial-ground', '--sticker', '--sticker-text']) expect(night).toContain(`${part}:`)
+        expect(read('src/components/WeeklyPlaylist/WeeklyDial.vue')).toContain('var(--dial-ground,')
+    })
 })
