@@ -86,7 +86,7 @@ describe('a card that is one link', () => {
     // The Rewind tape on the stats page was the second one (user, 2026-12-29).
     it.each([
         ['a weekly card', 'src/components/WeeklyPlaylist/WeeklyCard.vue', '.weekly-card .weekly-info::before'],
-        ['the Rewind tape', 'src/components/Stats/RewindLink.vue', '.tape-copy::before'],
+        ['the Rewind tape', 'src/components/Stats/RewindLink.vue', '.tape-head::before'],
     ])('keeps the texture under the title of %s, faint like the Continue card', (_name, file, veil) => {
         const strength = compileScss('.probe { opacity: $mem-veil-strength; }').of('.probe').opacity
 

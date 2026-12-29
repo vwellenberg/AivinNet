@@ -8,6 +8,7 @@ import {
     fullDay,
     listened,
     listenerText,
+    meterLevels,
     minutes,
     names,
     percent,
@@ -18,6 +19,27 @@ import {
     rewindDoor,
     unseenStory,
 } from '../rewind'
+
+describe('meterLevels', () => {
+    const year = (...months: number[]) => [...months, ...Array(12 - months.length).fill(0)]
+
+    it('lights the loudest month fully and the others by their share', () => {
+        expect(meterLevels(year(54, 27, 45))).toEqual(year(8, 4, 7))
+        expect(meterLevels(year(100, 50), 4)).toEqual(year(4, 2))
+    })
+
+    it('shows a month with a single play, and leaves a silent one dark', () => {
+        expect(meterLevels(year(200_000, 180, 0))).toEqual(year(8, 1, 0))
+    })
+
+    it('has nothing to show for a silent year, an odd list or an older server', () => {
+        expect(meterLevels(year())).toBeNull()
+        expect(meterLevels([])).toBeNull()
+        expect(meterLevels([5, 5])).toBeNull()
+        expect(meterLevels(null)).toBeNull()
+        expect(meterLevels(undefined)).toBeNull()
+    })
+})
 
 describe('listenerText', () => {
     it('names every kind the server sends', () => {

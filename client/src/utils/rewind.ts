@@ -210,6 +210,13 @@ export function albumLine(album: RewindCard): string {
     return [album.albumartists?.[0]?.name, listened(album.seconds ?? 0)].filter(Boolean).join(' · ')
 }
 
+/** How many of the meter's lights each month switches on: the loudest month all of them, a month with any music at least one. */
+export function meterLevels(months: number[] | null | undefined, lights = 8): number[] | null {
+    const loudest = Math.max(0, ...(months ?? []))
+    if (months?.length !== 12 || !loudest) return null
+    return months.map(seconds => (seconds > 0 ? Math.max(1, Math.round((seconds / loudest) * lights)) : 0))
+}
+
 /** "Blue — The Artist" */
 export function trackLine(track: RewindCard): string {
     const artist = track.artists?.[0]?.name

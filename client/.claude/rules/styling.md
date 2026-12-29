@@ -581,6 +581,12 @@ Padding. Die schmaleren Bibliothekskacheln brauchen Platz für umbrochene Beschr
 Bei automatischer Höhe auch das Seitenverhältnis lösen, sonst bestimmt die Spaltenbreite
 wieder die Höhe. Die gemeinsame Statistikreihe auf anderen Seiten behält ihre Maße.
 
+**Die Rewind-Kassette auf Stats** (`Stats/RewindLink.vue`) hat neben der Zahl kein Motiv, sondern die Monate
+als Pegel (`meterLevels`, `utils/rewind.ts`); leer war die Stelle dem Nutzer zu groß (2026-12-29). Die zwei
+Umbrüche (48rem, 28rem) sind an einer **sechsstelligen** Zahl gemessen: Darunter läuft sie in den Pegel.
+⚠️ Ein Bild mit Rahmen braucht `background-clip: padding-box`: In Boring ist der Rahmen durchsichtig,
+und die Platzhalter-Tönung (`cover-placeholders.scss`) stand dort als grüner Ring ums Bild.
+
 - **Form statt Textur, wo ein Teil des Inhalts groß ist.** Die Halbton-Punkte bleiben auf der
   Continue-Karte und den Leisten, wo sie ganze Flächen füllen und der Text auf eigenen Deckflächen
   steht.

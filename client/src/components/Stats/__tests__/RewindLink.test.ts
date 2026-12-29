@@ -34,6 +34,7 @@ const YEAR_2025 = {
         {
             title: 'Get The Funk Out Ma Face',
             trackhash: 't1',
+            image: 'al1.webp?pathhash=fe465f1dc2cc6dee&fb=track',
             artists: [{ name: 'The Brothers Johnson', artisthash: 'ar1' }],
             seconds: 32_000,
             plays: 60,
@@ -46,6 +47,7 @@ const YEAR_2025 = {
     new_artists_top: [],
     listener: null,
     time_of_day: null,
+    story: { month_seconds: [9000, 18_000, 0, 60, 4500, 9000, 9000, 9000, 9000, 9000, 9000, 9000] },
 }
 
 const SOURCE = readFileSync('src/components/Stats/RewindLink.vue', 'utf8')
@@ -85,22 +87,66 @@ describe('RewindLink', () => {
     })
 
     it('lists the highlights beside the tape: plays and days, top artist, top track', async () => {
-        const lines = (await link(2025)).findAll('.tape-line').map(line => line.text())
+        const w = await link(2025)
 
-        expect(lines).toEqual([
-            '11,384 plays on 287 days',
-            'Top artist The Brothers Johnson',
-            'Top track Get The Funk Out Ma Face — The Brothers Johnson',
+        expect(w.get('.tape-plays').text()).toBe('11,384')
+        expect(w.get('.tape-days').text()).toBe('plays on 287 days')
+        const tops = w.findAll('.tape-top').map(top => top.findAll('.tape-words > *').map(word => word.text()))
+        expect(tops).toEqual([
+            ['Top artist', 'The Brothers Johnson'],
+            ['Top track', 'Get The Funk Out Ma Face', 'The Brothers Johnson'],
         ])
     })
 
-    it('leaves out a line it has nothing for', async () => {
+    it('shows the artist and the cover of the track, with the address the server gave', async () => {
+        const pictures = (await link(2025)).findAll('.tape-top img').map(img => img.attributes('src'))
+
+        expect(pictures).toHaveLength(2)
+        expect(pictures[0]).toMatch(/\/img\/artist\/small\/ar1\.webp$/)
+        expect(pictures[1]).toMatch(/\/img\/thumbnail\/xsmall\/al1\.webp\?pathhash=fe465f1dc2cc6dee&fb=track$/)
+    })
+
+    // The word "None" is how a missing cover arrives; as an address it is a broken picture.
+    it('leaves out a picture that is missing, and keeps the name', async () => {
+        const { image: _image, ...track } = YEAR_2025.top_tracks[0]
+        const data = { ...YEAR_2025, top_artists: [{ ...YEAR_2025.top_artists[0], image: 'None' }], top_tracks: [track] }
+        getRewind.mockResolvedValue({ status: 200, data })
+
+        const w = await link(2025)
+
+        expect(w.findAll('.tape-name').map(name => name.text())).toEqual(['The Brothers Johnson', 'Get The Funk Out Ma Face'])
+        expect(w.find('.tape-top img').exists()).toBe(false)
+    })
+
+    // The space beside the number was empty (user, 2026-12-29).
+    it('draws the year as a level meter beside the number, a column a month', async () => {
+        const w = await link(2025)
+        const months = w.findAll('.tape-month')
+
+        expect(months.map(month => month.text()).join('')).toBe('JFMAMJJASOND')
+        expect(months.slice(0, 5).map(month => month.attributes('style'))).toEqual(
+            [4, 8, 0, 1, 2].map(level => `--level: ${level};`),
+        )
+        expect(w.get('.tape-meter').attributes('aria-hidden')).toBe('true')
+    })
+
+    it('goes without the meter for a year too short for a story', async () => {
+        getRewind.mockResolvedValue({ status: 200, data: { ...YEAR_2025, story: null } })
+
+        const w = await link(2025)
+
+        expect(w.find('.tape-meter').exists()).toBe(false)
+        expect(w.text()).not.toContain('Most music in')
+        expect(w.get('.tape-plays').text()).toBe('11,384')
+    })
+
+    it('leaves out a field it has nothing for', async () => {
         getRewind.mockResolvedValue({ status: 200, data: { ...YEAR_2025, top_tracks: [] } })
 
-        const lines = (await link(2025)).findAll('.tape-line').map(line => line.text())
+        const w = await link(2025)
 
-        expect(lines).toHaveLength(2)
-        expect(lines.join(' ')).not.toContain('Top track')
+        expect(w.findAll('.tape-top')).toHaveLength(1)
+        expect(w.text()).not.toContain('Top track')
     })
 
     it('keeps both reels still until the link is hovered or focused', async () => {
@@ -119,7 +165,8 @@ describe('RewindLink', () => {
 
         expect(a.exists()).toBe(true)
         expect(a.getComponent(StoryTape).props('sub')).toBe('')
-        expect(a.find('.tape-line').text()).toContain('Played back')
+        expect(a.get('.tape-blurb').text()).toContain('Played back')
+        expect(a.find('.tape-plays').exists()).toBe(false)
     })
 
     it('keeps the drawing away from screen readers: the link says what it opens', async () => {
@@ -132,9 +179,11 @@ describe('RewindLink', () => {
         const a = (await link(2025)).find('a')
 
         const ids = a.attributes('aria-describedby')!.split(' ')
-        expect(ids).toHaveLength(2)
+        expect(ids).toHaveLength(3)
         expect(a.get(`[id="${ids[0]}"]`).text()).toBe('C-48210 min')
-        expect(ids[1]).toBe(a.get('.tape-notes').attributes('id'))
+        expect(ids[1]).toBe(a.get('.tape-copy').attributes('id'))
+        // The meter is a drawing; its loudest month is said in words.
+        expect(a.get(`[id="${ids[2]}"]`).text()).toBe('Most music in February')
     })
 
     it('describes it with the line of text alone when the year cannot be loaded', async () => {
