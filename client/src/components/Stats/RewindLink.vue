@@ -155,7 +155,20 @@ watch(
 }
 
 .tape-copy {
-    @include mem-hatch-clear($buffer: 4px);
+    // A title block, not a row's label: the texture stays under it, faint, and the
+    // veil is only as wide as the words (as on the weekly cards).
+    justify-self: start;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.6rem 1.6rem 0.6rem 0.6rem;
+    border-radius: 7px;
+    @include mem-text-veil($left: 6px, $right: 26px, $strength: $mem-veil-strength);
+
+    // Under the tape the words are centred, so the veil is even on both sides.
+    @container rewind-tape (max-width: 36rem) {
+        justify-self: center;
+        padding-inline: 0.6rem;
+    }
 }
 
 .tape-title {

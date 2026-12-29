@@ -83,10 +83,14 @@ describe('a card that is one link', () => {
 
     // Nothing left under a block of that size reads as a hole in the texture
     // (user, 2026-12-28). A row's small label is the other case: labelHatch.test.ts.
-    it('keeps the texture under the title of a weekly card, faint like the Continue card', () => {
+    // The Rewind tape on the stats page was the second one (user, 2026-12-29).
+    it.each([
+        ['a weekly card', 'src/components/WeeklyPlaylist/WeeklyCard.vue', '.weekly-card .weekly-info::before'],
+        ['the Rewind tape', 'src/components/Stats/RewindLink.vue', '.tape-copy::before'],
+    ])('keeps the texture under the title of %s, faint like the Continue card', (_name, file, veil) => {
         const strength = compileScss('.probe { opacity: $mem-veil-strength; }').of('.probe').opacity
 
-        expect(cssOf('src/components/WeeklyPlaylist/WeeklyCard.vue').of('.weekly-card .weekly-info::before').opacity).toBe(strength)
+        expect(cssOf(file).of(veil).opacity).toBe(strength)
         expect(Number(strength)).toBeLessThan(0.9)
 
         const dots = compileScss('.probe { @include mem-dots-veil; }').of('.probe::before')
