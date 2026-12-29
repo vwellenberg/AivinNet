@@ -25,14 +25,27 @@ vi.mock('@/stores/player', () => ({
         setFineSteering: vi.fn(),
         setVolume: vi.fn(),
         setMute: vi.fn(),
+        setDuck: vi.fn(),
     }),
     audioSource: { pausePlayingSource: vi.fn(), playPlayingSource: vi.fn(() => Promise.resolve()) },
     getUrl: () => '',
 }))
 vi.mock('@/requests/devicesync', () => requestsMock)
+// "Align by ear" ticks through a real <audio>, which jsdom has none of.
+vi.mock('@/utils/deviceSync/clickPlayer', () => ({
+    playMeasurement: vi.fn(),
+    TickPlayer: class {
+        start() {}
+        stop() {}
+    },
+}))
 
+import { cssOf } from '@/components/__tests__/compiledCss'
+import SyncCalibration from '@/components/DeviceSync/SyncCalibration.vue'
 import Devices from '@/components/modals/Devices.vue'
 import useDeviceSync, { __resetDeviceSyncTestState } from '@/stores/devicesync'
+import useSettings from '@/stores/settings'
+import useSyncCalibration, { type CalibrationPhase } from '@/stores/syncCalibration'
 
 const device = (over: Partial<any> = {}): any => ({
     device_id: 'devB',
@@ -186,5 +199,96 @@ describe('Devices panel — "Calibrate sync"', () => {
         const w = mount(Devices)
 
         expect(w.findAll('button').some(b => b.text() === 'Calibrate sync')).toBe(offered)
+    })
+})
+
+// ---------------------------------------------------------------------------
+// ONE BUTTON STYLE (user, 2026-12-29: "einheitlicher Button-Style: Schatten und
+// Schraffur"). The panel drew its buttons by hand — green, red and grey fills
+// without frame, shadow or hatch, and three underlined words that were buttons
+// too. Every look comes from a role class now (Global/_button-classes.scss).
+// ---------------------------------------------------------------------------
+describe('Devices panel — every button wears a role', () => {
+    beforeEach(() => {
+        __resetDeviceSyncTestState()
+        setActivePinia(createPinia())
+        localStorage.clear()
+    })
+
+    const roleless = (w: any) =>
+        w
+            .findAll('button')
+            .filter((b: any) => !b.classes().some((c: string) => c === 'btn-pill' || c === 'btn-primary'))
+            .map((b: any) => b.text())
+
+    function panel(joined: boolean, others: any[]) {
+        const ds = useDeviceSync()
+        ds.deviceId = 'devA'
+        ds.joined = joined
+        ds.devices = [self({ joined }), ...others]
+        return mount(Devices)
+    }
+
+    it.each([
+        ['a group runs, this device is outside', false, [device({ online: false, mute: true })], 'Join group'],
+        [
+            'in the group',
+            true,
+            [device(), device({ device_id: 'devC', joined: false }), device({ device_id: 'devD', joined: false, online: false })],
+            'Align by ear',
+        ],
+        ['nobody is in a group', false, [device({ joined: false })], 'Invite'],
+    ])('%s', (_name, joined, others, expected) => {
+        const w = panel(joined, others)
+
+        expect(button(w, expected).exists()).toBe(true)
+        expect(roleless(w)).toEqual([])
+    })
+
+    it('shows a muted device as "on", whoever it is', () => {
+        const w = panel(true, [device({ mute: true })])
+        expect(button(w, 'Mute').classes()).not.toContain('is-on')
+        expect(button(w, 'Unmute').classes()).toContain('is-on')
+
+        useSettings().mute = true
+        return nextTick().then(() =>
+            expect(w.findAll('button').filter(b => b.classes('is-on')).map(b => b.text())).toEqual(['Unmute', 'Unmute'])
+        )
+    })
+
+    it('the calibration that takes the panel over wears them too, in every phase', async () => {
+        const ds = useDeviceSync()
+        ds.deviceId = 'devA'
+        ds.joined = true
+        ds.devices = [self(), device()]
+        const cal = useSyncCalibration()
+
+        const phases: Record<'mic' | 'ear', CalibrationPhase[]> = {
+            mic: ['idle', 'insecure', 'listening', 'result', 'applied', 'error'],
+            ear: ['ear', 'error', 'idle'],
+        }
+        const empty: string[] = []
+        const offenders: string[] = []
+        for (const mode of ['mic', 'ear'] as const) {
+            const w = mount(SyncCalibration, { props: { mode } })
+            for (const phase of phases[mode]) {
+                cal.phase = phase
+                await nextTick()
+                if (!w.findAll('button').length) empty.push(`${mode}/${phase}`)
+                offenders.push(...roleless(w).map((text: string) => `${mode}/${phase}: ${text}`))
+            }
+            w.unmount()
+        }
+
+        expect(empty).toEqual([])
+        expect(offenders).toEqual([])
+    })
+
+    // A faded button reads as a dead one, and Remove is exactly what an offline
+    // member is for.
+    it('fades the words of an offline device, not its buttons', () => {
+        const sheet = cssOf('src/components/modals/Devices.vue')
+        expect(sheet.of('.devices-modal .device-row.offline .info')).toHaveProperty('opacity')
+        expect(sheet.of('.devices-modal .device-row.offline')).not.toHaveProperty('opacity')
     })
 })

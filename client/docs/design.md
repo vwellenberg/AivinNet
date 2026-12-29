@@ -107,6 +107,10 @@
   `btn-toggle-on`, für Zeilen `mem-row-plate` — nie Rahmen + Fläche + Zeiger von Hand. Eine Rolle
   bringt Schatten, Press, Schraffur, Hover und 44-px-Ziel mit.
 - `btn-primary` ist **die** Hauptaktion (Teal), eine pro Bildschirmbereich.
+- **Auch Nebenwege in einem Fenster sind Knöpfe** (`btn-pill`: Cancel, „Show 2 offline devices“), nie ein
+  unterstrichenes Wort.
+- **Playlists sind überall Platten mit Schatten**, auch in einem Ordner der Seitenleiste. Der Ordner ist ein
+  Kasten um sie herum, glatt und ohne eigene Schraffur unter den Zeilen.
 - Glyph-Größe kommt aus der Rolle (`$glyph`), nie aus einer `svg { width }`-Regel am Aufrufer.
 - **Knöpfe, die als Reihe zusammenstehen, sind gleich groß** (gleiche Zellen, nicht je so breit wie
   ihr Wort; am Handy volle Breite untereinander).

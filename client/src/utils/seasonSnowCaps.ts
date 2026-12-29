@@ -145,8 +145,8 @@ export function clipRectFor(el: Element, viewport: Rect, cache?: Map<Element, DO
 /**
  * Whether a host has a top edge a cap can sit on: a border at least CAP_MIN_BORDER_PX wide, drawn
  * (not `none`) and not transparent. A NaN width (no value) counts as no border. The transparent
- * case is common: a row inside a sidebar folder keeps a reserved transparent frame, so its height
- * does not change when hover turns it into a plate; a cap there floated inside the folder.
+ * case is a flat row that reserves its frame, so its height does not change when hover turns it into
+ * a plate (the playlists in a sidebar folder until 2026-12-29); a cap there floated inside the folder.
  */
 export function hasVisibleTopEdge(cs: CSSStyleDeclaration): boolean {
     if (!(parseFloat(cs.borderTopWidth) >= CAP_MIN_BORDER_PX)) return false

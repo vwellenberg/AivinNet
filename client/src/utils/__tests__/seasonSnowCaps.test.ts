@@ -235,7 +235,7 @@ describe('hasVisibleTopEdge: a cap sits only on a drawn top edge', () => {
         expect(edge('2px solid rgb(23, 23, 26)')).toBe(true)
     })
 
-    it('rejects a reserved transparent frame (a row inside a sidebar folder), in either notation', () => {
+    it('rejects a reserved transparent frame (a flat row), in either notation', () => {
         expect(edge('3px solid transparent')).toBe(false)
         expect(edge('3px solid rgba(0, 0, 0, 0)')).toBe(false)
     })

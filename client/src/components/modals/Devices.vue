@@ -48,32 +48,34 @@
                         :value="volumeFor(device)"
                         @input="onVolumeChange(device, $event)"
                     />
-                    <button
-                        class="ghost"
-                        :class="{ active: muteFor(device) }"
-                        :title="muteFor(device) ? 'Unmute' : 'Mute'"
-                        @click="toggleMute(device)"
-                    >
-                        {{ muteFor(device) ? 'Unmute' : 'Mute' }}
-                    </button>
-                    <button
-                        v-if="isSelf(device)"
-                        class="ghost"
-                        title="Leave group playback"
-                        :disabled="ds.membershipPending !== null"
-                        @click="ds.leave()"
-                    >
-                        {{ ds.membershipPending === 'leave' ? 'Leaving…' : 'Leave' }}
-                    </button>
-                    <button
-                        v-else
-                        class="ghost"
-                        title="Drop this device from the group"
-                        :disabled="isPending(device)"
-                        @click="remove(device)"
-                    >
-                        {{ isPending(device) ? 'Removing…' : 'Remove' }}
-                    </button>
+                    <div class="pair">
+                        <button
+                            class="btn-pill"
+                            :class="{ 'is-on': muteFor(device) }"
+                            :title="muteFor(device) ? 'Unmute' : 'Mute'"
+                            @click="toggleMute(device)"
+                        >
+                            {{ muteFor(device) ? 'Unmute' : 'Mute' }}
+                        </button>
+                        <button
+                            v-if="isSelf(device)"
+                            class="btn-pill"
+                            title="Leave group playback"
+                            :disabled="ds.membershipPending !== null"
+                            @click="ds.leave()"
+                        >
+                            {{ ds.membershipPending === 'leave' ? 'Leaving…' : 'Leave' }}
+                        </button>
+                        <button
+                            v-else
+                            class="btn-pill"
+                            title="Drop this device from the group"
+                            :disabled="isPending(device)"
+                            @click="remove(device)"
+                        >
+                            {{ isPending(device) ? 'Removing…' : 'Remove' }}
+                        </button>
+                    </div>
                 </template>
 
                 <template v-else-if="device.online">
@@ -81,21 +83,21 @@
                          tap instead of "join yourself first, then invite". -->
                     <button
                         v-if="!isSelf(device)"
-                        class="primary"
+                        class="btn-primary"
                         title="Play in sync with this device"
                         :disabled="isPending(device) || ds.membershipPending !== null"
                         @click="invite(device)"
                     >
-                        {{ isPending(device) ? 'Inviting…' : 'Invite' }}
+                        <span class="text">{{ isPending(device) ? 'Inviting…' : 'Invite' }}</span>
                     </button>
                     <button
                         v-else-if="groupExists"
-                        class="primary"
+                        class="btn-primary"
                         title="Join the running group"
                         :disabled="ds.membershipPending !== null"
                         @click="ds.join()"
                     >
-                        {{ ds.membershipPending === 'join' ? 'Joining…' : 'Join group' }}
+                        <span class="text">{{ ds.membershipPending === 'join' ? 'Joining…' : 'Join group' }}</span>
                     </button>
                 </template>
             </div>
@@ -116,34 +118,38 @@
                         :value="ds.audioOffsetMs"
                         @input="onOffsetChange($event)"
                     />
-                    <button class="ghost" title="Back to 0 ms" @click="ds.setAudioOffset(0)">Reset</button>
+                    <button class="btn-pill" title="Back to 0 ms" @click="ds.setAudioOffset(0)">Reset</button>
                 </div>
                 <p class="tip">Sounds late on this device? Drag right. Too early? Drag left.</p>
             </div>
         </div>
 
-        <!-- Lining the speakers up takes two devices that play together. -->
-        <div v-if="canCalibrate" class="calibrate">
-            <button class="btn-primary" @click="view = 'mic'"><span class="text">Calibrate sync</span></button>
-            <button class="by-ear" @click="view = 'ear'">Align by ear</button>
+        <!-- What acts on the whole list, one grid of equal cells: every button
+             here is as wide as its neighbour (styling.md, button rows). -->
+        <div v-if="canCalibrate || offline.length || canPlayHereOnly" class="panel-actions">
+            <!-- Lining the speakers up takes two devices that play together. -->
+            <template v-if="canCalibrate">
+                <button class="btn-primary" @click="view = 'mic'"><span class="text">Calibrate sync</span></button>
+                <button class="btn-pill by-ear" @click="view = 'ear'">Align by ear</button>
+            </template>
+
+            <button
+                v-if="canPlayHereOnly"
+                class="btn-pill play-here"
+                :disabled="playHerePending"
+                @click="playHereOnly"
+            >
+                {{ playHerePending ? 'Removing the others…' : 'Play here only' }}
+            </button>
+
+            <!-- Offline devices carry no control at all (see partitionDevices), so
+                 they are folded away behind their count rather than pushing the one
+                 device you can invite off the screen. -->
+            <button v-if="offline.length" class="btn-pill offline-toggle" @click="showOffline = !showOffline">
+                {{ showOffline ? 'Hide' : 'Show' }} {{ offline.length }} offline
+                {{ offline.length === 1 ? 'device' : 'devices' }}
+            </button>
         </div>
-
-        <!-- Offline devices carry no control at all (see partitionDevices), so
-             they are folded away behind their count rather than pushing the one
-             device you can invite off the screen. -->
-        <button v-if="offline.length" class="offline-toggle" @click="showOffline = !showOffline">
-            {{ showOffline ? 'Hide' : 'Show' }} {{ offline.length }} offline
-            {{ offline.length === 1 ? 'device' : 'devices' }}
-        </button>
-
-        <button
-            v-if="ds.joined && joinedOthers.length > 0"
-            class="play-here rounded-sm"
-            :disabled="playHerePending"
-            @click="playHereOnly"
-        >
-            {{ playHerePending ? 'Removing the others…' : 'Play here only' }}
-        </button>
     </div>
 </template>
 
@@ -184,6 +190,7 @@ const shownDevices = computed(() =>
 
 const joinedOthers = computed(() => ds.devices.filter(d => d.joined && !isSelf(d)))
 const groupExists = computed(() => ds.devices.some(d => d.joined))
+const canPlayHereOnly = computed(() => ds.joined && joinedOthers.value.length > 0)
 const canCalibrate = computed(() => ds.joined && joinedOthers.value.some(d => d.online))
 
 /** The trim a device plays with: our own from the store, the others' as they last reported it. */
@@ -302,7 +309,9 @@ async function playHereOnly() {
         padding: $small 1rem;
         background-color: rgba(125, 125, 125, 0.12);
 
-        &.offline {
+        // Only the words fade. The buttons of an offline member still work
+        // (Remove is what you want there), and a faded button reads as a dead one.
+        &.offline .info {
             opacity: 0.55;
         }
 
@@ -310,11 +319,18 @@ async function playHereOnly() {
             box-shadow: inset 0.2rem 0 0 $brand-green;
         }
 
+        // A member has a slider and two buttons: always a line of their own.
+        &.in-group .controls {
+            flex-basis: 100%;
+        }
+
         .info {
             // Flex children default to min-width:auto, which lets a long name
             // widen the row instead of ellipsizing.
             min-width: 0;
-            flex: 1 1 9rem;
+            // Takes the free width of the line, so a button beside it keeps its own
+            // size — and fills the line once it has wrapped onto one (phone).
+            flex: 999 1 9rem;
         }
 
         .name {
@@ -365,50 +381,48 @@ async function playHereOnly() {
             }
         }
 
+        // Look, height, shadow and hatch of the buttons are the roles' (`.btn-pill`,
+        // `.btn-primary`); this block only places them.
         .controls {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            justify-content: flex-end;
-            gap: 0.4rem;
+            gap: $small $medium;
+            flex: 1 1 auto;
             min-width: 0;
 
+            > button {
+                flex: 1 0 auto;
+                min-width: 6.5rem;
+            }
+
             .vol {
-                flex: 0 1 5rem;
-                min-width: 3.5rem;
+                flex: 999 1 8rem;
+                min-width: 0;
+                margin-right: 0; // the row's gap spaces it, not the slider's own 15px
                 accent-color: $brand-green;
             }
 
-            button {
-                flex-shrink: 0;
-                border: none;
-                cursor: pointer;
-                padding: 0.4rem 0.7rem;
-                border-radius: 0.5rem;
-                white-space: nowrap;
-                font-size: 0.85rem;
+            // Two equal cells, so a label that changes under the pointer (Mute /
+            // Unmute, Leave / Leaving…) does not move its neighbour. They wrap
+            // together: one above the other read as stairs next to the slider.
+            .pair {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(6.5rem, 1fr));
+                gap: $medium;
+                flex: 1 0 auto;
+            }
 
-                &.primary {
-                    background-color: $brand-green;
-                    color: white;
-                }
+            // Muted: the filled "on" state of every word toggle in the app.
+            .is-on {
+                background-color: var(--look-selected-fill, #{$mem-yellow});
+                color: var(--look-selected-text, #{$mem-ink});
 
-                &.ghost {
-                    background-color: rgba(125, 125, 125, 0.2);
-                    color: inherit;
-
-                    &.active {
-                        background-color: $brand-red;
-                        color: white;
+                @media (hover: hover) {
+                    &:hover {
+                        background-color: var(--mem-hover);
+                        color: var(--mem-hover-text);
                     }
-                }
-
-                // A button whose request is still running: it keeps its place
-                // and its colour (the label already says what is happening),
-                // it just stops taking taps.
-                &:disabled {
-                    cursor: progress;
-                    opacity: 0.65;
                 }
             }
         }
@@ -423,6 +437,7 @@ async function playHereOnly() {
                 display: flex;
                 justify-content: space-between;
                 gap: 0.5rem;
+                margin-bottom: $smaller;
                 font-size: 0.8rem;
                 opacity: 0.85;
 
@@ -435,11 +450,12 @@ async function playHereOnly() {
             .slider-row {
                 display: flex;
                 align-items: center;
-                gap: 0.5rem;
+                gap: $medium;
 
                 input[type='range'] {
                     flex: 1 1 auto;
                     min-width: 0;
+                    margin-right: 0;
                     accent-color: $brand-green;
                 }
             }
@@ -452,62 +468,11 @@ async function playHereOnly() {
         }
     }
 
-    .calibrate {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: $small;
-
-        .btn-primary {
-            flex: 1 1 12rem;
-        }
-
-        // The manual way, next to the measured one — quiet, like the offline toggle.
-        .by-ear {
-            min-height: 2.75rem;
-            padding: 0 0.5rem;
-            font-size: 0.85rem;
-            font-weight: 500;
-            opacity: 0.75;
-            text-decoration: underline;
-
-            &:hover {
-                opacity: 1;
-            }
-        }
-    }
-
-    // A quiet disclosure line, not a call to action: it reveals rows you
-    // usually do not want to see.
-    .offline-toggle {
-        justify-self: start;
-        border: none;
-        cursor: pointer;
-        padding: 0.4rem 0;
-        font-size: 0.85rem;
-        font-weight: 500;
-        opacity: 0.7;
-        text-decoration: underline;
-
-        &:hover {
-            opacity: 1;
-        }
-    }
-
-    // A word button: the pill role (#424). It was a translucent grey fill with no
-    // frame, and a hover in the retired brand green that nothing else on the
-    // screen uses.
-    .play-here {
-        justify-self: start;
-        @include btn-pill($fill: $mem-panel);
-        // The panel is theme-aware, so the label is too — the static ink is only
-        // legal on a static accent fill.
-        color: $mem-content-text;
-
-        &:disabled {
-            cursor: progress;
-            opacity: 0.65;
-        }
+    .panel-actions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+        gap: $medium;
+        margin-top: $small;
     }
 }
 </style>
