@@ -68,6 +68,7 @@ kein unterstrichenes Wort. Das Devices-Fenster hatte bis 2026-12-29 beides, hand
 grau) und drei unterstrichene Wörter, und der Nutzer sah vier Knopfarten in einem Fenster. `handDrawnPlates`
 sah keine davon: Der Selektor hieß `button` in `.controls`, die Fläche stand erst in `&.primary`. Test:
 `modals/__tests__/devicesModal.test.ts` mountet jeden Zustand und verlangt an **jedem** Knopf eine Rolle.
+Noch unterstrichen (2026-12-29): der Gast-Zugang im Login und „Remove picture“ im Profil.
 Ein ausgegrauter Kasten (Gerät offline) graut nur seine **Wörter** aus, sonst wirkt ein Knopf darin tot.
 
 Ausgewählt/gedrückt (`aria-pressed`, aktiver Tab) heißt `var(--look-selected-fill)` +

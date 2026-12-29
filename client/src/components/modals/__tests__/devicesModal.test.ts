@@ -41,6 +41,7 @@ vi.mock('@/utils/deviceSync/clickPlayer', () => ({
 }))
 
 import { cssOf } from '@/components/__tests__/compiledCss'
+import GestureOverlay from '@/components/DeviceSync/GestureOverlay.vue'
 import SyncCalibration from '@/components/DeviceSync/SyncCalibration.vue'
 import Devices from '@/components/modals/Devices.vue'
 import useDeviceSync, { __resetDeviceSyncTestState } from '@/stores/devicesync'
@@ -282,6 +283,15 @@ describe('Devices panel — every button wears a role', () => {
 
         expect(empty).toEqual([])
         expect(offenders).toEqual([])
+    })
+
+    it('the prompt of an invited device wears them too', () => {
+        const ds = useDeviceSync()
+        ds.needsGesture = true
+        const w = mount(GestureOverlay)
+
+        expect(w.findAll('button').map(b => b.text())).toEqual(['Start playing here', 'Not now'])
+        expect(roleless(w)).toEqual([])
     })
 
     // A faded button reads as a dead one, and Remove is exactly what an offline

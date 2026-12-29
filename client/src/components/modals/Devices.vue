@@ -408,9 +408,10 @@ async function playHereOnly() {
             // together: one above the other read as stairs next to the slider.
             .pair {
                 display: grid;
-                grid-template-columns: repeat(2, minmax(6.5rem, 1fr));
+                grid-template-columns: repeat(2, minmax(0, 1fr));
                 gap: $medium;
-                flex: 1 0 auto;
+                flex: 1 1 14rem;
+                min-width: 0;
             }
 
             // Muted: the filled "on" state of every word toggle in the app.
