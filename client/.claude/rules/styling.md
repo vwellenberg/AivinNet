@@ -70,6 +70,9 @@ sah keine davon: Der Selektor hieß `button` in `.controls`, die Fläche stand e
 `modals/__tests__/devicesModal.test.ts` mountet jeden Zustand und verlangt an **jedem** Knopf eine Rolle.
 Noch unterstrichen (2026-12-29): der Gast-Zugang im Login und „Remove picture“ im Profil.
 Ein ausgegrauter Kasten (Gerät offline) graut nur seine **Wörter** aus, sonst wirkt ein Knopf darin tot.
+⚠️ **Ein Dialog scrollt nicht von selbst.** `.m-content` hat eine Höchsthöhe, aber kein `overflow`: Was länger ist
+als ein kleines Handy, läuft aus dem Schirm (Devices mit drei Geräten bei 360 × 640). Ein Fenster, dessen Inhalt
+wachsen kann, steht in `modal.vue` neben `.track-editor`.
 
 Ausgewählt/gedrückt (`aria-pressed`, aktiver Tab) heißt `var(--look-selected-fill)` +
 `var(--look-selected-text)` **und** `--label-hatch: var(--mem-hatch-accent)` — Gelb ist ein
@@ -882,6 +885,10 @@ zwei Hälften, sobald die Navigation Platten bekam.
   ⚠️ Bis dahin lagen die Zeilen flach auf dem Kasten, und jeder Zustand musste einzeln zurückgeholt
   werden: erst fehlte dem Hover Rahmen und Schraffur, dann der Auswahl der Rahmen (2026-11-04), zuletzt
   der Ruhe der Schatten. Zensus: `rowHover.test.ts`.
+  ⚠️ **Platten haben Lücken, und eine Lücke gehört dem Kasten dahinter.** Ein Drop zwischen zwei Zeilen landete
+  im Ordner und stieg von dort zur Zone auf, die die Playlist wieder herausnahm. Der Ordner hält das Ereignis
+  an (`@drop.stop`) und legt sie dorthin, wo die Einfügelinie steht. Die Linie liegt in der Lücke und ist ein
+  Akzent, nicht `$mem-line`: Auf dem Tinten-Rahmen war sie unsichtbar. Test: `folderDrop.test.ts`.
 - **Platten brauchen Luft:** `gap: $small` statt `$smaller`, und der Container reserviert rechts
   `padding-right: $small`, weil `overflow: hidden` sonst den Offset-Schatten bündig abschneidet.
   Kosten gemessen: 986 → 1046 px über 19 Einträge (+6 %), komplett in den Abständen.
