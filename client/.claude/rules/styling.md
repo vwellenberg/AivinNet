@@ -413,6 +413,8 @@ Drei Bedingungen, alle tragend:
    ist so groß, dass die freie Fläche als Loch in der Textur auffällt, und der große fette Titel trägt den
    Rest. Dort `mem-text-veil(…, $strength: $mem-veil-strength)` (0.72 wie unter Punkten), nur so breit wie
    der Text. `mem-dots-veil` nur, wo nichts daneben steht: Er läuft 14 px über und wäscht Bild und Sticker aus.
+   Die Rewind-Kassette (`RewindLink.vue`) trug bis 2026-12-29 noch `mem-hatch-clear`: Das ist die Regel für
+   Zeilen-Labels und lässt nichts übrig. Neue Karte mit Titelblock ⇒ in `wholeCardLink.test.ts` eintragen.
    Welche Umsetzung gilt, entscheidet weiter die **Fläche**:
 
    - **Breites Element, dessen Text nur einen Teil einnimmt** (Sidebar-Zeile, Navigations-Zeile,
