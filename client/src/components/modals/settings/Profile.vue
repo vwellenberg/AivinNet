@@ -23,7 +23,7 @@
             <button
                 v-if="!adding_user && auth.user.image"
                 type="button"
-                class="remove-pic"
+                class="btn-pill remove-pic"
                 @click="onRemoveImage"
             >
                 Remove picture
@@ -175,6 +175,10 @@ onMounted(async () => {
 
 <style lang="scss">
 .profilesettings {
+    // On a phone the row around it is a wrapping flexbox (SettingsView/Group.vue):
+    // without a width the pane shrank to its content and stood left of the middle.
+    width: 100%;
+
     .profileavatar {
         display: flex;
         flex-direction: column;
@@ -222,12 +226,7 @@ onMounted(async () => {
         }
 
         .remove-pic {
-            margin-top: 0.5rem;
-            background: transparent;
-            color: $gray1;
-            font-size: 0.85rem;
-            text-decoration: underline;
-            cursor: pointer;
+            margin-top: $small;
         }
     }
 

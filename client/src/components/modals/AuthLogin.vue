@@ -48,8 +48,8 @@
             </form>
         </div>
         <!-- A second way to log in, so a real control (#137). -->
-        <button v-if="guestAllowed" type="button" class="guestlink" @click="() => guestLogin()">
-            <span>Or continue as guest </span>
+        <button v-if="guestAllowed" type="button" class="btn-pill guestlink" @click="() => guestLogin()">
+            Or continue as guest
         </button>
     </div>
 </template>
@@ -148,23 +148,9 @@ onMounted(async () => {
         -webkit-overflow-scrolling: touch;
     }
 
+    // The look is the role's; here only its place in the window's last row.
     .guestlink {
-        // Restated for the <button> (#137).
-        width: 100%;
-        background-color: transparent;
-        border: none;
-        color: inherit;
-        font: inherit;
-        padding: 1rem;
-        width: fit-content;
-        margin: 0 auto;
-        color: $gray2;
-        display: flex;
-        text-decoration: underline;
-
-        & > * {
-            cursor: pointer;
-        }
+        margin: 1rem auto 1.25rem;
     }
 
     .helptext {

@@ -68,7 +68,8 @@ kein unterstrichenes Wort. Das Devices-Fenster hatte bis 2026-12-29 beides, hand
 grau) und drei unterstrichene Wörter, und der Nutzer sah vier Knopfarten in einem Fenster. `handDrawnPlates`
 sah keine davon: Der Selektor hieß `button` in `.controls`, die Fläche stand erst in `&.primary`. Test:
 `modals/__tests__/devicesModal.test.ts` mountet jeden Zustand und verlangt an **jedem** Knopf eine Rolle.
-Noch unterstrichen (2026-12-29): der Gast-Zugang im Login und „Remove picture“ im Profil.
+Die letzten beiden (Gast-Zugang im Login, „Remove picture“ im Profil) folgten am selben Tag, Test:
+`modals/__tests__/dialogButtons.test.ts`. Unterstrichen bleibt nur ein **Link** im Text.
 Ein ausgegrauter Kasten (Gerät offline) graut nur seine **Wörter** aus, sonst wirkt ein Knopf darin tot.
 ⚠️ **Ein Dialog scrollt nicht von selbst.** `.m-content` hat eine Höchsthöhe, aber kein `overflow`: Was länger ist
 als ein kleines Handy, läuft aus dem Schirm (Devices mit drei Geräten bei 360 × 640). Ein Fenster, dessen Inhalt
