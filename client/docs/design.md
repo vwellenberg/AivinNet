@@ -98,6 +98,8 @@
 - Beim Hover **rutscht** die Textur (`$mem-hatch-stir`), statt nur zu tauschen.
 - Das Muster sind die Streusel. Ausnahme: Browse-Kisten auf Home tragen Bacterio.
 - Lesetafeln mit großer Zahl (Stat-Kacheln) tragen ein **Motiv** in der Ecke, keine Textur.
+- **Leerer Platz neben einer großen Zahl bekommt Inhalt, keine Deko:** Auf der Rewind-Kassette (Stats) steht
+  dort das Jahr als Pegelanzeige, eine Säule je Monat, im dunklen Glas des Kassettenfensters.
 
 ## Bedienelemente
 
