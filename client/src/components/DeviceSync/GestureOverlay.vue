@@ -7,8 +7,10 @@
             <DevicesSvg class="glyph" />
             <h3>Join group playback?</h3>
             <p>{{ subtitle }}</p>
-            <button class="accept rounded-sm" @click.stop="ds.completeGestureJoin()">Start playing here</button>
-            <button class="decline" @click.stop="decline()">Not now</button>
+            <button class="btn-primary accept" @click.stop="ds.completeGestureJoin()">
+                <span class="text">Start playing here</span>
+            </button>
+            <button class="btn-pill decline" @click.stop="decline()">Not now</button>
         </div>
     </div>
 </template>
@@ -61,10 +63,8 @@ function decline() {
         .glyph {
             width: 2.5rem;
             height: 2.5rem;
-
-            path {
-                fill: $brand-green;
-            }
+            // By `color`: the glyph is drawn in strokes, a `fill` floods half of it.
+            color: $brand-green;
         }
 
         h3 {
@@ -78,33 +78,12 @@ function decline() {
             opacity: 0.8;
         }
 
+        // The look is the roles'; both are one size, a thumb tall — this tap is
+        // the whole point of the prompt.
         button {
-            border: none;
-            cursor: pointer;
-            font-weight: 700;
             width: 100%;
-
-            &.accept {
-                // Big enough for a thumb — this is the whole point of the prompt.
-                // min-height, not padding: a global button height rule caps it
-                // at 40px otherwise (measured).
-                min-height: 3rem;
-                padding: 1rem 1.25rem;
-                font-size: 1rem;
-                background-color: $brand-green;
-                color: white;
-            }
-
-            &.decline {
-                padding: 0.5rem;
-                margin-top: -0.25rem;
-                font-weight: 500;
-                font-size: 0.85rem;
-                background-color: transparent;
-                color: inherit;
-                opacity: 0.7;
-                text-decoration: underline;
-            }
+            height: 3rem;
+            font-size: 1rem;
         }
     }
 }

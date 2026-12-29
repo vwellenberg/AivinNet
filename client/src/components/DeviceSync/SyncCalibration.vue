@@ -35,7 +35,7 @@
             <template v-else>
                 <p class="lead">The ticking has stopped.</p>
                 <button class="btn-primary wide" @click="cal.startEar()"><span class="text">Tick again</span></button>
-                <button class="link" @click="emit('done')">Done</button>
+                <button class="btn-pill wide" @click="emit('done')">Done</button>
             </template>
         </template>
 
@@ -54,7 +54,7 @@
                 <p v-if="!ds.playing" class="tip">{{ START_MUSIC }}</p>
                 <button class="btn-primary wide" @click="cal.start()"><span class="text">Allow microphone and start</span></button>
                 <p class="note">The recording stays on this device and is gone right after.</p>
-                <button class="link" @click="emit('switch', 'ear')">Align by ear instead</button>
+                <button class="btn-pill wide" @click="emit('switch', 'ear')">Align by ear instead</button>
             </template>
 
             <template v-else-if="cal.phase === 'insecure'">
@@ -101,7 +101,7 @@
                     <span class="name">{{ row.name }}</span>
                     <span class="state">{{ row.status === 'clicking' ? 'clicking…' : 'waiting' }}</span>
                 </div>
-                <button class="link" @click="stop">Cancel</button>
+                <button class="btn-pill wide" @click="stop">Cancel</button>
             </template>
 
             <template v-else-if="cal.phase === 'result' || cal.phase === 'applied'">
@@ -125,13 +125,13 @@
                     <button class="btn-primary wide" @click="emit('done')"><span class="text">Done</span></button>
                     <button class="btn-pill wide" @click="cal.start()">Measure again to check</button>
                 </template>
-                <button v-if="cal.phase === 'result'" class="link" @click="emit('done')">Done</button>
+                <button v-if="cal.phase === 'result'" class="btn-pill wide" @click="emit('done')">Done</button>
             </template>
 
             <template v-else-if="cal.phase === 'error'">
                 <p class="lead">{{ cal.error }}</p>
                 <button class="btn-primary wide" @click="cal.start()"><span class="text">Try again</span></button>
-                <button class="link" @click="emit('switch', 'ear')">Align by ear instead</button>
+                <button class="btn-pill wide" @click="emit('switch', 'ear')">Align by ear instead</button>
             </template>
         </template>
     </div>
@@ -302,21 +302,6 @@ onBeforeUnmount(() => cal.cancel())
 
     .wide {
         width: 100%;
-    }
-
-    // A quiet way out, not a call to action (the device list's offline toggle).
-    .link {
-        justify-self: center;
-        padding: 0.5rem;
-        min-height: 2.75rem;
-        font-size: 0.85rem;
-        font-weight: 500;
-        opacity: 0.75;
-        text-decoration: underline;
-
-        &:hover {
-            opacity: 1;
-        }
     }
 
     .meter {

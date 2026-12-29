@@ -36,7 +36,7 @@
               class="sidebar-folder"
               :class="{ 'drag-over': dragOverFolder === entry.id }"
               @dragover.prevent
-              @drop="onDropToFolder(entry.id, $event)"
+              @drop.stop="onDropToFolder(entry.folder, $event)"
             >
               <!-- A composed control, not a <button>: the header is also a
                    drag source and a drop target, and a dragged <button> does
@@ -484,9 +484,13 @@ function onDropInFolderAt(folder: { id: number; items: number[] }, targetPl: Pla
   const pid = readDragPid(e);
   const edge = dropMarker.value?.edge ?? "before";
   clearDrag();
-  if (pid === null) return;
+  if (pid !== null) moveNextTo(folder, pid, targetPl.id, edge);
+}
+/** Put playlist `pid` before or after `targetId` in the folder's own order. */
+function moveNextTo(folder: { id: number; items: number[] }, pid: number, targetId: number, edge: "before" | "after") {
+  if (pid === targetId) return; // dropped where it already is
   const without = folder.items.filter((i) => i !== pid);
-  let pos = without.indexOf(targetPl.id);
+  let pos = without.indexOf(targetId);
   if (pos < 0) pos = without.length;
   if (edge === "after") pos += 1;
   folderStore.move(pid, folder.id, pos);
@@ -575,13 +579,22 @@ async function onFolderHeaderDrop(folder: PlaylistFolder, e: DragEvent) {
   if (dragged?.pinned) reorderTopZone("playlist", pid, "folder", folder.id, edge);
 }
 
-// folder body / empty area: append a dragged playlist to the folder
+// folder body: between two rows the drop line of the last row still stands, and
+// the playlist lands where it says; with no line it is appended.
 // (folders, albums and music folders can't be dropped into a folder)
-function onDropToFolder(folderId: number, e: DragEvent) {
+// The template stops the event here: it went on to the zone around the folder,
+// which took the playlist straight back out of it.
+function onDropToFolder(folder: { id: number; items: number[] }, e: DragEvent) {
   if (dragging.value && dragging.value.type !== "playlist") return clearDrag();
   const pid = readDragPid(e);
+  const marker = dropMarker.value;
   clearDrag();
-  if (pid !== null) folderStore.move(pid, folderId);
+  if (pid === null) return;
+  if (marker?.kind === "pl" && folder.items.includes(marker.id as number)) {
+    moveNextTo(folder, pid, marker.id as number, marker.edge);
+    return;
+  }
+  folderStore.move(pid, folder.id);
 }
 // drop in the top-zone empty space → append the dragged item to the end
 function onDropToTopZone(e: DragEvent) {
@@ -816,7 +829,10 @@ $sidebar-thumb-radius: calc(#{$candy-radius-sm} - #{$candy-border-w});
   position: relative;
 }
 
-// The drop indicator — a brand-coloured line showing where the item will land.
+// The drop indicator: a coloured bar showing where the item will land. Every row
+// is a framed plate, so the bar lies in the 8px gap between two of them, clear of
+// the 3px shadow of the upper one. ON the frame it was ink on ink, and the Boring
+// look has no line colour at all: hence an accent both looks have.
 .sidebar-playlist-item.drop-before::before,
 .sidebar-playlist-item.drop-after::after,
 .sidebar-folder-header.drop-before::before,
@@ -825,23 +841,27 @@ $sidebar-thumb-radius: calc(#{$candy-radius-sm} - #{$candy-border-w});
   position: absolute;
   left: $small;
   right: $small;
-  height: 2px;
+  height: 4px;
   border-radius: 2px;
-  // The theme's ink line, not static black: on the dark ground the drop
-  // indicator was black on near-black, so the one piece of feedback telling
-  // you where the item would land was invisible in exactly half the themes.
-  background-color: $mem-line;
+  background-color: var(--look-play-fill, #{$mem-teal});
   pointer-events: none;
 }
 
-.sidebar-playlist-item.drop-before::before,
-.sidebar-folder-header.drop-before::before {
-  top: -1px;
+.sidebar-playlist-item.drop-before::before {
+  top: calc(-1 * (#{$candy-border-w} + 4.5px));
 }
 
-.sidebar-playlist-item.drop-after::after,
+.sidebar-playlist-item.drop-after::after {
+  bottom: calc(-1 * (#{$candy-border-w} + 3px + 4.5px));
+}
+
+// The head of a folder sits inside the folder's box, which clips: the bar stays in it.
+.sidebar-folder-header.drop-before::before {
+  top: 0;
+}
+
 .sidebar-folder-header.drop-after::after {
-  bottom: -1px;
+  bottom: 0;
 }
 
 // The panel's horizontal inset, shared by the nav, the LIBRARY heading and the
@@ -1147,19 +1167,13 @@ $sidebar-label-opacity: 0.85;
     margin-top: $small;
   }
 
-  // A FOLDER IS ONE PLATE, not a plate with plates inside it (#378).
-  //
-  // The alternatives both broke down at the same place. Giving each child its
-  // own plate makes six equal-ranking plates out of a group, so the folder stops
-  // reading as a folder; leaving the children flat rebuilds — in miniature — the
-  // exact seam between plates and bare rows that this whole round removed from
-  // the sidebar. Wrapping head and contents in ONE box solves both: the children
-  // may be flat BECAUSE they sit on a plate, and the group is visible as a group.
+  // A FOLDER IS ONE BOX around its head and its playlists (#378): the box is what
+  // makes the group visible, so the playlists in it can be the same plates as
+  // the ones outside. The head has no plate of its own.
   .sidebar-folder {
     @include mem-row-plate($sidebar-row-radius);
     @include mem-dark-plate;
-    // The children sit flush against the frame, so the box has to clip them —
-    // this is also what keeps the head's fill inside the rounded corners.
+    // Keeps the head's fill inside the rounded corners.
     overflow: hidden;
 
     &.drag-over {
@@ -1303,72 +1317,34 @@ $sidebar-label-opacity: 0.85;
     // one ink line — the indent rail (margin + 1px border-left) that used to
     // mark the group is what the box does now, and doing both would state the
     // same thing twice.
+    //
+    // A playlist in here is the SAME plate as a playlist outside: fill, frame,
+    // offset, hatch, hover and selection all come from `.sidebar-playlist-item`
+    // below, nothing is switched off here (user, 2026-12-29: "playlists should
+    // have a shadow too"). They lay flat on the folder's box before, and they were
+    // the only playlists in the app without one. What says "group" is the box
+    // around them and the smooth tray they stand in: no hatch on the tray, the
+    // texture is on the rows that can be pressed.
     .sidebar-folder-items {
       border-top: $candy-border-w solid $mem-line;
-      // ONE sheet of hatch for the whole body, painted HERE — not one per row.
-      //
-      // A background tile starts at its own element's corner, so every resting
-      // row used to print the same 38px tile from the same origin. The rows are
-      // all one height ($sidebar-lib-row) and stand 2px apart, so the folder
-      // showed the identical arrangement of strokes stacked five times (reported 2026-10-05: "the
-      // same sprinkles on every playlist in a folder"). The body is one
-      // surface — the folder is one plate — so it carries one texture, and the
-      // resting rows below are transparent windows onto it. That also closes
-      // the gaps between the rows, which is why this body was plain panel
-      // before: the folder box's hatch had shown through them as stray strokes
-      // out of step with the rows' own.
       background-color: $mem-panel;
-      @include mem-hatch(38px, $on: surface);
-      padding: $smaller;
+      // Same air between the plates as in the list outside. Right and bottom
+      // hold the offset (3px, 4px on hover), which the folder's box would clip.
+      padding: $small;
       display: flex;
       flex-direction: column;
-      gap: $smallest;
+      gap: $small;
 
-      // Flat BECAUSE they sit on a plate: no frame, no offset. This is the one
-      // place a library row is allowed to drop the plate, and it is allowed
-      // precisely because the folder around it already is one. The HATCH
-      // stays (since 2026-10-04): plain white rows read as unfinished next to
-      // every other hatched row in the sidebar — it just comes from the body
-      // above instead of from each row.
-      .sidebar-playlist-item {
-        // Transparent at rest, so the body's sheet shows through. `--row-fill`
-        // stays the panel: the label's cover reads it and keeps the name on a
-        // clean band, exactly as on a top-level row.
-        background-color: transparent;
-        background-image: none;
-        border-color: transparent;
-        box-shadow: none;
+      // The texture starts at each row's own corner, so rows of one height would
+      // all print the identical strokes (reported 2026-10-05: "the same sprinkles
+      // on every playlist in a folder"). Each row in turn starts elsewhere in the
+      // 38px tile.
+      .sidebar-playlist-item:nth-child(3n + 2):not(:hover) {
+        background-position: 13px 21px;
+      }
 
-        // Hover is the FULL playlist hover, plate included: hatch, ink frame
-        // and offset rise out of the folder's box under the pointer. Flat at
-        // rest, but a row you point at reads exactly like the playlist row one
-        // line above it — the earlier version kept frame, offset and (through
-        // the `background-image: none` above, which outranked the row rule)
-        // the hatch off, so the same object hovered two different ways.
-        // Restated here, not inherited: this selector outranks the row's own
-        // `:hover`, so anything left out silently falls back to the flat rest
-        // — which is why the fill is restated: the plate mixin paints it at a
-        // lower specificity than the transparent rest above.
-        &:hover {
-          @include mem-row-plate-hover;
-          @include mem-dark-plate(4px);
-          background-color: var(--row-fill);
-        }
-
-        // Selected is the FULL plate too: fill, accent hatch, ink frame and
-        // offset — the same row as one level up, exactly like the hover above.
-        // It used to drop frame and offset and keep only the fill, which left
-        // a frameless pastel bar inside the folder while every row you point
-        // at rises into a framed plate (reported 2026-11-04: "sollte hier
-        // nicht ein Rahmen drum sein?"). The offset is restated because the
-        // resting rule above switches it off at higher specificity; the
-        // body's $smaller padding leaves room for the last row's 3px.
-        &.active {
-          @include mem-row-plate-active;
-          box-shadow: mem-shadow(3px, 3px);
-          @include mem-dark-plate;
-        }
-        :where(body.theme-dark:not(.theme-stream)) &:active { box-shadow: none; }
+      .sidebar-playlist-item:nth-child(3n):not(:hover) {
+        background-position: 27px 9px;
       }
     }
 

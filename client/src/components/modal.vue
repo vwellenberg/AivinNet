@@ -11,6 +11,7 @@
             :class="{
                 settings: modal.component == modal.options.settings,
                 'track-editor': modal.component == modal.options.editTrackTags,
+                devices: modal.component == modal.options.devices,
                 'online-sheet': [modal.options.onlineListen, modal.options.onlineEditions].includes(modal.component),
                 authlogin: modal.component == modal.options.login,
             }"
@@ -336,7 +337,9 @@ function deleteSmartPlaylist() {
         }
     }
 
-    .m-content.track-editor {
+    // As long as its content: a group of devices is taller than a phone.
+    .m-content.track-editor,
+    .m-content.devices {
         overflow-y: auto;
     }
 

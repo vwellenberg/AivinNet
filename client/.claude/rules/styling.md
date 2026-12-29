@@ -63,6 +63,17 @@ liest sich das als Platte, der der Rand fehlt (2026-11-26). Dort `btn-action($re
 `animation: none` (nichts auf einer Home-Karte kommt für sich an), und so viel Abstand zur Kante,
 dass die zwei Rahmen nicht aufeinanderliegen. Zensus: `HomeView/__tests__/cardDismiss.test.ts`.
 
+⚠️ **Auch ein Nebenweg ist ein Knopf** (Cancel, „Show 2 offline devices“, „Align by ear“): `btn-pill`,
+kein unterstrichenes Wort. Das Devices-Fenster hatte bis 2026-12-29 beides, handgemalte Flächen (grün, rot,
+grau) und drei unterstrichene Wörter, und der Nutzer sah vier Knopfarten in einem Fenster. `handDrawnPlates`
+sah keine davon: Der Selektor hieß `button` in `.controls`, die Fläche stand erst in `&.primary`. Test:
+`modals/__tests__/devicesModal.test.ts` mountet jeden Zustand und verlangt an **jedem** Knopf eine Rolle.
+Noch unterstrichen (2026-12-29): der Gast-Zugang im Login und „Remove picture“ im Profil.
+Ein ausgegrauter Kasten (Gerät offline) graut nur seine **Wörter** aus, sonst wirkt ein Knopf darin tot.
+⚠️ **Ein Dialog scrollt nicht von selbst.** `.m-content` hat eine Höchsthöhe, aber kein `overflow`: Was länger ist
+als ein kleines Handy, läuft aus dem Schirm (Devices mit drei Geräten bei 360 × 640). Ein Fenster, dessen Inhalt
+wachsen kann, steht in `modal.vue` neben `.track-editor`.
+
 Ausgewählt/gedrückt (`aria-pressed`, aktiver Tab) heißt `var(--look-selected-fill)` +
 `var(--look-selected-text)` **und** `--label-hatch: var(--mem-hatch-accent)` — Gelb ist ein
 statischer Akzent, ohne den Sprite-Tausch steht im Dark-Theme ein leerer Ring. Und vor dem PR
@@ -866,14 +877,18 @@ zwei Hälften, sobald die Navigation Platten bekam.
   CLAUDE.md). Der Zensus steht in `rowHover.test.ts`.
 - **Der Aktiv-Zustand tauscht Füllung UND Schraffur** (`mem-row-plate-active`): statisches Blush
   verlangt den Akzent-Token. Beides steckt im selben Mixin, damit es nicht getrennt driftet.
-- **Ein Ordner ist EINE Platte**, Kopf und Inhalt in einem Kasten, getrennt durch eine Ink-Linie.
-  Kinder als eigene Platten machen aus einer Gruppe sechs gleichrangige Platten; flache Kinder
-  neben Platten bauen die Naht im Kleinen wieder auf. In einem Kasten dürfen sie flach sein,
-  **weil** sie auf einer Platte sitzen — der Ordner-Kopf hat deshalb bewusst *keine* eigene Platte.
-  ⚠️ **Flach heißt nur „in Ruhe".** Hover **und** Auswahl heben die Kind-Zeile zur vollen Platte
-  (Rahmen + Offset), genau wie eine Ebene höher. Die Auswahl gab Rahmen und Offset bis 2026-11-04
-  ab und stand als rahmenloser Blush-Balken im Ordner, während jede gehoverte Zeile daneben eine
-  Platte war — gemeldet als „sollte hier nicht ein Rahmen drum sein?". Zensus: `rowHover.test.ts`.
+- **Ein Ordner ist EIN Kasten**, Kopf und Inhalt getrennt durch eine Ink-Linie. Der Kopf hat bewusst
+  *keine* eigene Platte. Die Playlists darin sind **dieselben Platten wie außerhalb** (seit 2026-12-29,
+  Nutzer: „auch Playlists sollten einen Schatten haben“): Der Ordner überschreibt an der Zeile **nichts**,
+  nur den Startpunkt der Schraffur, damit gleich hohe Zeilen nicht dieselben Striche zeigen. Der Kasten
+  dahinter ist glatt und lässt `$small` Platz, sonst schneidet sein `overflow: hidden` den Schatten ab.
+  ⚠️ Bis dahin lagen die Zeilen flach auf dem Kasten, und jeder Zustand musste einzeln zurückgeholt
+  werden: erst fehlte dem Hover Rahmen und Schraffur, dann der Auswahl der Rahmen (2026-11-04), zuletzt
+  der Ruhe der Schatten. Zensus: `rowHover.test.ts`.
+  ⚠️ **Platten haben Lücken, und eine Lücke gehört dem Kasten dahinter.** Ein Drop zwischen zwei Zeilen landete
+  im Ordner und stieg von dort zur Zone auf, die die Playlist wieder herausnahm. Der Ordner hält das Ereignis
+  an (`@drop.stop`) und legt sie dorthin, wo die Einfügelinie steht. Die Linie liegt in der Lücke und ist ein
+  Akzent, nicht `$mem-line`: Auf dem Tinten-Rahmen war sie unsichtbar. Test: `folderDrop.test.ts`.
 - **Platten brauchen Luft:** `gap: $small` statt `$smaller`, und der Container reserviert rechts
   `padding-right: $small`, weil `overflow: hidden` sonst den Offset-Schatten bündig abschneidet.
   Kosten gemessen: 986 → 1046 px über 19 Einträge (+6 %), komplett in den Abständen.
@@ -2381,9 +2396,9 @@ seiner Kante ab. Was beim Bauen schiefging (2026-12-05) und wie sie fällt:
   Kartenreihe, die Playlist-Liste links), und ein Seitenwechsel nimmt nur die Kappen des Seiteninhalts.
   An die Ebene gebunden fielen beim Scrollen der Seitenleiste alle Kappen, und die Playlists links
   wären bei jedem Seitenwechsel neu gewachsen.
-- **Eine Randbreite ist keine Kante.** Die Kind-Zeilen eines Sidebar-Ordners tragen einen reservierten,
-  **durchsichtigen** 3-px-Rahmen (damit der Hover sie nicht höher macht); eine Kappe schwebte mitten in
-  der Ordnerplatte. Geprüft wird Breite, Stil **und** Farbe (`hasVisibleTopEdge`).
+- **Eine Randbreite ist keine Kante.** Eine flache Zeile kann einen reservierten, **durchsichtigen**
+  3-px-Rahmen tragen (damit der Hover sie nicht höher macht); bis 2026-12-29 taten das die Playlists im
+  Sidebar-Ordner, und eine Kappe schwebte mitten in der Ordnerplatte. Geprüft wird Breite, Stil **und** Farbe (`hasVisibleTopEdge`).
 - **Die Top-Bar am Handy schwebt und blendet aus** (`.topnav` `absolute`, `data-away`). Deko auf ihr
   muss mit dem Seiten-Scroll fallen, sonst hängt sie in der Luft, wo die Bar war (`floatsWithPage`).
 - **Wachsen ist ein Transform, Fallen sind die Einzel-Eigenschaften.** Die Kappe wächst per `scaleY` (Compositor,

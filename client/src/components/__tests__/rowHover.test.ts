@@ -264,48 +264,57 @@ describe("sidebar plate anatomy", () => {
 });
 
 // A playlist inside a folder is the same object as a playlist one line above
-// it, so under the pointer it has to look the same. It did not: the folder's
-// flat-at-rest rule outranks the row's own `:hover`, and its hover restated
-// only half of the treatment — fill and text flipped, while the hatch
-// (`background-image: none` from the rest rule), the frame and the offset
-// stayed off. Reported as "the hover is different in a folder".
-describe("folder rows hover like playlist rows", () => {
+// it, so it is the same plate: at rest, under the pointer and selected. It used
+// to lie flat on the folder's box, and every state had to be switched back on by
+// hand — the hover lost hatch and frame (reported), then the selection
+// (2026-11-04: "sollte hier nicht ein Rahmen drum sein?"), and at rest it stayed
+// the only playlist in the app without a shadow (user, 2026-12-29: "auch
+// playlists sollten n schatten haben"). So the folder's sheet says NOTHING about
+// the look of a row any more; the one thing it may move is the texture.
+describe("folder rows are the same plates as the playlist rows outside", () => {
   const sheet = cssOf("src/components/LeftSidebar/index.vue");
+  const OUTSIDE = ".sidebar-library .sidebar-playlist-item";
   const ITEMS = ".sidebar-library .sidebar-folder .sidebar-folder-items";
-  const ROW = `${ITEMS} .sidebar-playlist-item`;
 
-  it("takes the full plate hover and switches none of it back off", () => {
-    const hover = sheet.of(`${ROW}:hover`);
-    for (const [property, value] of Object.entries(PLATE_HOVER)) expect(hover[property], property).toBe(value);
+  it("the row outside a folder carries frame, shadow and hatch", () => {
+    const row = sheet.of(OUTSIDE);
+    for (const property of ["border", "box-shadow", "background-image"]) {
+      expect(row[property], property).toBe(PLATE[property]);
+    }
   });
 
-  // The selected playlist inside a folder used to drop frame and offset and
-  // keep only the blush fill — a frameless pastel bar next to rows that rise
-  // into a full plate under the pointer (reported 2026-11-04: "sollte hier
-  // nicht ein Rahmen drum sein?"). Selected reads like the top-level row:
-  // fill, accent hatch, ink frame AND offset.
-  it("keeps the full plate on the selected row too", () => {
-    const active = sheet.of(`${ROW}.active`);
-    expect(active["background-image"]).toBe(ACCENT_HATCH);
-    expect(active["border-color"]).toBe(PLATE_ACTIVE["border-color"]);
-    // The resting row switches the offset off; the selected row must bring
-    // it back, the same 3px every plate rests on.
-    expect(active["box-shadow"]).toBe(PLATE["box-shadow"]);
+  it("a folder overrides none of it, in no state", () => {
+    const inFolder = sheet.rules.filter(rule => rule.selector.includes(".sidebar-folder-items .sidebar-playlist-item"));
+    expect(inFolder.length).toBeGreaterThan(0);
+
+    const touched = inFolder.flatMap(rule => Object.keys(rule.declarations).map(property => `${rule.selector} { ${property} }`));
+    expect(touched.filter(entry => !entry.endsWith("{ background-position }"))).toEqual([]);
   });
 
-  // A background tile starts at its own element's corner: with the hatch on
-  // each resting row, every playlist in a folder printed the identical strokes
-  // (reported 2026-10-05). The body carries ONE sheet; resting rows are windows
-  // onto it and must not paint a tile of their own.
-  it("paints the resting hatch once on the body, not once per row", () => {
-    expect(sheet.of(ITEMS)["background-image"]).toBe(SURFACE_HATCH);
+  // The texture means "you can press this": it is on the rows, so the tray
+  // they stand in is smooth. And it starts at each row's own corner, so rows of
+  // one height printed the identical strokes (reported 2026-10-05: "the same
+  // sprinkles on every playlist in a folder") — neighbours start elsewhere.
+  it("leaves the tray smooth and shifts the texture from row to row", () => {
+    const tray = sheet.of(ITEMS);
+    expect(tray["background-color"]).toBe(PLATE["--row-fill"]);
+    expect(tray).not.toHaveProperty("background-image");
 
-    const rest = sheet.of(ROW);
-    expect(rest["background-image"]).toBe("none");
-    expect(rest["background-color"]).toBe("transparent");
-    // …and the hover brings its own fill back, or it would be a pill around
-    // the name only.
-    expect(sheet.of(`${ROW}:hover`)["background-color"]).toBe("var(--row-fill)");
+    const starts = [
+      sheet.of(OUTSIDE)["background-position"],
+      sheet.of(`${ITEMS} .sidebar-playlist-item:nth-child(3n+2):not(:hover)`)["background-position"],
+      sheet.of(`${ITEMS} .sidebar-playlist-item:nth-child(3n):not(:hover)`)["background-position"],
+    ];
+    expect(starts.slice(1).every(Boolean)).toBe(true);
+    expect(new Set(starts).size).toBe(3);
+  });
+
+  // The folder's box clips (`overflow: hidden`), so the tray has to hold the
+  // offset: 3px at rest, 4px under the pointer.
+  it("keeps room for the shadow inside the folder's box", () => {
+    const tray = sheet.of(ITEMS);
+    expect(tray.padding).toBe("0.5rem");
+    expect(tray.gap).toBe("0.5rem");
   });
 });
 
