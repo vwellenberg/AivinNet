@@ -394,6 +394,9 @@ async function playHereOnly() {
             > button {
                 flex: 1 0 auto;
                 min-width: 6.5rem;
+                // Room for "Inviting…" in the width of "Invite", or the button
+                // jumps to the next line under the thumb (360px).
+                padding: 0 $medium;
             }
 
             .vol {

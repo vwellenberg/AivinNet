@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 // Same seams as the store suite: player.ts builds real <audio> elements at
 // import, and every membership button is an HTTP call.
@@ -43,10 +44,12 @@ vi.mock('@/utils/deviceSync/clickPlayer', () => ({
 import { cssOf } from '@/components/__tests__/compiledCss'
 import GestureOverlay from '@/components/DeviceSync/GestureOverlay.vue'
 import SyncCalibration from '@/components/DeviceSync/SyncCalibration.vue'
+import ModalHost from '@/components/modal.vue'
 import Devices from '@/components/modals/Devices.vue'
 import useDeviceSync, { __resetDeviceSyncTestState } from '@/stores/devicesync'
+import useModal from '@/stores/modal'
 import useSettings from '@/stores/settings'
-import useSyncCalibration, { type CalibrationPhase } from '@/stores/syncCalibration'
+import useSyncCalibration, { type CalibrationPhase, type CalibrationRow } from '@/stores/syncCalibration'
 
 const device = (over: Partial<any> = {}): any => ({
     device_id: 'devB',
@@ -257,6 +260,18 @@ describe('Devices panel — every button wears a role', () => {
         )
     })
 
+    const measured = (id: string, late: number): CalibrationRow => ({
+        id,
+        name: id,
+        self: id === 'devA',
+        status: 'heard',
+        latencyMs: late,
+        offsetsMs: [late, late + 1, late - 1],
+        currentTrim: 0,
+        suggestedTrim: late,
+        reference: late === 0,
+    })
+
     it('the calibration that takes the panel over wears them too, in every phase', async () => {
         const ds = useDeviceSync()
         ds.deviceId = 'devA'
@@ -274,7 +289,10 @@ describe('Devices panel — every button wears a role', () => {
             const w = mount(SyncCalibration, { props: { mode } })
             for (const phase of phases[mode]) {
                 cal.phase = phase
+                // A measured speaker 60 ms late: only then is there an Apply.
+                cal.rows = phase === 'result' ? [measured('devA', 0), measured('devB', 60)] : []
                 await nextTick()
+                if (phase === 'result') expect(button(w, 'Apply').exists()).toBe(true)
                 if (!w.findAll('button').length) empty.push(`${mode}/${phase}`)
                 offenders.push(...roleless(w).map((text: string) => `${mode}/${phase}: ${text}`))
             }
@@ -294,11 +312,44 @@ describe('Devices panel — every button wears a role', () => {
         expect(roleless(w)).toEqual([])
     })
 
+    // The class alone proves nothing if the window's own sheet takes the look away.
+    it.each([
+        ['src/components/modals/Devices.vue'],
+        ['src/components/DeviceSync/SyncCalibration.vue'],
+        ['src/components/DeviceSync/GestureOverlay.vue'],
+    ])('%s takes neither frame, shadow nor hatch off a button', file => {
+        const buttons = cssOf(file).rules.filter(rule => /(button|btn-\w+|\.step|\.copy|\.is-on|\.wide)(:\w+)?$/.test(rule.selector))
+        expect(buttons.length).toBeGreaterThan(0)
+
+        const taken = buttons.flatMap(rule =>
+            ['border', 'box-shadow', 'background-image', 'opacity']
+                .filter(property => property in rule.declarations)
+                .map(property => `${rule.selector} { ${property} }`)
+        )
+        expect(taken).toEqual([])
+    })
+
     // A faded button reads as a dead one, and Remove is exactly what an offline
     // member is for.
     it('fades the words of an offline device, not its buttons', () => {
         const sheet = cssOf('src/components/modals/Devices.vue')
         expect(sheet.of('.devices-modal .device-row.offline .info')).toHaveProperty('opacity')
         expect(sheet.of('.devices-modal .device-row.offline')).not.toHaveProperty('opacity')
+    })
+})
+
+// A group of three is taller than a phone, and the window was cut off at the
+// screen's edge: no way to reach "Play here only" (review, 2026-12-29).
+describe('Devices panel — on a small screen', () => {
+    it('the window scrolls', async () => {
+        const pinia = createPinia()
+        setActivePinia(pinia)
+        const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }] })
+        const w = mount(ModalHost, { global: { plugins: [pinia, router], stubs: { Devices: true } } })
+        useModal().showDevicesModal()
+        await nextTick()
+
+        expect(w.get('.m-content').classes()).toContain('devices')
+        expect(cssOf('src/components/modal.vue').of('.modal .m-content.devices')['overflow-y']).toBe('auto')
     })
 })

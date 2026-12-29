@@ -36,7 +36,7 @@
               class="sidebar-folder"
               :class="{ 'drag-over': dragOverFolder === entry.id }"
               @dragover.prevent
-              @drop="onDropToFolder(entry.id, $event)"
+              @drop.stop="onDropToFolder(entry.folder, $event)"
             >
               <!-- A composed control, not a <button>: the header is also a
                    drag source and a drop target, and a dragged <button> does
@@ -484,9 +484,13 @@ function onDropInFolderAt(folder: { id: number; items: number[] }, targetPl: Pla
   const pid = readDragPid(e);
   const edge = dropMarker.value?.edge ?? "before";
   clearDrag();
-  if (pid === null) return;
+  if (pid !== null) moveNextTo(folder, pid, targetPl.id, edge);
+}
+/** Put playlist `pid` before or after `targetId` in the folder's own order. */
+function moveNextTo(folder: { id: number; items: number[] }, pid: number, targetId: number, edge: "before" | "after") {
+  if (pid === targetId) return; // dropped where it already is
   const without = folder.items.filter((i) => i !== pid);
-  let pos = without.indexOf(targetPl.id);
+  let pos = without.indexOf(targetId);
   if (pos < 0) pos = without.length;
   if (edge === "after") pos += 1;
   folderStore.move(pid, folder.id, pos);
@@ -575,13 +579,22 @@ async function onFolderHeaderDrop(folder: PlaylistFolder, e: DragEvent) {
   if (dragged?.pinned) reorderTopZone("playlist", pid, "folder", folder.id, edge);
 }
 
-// folder body / empty area: append a dragged playlist to the folder
+// folder body: between two rows the drop line of the last row still stands, and
+// the playlist lands where it says; with no line it is appended.
 // (folders, albums and music folders can't be dropped into a folder)
-function onDropToFolder(folderId: number, e: DragEvent) {
+// The template stops the event here: it went on to the zone around the folder,
+// which took the playlist straight back out of it.
+function onDropToFolder(folder: { id: number; items: number[] }, e: DragEvent) {
   if (dragging.value && dragging.value.type !== "playlist") return clearDrag();
   const pid = readDragPid(e);
+  const marker = dropMarker.value;
   clearDrag();
-  if (pid !== null) folderStore.move(pid, folderId);
+  if (pid === null) return;
+  if (marker?.kind === "pl" && folder.items.includes(marker.id as number)) {
+    moveNextTo(folder, pid, marker.id as number, marker.edge);
+    return;
+  }
+  folderStore.move(pid, folder.id);
 }
 // drop in the top-zone empty space → append the dragged item to the end
 function onDropToTopZone(e: DragEvent) {
@@ -816,7 +829,10 @@ $sidebar-thumb-radius: calc(#{$candy-radius-sm} - #{$candy-border-w});
   position: relative;
 }
 
-// The drop indicator — a brand-coloured line showing where the item will land.
+// The drop indicator: a coloured bar showing where the item will land. Every row
+// is a framed plate, so the bar lies in the 8px gap between two of them, clear of
+// the 3px shadow of the upper one. ON the frame it was ink on ink, and the Boring
+// look has no line colour at all: hence an accent both looks have.
 .sidebar-playlist-item.drop-before::before,
 .sidebar-playlist-item.drop-after::after,
 .sidebar-folder-header.drop-before::before,
@@ -825,23 +841,27 @@ $sidebar-thumb-radius: calc(#{$candy-radius-sm} - #{$candy-border-w});
   position: absolute;
   left: $small;
   right: $small;
-  height: 2px;
+  height: 4px;
   border-radius: 2px;
-  // The theme's ink line, not static black: on the dark ground the drop
-  // indicator was black on near-black, so the one piece of feedback telling
-  // you where the item would land was invisible in exactly half the themes.
-  background-color: $mem-line;
+  background-color: var(--look-play-fill, #{$mem-teal});
   pointer-events: none;
 }
 
-.sidebar-playlist-item.drop-before::before,
-.sidebar-folder-header.drop-before::before {
-  top: -1px;
+.sidebar-playlist-item.drop-before::before {
+  top: calc(-1 * (#{$candy-border-w} + 4.5px));
 }
 
-.sidebar-playlist-item.drop-after::after,
+.sidebar-playlist-item.drop-after::after {
+  bottom: calc(-1 * (#{$candy-border-w} + 3px + 4.5px));
+}
+
+// The head of a folder sits inside the folder's box, which clips: the bar stays in it.
+.sidebar-folder-header.drop-before::before {
+  top: 0;
+}
+
 .sidebar-folder-header.drop-after::after {
-  bottom: -1px;
+  bottom: 0;
 }
 
 // The panel's horizontal inset, shared by the nav, the LIBRARY heading and the
