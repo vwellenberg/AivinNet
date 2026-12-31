@@ -74,6 +74,64 @@ Silicon).
 
 ## What's new in this release
 
+Internet radio, music you don't have yet, and ListenBrainz, on top of
+2026.12.24.
+
+**Before you update:** back up your database (`aivinnet.db`, with its `-wal`
+and `-shm` files, while the server is stopped). Going back to an older version
+works only with a database from before this update.
+
+**New**
+
+- **Internet radio**: a Radio page under Home with stations by genre or name
+  from the public Radio Browser directory, or any stream address you paste.
+  Keep the ones you like.
+- **Music you don't have yet**: the search can also show songs, albums and
+  artists from MusicBrainz and ListenBrainz, with a link to listen elsewhere.
+  Save what you want to remember. Off until you agree, and not for guests.
+- **ListenBrainz**: send your plays there (Settings → Audio), including the ones
+  from before, and get its weekly playlists on Home.
+- **M3U playlists**: export a playlist as M3U8, or import M3U and M3U8 files.
+- **Genres in the tag editor**, for one song or a whole album.
+- **Broken tags are pointed out**: after a scan, an admin sees new albums with
+  missing tags, and track numbers can come from the file names.
+- **Quality badge** in Now Playing (LQ, HQ, Lossless, Hi-Res), and an AirPlay
+  button in Safari.
+- **Favourites**: add a song from its menu, scroll through *Recently favorited*
+  and open all of them with *See all*.
+
+**Android app**
+
+- Play all songs of an artist, by voice or search.
+- The app is now in English, and in German on a German phone.
+- It offers a newer build and installs it itself. Coming from the app in
+  2026.12.24, install this APK once by hand.
+
+**Looks**
+
+- **Kirmes**, a colour scheme with loud colours.
+- Albums, songs, playlists, genres, stations and artists share one compact tile
+  shape, every Home row scrolls sideways, and your mixes come in twelve colours.
+- The recap card shows the star of your week or month, the Rewind card shows the
+  year as a level meter, and single story slides can be saved as a short clip.
+- The browser icon is the pixel planet of the Android app.
+
+**Fixes**
+
+- Last.fm: a scrobble that was waiting to be sent could reach another user's
+  account on a shared server. Each user now has their own queue.
+- A scan could hang for ever while the server was running.
+- A cover you chose stays when the album gets another name, and a corrected
+  artist name keeps its favourite.
+- The charts mark as new only what you hear for the first time.
+- The lock screen shows the right track after a gapless switch.
+
+For assistants, the MCP server can now remove songs, edit genres and read
+favourites and most played.
+
+<details>
+<summary>What 2026.12.24 brought</summary>
+
 The Android app arrives, and the queue can go on by itself, on top of
 2026.12.2.
 
@@ -106,6 +164,8 @@ The Android app arrives, and the queue can go on by itself, on top of
 - Pages are built in shorter steps, so a phone keeps drawing.
 - Tap a day in the listening calendar to see its time.
 - A play that a client sends twice is counted once.
+
+</details>
 
 <details>
 <summary>What v2026.12.2 brought</summary>
