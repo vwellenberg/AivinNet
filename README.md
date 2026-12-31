@@ -56,8 +56,11 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
   and songs.
   **Quick play** (Ctrl/Cmd+P) starts a song by typing part of its title, and
   `?` lists every keyboard shortcut.
-- Fix tags in the app, give an album a cover (upload, search online, or write it
-  into the files), and give an artist a picture.
+- Fix tags in the app, genres included, give an album a cover (upload, search
+  online, or write it into the files), and give an artist a picture. New albums
+  with missing tags are pointed out after a scan.
+- **Music you don't have yet**: if you agree to it, the search also shows songs,
+  albums and artists from MusicBrainz and ListenBrainz, with a link to listen.
 - **Internet radio**: search the public Radio Browser directory by name or genre,
   or paste a stream address, and keep the stations you like.
 - New music arrives with **Scan for new music** in the profile menu; AivinNet
@@ -94,6 +97,7 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
 - **Smart playlists** that fill themselves from rules (genre, artist, year, plays,
   date added, last played, favourite, rating).
 - Favourites for tracks, albums and artists, each with a page of its own.
+- Export a playlist as M3U8, and import M3U and M3U8 files.
 - Find in long lists (playlists, albums, folders, favourites, an artist's
   all-tracks page): a search over the whole list, opened with Cmd/Ctrl+F.
 
@@ -101,6 +105,9 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
 - Gapless, with optional silence skipping and a crossfade you set yourself.
 - **ReplayGain** to even out the volume, a **sleep timer** that fades out, and a
   queue you rearrange by dragging (and undo a removal from).
+- Now Playing shows the quality of the file (LQ, HQ, Lossless, Hi-Res), and
+  Safari gets an AirPlay button.
+- **Scrobbling** to Last.fm or ListenBrainz, per user and off by default.
 - The queue shows Played, Now playing and Up next.
 - **Keep playing similar music** (Settings → Audio, off by default): when the
   queue ends, it goes on with matching tracks from your own library, worked out
@@ -125,8 +132,8 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
 
 **Android Auto (prototype)**
 - A small Android app puts your mixes, playlists and favourites into the car,
-  with voice search, downloads them for dead spots and sends the plays back
-  later. The app is available in English and German.
+  with voice search (all songs of an artist too), downloads them for dead spots,
+  sends the plays back later and updates itself. In English and German.
   [How to install](android/README.md).
 
 **Looks**
@@ -138,8 +145,8 @@ covers, synthetic audio. `scripts/demo/` rebuilds it and takes the pictures.</su
 <summary>For tinkerers</summary>
 
 - A REST API behind everything the client does.
-- An [MCP server](mcp_server/) so an assistant can build playlists from what you listen to and fix tags
-  for you.
+- An [MCP server](mcp_server/) so an assistant can build playlists from what you listen to, fix tags and
+  genres, and tidy up for you.
 
 </details>
 

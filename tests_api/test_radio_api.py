@@ -56,6 +56,16 @@ def test_save_list_and_remove(radio):
     assert names(radio.post("/radio/stations/remove", json={"url": FIP["url"]})) == ["192.168.1.20"]
 
 
+def test_a_huge_text_is_saved_cut_and_only_its_head_is_read(radio):
+    # Cleaning a value of tens of megabytes would stall the one request thread.
+    # The word far behind the padding shows that the rest is not even looked at.
+    far = " " * 100_000 + "tail"
+    body = {**FIP, **{field: FIP[field] + far for field in ("name", "genre", "country", "codec")}}
+
+    assert names(radio.post("/radio/stations", json=body)) == ["FIP"]
+    assert radio.get("/radio/stations").get_json()["stations"][0] == FIP
+
+
 def test_saving_twice_keeps_one(radio):
     radio.post("/radio/stations", json=FIP)
     assert names(radio.post("/radio/stations", json={**FIP, "name": "Other"})) == ["FIP"]

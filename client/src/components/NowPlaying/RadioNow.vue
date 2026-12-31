@@ -1,6 +1,7 @@
 <template>
-    <!-- The Now Playing head while a station is on (#1161). A station has no
-         album, no length and no heart: its poster, its name and what it does. -->
+    <!-- The Now Playing head while a station is on (#1161), on the page and in the
+         right sidebar. A station has no album, no length and no heart: its
+         poster, its name and what it does. -->
     <div class="radio-now">
         <div class="np-image lauflicht-rim">
             <StationTile :name="station.name" poster />
@@ -30,9 +31,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 
-// The bookmark's global styles.
+// Their global styles: the name plate is the track's, the bookmark the online search's.
+import '@/components/NowPlaying/NowPlayingInfo.vue'
 import '@/components/Online/SaveButton.vue'
 import EmptySvg from '@/assets/icons/bookmark.svg'
 import FillSvg from '@/assets/icons/bookmark.fill.svg'
@@ -41,9 +43,13 @@ import StationTile from '@/components/Radio/StationTile.vue'
 import MarqueeText from '@/components/shared/MarqueeText.vue'
 import type { RadioStation } from '@/interfaces/radio'
 import useRadio from '@/stores/radio'
+import { syncLauflicht } from '@/utils/lauflicht'
 
 const props = defineProps<{ station: RadioStation }>()
 
 const radio = useRadio()
 const saved = computed(() => radio.isSaved(props.station))
+
+// This rim starts when a station is tuned in: same angle as the other covers'.
+onMounted(() => syncLauflicht())
 </script>

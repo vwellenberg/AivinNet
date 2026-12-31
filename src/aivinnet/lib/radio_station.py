@@ -14,6 +14,9 @@ from urllib.parse import urlsplit
 
 MAX_URL = 2000
 MAX_TEXT = 200
+# How much of a sent value is read at all. Cleaning walks it character by
+# character, and a request may carry megabytes: cut first, never refuse.
+MAX_RAW_TEXT = 2000
 MAX_BITRATE = 10_000
 # Per user. A list somebody made by hand stays far below it.
 MAX_STATIONS = 500
@@ -28,7 +31,8 @@ def clean_text(value: Any) -> str:
     """One line of text, without control characters, cut to a sane length."""
     if not isinstance(value, str):
         return ""
-    return " ".join("".join(c if c.isprintable() or c in JOINERS else " " for c in value).split())[:MAX_TEXT].strip()
+    printable = "".join(c if c.isprintable() or c in JOINERS else " " for c in value[:MAX_RAW_TEXT])
+    return " ".join(printable.split())[:MAX_TEXT].strip()
 
 
 def clean_url(value: Any) -> str | None:

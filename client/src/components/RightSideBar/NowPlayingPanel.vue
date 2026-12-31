@@ -1,101 +1,110 @@
 <template>
     <div class="np-panel">
-        <!-- Context row + the way out. `PlayingFrom` owns the media cell and
-             the divider between it and the label — see the rule about a divider
-             belonging to the text side, not the media cell. -->
-        <div class="np-head">
-            <PlayingFrom class="np-from" />
-        </div>
-
-        <img
-            v-if="track?.image"
-            class="np-cover"
-            :src="paths.images.thumb.large + track.image"
-            :alt="track.title"
-        />
-
-        <div class="np-title-row">
-            <div class="np-title-text">
-                <RouterLink v-if="albumRoute" :to="albumRoute" class="np-title">{{ title }}</RouterLink>
-                <div v-else class="np-title">{{ title }}</div>
-                <ArtistName
-                    v-if="track?.artists?.length"
-                    class="np-artist"
-                    :artists="track.artists"
-                    :albumartists="track.albumartists"
-                />
+        <!-- A station is on: the queue is paused, so none of what follows is
+             playing. The station and the saved ones take its place, as on the
+             Now Playing page (NowPlaying/Header.vue). -->
+        <template v-if="radio.station">
+            <RadioNow :station="radio.station" />
+            <SavedStations v-if="otherStations" />
+        </template>
+        <template v-else>
+            <!-- Context row + the way out. `PlayingFrom` owns the media cell and
+                 the divider between it and the label — see the rule about a divider
+                 belonging to the text side, not the media cell. -->
+            <div class="np-head">
+                <PlayingFrom class="np-from" />
             </div>
-            <HeartSvg :state="queue.currenttrackIsFav" btn_role="action" @handleFav="handleFav" />
-        </div>
 
-        <!-- About the artist. The card is left out entirely when the store has
-             no entry for the hash, rather than rendering empty rows. -->
-        <section v-if="summary" class="np-sec">
-            <span class="np-sticker">About the artist</span>
-            <RouterLink :to="artistRoute" class="np-artist-line">
-                <img class="np-artist-img" :src="paths.images.artist.small + summary.image" :alt="summary.name" />
-                <div class="np-artist-meta">
-                    <div class="np-artist-name">{{ summary.name }}</div>
-                    <div class="np-artist-counts">{{ artistCounts }}</div>
-                </div>
-            </RouterLink>
-            <!-- A genre opens its page; the decade is a label and stays one. -->
-            <div v-if="summary.genres?.length" class="np-chips">
-                <template v-for="genre in summary.genres.slice(0, 3)" :key="genre.genrehash">
-                    <span v-if="genre.kind === 'decade'" class="np-chip">{{ genre.name }}</span>
-                    <RouterLink
-                        v-else
-                        class="np-chip-link"
-                        :to="{ name: Routes.genre, params: { hash: genre.genrehash } }"
-                    >
-                        {{ genre.name }}
-                    </RouterLink>
-                </template>
-            </div>
-            <div v-if="playedLine" class="np-plate">
-                <span class="np-k">Played</span>
-                <span class="np-v">{{ playedLine }}</span>
-            </div>
-        </section>
-
-        <section v-if="infoRows.length" class="np-sec">
-            <span class="np-sticker">Track info</span>
-            <div v-for="row in infoRows" :key="row.k" class="np-plate">
-                <span class="np-k">{{ row.k }}</span>
-                <span class="np-v">{{ row.v }}</span>
-                <QualityBadge v-if="row.k === 'Format'" :track="track" />
-            </div>
-        </section>
-
-        <section class="np-sec">
-            <div class="np-sec-head">
-                <span class="np-sticker">Up next</span>
-                <!-- The route is `/nowplaying/:tab` — without the param
-                     `router-link` throws "Missing required param" on render and
-                     the link silently points nowhere. -->
-                <RouterLink
-                    :to="{ name: Routes.nowPlaying, params: { tab: 'home' } }"
-                    class="np-queue-link"
-                    >Queue &rarr;</RouterLink
-                >
-            </div>
-            <!-- Same row as the Now Playing header renders, prop for prop.
-                 Three of them carry meaning that is easy to get wrong alone:
-                 `index` is the QUEUE position (a literal 1 would label every
-                 row as the first and make `isCurrent` true whenever the first
-                 track plays), `source` is required, and without `play-this`
-                 the row looks pressable and does nothing. -->
-            <SongItem
-                v-if="queue.next?.trackhash"
-                :track="queue.next"
-                :index="queue.nextindex + 1"
-                :is_first="true"
-                :is_last="true"
-                :source="dropSources.folder"
-                @play-this="queue.playNext"
+            <img
+                v-if="track?.image"
+                class="np-cover"
+                :src="paths.images.thumb.large + track.image"
+                :alt="track.title"
             />
-            <div v-else class="np-empty">Nothing queued after this one.</div>
-        </section>
+
+            <div class="np-title-row">
+                <div class="np-title-text">
+                    <RouterLink v-if="albumRoute" :to="albumRoute" class="np-title">{{ title }}</RouterLink>
+                    <div v-else class="np-title">{{ title }}</div>
+                    <ArtistName
+                        v-if="track?.artists?.length"
+                        class="np-artist"
+                        :artists="track.artists"
+                        :albumartists="track.albumartists"
+                    />
+                </div>
+                <HeartSvg :state="queue.currenttrackIsFav" btn_role="action" @handleFav="handleFav" />
+            </div>
+
+            <!-- About the artist. The card is left out entirely when the store has
+                 no entry for the hash, rather than rendering empty rows. -->
+            <section v-if="summary" class="np-sec">
+                <span class="np-sticker">About the artist</span>
+                <RouterLink :to="artistRoute" class="np-artist-line">
+                    <img class="np-artist-img" :src="paths.images.artist.small + summary.image" :alt="summary.name" />
+                    <div class="np-artist-meta">
+                        <div class="np-artist-name">{{ summary.name }}</div>
+                        <div class="np-artist-counts">{{ artistCounts }}</div>
+                    </div>
+                </RouterLink>
+                <!-- A genre opens its page; the decade is a label and stays one. -->
+                <div v-if="summary.genres?.length" class="np-chips">
+                    <template v-for="genre in summary.genres.slice(0, 3)" :key="genre.genrehash">
+                        <span v-if="genre.kind === 'decade'" class="np-chip">{{ genre.name }}</span>
+                        <RouterLink
+                            v-else
+                            class="np-chip-link"
+                            :to="{ name: Routes.genre, params: { hash: genre.genrehash } }"
+                        >
+                            {{ genre.name }}
+                        </RouterLink>
+                    </template>
+                </div>
+                <div v-if="playedLine" class="np-plate">
+                    <span class="np-k">Played</span>
+                    <span class="np-v">{{ playedLine }}</span>
+                </div>
+            </section>
+
+            <section v-if="infoRows.length" class="np-sec">
+                <span class="np-sticker">Track info</span>
+                <div v-for="row in infoRows" :key="row.k" class="np-plate">
+                    <span class="np-k">{{ row.k }}</span>
+                    <span class="np-v">{{ row.v }}</span>
+                    <QualityBadge v-if="row.k === 'Format'" :track="track" />
+                </div>
+            </section>
+
+            <section class="np-sec">
+                <div class="np-sec-head">
+                    <span class="np-sticker">Up next</span>
+                    <!-- The route is `/nowplaying/:tab` — without the param
+                         `router-link` throws "Missing required param" on render and
+                         the link silently points nowhere. -->
+                    <RouterLink
+                        :to="{ name: Routes.nowPlaying, params: { tab: 'home' } }"
+                        class="np-queue-link"
+                        >Queue &rarr;</RouterLink
+                    >
+                </div>
+                <!-- Same row as the Now Playing header renders, prop for prop.
+                     Three of them carry meaning that is easy to get wrong alone:
+                     `index` is the QUEUE position (a literal 1 would label every
+                     row as the first and make `isCurrent` true whenever the first
+                     track plays), `source` is required, and without `play-this`
+                     the row looks pressable and does nothing. -->
+                <SongItem
+                    v-if="queue.next?.trackhash"
+                    :track="queue.next"
+                    :index="queue.nextindex + 1"
+                    :is_first="true"
+                    :is_last="true"
+                    :source="dropSources.folder"
+                    @play-this="queue.playNext"
+                />
+                <div v-else class="np-empty">Nothing queued after this one.</div>
+            </section>
+        </template>
     </div>
 </template>
 
@@ -109,6 +118,7 @@ import favoriteHandler from '@/helpers/favoriteHandler'
 import { genreRevision } from '@/composables/useGenreList'
 import { getArtistSummary } from '@/requests/artists'
 import useQueue from '@/stores/queue'
+import useRadio from '@/stores/radio'
 import { audioQuality } from '@/utils/audioQuality'
 import formatSeconds from '@/utils/useFormatSeconds'
 
@@ -116,9 +126,15 @@ import ArtistName from '@/components/shared/ArtistName.vue'
 import HeartSvg from '@/components/shared/HeartSvg.vue'
 import QualityBadge from '@/components/shared/QualityBadge.vue'
 import PlayingFrom from '@/components/NowPlaying/PlayingFrom.vue'
+import RadioNow from '@/components/NowPlaying/RadioNow.vue'
+import SavedStations from '@/components/Radio/SavedStations.vue'
 import SongItem from '@/components/shared/SongItem.vue'
 
 const queue = useQueue()
+const radio = useRadio()
+
+/** Something to switch to, not only the station that is on. */
+const otherStations = computed(() => radio.stations.some(s => s.url !== radio.station?.url))
 
 const track = computed(() => queue.currenttrack)
 const title = computed(() => track.value?.title || 'Nothing playing')
@@ -248,6 +264,30 @@ function handleFav() {
         border: $mem-picture-frame;
         border-radius: $candy-radius;
         @include candy-shadow(6px, 6px);
+    }
+
+    // The station's poster stands where the cover does, with the same frame and
+    // lift. The running light's ring sits 1px outside the frame, as on the page.
+    .radio-now .np-image {
+        margin: -1px;
+        padding: 1px;
+        border-radius: calc(#{$candy-radius} + 1px);
+
+        .station-tile {
+            border: $mem-picture-frame;
+            border-radius: $candy-radius;
+            @include candy-shadow(6px, 6px);
+        }
+    }
+
+    .saved-stations {
+        margin-top: $small;
+
+        // Two posters a row, whatever the tile size: the page's minimum column
+        // leaves only one, as wide as the panel, at its narrower width.
+        .radio-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
     }
 
     .np-title-row {

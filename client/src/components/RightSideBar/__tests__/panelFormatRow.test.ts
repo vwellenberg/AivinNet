@@ -12,6 +12,7 @@ import type { Track } from '@/interfaces'
 const queue = vi.hoisted(() => ({ currenttrack: null as unknown, currenttrackIsFav: false }))
 
 vi.mock('@/stores/queue', () => ({ default: () => queue }))
+vi.mock('@/stores/radio', () => ({ default: () => ({ station: null, stations: [] }) }))
 vi.mock('@/requests/artists', () => ({ getArtistSummary: vi.fn() }))
 
 /** The "Format" row of the panel for a playing file, or undefined. */
