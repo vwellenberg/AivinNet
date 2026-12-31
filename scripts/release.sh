@@ -381,7 +381,7 @@ cmd_verify() {  # tag, e.g. 2026.11.11
     echo "Ergebnis v$tag: $V_OK OK, $V_FAIL FEHLT, $V_WAIT WARTET"
     if [ "$V_FAIL" -gt 0 ]; then exit 1; fi
     if [ "$V_MAC" = 1 ]; then
-        echo "macOS fehlt: Lauf mit rerun_failed_jobs neu starten, nachts klappt es meist"
+        echo "macOS fehlt: Lauf mit rerun_failed_jobs neu starten, die Runner werden schubweise frei"
         exit 2
     fi
     exit 0

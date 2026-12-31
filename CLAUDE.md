@@ -212,7 +212,9 @@ git fetch --prune && git branch -D <branch>
   (`merge-updates.yml`, `scripts/merge_updates.py`; Wunsch des Users). Offen bleiben Majors, Vorabversionen (soweit der
   PR sie nennt; was nur im Lockfile steht, prüft niemand), Actions (Schreibrechte im Release, kein Cooldown),
   `mcp_server` (kein Check installiert es) und jeder PR, in den jemand gepusht hat. Warum steht in der Zusammenfassung
-  des Laufs. ⚠️ **Dafür nie `--auto` in einem Workflow:** Ein Merge mit dem Token eines Workflows löst keinen anderen
+  des Laufs. Gradle-Updates landen so ohne Blick eines Menschen im signierten, sich selbst installierenden APK:
+  **bewusst so belassen** (Entscheidung des Users, 2026-12-31), im Release-Review nicht erneut vorlegen.
+  ⚠️ **Dafür nie `--auto` in einem Workflow:** Ein Merge mit dem Token eines Workflows löst keinen anderen
   Workflow aus, das Update käme ohne jeden Fehler nie auf den Server. Das Skript startet deshalb selbst, was ein Push auf
   `master` startet: erst die CI (mehrere Updates einer Nacht wurden nie zusammen getestet), und nur bei Grün Deploy und
   App-Build. Ist nicht der neueste `master` deployt (Rollback, rote CI), pausiert es und ist jede Nacht rot, bis wieder
