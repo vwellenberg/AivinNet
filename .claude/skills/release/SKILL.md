@@ -46,8 +46,9 @@ Ablauf für einen Release, der auf GitHub erscheinen soll. Die Fallen stehen in
    - Exit 0: fertig.
    - Exit 2: nur das macOS-Binary fehlt. Fehlgeschlagene Jobs des Laufs neu starten:
      MCP `actions_run_trigger`, method `rerun_failed_jobs`, bzw. `gh run rerun <id> --failed`.
-     Das baut auch Docker aus demselben Commit neu. Danach erneut verify. Klappt es tagsüber nicht,
-     einen Versuch kurz nach Mitternacht (Europe/Berlin) planen; dann sind die macOS-Runner meist frei.
+     Das baut auch Docker aus demselben Commit neu. Danach erneut verify. Scheitert es wieder, später noch
+     einmal versuchen. Die macOS-Runner werden schubweise frei; nachts klappte es nicht öfter als tags
+     (Stand Dezember 2026: 3 von 8 gegen 14 von 36 Versuchen).
    - Exit 1: echter Fehler. Ursache in den Job-Logs suchen, nichts schönreden.
    - Endet der Lauf als `startup_failure` (ohne Jobs, ein GitHub-Problem), hilft kein Rerun:
      den Workflow einfach noch einmal starten (so bei v2026.11.8).
