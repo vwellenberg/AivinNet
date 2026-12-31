@@ -364,7 +364,8 @@ steht **vom 2. Dezember bis Ende Januar** eine Karte ganz oben auf Home (`HomeVi
 `utils/rewind.announcedOnHome`; am 31. Dezember ruht sie, da steht „Your year in music“). **Auf Stats bleibt der Link immer**, gesehen oder nicht, ganz
 unten unter dem Hörkalender (`RewindLink`, jüngstes Jahr) — eine Zwischenfassung stellte ihn,
 solange er neu war, über die Charts, und am Handy klebte er dort bündig am Rahmen. **Ungesehen
-führen Karten und Link in die Story, gesehen auf den Bericht** (`utils/rewind.unseenStory`). Beim ersten
+führen Karte und Link in die Story, gesehen auf den Bericht** (`utils/rewind.unseenStory`); die
+Silvester-Karte führt immer in die Story. Beim ersten
 Erscheinen **im Januar** pro Jahr und Gerät fliegt Konfetti aus ihr (`utils/confetti.celebrate(…, from)`, gemerkt
 in `localStorage`; unter „weniger Bewegung“ keins). **Gesehen heißt: bis zum Ende angesehen**, nicht
 geöffnet — ein Sentinel hinter der letzten Platte (`.rewind-end`, IntersectionObserver) muss

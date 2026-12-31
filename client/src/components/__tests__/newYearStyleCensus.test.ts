@@ -110,13 +110,20 @@ describe('the pill in the top bar: readable in light and dark, the clock steady'
     })
 })
 
-describe('the review card: a reading plate, its text on the veil', () => {
-    const card = cssOf('src/components/HomeView/YearInMusicCard.vue').of('.year-music-card')
+describe('the review card: the Rewind tile, with nothing painted on its own', () => {
+    it('leaves the look to the tile it shares with the Rewind card', () => {
+        // Its own plate is what left it plain when the Rewind card got the cassette (#1073).
+        const own = cssOf('src/components/HomeView/YearInMusicCard.vue').rules.map(rule => rule.selector)
+        expect(own.length).toBeGreaterThan(0)
+        expect(own.filter(selector => !selector.includes('.year-music-dismiss'))).toEqual([])
+    })
 
-    it('keeps its text on the plate (--mem-veil), not on the bare ground', () => {
-        expect(card['background-color']).toBe('var(--mem-veil)')
-        expect(card.color).toBe(probe('color: $mem-content-text;').color)
-        expect(card['box-shadow']).toBe(probe('@include candy-shadow(4px, 4px);')['box-shadow'])
+    it('keeps its text on a solid fill, in ink, not on the bare ground', () => {
+        const tile = cssOf('src/components/HomeView/RewindTile.vue').of('.rewind-card')
+        const solid = probe('background-color: var(--look-tile-fill, #{mem-pastel($mem-lavender)});')
+        expect(tile['background-color']).toBe(solid['background-color'])
+        expect(tile.color).toBe(probe('color: var(--look-tile-text, #{$mem-ink});').color)
+        expect(tile['box-shadow']).toBe(probe('@include candy-shadow(4px, 4px);')['box-shadow'])
     })
 })
 
