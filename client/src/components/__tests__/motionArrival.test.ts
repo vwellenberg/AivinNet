@@ -256,8 +256,8 @@ describe('Home is laid down as cards', () => {
         // of the page next to the header and each other; counted, their delay
         // would depend on which card happens to render above them.
         ['die Recap-Karte', `${HOME}/WeeklyRecap.vue`, '.recap-card', false],
-        ['die Rewind-Karte', `${HOME}/RewindCard.vue`, '.rewind-card', false],
-        ['die Silvester-Karte', `${HOME}/YearInMusicCard.vue`, '.year-music-card', false],
+        // The Rewind card and New Year's Eve's card are both this tile.
+        ['die Rewind-Kachel', `${HOME}/RewindTile.vue`, '.rewind-card', false],
         ['der Adventskalender', `${HOME}/AdventCalendar.vue`, '.advent-card', false],
     ])('%s kommen wie die Kacheln an', (_label, file, plate, staggered) => {
         const sheet = cssOf(file)

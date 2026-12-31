@@ -30,50 +30,53 @@ afterEach(() => {
 })
 
 describe('YearInMusicCard on Home (#674)', () => {
-    it('shows "Your year in music" on New Year\'s Eve, with a way into that year\'s Rewind', async () => {
+    it('shows "Your year in music" on New Year\'s Eve, in the look of the Rewind card', async () => {
         const w = await card('newyear', new Date(2026, 11, 31, 20))
 
-        expect(w.find('.year-music-title').text()).toBe('Your year in music')
-        expect(JSON.parse(w.find('.year-music-open').attributes('data-to')!)).toEqual({
-            name: 'RewindView',
-            params: { year: 2026 },
-        })
+        expect(w.get('section').attributes('aria-label')).toBe('Your year in music')
+        expect(w.get('.rewind-card-title').text()).toBe('Your year in music')
+        expect(w.get('.rewind-card-text p').text()).toContain('2026')
+        expect(w.get('.rs-tape').text()).toContain('Rewind 2026')
+        expect(w.findAll('.rewind-stripes i')).toHaveLength(4)
+        expect(w.findAll('a')).toHaveLength(1)
+        expect(w.get('a.rewind-play').attributes('aria-label')).toBe('Play the story for your 2026 Rewind')
+        expect(w.get('a.rewind-play .rewind-play-caption').text()).toBe('Play the story')
     })
 
-    it('leads into the story while the year is unseen, to the report once seen', async () => {
-        const to = async (fresh: number | null) => {
+    it('plays the story, seen or not: that is what the button says', async () => {
+        for (const fresh of [2026, null, 2025]) {
             const w = await card('newyear', new Date(2026, 11, 31, 20), [2025, 2026], fresh)
-            return JSON.parse(w.find('.year-music-open').attributes('data-to')!)
+            expect(JSON.parse(w.get('a.rewind-play').attributes('data-to')!), `fresh: ${fresh}`).toEqual({
+                name: 'RewindView',
+                params: { year: 2026 },
+                query: { story: '1' },
+            })
         }
-        expect(await to(2026)).toEqual({ name: 'RewindView', params: { year: 2026 }, query: { story: '1' } })
-        expect(await to(null)).toEqual({ name: 'RewindView', params: { year: 2026 } })
-        // Another year being news is no reason to open this one's story.
-        expect(await to(2025)).toEqual({ name: 'RewindView', params: { year: 2026 } })
     })
 
     it('shows nothing outside New Year\'s Eve', async () => {
         const w = await card('christmas', new Date(2026, 11, 20))
-        expect(w.find('.year-music-card').exists()).toBe(false)
+        expect(w.find('.rewind-card').exists()).toBe(false)
     })
 
     it('hides when this year has no Rewind to show', async () => {
         const w = await card('newyear', new Date(2026, 11, 31), [2025])
-        expect(w.find('.year-music-card').exists()).toBe(false)
+        expect(w.find('.rewind-card').exists()).toBe(false)
     })
 
     it('goes away for the year once dismissed, and stays away on reload', async () => {
         const w = await card('newyear', new Date(2026, 11, 31, 20))
         await w.find('.year-music-dismiss').trigger('click')
-        expect(w.find('.year-music-card').exists()).toBe(false)
+        expect(w.find('.rewind-card').exists()).toBe(false)
         expect(localStorage.getItem(DISMISSED_KEY)).toBe('2026')
 
         const again = await card('newyear', new Date(2026, 11, 31, 21))
-        expect(again.find('.year-music-card').exists()).toBe(false)
+        expect(again.find('.rewind-card').exists()).toBe(false)
     })
 
     it('shows on a preview on any day, for the current year', async () => {
         setSeasonPreview('newyear')
         const w = await card('newyear', new Date(2026, 5, 15))
-        expect(w.find('.year-music-title').text()).toBe('Your year in music')
+        expect(w.find('.rewind-card-title').text()).toBe('Your year in music')
     })
 })

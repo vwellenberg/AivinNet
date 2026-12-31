@@ -44,10 +44,11 @@ und wie sie aussehen.
 
 ## Türen
 
-Solange ein Jahr **ungesehen** ist (`fresh`), führen die drei Türen direkt in die Story, danach auf
-den Bericht: die Rewind-Karte (`HomeView/RewindCard.vue`, 2. Dezember bis Ende Januar), die Silvester-Karte
-(`HomeView/YearInMusicCard.vue`) und die Kassette auf Stats (`Stats/RewindLink.vue`). Das Ziel baut
-nur `utils/rewind.unseenStory(year, fresh)`, eine neue Tür nimmt dieselbe Funktion. Die versteckte
+Solange ein Jahr **ungesehen** ist (`fresh`), führen die Rewind-Karte (`HomeView/RewindCard.vue`,
+2. Dezember bis Ende Januar) und die Kassette auf Stats (`Stats/RewindLink.vue`) direkt in die Story,
+danach auf den Bericht. Das Ziel baut nur `utils/rewind.unseenStory(year, fresh)`, eine neue Tür nimmt
+dieselbe Funktion. **Ausnahme:** Die Silvester-Karte (`HomeView/YearInMusicCard.vue`) führt immer in die
+Story. Sie steht am 31. Dezember auch bei einem gesehenen Jahr, und auf ihrem Knopf steht „Play the story“. Die versteckte
 Tür im Hörkalender bleibt beim Bericht: Sie ist der Weg zurück in ein gesehenes Jahr. Hat das Jahr
 keine Story, landet `?story=1` von selbst auf dem Bericht.
 
@@ -107,6 +108,10 @@ keine Story, landet `?story=1` von selbst auf dem Bericht.
   Am Handy (`rewind-page` ≤ 34rem) liegt die Kunst als Band zwischen Zahlen und Knöpfen.
   ⚠️ `grid-area: auto` zurücksetzen — ein absolut positioniertes Grid-Kind nimmt sonst seine
   Grid-Area als Bezugsrahmen. Zensus: `rewindHero.test.ts`.
+- **Beide Home-Karten sind dieselbe Kachel** (`HomeView/RewindTile.vue`), die Karten liefern nur Worte,
+  Ziel und Zeitfenster. Vorher zeichnete sich jede selbst: #1073 baute die Rewind-Karte um, und die
+  Silvester-Karte blieb eine schlichte Platte. Weil sie nur an einem Tag im Jahr steht, sah das erst der
+  Nutzer am 31. Dezember. An jedem anderen Tag zeigt sie die Saison-Vorschau „New Year's Eve“.
 - **Home und Bericht** teilen sich `shared/RewindStripes.vue` und `shared/RewindPlayFace.vue`.
   Der Wirt setzt `--rewind-play-size` und den zugänglichen Namen auf `.rewind-play` (Link auf
   Home, Button im Bericht). Die Streusel liegen innerhalb des Dreiecks. Der Zuschnitt bezieht

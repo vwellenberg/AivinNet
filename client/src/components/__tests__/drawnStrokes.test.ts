@@ -194,7 +194,7 @@ describe("a drawing has the app's strokes", () => {
 
   // The two hosts that show the cassette narrower than its entry above.
   it("asks for the small cassette where it is drawn small", () => {
-    for (const host of ["HomeView/RewindCard.vue", "RewindStory/slides/FormatSlide.vue"]) {
+    for (const host of ["HomeView/RewindTile.vue", "RewindStory/slides/FormatSlide.vue"]) {
       const tapes: boolean[] = [];
       const walk = (nodes: TemplateChildNode[]) => {
         for (const node of nodes) {
