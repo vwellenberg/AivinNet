@@ -122,8 +122,10 @@ def drop_token(userid: int, token: str):
         if UserTable.get_extra(userid).get(LISTENBRAINZ_TOKEN_KEY) != token:
             return
 
-        UserTable.set_extra(userid, LISTENBRAINZ_TOKEN_KEY, "")
+        # The marker first: it keeps the account connected. With neither, the
+        # weekly lists would be taken for a stranger's and deleted.
         UserTable.set_extra(userid, LISTENBRAINZ_REJECTED_KEY, True)
+        UserTable.set_extra(userid, LISTENBRAINZ_TOKEN_KEY, "")
 
 
 def submit(token: str, listens: list[dict[str, Any]], listen_type: str = "single") -> Outcome:

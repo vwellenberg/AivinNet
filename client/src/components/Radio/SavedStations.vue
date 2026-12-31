@@ -12,7 +12,7 @@ import StationCard from '@/components/Radio/StationCard.vue'
 import useRadio from '@/stores/radio'
 
 // The saved stations as posters: on the Radio page, and under the station that
-// is on in Now Playing (#1161).
+// is on in Now Playing and in the right sidebar (#1161).
 const radio = useRadio()
 </script>
 

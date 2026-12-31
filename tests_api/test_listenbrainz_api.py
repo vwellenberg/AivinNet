@@ -409,6 +409,25 @@ class TestSending:
         lb.play(TIMESTAMP + 800)
         assert lb.server.seconds == [TIMESTAMP + 800, TIMESTAMP]
 
+    def test_dropping_a_refused_token_never_looks_disconnected(self, lb, monkeypatch):
+        """In between, `forget_strangers` would delete the weekly lists of a connection that stays."""
+        from aivinnet.db.userdata import UserTable
+        from aivinnet.store.weekly import connection_of
+
+        write = UserTable.set_extra
+        connected: list[bool] = []
+
+        def watched(userid, key, value):
+            write(userid, key, value)
+            connected.append(connection_of(userid).on)
+
+        monkeypatch.setattr(UserTable, "set_extra", watched)
+
+        lb.module.drop_token(1, TOKEN)
+
+        assert connected == [True, True]
+        assert status(lb) == {"enabled": True, "has_token": False, "rejected": True}
+
     def test_a_refusal_of_an_old_token_leaves_the_new_one(self, lb):
         lb.put(token="a-new-token")
 

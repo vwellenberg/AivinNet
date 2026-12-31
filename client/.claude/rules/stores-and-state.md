@@ -359,7 +359,8 @@ kein Rollback).
 - **Was die laufende Musik bedient, fragt zuerst `radio.live`:** Leertaste und Pfeile (`useKeyboard`), Sperrbildschirm
   (`radioMediaNotif`), Sleep-Timer, Leiste, Now Playing. Wer dort etwas ergänzt, nimmt den Sender mit; sonst wirkt die Taste
   auf die pausierte Queue darunter.
-- Now Playing zeigt bei laufendem Sender **keine Queue** (ein pausierter Song stand dort unter „Now playing“), sondern die gespeicherten Sender.
+- Now Playing und die rechte Seitenleiste (`RightSideBar/NowPlayingPanel.vue`) zeigen bei laufendem Sender **keine Queue** (ein pausierter Song
+  stand dort unter „Now playing“), sondern den Sender und die gespeicherten.
 - Pause nimmt die Quelle vom Element: Ein pausiertes `<audio>` lädt sonst weiter und setzt später dort fort, wo es
   stand, statt beim Laufenden. Danach meldet das leere Element noch `error`/`pause`; darum zählt der eigene Zustand.
 - Ein toter Sender meldet oft **gar nichts**: 15 s ohne Ton heißen „Not answering right now“, nie endlos laden.

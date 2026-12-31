@@ -22,14 +22,17 @@ entering another token instead sends it with that one.
 
 The two weekly playlists are fetched every few hours until this week's are there,
 and kept in `plugins/listenbrainz-weekly/` in the config folder, with the account
-name. Which of their songs are in your library is worked out on your server;
-ListenBrainz is not told. Songs you do not have get their Spotify links from the
-online search below, and only if you switched it on: opening the page then sends
-their catalog numbers. Switching ListenBrainz off, changing the token or deleting
+name. Which of their songs are in your library is worked out on your server.
+Songs you do not have get their Spotify links from the online search below, and
+only if you switched it on: opening the page then sends their catalog numbers to
+ListenBrainz (labs.api.listenbrainz.org). Only theirs are sent, so ListenBrainz
+can tell from the ones left out which songs you have. With the search switched
+off, it is not told. Switching ListenBrainz off, changing the token or deleting
 the user removes the playlists from the server.
 
-The online search sends no account name and nothing about your library or what
-you play; the services see your server's address and that it runs AivinNet. What
+The online search sends no account name and, apart from the weekly playlists
+above, nothing about your library or what you play; the services see your
+server's address and that it runs AivinNet. What
 you save from it is stored on your server only, and the saved list works without
 asking anyone. While the search is switched on, opening that list may look again
 for links that were not found before.
@@ -57,11 +60,11 @@ and they run only on that click:
   **Radio Browser** (radio-browser.info, a public station directory) when you
   pick a genre or type a name, and sends that genre or text. Opening the page
   asks nothing. Playing a station connects your device straight to it. Both see
-  your device's address and the web address you use AivinNet under, as any page
-  that loads something from them would tell. An address you paste is not sent
-  anywhere until you play it. The stations you save are stored on your server
-  only, and neither they nor what you listen to on the radio count in your
-  statistics or go to ListenBrainz.
+  your device's address. Radio Browser also sees the web address you use AivinNet
+  under, as with any page that asks it from the browser; the station is not told.
+  An address you paste is not sent anywhere until you play it. The stations you
+  save are stored on your server only, and neither they nor what you listen to on
+  the radio count in your statistics or go to ListenBrainz.
 
 **Sync calibration by microphone** (device sync) uses the microphone of the
 device you calibrate from, and only while the calibration runs. The recording

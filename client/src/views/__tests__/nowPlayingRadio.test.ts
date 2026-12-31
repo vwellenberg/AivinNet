@@ -15,7 +15,7 @@ const FIP = station('fip')
 const KEXP = station('kexp')
 
 const radio = reactive({ live: false, station: null as RadioStation | null, stations: [] as RadioStation[] })
-const song = { trackhash: 't1', title: 'A song', artists: [], albumartists: [] }
+const song = { trackhash: 't1', title: 'A song', image: 't1.webp', artists: [], albumartists: [] }
 
 vi.mock('@/stores/radio', () => ({ default: () => radio }))
 vi.mock('@/stores/queue', () => ({
@@ -24,9 +24,12 @@ vi.mock('@/stores/queue', () => ({
 vi.mock('@/stores/queue/tracklist', () => ({ default: () => ({ tracklist: [song], similarSet: new Set() }) }))
 vi.mock('@/stores/colors', () => ({ default: () => ({ bg: 'rgb(1, 2, 3)' }) }))
 vi.mock('@/router', () => ({ Routes: {} }))
+vi.mock('@/requests/artists', () => ({ getArtistSummary: vi.fn() }))
 
 import Header from '@/components/NowPlaying/Header.vue'
+import RadioNow from '@/components/NowPlaying/RadioNow.vue'
 import SavedStations from '@/components/Radio/SavedStations.vue'
+import NowPlayingPanel from '@/components/RightSideBar/NowPlayingPanel.vue'
 import NowPlaying from '@/views/NowPlaying/main.vue'
 
 beforeEach(() => {
@@ -69,5 +72,33 @@ describe('Now Playing with a station on', () => {
         radio.stations = [FIP]
         await nextTick()
         expect(header.findComponent(SavedStations).exists()).toBe(false)
+    })
+
+    it('gives the right sidebar to the station too, and back to the song after', async () => {
+        const panel = shallowMount(NowPlayingPanel, { global: { stubs: { RouterLink: true } } })
+        // Cover, heart, "Up next": everything that speaks of the queue's song.
+        const ofTheSong = () => ({
+            cover: panel.find('.np-cover').exists(),
+            heart: panel.findComponent({ name: 'HeartSvg' }).exists(),
+            upNext: panel.findComponent({ name: 'SongItem' }).exists(),
+        })
+        expect(ofTheSong()).toEqual({ cover: true, heart: true, upNext: true })
+        expect(panel.findComponent(RadioNow).exists()).toBe(false)
+
+        radio.stations = [FIP, KEXP]
+        tuneIn()
+        await nextTick()
+        expect(ofTheSong()).toEqual({ cover: false, heart: false, upNext: false })
+        expect(panel.text()).not.toContain('A song')
+        expect(panel.findComponent(RadioNow).props('station')).toEqual(FIP)
+        expect(panel.findComponent(SavedStations).exists()).toBe(true)
+
+        radio.stations = [FIP]
+        await nextTick()
+        expect(panel.findComponent(SavedStations).exists()).toBe(false)
+
+        Object.assign(radio, { live: false, station: null })
+        await nextTick()
+        expect(ofTheSong()).toEqual({ cover: true, heart: true, upNext: true })
     })
 })

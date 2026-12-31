@@ -104,6 +104,8 @@ const DELIBERATE: Record<string, string> = {
   "src/components/shared/SongItem/TrackTitle.vue::.songlist-item > .tracktitle .thumbnail .art-frame":
     "Lauflicht ring bleed past the cover frame",
   "src/components/NowPlaying/Header.vue::.now-playing-header .np-image": "Lauflicht ring bleed past the cover frame",
+  "src/components/RightSideBar/NowPlayingPanel.vue::.np-panel .radio-now .np-image":
+    "Lauflicht ring bleed past the poster frame",
 };
 
 describe("no rule indents itself and takes the indent back", () => {

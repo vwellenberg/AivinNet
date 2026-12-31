@@ -2,7 +2,7 @@
 
 import pytest
 
-from aivinnet.lib.radio_station import MAX_TEXT, MAX_URL, clean_station, clean_url
+from aivinnet.lib.radio_station import MAX_RAW_TEXT, MAX_TEXT, MAX_URL, clean_station, clean_url
 
 STATION = {
     "url": "https://icecast.radiofrance.fr/fip-hifi.aac",
@@ -73,6 +73,13 @@ def test_text_becomes_one_line_of_sane_length():
     assert station["name"] == "Radio Paradise"
     assert len(station["genre"]) == MAX_TEXT
     assert station["country"] == ""
+
+
+def test_only_the_head_of_a_huge_text_is_read():
+    # A value of megabytes must not be walked character by character.
+    station = clean_station({**STATION, "name": "FIP" + " " * MAX_RAW_TEXT + "tail"})
+    assert station is not None
+    assert station["name"] == "FIP"
 
 
 def test_joiners_belong_to_the_name():
