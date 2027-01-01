@@ -205,6 +205,9 @@ function onDragEnd() {
 }
 
 function onDragOver(e: DragEvent) {
+    // No drop target either: a row dragged in from another window would
+    // otherwise still land on a list whose rows are not in their stored order.
+    if (!props.droppable) return
     // Read the rect ONCE (was twice): dragover fires continuously on every
     // recycled row the pointer crosses, and each getBoundingClientRect() forces
     // a synchronous layout — doubly expensive while the virtual scroller is
@@ -224,6 +227,7 @@ function onDragLeave() {
 function onDrop(e: DragEvent) {
     dragOverTop.value = false
     dragOverBottom.value = false
+    if (!props.droppable) return
     const data = e.dataTransfer?.getData('aivinnet-track')
     if (!data) return
     const { track, source, oldIndex } = JSON.parse(data) as {

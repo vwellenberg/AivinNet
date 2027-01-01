@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 
 // --- mocks for the store's side-effecting deps ------------------------------
@@ -21,6 +22,7 @@ import useFavorites from '../favorites'
 import { useToast } from '../notification'
 import usePlaylistStore from '../pages/playlist'
 import useRatings from '../ratings'
+import { whileWriting } from '@/utils/playlistWrites'
 
 const mkTrack = (n: number) => ({
     trackhash: `h${n}`,
@@ -116,11 +118,11 @@ describe('playlist store fetchAll', () => {
     it('incremental append dedupes by trackhash', async () => {
         const store = usePlaylistStore()
 
-        getPlaylist.mockResolvedValueOnce({ info: mkInfo(6), tracks: [1, 2, 3].map(mkTrack) })
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(60), tracks: [1, 2, 3].map(mkTrack) })
         await store.fetchAll(59) // fresh load -> [1,2,3]
 
         // Incremental page that overlaps (track 3 already present) + a new one
-        getPlaylist.mockResolvedValueOnce({ info: mkInfo(6), tracks: [3, 4].map(mkTrack) })
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(60), tracks: [3, 4].map(mkTrack) })
         await store.fetchAll(59) // not fresh, not fetchAll -> append branch
 
         const hashes = store.allTracks.map(t => t.trackhash)
@@ -473,5 +475,140 @@ describe('playlist store sort and filter', () => {
         expect(store.editing).toBe(true)
         expect(store.sortBy).toBe('')
         expect(store.viewShaped).toBe(false)
+    })
+})
+
+// What can come in between: another playlist, a write, an older answer.
+describe('playlist store while an answer is on its way', () => {
+    const page = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => mkTrack(from + i))
+    const later = () => {
+        let answer: (value: unknown) => void = () => {}
+        getPlaylist.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+        return (value: unknown) => answer(value)
+    }
+    const asked = () => vi.waitFor(() => expect(getPlaylist).toHaveBeenCalled())
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        getPlaylist.mockReset()
+    })
+    afterEach(() => vi.useRealTimers())
+
+    async function opened(count = 120) {
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(count), tracks: page(1, 50) })
+        const store = usePlaylistStore()
+        await store.fetchAll(59)
+        getPlaylist.mockClear()
+        return store
+    }
+
+    it('the whole list of the previous playlist never lands on the next page', async () => {
+        // The switch empties the list first and names the new playlist only with
+        // its answer: in between, `info.id` still is the old one.
+        const store = await opened()
+        const answer = later()
+        const whole = store.ensureAllLoaded()
+        await asked()
+        store.resetTracks()
+        expect(store.info.id).toBe(59)
+
+        answer({ info: mkInfo(120), tracks: page(1, 120) })
+
+        expect(await whole).toBe(false)
+        expect(store.allTracks).toEqual([])
+        expect(store.allLoaded).toBe(false)
+        expect(useToast().notifs).toEqual([])
+    })
+
+    it('nor does its first page', async () => {
+        const store = usePlaylistStore()
+        const answer = later()
+        const first = store.fetchAll(58)
+        await asked()
+        store.resetTracks()
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(3), tracks: page(1, 3) })
+        await store.fetchAll(59)
+        answer({ info: { ...mkInfo(1), id: 58 }, tracks: page(9, 9) })
+        await first
+
+        expect(store.info.id).toBe(59)
+        expect(store.allTracks.map(t => t.trackhash)).toEqual(['h1', 'h2', 'h3'])
+    })
+
+    it('an edit asked for on the previous playlist does not open on the next', async () => {
+        const store = await opened()
+        const answer = later()
+        const editing = store.startEditing()
+        await asked()
+        store.resetTracks()
+        answer({ info: mkInfo(120), tracks: page(1, 120) })
+        getPlaylist.mockResolvedValueOnce({ info: { ...mkInfo(3), id: 60 }, tracks: page(1, 3) })
+        await store.fetchAll(60)
+        await editing
+
+        expect(store.editing).toBe(false)
+    })
+
+    it('asks for nothing while the new playlist has not answered', async () => {
+        const store = await opened()
+        store.resetTracks()
+
+        expect(await store.ensureAllLoaded()).toBe(false)
+        expect(getPlaylist).not.toHaveBeenCalled()
+    })
+
+    it('a page overtaken by the whole list leaves it whole', async () => {
+        const store = await opened(160)
+        const answerPage = later()
+        const scrolled = store.fetchAll(59)
+        await asked()
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(160), tracks: page(1, 160) })
+        await store.setSort('title')
+        answerPage({ info: mkInfo(160), tracks: page(51, 100) })
+        await scrolled
+
+        expect(store.allLoaded).toBe(true)
+        expect(store.loadedHashCount).toBe(160)
+        expect(store.allTracks).toHaveLength(160)
+    })
+
+    it('a list asked for before a write is asked for again after it', async () => {
+        const store = await opened()
+        const stale = later()
+        const whole = store.ensureAllLoaded()
+        await asked()
+
+        let written: (ok: boolean) => void = () => {}
+        void whileWriting(59, new Promise<boolean>(resolve => (written = resolve)))
+        stale({ info: mkInfo(120), tracks: page(1, 120) })
+        await flushPromises()
+        // The answer is from before the write: not applied, and nothing asked
+        // while the write is still on its way.
+        expect(store.allTracks).toHaveLength(50)
+        expect(getPlaylist).toHaveBeenCalledTimes(1)
+
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(119), tracks: page(2, 120) })
+        written(true)
+        expect(await whole).toBe(true)
+        expect(getPlaylist).toHaveBeenCalledTimes(2)
+        expect(store.allTracks[0].trackhash).toBe('h2')
+    })
+
+    it('a write to another playlist holds nothing up', async () => {
+        void whileWriting(1, new Promise(() => {}))
+        const store = await opened()
+        expect(store.allTracks).toHaveLength(50)
+    })
+
+    it('the clean-up of the page just left spares the playlist opened since', async () => {
+        vi.useFakeTimers()
+        const store = await opened()
+        store.resetAll()
+        store.resetTracks()
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(3), tracks: page(1, 3) })
+        await store.fetchAll(59)
+        vi.advanceTimersByTime(1500) // the route here is not the playlist's: it still loads
+
+        expect(store.allTracks).toHaveLength(3)
     })
 })

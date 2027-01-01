@@ -3,6 +3,7 @@ import { movePlaylistTrack, removeTracks } from '@/requests/playlists'
 import usePlaylistStore from '@/stores/pages/playlist'
 import useTracklist from '@/stores/queue/tracklist'
 import { resolveMove } from '@/utils/playlistMove'
+import { whileWriting } from '@/utils/playlistWrites'
 import { rangeAligns } from '@/utils/queueMove'
 
 // ---------------------------------------------------------------------------
@@ -34,13 +35,22 @@ export async function movePlaylistTrackTo(from: number, gap: number): Promise<bo
     // end of the WHOLE stored list", so the track jumped past every row not
     // loaded yet. Load the rest first; the same gap then names the real neighbour.
     if (!playlist.allLoaded && gap >= playlist.allTracks.length) {
-        await playlist.fetchAll(playlist.info.id, false, true)
-        // Still not complete: the neighbour is unknown, so there is no move.
-        if (!playlist.allLoaded) return false
+        const dragged = playlist.allTracks[from]?.trackhash
+        const above = playlist.allTracks[gap - 1]?.trackhash
+        // Not complete (the neighbour is unknown), or another playlist by now.
+        if (!(await playlist.ensureAllLoaded())) return false
+        // The list that arrived can differ from the one the row was dropped on
+        // (edited on another device): then these indices mean other tracks.
+        if (playlist.allTracks[from]?.trackhash !== dragged) return false
+        if (playlist.allTracks[gap - 1]?.trackhash !== above) return false
     }
 
     const move = resolveMove(playlist.allTracks, from, gap)
     if (!move) return false
+
+    const { visit } = playlist
+    const pid = playlist.info.id
+    const before = [...playlist.allTracks]
 
     // Is the queue playing this playlist, and do its indices still line up with
     // the ones this move is expressed in? Then the same move has to happen
@@ -56,26 +66,32 @@ export async function movePlaylistTrackTo(from: number, gap: number): Promise<bo
     // about every row between the move's two ends; if it does not (tracks added
     // to the queue, queue reordered on its own), mirroring by index would move
     // the wrong track, and we skip.
-    const queueFrom = tracklist.from
-    const mirrorToQueue =
-        queueFrom?.type === FromOptions.playlist &&
-        queueFrom.id === playlist.info.id &&
-        rangeAligns(
-            playlist.allTracks,
-            tracklist.tracklist,
-            Math.min(from, move.finalIndex),
-            Math.max(from, move.finalIndex)
+    //
+    // Asked when the answer is there, against the order from before the move: a
+    // queue started meanwhile (the same playlist, sorted) is a different one.
+    const queueFollows = () => {
+        const queueFrom = tracklist.from
+        return (
+            queueFrom?.type === FromOptions.playlist &&
+            queueFrom.id === pid &&
+            rangeAligns(
+                before,
+                tracklist.tracklist,
+                Math.min(from, move.finalIndex),
+                Math.max(from, move.finalIndex)
+            )
         )
+    }
 
     playlist.moveTrack(from, gap)
 
-    const ok = await movePlaylistTrack(playlist.info.id, move.trackhash, move.beforeTrackhash)
+    const ok = await whileWriting(pid, movePlaylistTrack(pid, move.trackhash, move.beforeTrackhash))
 
     if (!ok) {
         // Put the row back so the list stops claiming an order the server never
         // accepted. The queue was deliberately left alone until now, so there is
-        // nothing to roll back there.
-        playlist.moveTrack(move.undo.from, move.undo.to)
+        // nothing to roll back there. Nor here, once another list is open.
+        if (playlist.visit === visit) playlist.moveTrack(move.undo.from, move.undo.to)
         return false
     }
 
@@ -83,7 +99,7 @@ export async function movePlaylistTrackTo(from: number, gap: number): Promise<bo
     // free in a group session (the mutation goes out as a broadcast and comes
     // back asynchronously), and there is no reason to risk it for an order the
     // server may reject.
-    if (mirrorToQueue) tracklist.moveTrack(from, gap)
+    if (queueFollows()) tracklist.moveTrack(from, gap)
     return true
 }
 
@@ -99,18 +115,34 @@ export async function movePlaylistTrackTo(from: number, gap: number): Promise<bo
  * list would drop the wrong row while the server dropped the right one.
  *
  * `keepalive` sends it on a request that outlives the page (see `removeTracks`).
+ *
+ * `expect` is for a caller whose `index` is older than the click, like a menu: it
+ * says which track of which playlist was meant. If the list has changed since,
+ * the track is looked up by its hash, and nothing is removed when that is not
+ * clear (gone, or in the list twice).
  */
 export async function removePlaylistTrack(
     index: number,
     notify = true,
-    { keepalive = false } = {}
+    { keepalive = false, expect }: { keepalive?: boolean; expect?: { pid: number; trackhash: string } } = {}
 ): Promise<boolean> {
     const playlist = usePlaylistStore()
+    if (expect) {
+        if (playlist.info.id !== expect.pid) return false
+        if (playlist.allTracks[index]?.trackhash !== expect.trackhash) {
+            const found = playlist.allTracks.flatMap((t, i) => (t.trackhash === expect.trackhash ? [i] : []))
+            if (found.length !== 1) return false
+            index = found[0]
+        }
+    }
     const track = playlist.allTracks[index]
     if (!track) return false
 
     const pid = playlist.info.id
-    const ok = await removeTracks(pid, [{ trackhash: track.trackhash, index }], notify, { keepalive })
+    const ok = await whileWriting(
+        pid,
+        removeTracks(pid, [{ trackhash: track.trackhash, index }], notify, { keepalive })
+    )
     if (!ok) return false
 
     const now = playlist.allTracks.indexOf(track)

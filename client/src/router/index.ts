@@ -81,7 +81,11 @@ const playlistView = {
     component: PlaylistView,
     beforeEnter: async (to: any) => {
         state.loading.value = true
-        await usePlaylistPageStore()
+        const store = usePlaylistPageStore()
+        // The page keeps its list for a second after it was left (`resetAll`). Opened
+        // within it, this playlist would be taken for the next page of that list.
+        store.resetTracks()
+        await store
             .fetchAll(to.params.pid)
             .then(() => {
                 state.loading.value = false

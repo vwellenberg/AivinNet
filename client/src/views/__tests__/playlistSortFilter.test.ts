@@ -29,8 +29,10 @@ import DropDown from '@/components/shared/DropDown.vue'
 import NoItems from '@/components/shared/NoItems.vue'
 import SongItem from '@/components/shared/SongItem.vue'
 import TrackIndex from '@/components/shared/SongItem/TrackIndex.vue'
-import { playSources } from '@/enums'
+import playlistMenu from '@/context_menus/playlist'
+import { dropSources, playSources } from '@/enums'
 import { playFrom } from '@/helpers/usePlayFrom'
+import { movePlaylistTrack } from '@/requests/playlists'
 import usePlaylistStore from '@/stores/pages/playlist'
 import PlaylistView from '@/views/PlaylistView/index.vue'
 
@@ -166,19 +168,60 @@ describe('what plays', () => {
         expect(queue.play).toHaveBeenCalledWith(2)
     })
 
-    it('nothing when another playlist was opened while the rest loaded', async () => {
+    it.each([
+        ['has not answered yet', []],
+        // The clicked track is in that one too: finding it there is no answer.
+        ['is there and holds the same track', LIST],
+    ])('nothing when another playlist was opened meanwhile that %s', async (_state, next) => {
         const { w, playlist } = open()
         playlist.allLoaded = false
-        getPlaylist.mockImplementation(async () => {
-            playlist.info = { ...playlist.info, id: 9 } as never
-            return { info: {}, tracks: [] }
-        })
+        let answer: (value: unknown) => void = () => {}
+        getPlaylist.mockReturnValue(new Promise(resolve => (answer = resolve)))
         await click(w, 0)
-        expect(setFromPlaylist).not.toHaveBeenCalled()
+        void playFrom(playSources.playlist)
+        // The switch: the list is emptied, `info` still names the old playlist.
+        playlist.resetTracks()
+        playlist.allTracks = next as never
+        answer({ info: playlist.info, tracks: LIST })
+        await flushPromises()
 
-        playlist.info = { ...playlist.info, id: 7 } as never
-        await playFrom(playSources.playlist)
         expect(setFromPlaylist).not.toHaveBeenCalled()
+    })
+
+    it('the clicked track, wherever the rest of the list has put it', async () => {
+        const { w, playlist } = open()
+        playlist.allLoaded = false
+        getPlaylist.mockResolvedValue({ info: playlist.info, tracks: [track('n', 'New'), ...LIST] })
+        await click(w, 1)
+
+        expect(queued()).toEqual(['n', 'c', 'a', 'b'])
+        expect(queue.play).toHaveBeenCalledWith(2)
+    })
+
+    it('nothing rather than another track, when the clicked one is gone', async () => {
+        const { w, playlist } = open()
+        playlist.allLoaded = false
+        getPlaylist.mockResolvedValue({ info: playlist.info, tracks: LIST.slice(1) })
+        await click(w, 0)
+
+        expect(setFromPlaylist).not.toHaveBeenCalled()
+        expect(queue.play).not.toHaveBeenCalled()
+    })
+
+    it('the same from the menu beside the head’s Play', async () => {
+        const { playlist } = open()
+        const play = async () => (await playlistMenu(playlist.info as never, true)).find(o => o.label === 'Play')!.action!()
+        await playlist.toggleFilter('favorites')
+        await play()
+        expect(queued()).toEqual(['c', 'b'])
+
+        // Not sorted, not filtered: the playlist as the server has it.
+        setFromPlaylist.mockClear()
+        await playlist.toggleFilter('favorites')
+        getPlaylist.mockResolvedValue({ info: playlist.info, tracks: LIST })
+        await play()
+        await flushPromises()
+        expect(queued()).toEqual(['c', 'a', 'b'])
     })
 
     it('the head’s Play asks the whole list what a filter leaves, not page one', async () => {
@@ -192,6 +235,38 @@ describe('what plays', () => {
 
         expect(queued()).toEqual(['c', 'b'])
         expect(queue.playSource).toHaveBeenCalled()
+    })
+})
+
+describe('a track dropped on a row', () => {
+    const drop = async (w: ReturnType<typeof open>['w'], dragged: object, oldIndex: number) => {
+        w.findAllComponents(SongItem)[2].vm.$emit('trackDropped', dropSources.playlist, dragged, 3, oldIndex)
+        await flushPromises()
+    }
+    beforeEach(() => vi.mocked(movePlaylistTrack).mockResolvedValue(true))
+
+    it('moves it in the stored order', async () => {
+        const { w } = open()
+        await drop(w, LIST[0], 0)
+        expect(movePlaylistTrack).toHaveBeenCalledWith(7, 'c', null)
+    })
+
+    it('moves nothing while the list is sorted, filtered or searched', async () => {
+        const { w, playlist } = open()
+        await playlist.setSort('title')
+        await drop(w, LIST[0], 0)
+        await playlist.setSort('')
+        playlist.query = 'a'
+        await nextTick()
+        w.findComponent(SongItem).vm.$emit('trackDropped', dropSources.playlist, LIST[0], 3, 0)
+        await flushPromises()
+        expect(movePlaylistTrack).not.toHaveBeenCalled()
+    })
+
+    it('moves nothing when it came from another playlist, in a second window', async () => {
+        const { w } = open()
+        await drop(w, track('foreign', 'Foreign'), 0)
+        expect(movePlaylistTrack).not.toHaveBeenCalled()
     })
 })
 
@@ -294,6 +369,19 @@ describe('"Done" comes back to the same place', () => {
         height = 20000
         frame()
         expect(place().scrollTop).toBe(120)
+    })
+
+    it('does not scroll the next playlist, opened right from the edit mode', async () => {
+        const { playlist } = open()
+        height = 20000
+        await playlist.startEditing()
+        await flushPromises()
+        frame()
+        place().scrollTop = 1500
+        playlist.resetTracks()
+        await flushPromises()
+        for (let i = 0; i < 5; i++) frame()
+        expect(place().scrollTop).toBe(0)
     })
 
     it('gives up on a list that never gets that long', async () => {

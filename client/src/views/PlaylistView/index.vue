@@ -41,7 +41,7 @@
                     <component
                         :is="item.component"
                         v-bind="item.props"
-                        @playThis="playFromPlaylistPage(item.props.track.index)"
+                        @playThis="playFromPlaylistPage(item.props.track)"
                         @trackDropped="onTrackDropped"
                         @edit="playlist.startEditing()"
                     ></component>
@@ -196,7 +196,8 @@ const scrollerItems = computed(() => {
                 is_last: i === playlist.tracks.length - 1,
                 // A row dragged in a sorted or filtered view would reorder the
                 // stored playlist by DISPLAY positions, so the view is not a drag source.
-                droppable: !playlist.query && !playlist.viewShaped,
+                // A computed list ("Recently added") has no order to change at all.
+                droppable: isStoredPlaylist.value && !playlist.query && !playlist.viewShaped,
                 source: dropSources.playlist,
                 show_date_added: isStoredPlaylist.value,
                 // Fade follows the RENDERED position (i) for the same reason
@@ -250,8 +251,11 @@ const scrollerItems = computed(() => {
     return [header, afterHeader, ...body]
 })
 
-async function onTrackDropped(source: dropSources, _track: Track, newIndex: number, oldIndex: number) {
+async function onTrackDropped(source: dropSources, track: Track, newIndex: number, oldIndex: number) {
     stopAutoScroll()
+
+    // The order on screen has to be the stored one, and the user's to change.
+    if (!isStoredPlaylist.value || playlist.query || playlist.viewShaped) return
 
     // A row dragged in from somewhere else carries an index into THAT list —
     // a search result's position, an album's track number — and acting on it
@@ -259,6 +263,8 @@ async function onTrackDropped(source: dropSources, _track: Track, newIndex: numb
     // queue view has always checked this (`views/NowPlaying/main.vue`); this
     // one took the source and ignored it.
     if (source !== dropSources.playlist) return
+    // "A playlist" can also be another one, dragged over from a second window.
+    if (playlist.allTracks[oldIndex]?.trackhash !== track.trackhash) return
 
     // The move itself — anchors, optimistic reorder, rollback, queue mirror —
     // is shared with the edit mode (helpers/playlistTrackEdits.ts).
@@ -289,8 +295,9 @@ function stopAutoScroll() {
     autoScroller.stop()
 }
 
-async function playFromPlaylistPage(index: number) {
+async function playFromPlaylistPage(clicked: Track) {
     const { name, id } = playlist.info
+    const { visit } = playlist
 
     // Load the complete tracklist before building the queue, and await it. It
     // gates on allLoaded (not tracks.length !== count): an orphan trackhash
@@ -298,23 +305,24 @@ async function playFromPlaylistPage(index: number) {
     // every play.
     await playlist.ensureAllLoaded()
     // Another playlist was opened meanwhile: this click was not on its rows.
-    if (playlist.info.id !== id) return
+    if (playlist.visit !== visit) return
 
     // Sorted or filtered, what you see is what plays: the queue takes the view's
-    // order, and the clicked row is found in it. A find query changes nothing
-    // either way: it locates a track, it does not make a new list.
-    if (playlist.viewShaped) {
-        const list = playlist.shapedTracks
-        const pos = list.findIndex(t => t.index === index)
-        if (pos !== -1) {
-            tracklist.setFromPlaylist(name, id, list)
-            queue.play(pos)
-            return
-        }
-    }
+    // order. A find query changes nothing either way: it locates a track, it
+    // does not make a new list.
+    const { viewShaped } = playlist
+    const list = viewShaped ? playlist.shapedTracks : playlist.allTracks
 
-    tracklist.setFromPlaylist(name, id, playlist.allTracks)
-    queue.play(index)
+    // The clicked row, in the list as it is now: the full load can have brought
+    // another order. Its place decides between two copies of one track.
+    const same = (t: Track) => t.trackhash === clicked.trackhash
+    let pos = list.findIndex((t, i) => same(t) && (viewShaped ? t.index : i) === clicked.index)
+    if (pos === -1) pos = list.findIndex(same)
+    // Gone meanwhile: playing some other track would be worse than nothing.
+    if (pos === -1) return
+
+    tracklist.setFromPlaylist(name, id, list)
+    queue.play(pos)
 }
 
 // The two modes share the header, the caption height and the 72px row, so a
@@ -327,16 +335,21 @@ async function playFromPlaylistPage(index: number) {
 // One thing they do not share is the sort and filter row, which the edit mode
 // does not have: coming back to a place below it, its height is added.
 // (Opened from a track's menu, EditList scrolls to that track afterwards.)
+let editVisit = 0
 watch(
     () => playlist.editing,
     async editing => {
+        if (editing) editVisit = playlist.visit
+        // Left by opening another playlist: its list starts at the top.
+        if (playlist.visit !== editVisit) return
         const offset = document.getElementById('contentscroller')?.scrollTop ?? 0
         await nextTick()
+        // This scroller and no later one: the next page can use the same id.
+        const el = document.getElementById('contentscroller')
         let frames = 0
         const restore = () => {
-            const el = document.getElementById('contentscroller')
             // Switched again, or left the page: this place is no longer asked for.
-            if (!el || playlist.editFocus || playlist.editing !== editing) return
+            if (!el?.isConnected || playlist.editFocus || playlist.editing !== editing) return
             const box = editing ? null : el.querySelector('.ah-view')?.getBoundingClientRect()
             const above = box ? box.top - el.getBoundingClientRect().top + el.scrollTop : 0
             const top = offset + (box && offset > above ? box.height : 0)

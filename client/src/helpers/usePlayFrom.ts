@@ -235,10 +235,10 @@ export const playFrom = async (source: playSources) => {
             if (playlist.allTracks.length === 0) return
             // All tracks, not the pages scrolled so far; joins a load a search,
             // sort or filter already started.
-            const { id } = playlist.info
+            const { visit } = playlist
             await playlist.ensureAllLoaded()
             // Another playlist was opened meanwhile: this Play was not for it.
-            if (playlist.info.id !== id) return
+            if (playlist.visit !== visit) return
             // Asked of the whole list: a filter can match nothing on page one.
             if (playlist.tracks.length === 0) return
             tracklist.setFromPlaylist(playlist.info.name, playlist.info.id, playlist.tracks)

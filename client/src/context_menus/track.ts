@@ -17,6 +17,7 @@ import useQueueStore from '@/stores/queue'
 import useTracklist from '@/stores/queue/tracklist'
 import { loggedInUserIsAdmin } from '@/settings/utils'
 import { getAddToPlaylistOptions, get_find_on_social } from './utils'
+import { whileWriting } from '@/utils/playlistWrites'
 import { isStoredPlaylistId } from '@/utils/storedPlaylist'
 import useFavorites from '@/stores/favorites'
 import { useToast } from '@/stores/notification'
@@ -59,7 +60,7 @@ export default async (track: Track): Promise<Option[]> => {
     }
 
     const AddToPlaylistAction = (playlist: Playlist) => {
-        addTracksToPlaylist(playlist, [track]).then(success => {
+        whileWriting(playlist.id, addTracksToPlaylist(playlist, [track])).then(success => {
             if (!(route.name == Routes.playlist && parseInt(route.params.pid as string) == playlist.id)) return
 
             if (!success) return
@@ -208,13 +209,18 @@ export default async (track: Track): Promise<Option[]> => {
     // swallowed its own failure — so a refused removal still vanished from the
     // list until the next reload. The shared helper removes it only once the
     // server has.
-    const getRemoveFromPlaylistOption = () =>
-        <Option>{
+    //
+    // The menu can stand open while the rest of the list loads, and the index is
+    // from before that: it says which track of which playlist was meant.
+    const getRemoveFromPlaylistOption = () => {
+        const expect = { pid: usePlaylistStore().info.id, trackhash: track.trackhash }
+        return <Option>{
             label: 'Remove From Playlist',
-            action: () => removePlaylistTrack(track.index),
+            action: () => removePlaylistTrack(track.index, true, { expect }),
             icon: DeleteIcon,
             critical: true,
         }
+    }
 
     // The playlist page's edit mode, opened on this track: grips to reorder,
     // buttons to remove (components/PlaylistView/EditList.vue).

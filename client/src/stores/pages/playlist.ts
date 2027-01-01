@@ -22,12 +22,18 @@ import {
     noFilters,
     shapeTracks,
 } from '@/utils/playlistView'
+import { writesSettled, writesStarted } from '@/utils/playlistWrites'
 
 // The full load a search, sort or filter started, so the next keystroke or
 // click joins it instead of asking the server for the whole playlist again.
-// Keyed by playlist: a load still running for the previous one must not stand
+// Keyed by visit: a load still running for the previous playlist must not stand
 // in for this one's.
-let searchLoad: { id: number; done: Promise<void> } | null = null
+let fullLoad: { visit: number; done: Promise<void> } | null = null
+
+// Every list the page opens gets its own number (`visit`). `info.id` cannot tell
+// two of them apart while it matters: on a switch it names the previous playlist
+// until the new one has answered.
+let visits = 0
 
 // A heart or a rating given since the page loaded lives in its own store, not on
 // this page's copy of the track (.claude/rules/stores-and-state.md).
@@ -67,6 +73,9 @@ export default defineStore('playlist-tracks', {
         sortBy: <PlaylistSortKey>'',
         sortReverse: false,
         filters: noFilters(),
+        // Which opened list this is. Whoever awaits something and then acts on the
+        // list compares it: changed means the page shows another list by now.
+        visit: ++visits,
     }),
     actions: {
         /**
@@ -74,6 +83,7 @@ export default defineStore('playlist-tracks', {
          * @param id The id of the playlist to fetch
          */
         async fetchAll(id: number, no_tracks = false, fetchAll = false) {
+            const { visit } = this
             const isFreshLoad = this.allTracks.length === 0
             // track_limit can be 0 before the layout is measured; fall back so
             // we never request an empty page or stall pagination.
@@ -83,17 +93,30 @@ export default defineStore('playlist-tracks', {
             // incl. orphans), NOT the resolved-track count. Orphan hashes make
             // resolved-count < trackhash-index, so using allTracks.length as the
             // offset drifts and either re-requests or skips windows.
-            const start = isFreshLoad || fetchAll ? 0 : this.loadedHashCount
-            const playlist = await getPlaylist(id, no_tracks, start, limit)
+            let start = 0
+            let playlist: Awaited<ReturnType<typeof getPlaylist>>
+            let writes: number
+            do {
+                // Not between a write and its answer (utils/playlistWrites.ts).
+                await writesSettled(id)
+                if (this.visit !== visit) return
 
-            // The answer can outlive the page: navigated to another playlist
-            // meanwhile, this list belongs to the old one and must not replace
-            // or extend the new one's tracks.
-            if (!isFreshLoad && this.info.id !== id) return
+                writes = writesStarted(id)
+                start = isFreshLoad || fetchAll ? 0 : this.loadedHashCount
+                playlist = await getPlaylist(id, no_tracks, start, limit)
+
+                // The answer can outlive the page: navigated to another playlist
+                // meanwhile, this list belongs to the old one and must not replace
+                // or extend the new one's tracks.
+                if (this.visit !== visit || (!isFreshLoad && this.info.id !== id)) return
+            } while (!no_tracks && writesStarted(id) !== writes)
 
             // A refused request answers null, it does not throw. Taken for an
             // empty page, it emptied the list on screen and marked it complete.
             if (!isFreshLoad && !playlist) return
+            // A page that was overtaken by the whole list has nothing to add, and
+            // would set the cursor back to its own end.
+            if (!isFreshLoad && !fetchAll && this.allLoaded && !no_tracks) return
 
             if (isFreshLoad) {
                 this.info = playlist?.info || ({} as Playlist)
@@ -219,17 +242,11 @@ export default defineStore('playlist-tracks', {
          * never a filtered or re-sorted view.
          */
         async startEditing(focusTrackhash = '') {
-            const id = this.info.id
-            if (!this.allLoaded) await this.fetchAll(id, false, true)
-            // Switched playlists while the full list loaded: opening the edit
-            // mode now would show one playlist's tracks under another's header,
-            // and "Remove" would post the old hashes to the new playlist's id.
-            if (this.info.id !== id) return
-            // The rest did not arrive: a part of the list is not the order.
-            if (!this.allLoaded) {
-                useToast().showNotification('Could not load the whole playlist', NotifType.Error)
-                return
-            }
+            // Not on a part of the list when the rest did not arrive. And not when
+            // the page switched playlists meanwhile: the edit mode would show one
+            // playlist's tracks under another's header, and "Remove" would post
+            // the old hashes to the new playlist's id.
+            if (!(await this.ensureAllLoaded())) return
             this.query = ''
             this.clearView()
             this.editFocus = focusTrackhash
@@ -241,22 +258,30 @@ export default defineStore('playlist-tracks', {
          * scrolled so far, so the first of them loads the rest; the ones after
          * it join the same load. Never rejects: a failed load leaves the view
          * on the pages it has (and says so), and the next try starts it again.
+         *
+         * Resolves to whether the whole list is there and still the one this was
+         * asked for. `false` with a changed `visit` means another list is open.
          */
-        async ensureAllLoaded(): Promise<void> {
-            if (this.allLoaded) return
-            const id = this.info.id
-            if (searchLoad?.id !== id) {
-                const done = this.fetchAll(id, false, true)
+        async ensureAllLoaded(): Promise<boolean> {
+            if (this.allLoaded) return true
+            // Nothing of this playlist has arrived yet, so `info` names the one
+            // before it: there is no id to ask with.
+            if (!this.loadedHashCount) return false
+
+            const { visit } = this
+            if (fullLoad?.visit !== visit) {
+                const done = this.fetchAll(this.info.id, false, true)
                     .catch(() => {})
                     .finally(() => {
-                        if (searchLoad?.done === done) searchLoad = null
-                        if (this.info.id === id && !this.allLoaded) {
+                        if (fullLoad?.done === done) fullLoad = null
+                        if (this.visit === visit && !this.allLoaded) {
                             useToast().showNotification('Could not load the whole playlist', NotifType.Error)
                         }
                     })
-                searchLoad = { id, done }
+                fullLoad = { visit, done }
             }
-            await searchLoad.done
+            await fullLoad.done
+            return this.visit === visit && this.allLoaded
         },
         /**
          * The in-playlist search. It answers over the WHOLE playlist, not the
@@ -310,6 +335,7 @@ export default defineStore('playlist-tracks', {
         // Clears the loaded tracklist and its pagination state. Call this when
         // switching to a different playlist so stale tracks/offset don't leak.
         resetTracks() {
+            this.visit = ++visits
             this.allTracks = []
             this.allLoaded = false
             this.loadedHashCount = 0
@@ -319,7 +345,11 @@ export default defineStore('playlist-tracks', {
             this.stopEditing()
         },
         resetAll() {
+            const { visit } = this
             setTimeout(() => {
+                // Another playlist was opened within that second. While it loads
+                // the route still names the page before it.
+                if (this.visit !== visit) return
                 if (router.currentRoute.value.name == Routes.playlist) return
                 this.resetTracks()
             }, 1000)

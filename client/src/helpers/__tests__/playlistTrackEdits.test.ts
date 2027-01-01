@@ -1,3 +1,4 @@
+import { flushPromises } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -241,5 +242,125 @@ describe("entering the edit mode", () => {
     await playlist.startEditing();
     playlist.resetTracks();
     expect(playlist.editing).toBe(false);
+  });
+});
+
+// A write acts on a list it was not asked for when that list changes in between.
+describe("what comes in between", () => {
+  const later = <T>() => {
+    let answer: (value: T) => void = () => {};
+    const promise = new Promise<T>(resolve => (answer = resolve));
+    return { promise, answer: (value: T) => answer(value) };
+  };
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+    vi.mocked(getPlaylist).mockReset();
+  });
+
+  it("a drop that waits for the rest does not move a track of the next playlist", async () => {
+    const playlist = setup(["a", "b", "c"]);
+    playlist.allLoaded = false;
+    const list = later<never>();
+    vi.mocked(getPlaylist).mockReturnValueOnce(list.promise);
+
+    const dropped = movePlaylistTrackTo(0, 3);
+    await flushPromises();
+    playlist.resetTracks();
+    setup(["x", "y", "z"]);
+    playlist.info = { ...playlist.info, id: 9 } as never;
+    list.answer({ info: {}, tracks: ["a", "b", "c", "d"].map(h => track(h)) } as never);
+
+    expect(await dropped).toBe(false);
+    expect(move).not.toHaveBeenCalled();
+    expect(order()).toEqual(["x", "y", "z"]);
+  });
+
+  it.each([
+    ["a new first track", ["n", "a", "b", "c"]],
+    ["another track in its place", ["n", "b", "c", "a"]],
+    ["another track above the gap", ["a", "b", "n", "c"]],
+  ])("nor another track of the same one, when the list that arrives has %s", async (_what, hashes) => {
+    const playlist = setup(["a", "b", "c"]);
+    playlist.allLoaded = false;
+    vi.mocked(getPlaylist).mockResolvedValueOnce({ info: {}, tracks: hashes.map(h => track(h)) } as never);
+
+    expect(await movePlaylistTrackTo(0, 3)).toBe(false);
+    expect(move).not.toHaveBeenCalled();
+  });
+
+  it("a refused move is not taken back on the next playlist", async () => {
+    setup();
+    const answer = later<boolean>();
+    move.mockReturnValueOnce(answer.promise);
+    const moved = movePlaylistTrackTo(0, 3);
+
+    usePlaylistStore().resetTracks();
+    setup(["x", "y", "z", "w"]);
+    answer.answer(false);
+
+    expect(await moved).toBe(false);
+    expect(order()).toEqual(["x", "y", "z", "w"]);
+  });
+
+  it("a queue started from the sorted list meanwhile keeps its order", async () => {
+    setup(["c", "a", "b"]);
+    const tracklist = useTracklist();
+    tracklist.from = { type: FromOptions.playlist, id: 7, name: "Mix" } as never;
+    tracklist.tracklist = ["c", "a", "b"].map(h => track(h));
+    const mirror = vi.spyOn(tracklist, "moveTrack").mockImplementation(() => undefined as never);
+    const answer = later<boolean>();
+    move.mockReturnValueOnce(answer.promise);
+
+    const moved = movePlaylistTrackTo(0, 3);
+    tracklist.tracklist = ["a", "b", "c"].map(h => track(h));
+    answer.answer(true);
+
+    expect(await moved).toBe(true);
+    expect(mirror).not.toHaveBeenCalled();
+  });
+
+  it("a removal drops its row although the whole list was loaded while it ran", async () => {
+    const playlist = setup(["a", "b", "c"]);
+    playlist.allLoaded = false;
+    const before = later<never>();
+    vi.mocked(getPlaylist).mockReturnValueOnce(before.promise);
+    vi.mocked(getPlaylist).mockResolvedValueOnce({ info: {}, tracks: ["a", "c", "d"].map(h => track(h)) } as never);
+    const whole = playlist.ensureAllLoaded();
+    await flushPromises();
+
+    const answer = later<boolean>();
+    remove.mockReturnValueOnce(answer.promise);
+    const removed = removePlaylistTrack(1);
+    // Read on the server before the removal: it still names "b".
+    before.answer({ info: {}, tracks: ["a", "b", "c", "d"].map(h => track(h)) } as never);
+    await flushPromises();
+    answer.answer(true);
+
+    expect(await removed).toBe(true);
+    await whole;
+    expect(order()).toEqual(["a", "c", "d"]);
+  });
+
+  describe("a menu opened before the list changed", () => {
+    it("removes the track it was opened on, at its new place", async () => {
+      setup(["b", "c", "d"]);
+      remove.mockResolvedValue(true);
+
+      expect(await removePlaylistTrack(1, true, { expect: { pid: 7, trackhash: "b" } })).toBe(true);
+      expect(remove.mock.calls[0][1]).toEqual([{ trackhash: "b", index: 0 }]);
+      expect(order()).toEqual(["c", "d"]);
+    });
+
+    it.each([
+      ["is gone", ["c", "d"], 7],
+      ["stands there twice", ["c", "x", "b", "b"], 7],
+      ["belongs to another playlist", ["a", "b"], 9],
+    ])("removes nothing when that track %s", async (_why, hashes, pid) => {
+      setup(hashes);
+      expect(await removePlaylistTrack(1, true, { expect: { pid, trackhash: "b" } })).toBe(false);
+      expect(remove).not.toHaveBeenCalled();
+    });
   });
 });
