@@ -20,7 +20,7 @@
                 :aria-pressed="playlist.filters[chip.name]"
                 @click="playlist.toggleFilter(chip.name)"
             >
-                {{ chip.label }}
+                {{ chip.text }}
             </button>
             <div class="ah-sort">
                 <DropDown
@@ -120,10 +120,10 @@ const shownLabel = computed(() =>
 
 const showView = computed(() => Boolean(props.shapeable) && !props.editing)
 
-const CHIPS: { name: keyof PlaylistFilters; label: string }[] = [
-    { name: 'unplayed', label: 'Unplayed' },
-    { name: 'favorites', label: 'Favorites' },
-    { name: 'topRated', label: 'Rated 4+' },
+const CHIPS: { name: keyof PlaylistFilters; text: string }[] = [
+    { name: 'unplayed', text: 'Unplayed' },
+    { name: 'favorites', text: 'Favorites' },
+    { name: 'topRated', text: 'Rated 4+' },
 ]
 
 const sortItems = computed(() => [

@@ -174,7 +174,10 @@ describe('what plays', () => {
             return { info: {}, tracks: [] }
         })
         await click(w, 0)
+        expect(setFromPlaylist).not.toHaveBeenCalled()
 
+        playlist.info = { ...playlist.info, id: 7 } as never
+        await playFrom(playSources.playlist)
         expect(setFromPlaylist).not.toHaveBeenCalled()
     })
 
