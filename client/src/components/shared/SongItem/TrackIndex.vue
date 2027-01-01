@@ -6,7 +6,7 @@
     <div v-if="is_current" class="now-playing-meter">
       <PlayingMeter :playing="is_current_playing" />
     </div>
-    <div v-else class="text">
+    <div v-else class="text" :class="{ long: String(index).length > 2 }">
       {{ index }}
     </div>
   </div>
@@ -58,6 +58,13 @@ defineProps<{
     font-size: 0.76rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
+    // One line, always: "145" broke into "14" over "5" inside the disc.
+    white-space: nowrap;
+
+    &.long {
+      font-size: 0.62rem;
+    }
+
     // ⚠️ A four-digit ordinal does not fit: 23px of inner width against ~7.3px
     // per tabular digit. Playlists that long exist, and without this the numeral
     // would break OUT of the disc and run under the cover instead of the disc

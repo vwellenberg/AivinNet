@@ -35,6 +35,8 @@ export async function movePlaylistTrackTo(from: number, gap: number): Promise<bo
     // loaded yet. Load the rest first; the same gap then names the real neighbour.
     if (!playlist.allLoaded && gap >= playlist.allTracks.length) {
         await playlist.fetchAll(playlist.info.id, false, true)
+        // Still not complete: the neighbour is unknown, so there is no move.
+        if (!playlist.allLoaded) return false
     }
 
     const move = resolveMove(playlist.allTracks, from, gap)

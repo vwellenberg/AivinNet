@@ -17,7 +17,7 @@ const mk = (n: number, over: Partial<Track> = {}): Track =>
         filepath: `/music/${n}.mp3`,
         title: `Track ${n}`,
         album: 'Album A',
-        artists: [{ name: 'Artist A', image: 'a.webp?pathhash=abc', artisthash: 'a', trackcount: 1, albumcount: 1 }],
+        artists: [{ name: 'Artist A', image: 'a.webp?pathhash=abc', artisthash: 'a', trackcount: 1, albumcount: 1, duration: 0, color: '', genres: [] }],
         albumartists: [],
         duration: 100,
         bitrate: 320,
@@ -79,6 +79,13 @@ describe('filters', () => {
         expect(shapeTracks(played, '', false, { unplayed: true, favorites: true, topRated: true })).toEqual([])
     })
 
+    it('reads the heart and the rating where the caller says', () => {
+        const marks = { favorite: (t: Track) => t.trackhash === 'h1', rating: (t: Track) => (t.trackhash === 'h2' ? 5 : 0) }
+        // h4 shipped as a favorite and h5 with 5 stars; both were taken back since.
+        expect(hashes(shapeTracks(tracks, '', false, { ...NONE, favorites: true }, marks))).toEqual(['h1'])
+        expect(hashes(shapeTracks(tracks, '', false, { ...NONE, topRated: true }, marks))).toEqual(['h2'])
+    })
+
     it('no chip active keeps every track', () => {
         expect(hashes(shapeTracks(tracks, '', false, NONE))).toHaveLength(tracks.length)
     })
@@ -98,8 +105,8 @@ describe('sort keys', () => {
 
     it('artist uses the first artist, both directions', () => {
         const tracks = [
-            mk(1, { artists: [{ name: 'Zed', image: '', artisthash: 'z', trackcount: 1, albumcount: 1 }] }),
-            mk(2, { artists: [{ name: 'Amy', image: '', artisthash: 'a', trackcount: 1, albumcount: 1 }] }),
+            mk(1, { artists: [{ name: 'Zed', image: '', artisthash: 'z', trackcount: 1, albumcount: 1, duration: 0, color: '', genres: [] }] }),
+            mk(2, { artists: [{ name: 'Amy', image: '', artisthash: 'a', trackcount: 1, albumcount: 1, duration: 0, color: '', genres: [] }] }),
             mk(3, { artists: [] }),
         ]
         expect(hashes(shapeTracks(tracks, 'artist', false, NONE))).toEqual(['h3', 'h2', 'h1'])

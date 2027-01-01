@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FromOptions } from "@/enums";
 import { movePlaylistTrackTo, removePlaylistTrack } from "@/helpers/playlistTrackEdits";
-import { movePlaylistTrack, removeTracks } from "@/requests/playlists";
+import { getPlaylist, movePlaylistTrack, removeTracks } from "@/requests/playlists";
+import { useToast } from "@/stores/notification";
 import usePlaylistStore from "@/stores/pages/playlist";
 import useTracklist from "@/stores/queue/tracklist";
 
@@ -65,6 +66,17 @@ describe("moving a track", () => {
 
     expect(await pending).toBe(true);
     expect(move).toHaveBeenCalledWith(7, "a", "d");
+  });
+
+  it("does not move to an end it does not know: the rest did not arrive", async () => {
+    // Without the neighbour the anchor is null, and null is the end of the WHOLE list.
+    const playlist = setup(["a", "b", "c"]);
+    playlist.allLoaded = false;
+    vi.mocked(getPlaylist).mockResolvedValue(null);
+
+    expect(await movePlaylistTrackTo(0, 3)).toBe(false);
+    expect(move).not.toHaveBeenCalled();
+    expect(order()).toEqual(["a", "b", "c"]);
   });
 
   it("loads the rest before a drop below the last loaded row of a partly loaded list", async () => {
@@ -183,7 +195,9 @@ describe("entering the edit mode", () => {
     const playlist = setup();
     playlist.allLoaded = false;
     playlist.query = "gen";
-    const fetchAll = vi.spyOn(playlist, "fetchAll").mockResolvedValue(undefined as never);
+    const fetchAll = vi.spyOn(playlist, "fetchAll").mockImplementation(async () => {
+      playlist.allLoaded = true;
+    });
 
     await playlist.startEditing("c");
 
@@ -192,6 +206,20 @@ describe("entering the edit mode", () => {
     expect(playlist.editFocus).toBe("c");
     // Every track, in stored order — never a filtered view.
     expect(playlist.query).toBe("");
+  });
+
+  it("does not open on a part of the list when the rest did not arrive", async () => {
+    const playlist = setup();
+    playlist.allLoaded = false;
+    playlist.query = "gen";
+    vi.mocked(getPlaylist).mockResolvedValue(null);
+
+    await playlist.startEditing();
+
+    expect(playlist.editing).toBe(false);
+    expect(playlist.query).toBe("gen");
+    expect(order()).toEqual(["a", "b", "c", "d"]);
+    expect(useToast().notifs.map(n => n.text)).toEqual(["Could not load the whole playlist"]);
   });
 
   it("does not open when the page switched playlists while the list loaded", async () => {

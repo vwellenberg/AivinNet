@@ -4,19 +4,37 @@ import { ComputedRef } from 'vue'
 import { useFuse } from '@/utils'
 
 import { paths } from '@/config'
-import { FuseTrackOptions } from '@/enums'
+import { FuseTrackOptions, NotifType, favType } from '@/enums'
 import { Artist, FuseResult, Playlist, Track } from '@/interfaces'
 import { getPlaylist, removeBannerImage } from '@/requests/playlists'
 import setColorsToStore from '@/utils/colortools/setColorsToStore'
 import { Routes, router } from '@/router'
 import { track_limit } from '../content-width'
-import { PlaylistFilters, PlaylistSortKey, SORT_DEFAULT_REVERSE, isViewShaped, noFilters, shapeTracks } from '@/utils/playlistView'
+import useFavorites from '@/stores/favorites'
+import { useToast } from '@/stores/notification'
+import useRatings from '@/stores/ratings'
+import {
+    PlaylistFilters,
+    PlaylistSortKey,
+    SORT_DEFAULT_REVERSE,
+    TrackMarks,
+    isViewShaped,
+    noFilters,
+    shapeTracks,
+} from '@/utils/playlistView'
 
 // The full load a search, sort or filter started, so the next keystroke or
 // click joins it instead of asking the server for the whole playlist again.
 // Keyed by playlist: a load still running for the previous one must not stand
 // in for this one's.
 let searchLoad: { id: number; done: Promise<void> } | null = null
+
+// A heart or a rating given since the page loaded lives in its own store, not on
+// this page's copy of the track (.claude/rules/stores-and-state.md).
+const liveMarks: TrackMarks = {
+    favorite: track => useFavorites().flag(favType.track, track.trackhash) ?? Boolean(track.is_favorite),
+    rating: track => useRatings().rating(track.trackhash, track.rating ?? null) ?? 0,
+}
 
 export default defineStore('playlist-tracks', {
     state: () => ({
@@ -72,6 +90,10 @@ export default defineStore('playlist-tracks', {
             // meanwhile, this list belongs to the old one and must not replace
             // or extend the new one's tracks.
             if (!isFreshLoad && this.info.id !== id) return
+
+            // A refused request answers null, it does not throw. Taken for an
+            // empty page, it emptied the list on screen and marked it complete.
+            if (!isFreshLoad && !playlist) return
 
             if (isFreshLoad) {
                 this.info = playlist?.info || ({} as Playlist)
@@ -203,6 +225,11 @@ export default defineStore('playlist-tracks', {
             // mode now would show one playlist's tracks under another's header,
             // and "Remove" would post the old hashes to the new playlist's id.
             if (this.info.id !== id) return
+            // The rest did not arrive: a part of the list is not the order.
+            if (!this.allLoaded) {
+                useToast().showNotification('Could not load the whole playlist', NotifType.Error)
+                return
+            }
             this.query = ''
             this.clearView()
             this.editFocus = focusTrackhash
@@ -213,18 +240,19 @@ export default defineStore('playlist-tracks', {
          * the sort and the filters all answer over every track, not the pages
          * scrolled so far, so the first of them loads the rest; the ones after
          * it join the same load. Never rejects: a failed load leaves the view
-         * on the pages it has, and the next try starts it again.
+         * on the pages it has (and says so), and the next try starts it again.
          */
         async ensureAllLoaded(): Promise<void> {
             if (this.allLoaded) return
             const id = this.info.id
             if (searchLoad?.id !== id) {
-                // A failed load leaves the view on the pages it has; the next
-                // try starts it again. Never a rejection for the caller to drop.
                 const done = this.fetchAll(id, false, true)
                     .catch(() => {})
                     .finally(() => {
                         if (searchLoad?.done === done) searchLoad = null
+                        if (this.info.id === id && !this.allLoaded) {
+                            useToast().showNotification('Could not load the whole playlist', NotifType.Error)
+                        }
                     })
                 searchLoad = { id, done }
             }
@@ -320,7 +348,14 @@ export default defineStore('playlist-tracks', {
                 return t
             })
 
-            return shapeTracks(list, this.sortBy, this.sortReverse, this.filters)
+            return shapeTracks(list, this.sortBy, this.sortReverse, this.filters, liveMarks)
+        },
+
+        // The sorted and filtered list whatever the find says: what a click on a
+        // row plays. The find locates a track, it does not make a new list.
+        shapedTracks(): Track[] {
+            const list = this.allTracks.map((track, index) => ({ ...track, index }))
+            return shapeTracks(list, this.sortBy, this.sortReverse, this.filters, liveMarks)
         },
     },
 })

@@ -16,7 +16,11 @@ vi.mock('@/router', () => ({
     Routes: { playlist: 'playlist' },
 }))
 
+import { favType } from '@/enums'
+import useFavorites from '../favorites'
+import { useToast } from '../notification'
 import usePlaylistStore from '../pages/playlist'
+import useRatings from '../ratings'
 
 const mkTrack = (n: number) => ({
     trackhash: `h${n}`,
@@ -395,6 +399,55 @@ describe('playlist store sort and filter', () => {
 
         expect(getPlaylist).toHaveBeenCalledTimes(2)
         expect(store.allLoaded).toBe(true)
+    })
+
+    it('a refused load keeps the rows, says so, and the next click tries again', async () => {
+        const store = await firstPageOf120()
+        getPlaylist.mockResolvedValueOnce(null) // useAxios answers, it does not throw
+
+        await store.setSort('title')
+        expect(store.allTracks).toHaveLength(50)
+        expect(store.allLoaded).toBe(false)
+        expect(useToast().notifs.map(n => n.text)).toEqual(['Could not load the whole playlist'])
+
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(120), tracks: all120() })
+        await store.toggleFilter('unplayed')
+        expect(store.allTracks).toHaveLength(120)
+        expect(store.allLoaded).toBe(true)
+    })
+
+    it('a heart or a rating given on the page counts at once, a taken back one no longer', async () => {
+        const store = loaded([
+            { ...mkTrack(1), is_favorite: false, rating: null },
+            { ...mkTrack(2), is_favorite: true, rating: 5 },
+        ])
+        useFavorites().record(favType.track, 'h1', true)
+        useFavorites().record(favType.track, 'h2', false)
+        useRatings().record('h1', 4)
+        useRatings().record('h2', null)
+
+        await store.toggleFilter('favorites')
+        expect(store.tracks.map(t => t.trackhash)).toEqual(['h1'])
+        await store.toggleFilter('favorites')
+        await store.toggleFilter('topRated')
+        expect(store.tracks.map(t => t.trackhash)).toEqual(['h1'])
+    })
+
+    it('shapedTracks is the sorted and filtered list whatever the find says', async () => {
+        const store = loaded([
+            { ...mkTrack(1), title: 'Charlie', is_favorite: true },
+            { ...mkTrack(2), title: 'Alpha', is_favorite: true },
+            { ...mkTrack(3), title: 'Bravo' },
+        ])
+        await store.setSort('title')
+        await store.toggleFilter('favorites')
+        await store.setQuery('Charlie')
+
+        expect(store.tracks.map(t => t.trackhash)).toEqual(['h1'])
+        expect(store.shapedTracks.map(t => [t.trackhash, t.index])).toEqual([
+            ['h2', 1],
+            ['h1', 0],
+        ])
     })
 
     it('resetTracks drops the view together with the playlist it was set on', () => {

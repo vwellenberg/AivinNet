@@ -24,7 +24,8 @@
             </button>
             <div class="ah-sort">
                 <DropDown
-                    component_key="playlist-sort"
+                    component_key="playlist-tracks-sort"
+                    prefix="Sort: "
                     :items="sortItems"
                     :current="currentSort"
                     :reverse="playlist.sortBy ? playlist.sortReverse : 'hide'"
@@ -36,7 +37,7 @@
             <div v-if="editing" class="ah-label">
                 Edit order <span class="ah-count">· {{ count }}</span>
             </div>
-            <div v-else class="ah-label ah-nowrap">{{ label ?? 'All Tracks' }}</div>
+            <div v-else class="ah-label ah-nowrap">{{ label ?? shownLabel }}</div>
             <div v-if="hint" class="ah-hint ellip">{{ hint }}</div>
             <div v-if="showDateHeading" class="date-added-heading">Date added</div>
             <ListFind
@@ -110,6 +111,13 @@ const showDateHeading = computed(
     () => Boolean(props.show_date_added) && !props.editing && !isSmall.value && !isMedium.value
 )
 
+// A filtered list is not "All Tracks": the caption says how much of it is left.
+const shownLabel = computed(() =>
+    Object.values(playlist.filters).some(Boolean)
+        ? `${playlist.tracks.length} of ${playlist.allTracks.length}`
+        : 'All Tracks'
+)
+
 const showView = computed(() => Boolean(props.shapeable) && !props.editing)
 
 const CHIPS: { name: keyof PlaylistFilters; label: string }[] = [
@@ -119,7 +127,7 @@ const CHIPS: { name: keyof PlaylistFilters; label: string }[] = [
 ]
 
 const sortItems = computed(() => [
-    { key: '', title: 'Custom order' },
+    { key: '', title: props.show_added_sort ? 'Custom order' : 'Default order' },
     { key: 'title', title: 'Title' },
     { key: 'artist', title: 'Artist' },
     { key: 'album', title: 'Album' },
@@ -384,18 +392,9 @@ function onSortPicked(item: { key: string }) {
     flex-wrap: wrap;
     align-items: center;
     gap: $small;
-    padding: 0 1rem $small;
-
-    @media only screen and (max-width: 724px) {
-        padding-left: 0.5rem;
-        padding-right: 0.5rem;
-    }
-}
-
-// The rows' lead, as the caption bar uses it, so the chips start where the
-// track rows' content starts.
-.p-after-header.caps-list > .ah-view {
-    padding-left: $songlist-lead;
+    // No inset: the row's two ends stand on the edges of the head above it and
+    // of the list below it.
+    padding-bottom: $small;
 }
 
 // A pill, like the Home genre chips and the search tabs: the role carries the
@@ -418,11 +417,32 @@ function onSortPicked(item: { key: string }) {
     }
 }
 
-// Wide enough for "Date added" and the arrow; pushed to the row's end so the
-// chips read as the filter and the menu as the sort.
+// As wide as the sort menus of the Playlists, Albums and Artists pages; pushed
+// to the row's end so the chips read as the filter and the menu as the sort.
 .p-after-header .ah-sort {
-    width: 9.5rem;
+    width: 13rem;
     max-width: 100%;
     margin-left: auto;
+}
+
+// The open menu hangs over the track rows. Every row of the scroller is a
+// positioned sibling and a later one paints over an earlier one, so the one
+// holding the menu has to stand above them (SortBanner.vue does the same).
+.vue-recycle-scroller__item-view:has(.ah-view) {
+    z-index: 40;
+}
+
+// On a phone the chips share one line and the menu takes the next: with the
+// role's own padding the third chip dropped to a line of its own at 360px, with
+// $small still at 320px.
+@include largePhones {
+    .p-after-header .ah-chip {
+        flex: 1 1 auto;
+        padding: 0 0.4rem;
+    }
+
+    .p-after-header .ah-sort {
+        width: 100%;
+    }
 }
 </style>

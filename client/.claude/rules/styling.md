@@ -2710,8 +2710,10 @@ deshalb aus). Drei Dinge dazu:
   die Zeilen auf dem Schirm (eine Löschung im Undo-Fenster ist dort schon weg), und „Done" muss
   diese Löschung abschließen, bevor der Modus zugeht.
 - **Der Wechsel zwischen den Modi behält die Scroll-Position** (`PlaylistView/index.vue`): Kopf,
-  Leiste und 72-px-Zeile sind in beiden gleich, ein Offset meint also dieselbe Stelle. Sonst warf
-  „Done" in einer langen Playlist an den Anfang zurück.
+  Leiste und 72-px-Zeile sind in beiden gleich, ein Offset meint also dieselbe Stelle; nur die Zeile mit
+  Sortierung und Filtern fehlt im Bearbeiten-Modus, ihre Höhe kommt dazu. ⚠️ Der virtuelle Scroller ist
+  im ersten Frame nur so hoch wie er selbst (817 px, ~50 ms später 28.865): Ein `scrollTop` davor landet
+  bei 0, und „Done" warf bis 2027-01-02 genau so an den Anfang. Erst schreiben, wenn die Höhe reicht.
 
 ## ⚠️ Regler-Geometrie hat EINE Quelle
 

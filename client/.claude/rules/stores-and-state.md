@@ -65,6 +65,24 @@ gekostet hat.
   (`utils/dragReorder.ts`) über die Referenz der **folgenden** sichtbaren Zeile in den Drop-Gap
   des Stores.
 
+## Playlist sortieren und filtern: nur die Ansicht (`utils/playlistView.ts`)
+
+Das Sortier-Menü und die Chips über der Trackliste formen nur, was `playlist.tracks` liefert. Die
+gespeicherte Reihenfolge (`allTracks`) fasst niemand an, also gilt, solange `viewShaped` wahr ist:
+
+- **`track.index` bleibt die Position in `allTracks`**, auch sortiert. Entfernen, Abspielen und der
+  Scroller-Key rechnen damit. Die Zahl auf der Zeile zählt dagegen die Zeilen auf dem Schirm.
+- **Kein Drag** (`droppable: false`): Die Zeilen stehen nicht in der Reihenfolge, die ein Move meint.
+  Der Bearbeiten-Modus setzt Sortierung, Filter und Suche zurück, bevor er aufgeht.
+- **Gespielt wird, was man sieht:** Ein Klick nimmt `shapedTracks`. Die Suche ändert daran nichts, sie
+  findet einen Track und macht keine neue Liste.
+- **Herz und Bewertung kommen aus den Registern** (`liveMarks`), nicht von der Kopie der Seite. Sonst
+  fehlte ein eben vergebenes Herz unter „Favorites“.
+- **Alles, was die ganze Liste braucht, geht durch `ensureAllLoaded()`** (Suche, Sortierung, Filter,
+  Play): ein gemeinsamer Ladevorgang. ⚠️ `getPlaylist` **lehnt nicht ab, es liefert `null`**. Als leere
+  Seite genommen, leerte ein Verbindungsfehler die Liste und markierte sie als vollständig. Wer danach
+  die ganze Liste voraussetzt (Bearbeiten, Drop ans Ende), fragt deshalb noch einmal `allLoaded`.
+
 ## ⚠️ Derselbe Track ist mehrere Objekte — Zustand pro HASH veröffentlichen (#543)
 
 Ein Track liegt gleichzeitig in mehreren Stores: auf der Seite, die ihn listet (`pages/folder`,

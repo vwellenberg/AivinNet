@@ -41,7 +41,7 @@
                     <component
                         :is="item.component"
                         v-bind="item.props"
-                        @playThis="playFromPlaylistPage(item.props.index - 1)"
+                        @playThis="playFromPlaylistPage(item.props.track.index)"
                         @trackDropped="onTrackDropped"
                         @edit="playlist.startEditing()"
                     ></component>
@@ -178,7 +178,10 @@ const scrollerItems = computed(() => {
             component: SongItem,
             props: {
                 track: track,
-                index: track.index + 1,
+                // The number on the row. Sorted or filtered it counts the rows on
+                // screen ("Plays" then reads as a ranking); otherwise it is the
+                // track's place in the playlist, under a find as well.
+                index: (playlist.viewShaped ? i : track.index) + 1,
                 // Frame caps follow the RENDERED position (i), not track.index:
                 // under an in-playlist search track.index is the refIndex into
                 // the unfiltered list, so the first/last filtered row would
@@ -289,23 +292,25 @@ function stopAutoScroll() {
 async function playFromPlaylistPage(index: number) {
     const { name, id } = playlist.info
 
-    if (!playlist.allLoaded) {
-        // Load the complete tracklist before building the queue. Gate on
-        // allLoaded (not tracks.length !== count): an orphan trackhash keeps
-        // count > resolvable tracks forever, so the old gate re-fetched on
-        // every play. Await so the queue is built from the complete list.
-        await playlist.fetchAll(id, false, true)
-    }
+    // Load the complete tracklist before building the queue, and await it. It
+    // gates on allLoaded (not tracks.length !== count): an orphan trackhash
+    // keeps count > resolvable tracks forever, so the old gate re-fetched on
+    // every play.
+    await playlist.ensureAllLoaded()
+    // Another playlist was opened meanwhile: this click was not on its rows.
+    if (playlist.info.id !== id) return
 
-    // Once the view is sorted or filtered, what you see is what plays: the
-    // queue is the list on screen, in its order, and the row you clicked is
-    // found in that list. Without a view the whole playlist plays, even with
-    // a find query on — the find is a way to locate a track, not a new list.
+    // Sorted or filtered, what you see is what plays: the queue takes the view's
+    // order, and the clicked row is found in it. A find query changes nothing
+    // either way: it locates a track, it does not make a new list.
     if (playlist.viewShaped) {
-        const pos = playlist.tracks.findIndex(t => t.index === index)
-        tracklist.setFromPlaylist(name, id, playlist.tracks)
-        queue.play(Math.max(0, pos))
-        return
+        const list = playlist.shapedTracks
+        const pos = list.findIndex(t => t.index === index)
+        if (pos !== -1) {
+            tracklist.setFromPlaylist(name, id, list)
+            queue.play(pos)
+            return
+        }
     }
 
     tracklist.setFromPlaylist(name, id, playlist.allTracks)
@@ -315,18 +320,31 @@ async function playFromPlaylistPage(index: number) {
 // The two modes share the header, the caption height and the 72px row, so a
 // scroll offset means the same place in both: carry it across the switch, or
 // "Done" throws the user back to the top of a long playlist. Read before the
-// swap (a `pre` watcher runs before the render), written after it — one frame
-// later, so the virtual scroller has laid out its first measurement.
+// swap (a `pre` watcher runs before the render), written after it, once the new
+// scroller is tall enough to hold it: the virtual one opens at its own height
+// and takes a few frames to lay the list out, and a write before that lands at 0
+// (measured: 817px on the first frame, 28,865px about 50ms later).
+// One thing they do not share is the sort and filter row, which the edit mode
+// does not have: coming back to a place below it, its height is added.
 // (Opened from a track's menu, EditList scrolls to that track afterwards.)
 watch(
     () => playlist.editing,
-    async () => {
+    async editing => {
         const offset = document.getElementById('contentscroller')?.scrollTop ?? 0
         await nextTick()
-        requestAnimationFrame(() => {
+        let frames = 0
+        const restore = () => {
             const el = document.getElementById('contentscroller')
-            if (el && !playlist.editFocus) el.scrollTop = offset
-        })
+            // Switched again, or left the page: this place is no longer asked for.
+            if (!el || playlist.editFocus || playlist.editing !== editing) return
+            const box = editing ? null : el.querySelector('.ah-view')?.getBoundingClientRect()
+            const above = box ? box.top - el.getBoundingClientRect().top + el.scrollTop : 0
+            const top = offset + (box && offset > above ? box.height : 0)
+            // Bounded: a list that got shorter never reaches the old place.
+            if (el.scrollHeight - el.clientHeight < top && frames++ < 30) requestAnimationFrame(restore)
+            else el.scrollTop = top
+        }
+        requestAnimationFrame(restore)
     }
 )
 
