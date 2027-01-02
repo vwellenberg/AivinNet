@@ -67,6 +67,7 @@ import { useRouter } from "vue-router";
 
 // @stores
 import useAuth from "@/stores/auth";
+import useContextMenu from "@/stores/context";
 import useDeviceSync from "@/stores/devicesync";
 import useHome from "@/stores/home";
 import useLibraryCheck from "@/stores/libraryCheck";
@@ -83,6 +84,7 @@ import useTracker from "@/stores/tracker";
 
 // @utils
 import handleShortcuts from "@/helpers/useKeyboard";
+import { installTvRemote } from "@/helpers/useTvRemote";
 import { countDownOnStart } from "@/helpers/almostCompleteCountdown";
 import { lauflichtClasses, syncLauflicht } from "@/utils/lauflicht";
 import { appBodyClasses, paletteHtmlClasses } from "@/utils/theme";
@@ -135,7 +137,16 @@ const deviceSync = useDeviceSync();
 const playlistPage = usePlaylistPage();
 useTracker();
 
-handleShortcuts(useQueue, useModal);
+const tvRemote = installTvRemote(() => settings.tvRemoteEnabled);
+handleShortcuts(useQueue, useModal, () => settings.tvRemoteEnabled);
+watch(() => settings.tvRemoteEnabled, (enabled, wasEnabled) => {
+    document.body.classList.toggle("tv-remote", enabled);
+    if (wasEnabled && !enabled) tvRemote.resetFocus();
+}, { immediate: true });
+onBeforeUnmount(() => {
+    tvRemote.dispose();
+    document.body.classList.remove("tv-remote");
+});
 
 // "Almost complete" on Home counts down as a missing song starts, from any page.
 const home = useHome();
@@ -251,7 +262,12 @@ watch(
     { immediate: true }
 );
 
-router.afterEach(() => {
+router.afterEach((_to, _from, failure) => {
+    if (!failure && settings.tvRemoteEnabled) {
+        // Back with a menu open: it stayed, without focus, over the new page.
+        useContextMenu().hideContextMenu();
+        tvRemote.resetFocus();
+    }
     navigations.value += 1;
     (document.getElementById("acontent") as HTMLElement).scrollTo(0, 0);
     // The new page is in the DOM after the tick. A component Vue Router reuses

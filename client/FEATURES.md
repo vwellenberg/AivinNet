@@ -15,6 +15,10 @@ with upstream.
 
 ---
 
+## TV remote
+
+- 🆕 **Fire TV remote navigation** — use the directional pad to move between controls and OK to activate them or play a focused song. Left goes to the navigation, Left again to Play/Pause, and Up from there back to where you were; the page scrolls along with the focus. Settings → General → Shortcuts → TV remote offers Auto, On and Off per browser.
+
 ## Playlists
 
 - 🆕 **Drag-and-drop track reordering** — grab any row and drag it up/down. A blue

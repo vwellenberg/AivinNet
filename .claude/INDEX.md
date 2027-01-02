@@ -91,6 +91,7 @@ Wächter: `tests/test_context_index.py`. Jede Datei unter `.claude/rules/`, `cli
   setzt fort. Ebene 80, 1em aus der Bühne, nie `vh`. „Gesehen“ am
   Ende-Bild, der Bericht-Wächter ruht. Etikett auf einem Bild ≠ Überschrift. Knopf und Inhalt
   getrennt, sobald der Inhalt eine Liste trägt. Ebenen (Formen, Konfetti) nimmt die Rahmen-Regel aus.
+- **`client/.claude/rules/tv-remote.md`**: Steuerkreuz sucht zuerst im Bereich, Overlays begrenzen den Fokus, virtuelle Songzeilen brauchen eine prüfbare Identität.
 - **`client/.claude/rules/testing.md`** (`src/**/__tests__/**`): Ein Test führt aus, worum es geht
   (Wächter `testsRunCode`, Tests ohne Prüfung sind rot). `?raw` liefert bei
   `.scss` leer, also `readFileSync`. Ein Zensus über Bezeichner ist wertlos, jede Regel einmal

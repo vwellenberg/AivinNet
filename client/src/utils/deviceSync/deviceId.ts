@@ -3,6 +3,8 @@
 // Pure module (no store / no network). The id is persisted in localStorage;
 // the name/type are derived from the user agent for a friendly device label.
 
+import { isTvBrowser } from '@/utils/tvMode'
+
 const DEVICE_ID_KEY = 'aivinnet.device_id'
 
 export type DeviceType = 'mobile' | 'desktop'
@@ -56,11 +58,15 @@ function currentUserAgent(): string {
     return typeof navigator !== 'undefined' ? navigator.userAgent : ''
 }
 
+function currentTouchPoints(): number {
+    return typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0
+}
+
 /**
  * Friendly device name like "Chrome on Windows", derived from the user agent.
  * Falls back to "Browser" when neither browser nor OS can be identified.
  */
-export function detectDeviceName(userAgent: string = currentUserAgent()): string {
+export function detectDeviceName(userAgent = currentUserAgent(), maxTouchPoints = currentTouchPoints()): string {
     const ua = userAgent || ''
 
     let browser = 'Browser'
@@ -69,6 +75,8 @@ export function detectDeviceName(userAgent: string = currentUserAgent()): string
         browser = 'Edge'
     } else if (/Firefox\//.test(ua)) {
         browser = 'Firefox'
+    } else if (/\bSilk\//i.test(ua)) {
+        browser = 'Silk'
     } else if (/Chrome\//.test(ua)) {
         browser = 'Chrome'
     } else if (/Safari\//.test(ua)) {
@@ -78,7 +86,9 @@ export function detectDeviceName(userAgent: string = currentUserAgent()): string
     // Order matters: Android UAs contain "Linux", and iPhone/iPad UAs contain
     // "Mac OS X" — the more specific token must be tested first.
     let os = ''
-    if (/Windows/i.test(ua)) {
+    if (isTvBrowser(ua, maxTouchPoints)) {
+        os = 'Fire TV'
+    } else if (/Windows/i.test(ua)) {
         os = 'Windows'
     } else if (/Android/i.test(ua)) {
         os = 'Android'
@@ -105,6 +115,7 @@ export function isAutomatedBrowser(): boolean {
 }
 
 /** Coarse device class used for the device-list icon: mobile vs desktop. */
-export function detectDeviceType(userAgent: string = currentUserAgent()): DeviceType {
+export function detectDeviceType(userAgent = currentUserAgent(), maxTouchPoints = currentTouchPoints()): DeviceType {
+    if (isTvBrowser(userAgent, maxTouchPoints)) return 'desktop'
     return /Mobi|Android|iPhone|iPad/i.test(userAgent) ? 'mobile' : 'desktop'
 }

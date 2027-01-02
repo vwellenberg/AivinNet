@@ -23,6 +23,7 @@ import { normalizeLook, normalizePalette, type Look, type Palette } from '@/util
 import { normalizeMotion, type MotionSetting } from '@/utils/motion'
 import { normalizePageWidth, PAGE_WIDTH_DEFAULT } from '@/utils/pageWidth'
 import { normalizeTileSize, TILE_DEFAULT } from '@/utils/tileSize'
+import { isTvBrowser, normalizeTvRemote, type TvRemote } from '@/utils/tvMode'
 import { normalizeUiFont, type UiFont } from '@/utils/uiFont'
 import { REPLAYGAIN_MODES, type ReplayGainMode } from '@/utils/replayGain'
 
@@ -77,6 +78,7 @@ export default defineStore('settings', {
         show_advent: false,
         // Minimum width of a cover tile in px (utils/tileSize.ts), per device.
         tile_size: TILE_DEFAULT,
+        tv_remote: 'auto' as TvRemote,
         // Whether the device's "reduce motion" request is honoured (utils/motion.ts), per device.
         motion: <MotionSetting>'system',
         // Share of the free room beside the page in use, percent (utils/pageWidth.ts), per device.
@@ -572,6 +574,8 @@ export default defineStore('settings', {
         },
     },
     getters: {
+        tvRemoteEnabled: state => state.tv_remote === 'on' ||
+            (state.tv_remote === 'auto' && isTvBrowser(navigator.userAgent, navigator.maxTouchPoints)),
         crossfade_duration_seconds(): number {
             return this.crossfade_duration / 1000
         },
@@ -609,6 +613,7 @@ export default defineStore('settings', {
             // The font option was stored under another name before it was renamed.
             store.font = normalizeUiFont(store.font)
             store.tile_size = normalizeTileSize(store.tile_size)
+            store.tv_remote = normalizeTvRemote(store.tv_remote)
             store.page_width = normalizePageWidth(store.page_width)
             store.motion = normalizeMotion(store.motion)
 
