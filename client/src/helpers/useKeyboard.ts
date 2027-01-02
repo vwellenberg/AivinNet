@@ -15,12 +15,13 @@ function resetKeyFired() {
   key_down_fired = "";
 }
 
-export default function (queue: typeof useQueue, modal: typeof useModal) {
+export default function (queue: typeof useQueue, modal: typeof useModal, tvRemoteEnabled = () => false) {
   const q = queue();
   const radio = useRadio();
   trackFocusOrigin();
 
   window.addEventListener("keydown", (e: KeyboardEvent) => {
+    if (e.defaultPrevented && tvRemoteEnabled()) return;
     const target = e.target as HTMLElement;
 
     // The Rewind story lies over everything and answers its own keys. One that

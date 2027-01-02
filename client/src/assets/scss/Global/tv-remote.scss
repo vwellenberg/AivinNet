@@ -1,0 +1,31 @@
+// The focus from three metres away: a yellow band inside an ink one (paper in the
+// dark theme). One colour alone drowned, in ink between the ink frames of the
+// plates and in yellow on the playing row. The band is a box-shadow because an
+// outline has one colour only; for as long as it has the focus, a button gives up
+// its offset shadow for it.
+body.tv-remote :focus,
+body.tv-remote .songlist-item:focus-within {
+    outline: 5px solid $mem-focus !important;
+    outline-offset: 5px !important;
+    box-shadow: 0 0 0 5px $mem-yellow !important;
+}
+
+// Inside a row the control wears it, the row only keeps a thin frame.
+body.tv-remote .songlist-item:focus-within:not(:focus) {
+    outline-width: 2px !important;
+    outline-offset: 0 !important;
+    box-shadow: none !important;
+}
+
+// A row stands between its neighbours, which would paint over the band.
+body.tv-remote .vue-recycle-scroller__item-view:focus-within {
+    z-index: 5;
+}
+
+// Keep hover-only row actions available while the remote is inside the row.
+body.tv-remote .songlist-item:focus-within {
+    .heart-icon,
+    .track-rating.unrated {
+        visibility: visible;
+    }
+}

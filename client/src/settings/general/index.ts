@@ -25,6 +25,7 @@ import shortcutSettings from './shortcuts'
 import theme from './theme'
 import tileSize from './tile-size'
 import tracks from './tracks'
+import tvRemote from './tv-remote'
 // icons
 import GlobeSvg from '@/assets/icons/globe.svg?raw'
 import AlbumSvg from '@/assets/icons/album.svg?raw'
@@ -89,7 +90,7 @@ export const general = {
             title: 'Shortcuts',
             desc: 'Every key the app answers to, and what it does.',
             icon: ShortcutsSvg,
-            settings: [...shortcutSettings],
+            settings: [...shortcutSettings, tvRemote],
         },
     ],
 } as SettingCategory

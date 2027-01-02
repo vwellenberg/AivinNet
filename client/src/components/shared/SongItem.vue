@@ -1,6 +1,7 @@
 <template>
     <div
         class="songlist-item rounded-sm"
+        :data-tv-track="`${track.trackhash}:${queue_index ?? index}`"
         :class="[
             { current: isCurrent() },
             { contexton: context_menu_showing },
