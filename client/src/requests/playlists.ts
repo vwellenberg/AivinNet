@@ -105,7 +105,8 @@ export async function getPlaylist(pid: number | string, no_tracks = false, start
         new Notification('Playlist not found', NotifType.Error)
     }
 
-    if (data) {
+    // An error answer has a body too, and that is no playlist.
+    if (status === 200 && data) {
         return data as PlaylistData
     }
 

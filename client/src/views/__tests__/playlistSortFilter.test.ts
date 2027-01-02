@@ -215,9 +215,15 @@ describe('what plays', () => {
         await play()
         expect(queued()).toEqual(['c', 'b'])
 
-        // Not sorted, not filtered: the playlist as the server has it.
         setFromPlaylist.mockClear()
         await playlist.toggleFilter('favorites')
+        await playlist.setQuery('Bravo')
+        await play()
+        expect(queued()).toEqual(['b'])
+
+        // Not sorted, filtered or searched: the playlist as the server has it.
+        setFromPlaylist.mockClear()
+        await playlist.setQuery('')
         getPlaylist.mockResolvedValue({ info: playlist.info, tracks: LIST })
         await play()
         await flushPromises()

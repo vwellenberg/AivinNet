@@ -321,6 +321,23 @@ describe("what comes in between", () => {
     expect(mirror).not.toHaveBeenCalled();
   });
 
+  it("also when it agrees over the stretch of the move", async () => {
+    setup(["a", "b", "d", "c"]);
+    const tracklist = useTracklist();
+    tracklist.from = { type: FromOptions.playlist, id: 7, name: "Mix" } as never;
+    tracklist.tracklist = ["a", "b", "d", "c"].map(h => track(h));
+    const mirror = vi.spyOn(tracklist, "moveTrack").mockImplementation(() => undefined as never);
+    const answer = later<boolean>();
+    move.mockReturnValueOnce(answer.promise);
+
+    const moved = movePlaylistTrackTo(0, 2);
+    tracklist.tracklist = ["a", "b", "c", "d"].map(h => track(h));
+    answer.answer(true);
+
+    expect(await moved).toBe(true);
+    expect(mirror).not.toHaveBeenCalled();
+  });
+
   it("a removal drops its row although the whole list was loaded while it ran", async () => {
     const playlist = setup(["a", "b", "c"]);
     playlist.allLoaded = false;

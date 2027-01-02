@@ -28,12 +28,14 @@ export default async (playlist: Playlist, on_page = false): Promise<Option[]> =>
   const play: Option = {
     label: "Play",
     icon: PlayIcon,
-    // On its own page, sorted or filtered: the list on screen, like the Play
-    // button this menu sits next to.
-    action: () =>
-      on_page && usePlaylistStore().viewShaped
+    // On its own page, sorted, filtered or searched: the list on screen, like
+    // the Play button this menu sits next to.
+    action: () => {
+      const page = usePlaylistStore();
+      return on_page && (page.viewShaped || page.query)
         ? playFrom(playSources.playlist)
-        : playFromPlaylist(String(playlist.id)),
+        : playFromPlaylist(String(playlist.id));
+    },
   };
 
   // The whole playlist. On the playlist page this menu sits one right-click

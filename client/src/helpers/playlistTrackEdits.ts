@@ -1,3 +1,5 @@
+import { toRaw } from 'vue'
+
 import { FromOptions } from '@/enums'
 import { movePlaylistTrack, removeTracks } from '@/requests/playlists'
 import usePlaylistStore from '@/stores/pages/playlist'
@@ -51,6 +53,7 @@ export async function movePlaylistTrackTo(from: number, gap: number): Promise<bo
     const { visit } = playlist
     const pid = playlist.info.id
     const before = [...playlist.allTracks]
+    const queue = toRaw(tracklist.tracklist)
 
     // Is the queue playing this playlist, and do its indices still line up with
     // the ones this move is expressed in? Then the same move has to happen
@@ -68,12 +71,14 @@ export async function movePlaylistTrackTo(from: number, gap: number): Promise<bo
     // the wrong track, and we skip.
     //
     // Asked when the answer is there, against the order from before the move: a
-    // queue started meanwhile (the same playlist, sorted) is a different one.
+    // queue started meanwhile (the same playlist, sorted) is a different one, and
+    // can still agree over this stretch. Every new queue is a new array.
     const queueFollows = () => {
         const queueFrom = tracklist.from
         return (
             queueFrom?.type === FromOptions.playlist &&
             queueFrom.id === pid &&
+            toRaw(tracklist.tracklist) === queue &&
             rangeAligns(
                 before,
                 tracklist.tracklist,

@@ -97,11 +97,15 @@ export default defineStore('playlist-tracks', {
             let playlist: Awaited<ReturnType<typeof getPlaylist>>
             let writes: number
             do {
-                // Not between a write and its answer (utils/playlistWrites.ts).
-                await writesSettled(id)
+                // Not between a write and its answer (utils/playlistWrites.ts). Counted
+                // before the wait and compared after it, in the same step as the
+                // request: one can start just as the wait ends.
+                do {
+                    writes = writesStarted(id)
+                    await writesSettled(id)
+                } while (writesStarted(id) !== writes)
                 if (this.visit !== visit) return
 
-                writes = writesStarted(id)
                 start = isFreshLoad || fetchAll ? 0 : this.loadedHashCount
                 playlist = await getPlaylist(id, no_tracks, start, limit)
 
@@ -114,9 +118,11 @@ export default defineStore('playlist-tracks', {
             // A refused request answers null, it does not throw. Taken for an
             // empty page, it emptied the list on screen and marked it complete.
             if (!isFreshLoad && !playlist) return
-            // A page that was overtaken by the whole list has nothing to add, and
-            // would set the cursor back to its own end.
-            if (!isFreshLoad && !fetchAll && this.allLoaded && !no_tracks) return
+            // The list is complete by now: the last page and the whole list were
+            // both on their way, and the later one has nothing to add. A page would
+            // set the cursor back to its own end, the whole list would replace the
+            // rows the edit mode has in hand.
+            if (!isFreshLoad && this.allLoaded && !no_tracks) return
 
             if (isFreshLoad) {
                 this.info = playlist?.info || ({} as Playlist)

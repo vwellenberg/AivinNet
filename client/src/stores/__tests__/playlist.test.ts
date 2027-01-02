@@ -594,8 +594,74 @@ describe('playlist store while an answer is on its way', () => {
         expect(store.allTracks[0].trackhash).toBe('h2')
     })
 
+    it('never asks for the list while a write is on its way, whenever that one started', async () => {
+        // The second write starts 0, 1, 2 … steps after the first has ended: one of
+        // them falls between the end of the wait and the request.
+        for (let steps = 0; steps < 16; steps++) {
+            setActivePinia(createPinia())
+            const id = 1000 + steps
+            const store = usePlaylistStore()
+            getPlaylist.mockResolvedValueOnce({ info: { ...mkInfo(120), id }, tracks: page(1, 50) })
+            await store.fetchAll(id)
+
+            let running = false
+            const askedWhileRunning: boolean[] = []
+            getPlaylist.mockImplementation(async () => {
+                askedWhileRunning.push(running)
+                return { info: { ...mkInfo(120), id }, tracks: page(1, 120) }
+            })
+            let first: (ok: boolean) => void = () => {}
+            let second: (ok: boolean) => void = () => {}
+            const one = whileWriting(id, new Promise<boolean>(resolve => (first = resolve)))
+            const whole = store.ensureAllLoaded()
+            void one.then(async () => {
+                for (let i = 0; i < steps; i++) await null
+                running = true
+                void whileWriting(id, new Promise<boolean>(resolve => (second = resolve)))
+            })
+            first(true)
+            await flushPromises()
+            running = false
+            second(true)
+
+            expect(await whole).toBe(true)
+            expect(askedWhileRunning).not.toContain(true)
+        }
+    })
+
+    it('a write without an answer does not keep the playlist from opening', async () => {
+        vi.useFakeTimers()
+        void whileWriting(61, new Promise(() => {}))
+        getPlaylist.mockResolvedValue({ info: { ...mkInfo(3), id: 61 }, tracks: page(1, 3) })
+        const store = usePlaylistStore()
+        const opening = store.fetchAll(61)
+        await vi.advanceTimersByTimeAsync(4000)
+        expect(getPlaylist).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(1500)
+        await opening
+
+        expect(store.allTracks).toHaveLength(3)
+    })
+
+    it('the whole list does not replace rows the last page has completed', async () => {
+        const store = await opened(80)
+        const answerPage = later()
+        const scrolled = store.fetchAll(59)
+        await asked()
+        const answerWhole = later()
+        const whole = store.ensureAllLoaded()
+        await vi.waitFor(() => expect(getPlaylist).toHaveBeenCalledTimes(2))
+        answerPage({ info: mkInfo(80), tracks: page(51, 80) })
+        await scrolled
+        const row = store.allTracks[0]
+        answerWhole({ info: mkInfo(80), tracks: page(1, 80) })
+
+        expect(await whole).toBe(true)
+        expect(store.allTracks[0]).toBe(row)
+    })
+
     it('a write to another playlist holds nothing up', async () => {
-        void whileWriting(1, new Promise(() => {}))
+        void whileWriting(62, new Promise(() => {}))
         const store = await opened()
         expect(store.allTracks).toHaveLength(50)
     })

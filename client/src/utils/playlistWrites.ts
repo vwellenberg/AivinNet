@@ -29,8 +29,19 @@ export function writesStarted(pid: PlaylistId): number {
     return started.get(String(pid)) ?? 0
 }
 
-/** Resolves once no write to `pid` is on its way. Never rejects. */
+/** A write without an answer (a dropped connection) must not keep a playlist from opening. */
+const WAIT_MS = 5000
+
+/** Resolves once no write to `pid` is on its way, or after `WAIT_MS`. Never rejects. */
 export async function writesSettled(pid: PlaylistId): Promise<void> {
     const mine = running.get(String(pid))
-    while (mine?.size) await Promise.allSettled([...mine])
+    if (!mine?.size) return
+
+    let waiting = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<void>(resolve => (timer = setTimeout(resolve, WAIT_MS))).then(() => {
+        waiting = false
+    })
+    while (waiting && mine.size) await Promise.race([Promise.allSettled([...mine]), late])
+    clearTimeout(timer)
 }
