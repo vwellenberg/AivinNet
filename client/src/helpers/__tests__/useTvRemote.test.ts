@@ -209,7 +209,7 @@ describe('TV remote', () => {
         box('logout', 510, 100, 180)
         document.getElementById('account')!.focus()
         // Open, it owns the keys: whichever arrow comes first leads into it.
-        press('ArrowLeft')
+        press('ArrowRight')
         expect(focused()).toBe('settings')
         press('ArrowDown')
         expect(focused()).toBe('logout')
