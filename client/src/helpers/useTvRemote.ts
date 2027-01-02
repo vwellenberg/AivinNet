@@ -13,10 +13,13 @@ const MOBILE_NAV = '.b-bar .side-nav-container'
 const AREAS = [CONTENT, LEFT, TOP, PLAYER, RIGHT].join(', ')
 // In stacking order. The context menu can open from inside another overlay.
 const OVERLAYS = [
-    '#context-menu.is-open', '.rewind-story', '.sh-panel', '.qp-panel', '.modal .m-content', '.gesture-overlay',
+    '#context-menu.is-open', '.profiledrop', '.rewind-story', '.sh-panel', '.qp-panel', '.modal .m-content', '.gesture-overlay',
 ]
 const ARROWS = new Set<string>(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'])
 const NATIVE_OK = 'button, a[href], input, select, textarea, summary'
+// Not for the keyboard, says its author: the backdrop behind the account menu is a
+// button over the whole screen, and everything lies on it.
+const SKIPPED = ':disabled, [aria-disabled="true"], input[type="hidden"], [tabindex="-1"]:not(.songlist-item)'
 const NATIVE_HORIZONTAL = [
     'textarea', '[contenteditable]:not([contenteditable="false"])', 'input:not([type])',
     'input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="url"], [type="tel"], [type="number"], [type="range"])',
@@ -62,7 +65,7 @@ function measureFocus() {
 
     function targets(root: HTMLElement | Document, includeRowControls = false): Target[] {
         return Array.from(root.querySelectorAll<HTMLElement>(`${CONTROLS}, ${ROW}`)).flatMap(element => {
-            if (element.matches(':disabled, [aria-disabled="true"], input[type="hidden"]') ||
+            if (element.matches(SKIPPED) ||
                 (!includeRowControls && !element.matches(ROW) && rowOf(element))) return []
             const { left, right, top, bottom } = element.getBoundingClientRect()
             return right > left && bottom > top && visible(element) ? [{ element, left, right, top, bottom }] : []
@@ -314,8 +317,10 @@ export function installTvRemote(enabled: () => boolean) {
     window.addEventListener('focusout', onBlur)
     return {
         resetFocus() {
+            // The search changes the page while it is typed: the field keeps the
+            // focus, or the keyboard on the screen closes after the first letters.
             const current = document.activeElement
-            if (current instanceof HTMLElement) current.blur()
+            if (current instanceof HTMLElement && !current.matches(NATIVE_HORIZONTAL)) current.blur()
             rows.disconnect()
             active = lastContent = undefined
             scrolled = undefined

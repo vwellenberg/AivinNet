@@ -191,6 +191,41 @@ describe('TV remote', () => {
         expect(focused()).toBe('remove')
     })
 
+    it('leaves the field alone when the search changes the page while it is typed', () => {
+        document.getElementById('text')!.focus()
+        remote.resetFocus()
+        expect(focused()).toBe('text')
+    })
+
+    it('goes into an open account menu, past the backdrop that lies under everything', () => {
+        document.body.insertAdjacentHTML('beforeend', `<header class="topnav">
+            <button id="backdrop" tabindex="-1">Close</button><button id="account">Account</button>
+            <div class="profiledrop" id="menu"><button id="settings">Settings</button><button id="logout">Log out</button></div>
+        </header>`)
+        box('backdrop', 0, 0, 1024, 768)
+        box('account', 600, 5)
+        box('menu', 500, 50, 200, 100)
+        box('settings', 510, 60, 180)
+        box('logout', 510, 100, 180)
+        document.getElementById('account')!.focus()
+        // Open, it owns the keys: whichever arrow comes first leads into it.
+        press('ArrowLeft')
+        expect(focused()).toBe('settings')
+        press('ArrowDown')
+        expect(focused()).toBe('logout')
+    })
+
+    it('passes a button its author took out of the tab order', () => {
+        document.getElementById('acontent')!.innerHTML =
+            '<button id="one">One</button><button id="hidden" tabindex="-1">Hidden</button><button id="two">Two</button>'
+        box('one', 100, 50)
+        box('hidden', 100, 100)
+        box('two', 100, 150)
+        press('ArrowDown')
+        press('ArrowDown')
+        expect(focused()).toBe('two')
+    })
+
     it('goes round with Left: list, navigation, player, and Up back to the list', () => {
         press('ArrowDown')
         press('ArrowDown')
@@ -217,7 +252,7 @@ describe('TV remote', () => {
         const content = document.getElementById('acontent')!
         content.style.overflowY = 'auto'
         Object.defineProperties(content, { clientHeight: { value: 300 }, scrollHeight: { value: 1000 } })
-        content.scrollTo = vi.fn(({ top }: ScrollToOptions) => {
+        content.scrollTo = vi.fn(({ top }: { top?: number }) => {
             content.scrollTop = top as number
             // The list moved up: what had the focus is gone, a new row stands there.
             box('after', 100, 30 - 300)
