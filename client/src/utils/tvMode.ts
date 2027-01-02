@@ -1,5 +1,5 @@
 export function isTvBrowser(userAgent: string, maxTouchPoints: number): boolean {
-    return /\bAFT[A-Z0-9]+\b/i.test(userAgent) || (/\bSilk\//i.test(userAgent) && maxTouchPoints === 0)
+    return /\bAFT[A-Z0-9]+\b/.test(userAgent) || (/\bSilk\//i.test(userAgent) && maxTouchPoints === 0)
 }
 
 export type TvRemote = 'auto' | 'on' | 'off'

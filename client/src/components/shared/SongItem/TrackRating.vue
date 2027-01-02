@@ -1,5 +1,5 @@
 <template>
-    <div ref="anchorRef" class="track-rating-anchor">
+    <div ref="anchorRef" class="track-rating-anchor" @keydown.esc="onEscape">
         <button
             type="button"
             class="track-rating"
@@ -78,6 +78,14 @@ function onPick(rating: number | null) {
 onClickOutside(anchorRef, () => {
     showPicker.value = false
 })
+
+// The panel leaves Escape to its host (RatingPicker.vue), and the focus goes back
+// to the button it opened from.
+function onEscape() {
+    if (!showPicker.value) return
+    showPicker.value = false
+    anchorRef.value?.querySelector<HTMLElement>('.track-rating')?.focus({ preventScroll: true })
+}
 </script>
 
 <style lang="scss">

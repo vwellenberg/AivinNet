@@ -67,6 +67,7 @@ import { useRouter } from "vue-router";
 
 // @stores
 import useAuth from "@/stores/auth";
+import useContextMenu from "@/stores/context";
 import useDeviceSync from "@/stores/devicesync";
 import useHome from "@/stores/home";
 import useLibraryCheck from "@/stores/libraryCheck";
@@ -262,7 +263,11 @@ watch(
 );
 
 router.afterEach((_to, _from, failure) => {
-    if (!failure && settings.tvRemoteEnabled) tvRemote.resetFocus();
+    if (!failure && settings.tvRemoteEnabled) {
+        // Back with a menu open: it stayed, without focus, over the new page.
+        useContextMenu().hideContextMenu();
+        tvRemote.resetFocus();
+    }
     navigations.value += 1;
     (document.getElementById("acontent") as HTMLElement).scrollTo(0, 0);
     // The new page is in the DOM after the tick. A component Vue Router reuses

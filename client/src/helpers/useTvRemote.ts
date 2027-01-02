@@ -3,7 +3,7 @@ import {
 } from '@/utils/spatialFocus'
 
 const ROW = '.songlist-item'
-const CONTROLS = 'a[href], button, input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"])'
+const CONTROLS = 'a[href], button, input, select, textarea, [role="button"], [role="menuitem"], [tabindex]:not([tabindex="-1"])'
 const CONTENT = '#acontent'
 const LEFT = '.l-sidebar'
 const TOP = '.topnav'
@@ -12,14 +12,20 @@ const RIGHT = '.r-sidebar'
 const MOBILE_NAV = '.b-bar .side-nav-container'
 const AREAS = [CONTENT, LEFT, TOP, PLAYER, RIGHT].join(', ')
 // In stacking order. The context menu can open from inside another overlay.
+const STORY = '.rewind-story'
+const DROPDOWN = '.smdropdown .options'
 const OVERLAYS = [
-    '#context-menu.is-open', '.profiledrop', '.rewind-story', '.sh-panel', '.qp-panel', '.modal .m-content', '.gesture-overlay',
+    '#context-menu.is-open', DROPDOWN, '.rating-picker', '.profiledrop', STORY, '.sh-panel', '.qp-panel', '.modal .m-content', '.gesture-overlay',
 ]
 const ARROWS = new Set<string>(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'])
 const NATIVE_OK = 'button, a[href], input, select, textarea, summary'
 // Not for the keyboard, says its author: the backdrop behind the account menu is a
 // button over the whole screen, and everything lies on it.
-const SKIPPED = ':disabled, [aria-disabled="true"], input[type="hidden"], [tabindex="-1"]:not(.songlist-item)'
+// The grips move their row with Up and Down and save it: no place to pass through.
+const SKIPPED = [
+    ':disabled', '[aria-disabled="true"]', 'input[type="hidden"]', '.edit-grip', '.layout-row-grip',
+    '[tabindex="-1"]:not(.songlist-item, [role="menuitem"])',
+].join(', ')
 const NATIVE_HORIZONTAL = [
     'textarea', '[contenteditable]:not([contenteditable="false"])', 'input:not([type])',
     'input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="url"], [type="tel"], [type="number"], [type="range"])',
@@ -151,10 +157,60 @@ export function installTvRemote(enabled: () => boolean) {
         if (scroll) element.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' })
     }
 
+    const isOurs = (event: KeyboardEvent) => enabled() && !event.defaultPrevented && !event.isComposing &&
+        !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+        (event.key === 'Enter' || ARROWS.has(event.key))
+
+    /**
+     * Before the components: some answer all four arrows and are left with Esc or
+     * Tab, which a remote does not have. Here they get a way out.
+     */
+    function onCapture(event: KeyboardEvent) {
+        const target = event.target
+        if (!isOurs(event) || !(target instanceof HTMLElement)) return
+        const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown'
+        const take = () => {
+            event.preventDefault()
+            event.stopImmediatePropagation()
+        }
+
+        // Left closes the menu (one level of it, its own handler does that in a
+        // submenu), Up and Down the stars, which Left and Right go through.
+        if ((target.matches('#context-menu > *') && event.key === 'ArrowLeft') ||
+            (target.closest('.rating-picker') && vertical)) {
+            take()
+            target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+            return
+        }
+
+        // The radio dial takes Up and Down for Right and Left.
+        if (target.matches('[role="slider"]') && vertical) {
+            onKeydown(event)
+            return
+        }
+
+        // The story turns its pages with Left and Right. Its buttons are reached with
+        // Up and Down, and from one to the one beside it; OK presses the tape.
+        const story = target.closest<HTMLElement>(STORY)
+        if (!story) return
+        if (vertical) onKeydown(event)
+        else if (target === story) {
+            const button = event.key === 'Enter' && story.querySelector<HTMLElement>('.rs-slide button')
+            if (!button) return
+            take()
+            button.click()
+        } else if (event.key !== 'Enter') {
+            const beside = nextInDirection(target.getBoundingClientRect(),
+                measureFocus().targets(story, true).filter(other => other.element !== target), event.key as Direction, true)
+            if (!beside) return
+            take()
+            focus(beside.element)
+        }
+    }
+
     function onKeydown(event: KeyboardEvent) {
         const enter = event.key === 'Enter'
-        if (!enabled() || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey ||
-            event.metaKey || event.shiftKey || (!enter && !ARROWS.has(event.key))) return
+        if (!isOurs(event)) return
 
         const direction = event.key as Direction
         const horizontal = isHorizontal(direction)
@@ -196,7 +252,26 @@ export function installTvRemote(enabled: () => boolean) {
             event.stopImmediatePropagation()
         }
 
-        if (!current || !area || !scope.contains(current) || stale || !measure.visible(current)) {
+        // The story fetches the focus back itself and turns the page with that key.
+        if (overlay?.matches(STORY) && (horizontal || enter) && current && !overlay.contains(current)) return
+
+        // A list that hangs open over the page. Sideways closes it again, and after a
+        // choice the focus goes back to the button it hangs on.
+        const opener = overlay?.matches(DROPDOWN) &&
+            overlay.closest('.smdropdown')?.querySelector<HTMLElement>('.selected')
+        if (opener && horizontal) {
+            consume()
+            opener.click()
+            focus(opener)
+            return
+        }
+        if (opener && enter) {
+            setTimeout(() => {
+                if (document.activeElement === document.body && opener.isConnected) focus(opener)
+            })
+        }
+
+        if (!current || !area || current === overlay || !scope.contains(current) || stale || !measure.visible(current)) {
             consume()
             const recovery = scrolled?.isConnected && !overlay ? scrolled : scope
             scrolled = undefined
@@ -207,7 +282,9 @@ export function installTvRemote(enabled: () => boolean) {
         if (enter) {
             if (current.matches(ROW)) {
                 consume()
-                if (!event.repeat) current.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }))
+                // A song plays on a double click, a station or an online song on one.
+                const type = current.dataset.tvTrack ? 'dblclick' : 'click'
+                if (!event.repeat) current.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }))
             } else if (current.matches(CONTROLS) && !current.matches(NATIVE_OK)) {
                 consume()
                 if (!event.repeat) current.click()
@@ -312,6 +389,7 @@ export function installTvRemote(enabled: () => boolean) {
         focus(nextInDirection(origin, otherAreas, direction, horizontal)?.element)
     }
 
+    window.addEventListener('keydown', onCapture, true)
     window.addEventListener('keydown', onKeydown)
     window.addEventListener('focusin', onFocus)
     window.addEventListener('focusout', onBlur)
@@ -328,6 +406,7 @@ export function installTvRemote(enabled: () => boolean) {
         },
         dispose() {
             rows.disconnect()
+            window.removeEventListener('keydown', onCapture, true)
             window.removeEventListener('keydown', onKeydown)
             window.removeEventListener('focusin', onFocus)
             window.removeEventListener('focusout', onBlur)

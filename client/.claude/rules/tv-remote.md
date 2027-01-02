@@ -30,6 +30,13 @@ components with their own arrow or Enter handling, prevent the default on the
 keys they own before the event reaches the window. Reveal hover-only row
 controls on `:focus-within` in TV mode as well.
 
+**Nothing may need Esc or Tab.** A remote has the pad, OK and Back. A component that
+answers all four arrows gets its way out in `onCapture`: Left closes the context
+menu, Up and Down leave the rating stars and the radio dial, and the Rewind story
+keeps only Left and Right. An open list (`DropDown`) is an overlay and closes
+sideways. Grips that reorder with Up and Down are skipped, so reordering is not
+offered here, and neither is the action on a toast.
+
 Virtual scrollers reuse DOM nodes, and deal them anew when the next page of a
 list arrives: the focused node then holds another track, or is gone and the focus
 fell to the body. `data-tv-track` (hash and position) says which track had it, and

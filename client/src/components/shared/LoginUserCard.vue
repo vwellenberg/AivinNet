@@ -1,5 +1,11 @@
 <template>
-    <div class="loginuser rounded-sm" :class="{ selected }">
+    <div
+        class="loginuser rounded-sm"
+        :class="{ selected }"
+        :role="selected ? undefined : 'button'"
+        :tabindex="selected ? undefined : 0"
+        @keydown.enter.space.prevent="press"
+    >
         <Avatar :name="user.username" />
         <div class="username">
             {{ (selected ? `Hi ` : '') + user.username }}
@@ -15,6 +21,12 @@ defineProps<{
     user: UserSimplified
     selected?: boolean
 }>()
+
+// A stop for the keyboard and the TV remote: without one, a server with more than
+// one user could not be logged in to with either. The click is the host's (AuthLogin.vue).
+function press(event: KeyboardEvent) {
+    if (!event.repeat) (event.currentTarget as HTMLElement).click()
+}
 </script>
 
 <style lang="scss">
