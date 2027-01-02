@@ -41,7 +41,7 @@
                     <component
                         :is="item.component"
                         v-bind="item.props"
-                        @playThis="playFromPlaylistPage(item.props.index - 1)"
+                        @playThis="playFromPlaylistPage(item.props.track)"
                         @trackDropped="onTrackDropped"
                         @edit="playlist.startEditing()"
                     ></component>
@@ -112,10 +112,12 @@ const getNoItemsComponent = () =>
         props: {
             icon: playlistSvg,
             flag: playlist.tracks.length === 0,
-            ...(playlist.query && playlist.allTracks.length
+            ...((playlist.query || playlist.viewShaped) && playlist.allTracks.length
                 ? {
                       title: 'No matching tracks',
-                      description: `Nothing in this playlist matches "${playlist.query}"`,
+                      description: playlist.query
+                          ? `Nothing in this playlist matches "${playlist.query}"`
+                          : 'Nothing in this playlist matches the active filters',
                   }
                 : {
                       title: 'No tracks in this playlist',
@@ -152,12 +154,17 @@ const scrollerItems = computed(() => {
         //
         //   cap   2.4rem bar + $medium (0.75rem) padding
         //   plain 4rem   bar + $small  (0.5rem)  padding
-        size: captionCapsList ? 3.15 * 16 : 4.5 * 16,
+        //   + the sort/filter row above the bar, when it renders (there are
+        //     tracks): a 44px control row + $small padding = 3.25rem. Only an
+        //     estimate like the rest: the scroller measures the real height.
+        size: (captionCapsList ? 3.15 * 16 : 4.5 * 16) + (playlist.allTracks.length > 0 ? 3.25 * 16 : 0),
         props: {
             show_date_added: isStoredPlaylist.value,
             caps_list: captionCapsList,
             editable: isStoredPlaylist.value && playlist.allTracks.length > 0,
             findable: playlist.allTracks.length > 0,
+            shapeable: playlist.allTracks.length > 0,
+            show_added_sort: isStoredPlaylist.value,
         },
     }
 
@@ -171,7 +178,10 @@ const scrollerItems = computed(() => {
             component: SongItem,
             props: {
                 track: track,
-                index: track.index + 1,
+                // The number on the row. Sorted or filtered it counts the rows on
+                // screen ("Plays" then reads as a ranking); otherwise it is the
+                // track's place in the playlist, under a find as well.
+                index: (playlist.viewShaped ? i : track.index) + 1,
                 // Frame caps follow the RENDERED position (i), not track.index:
                 // under an in-playlist search track.index is the refIndex into
                 // the unfiltered list, so the first/last filtered row would
@@ -184,7 +194,10 @@ const scrollerItems = computed(() => {
                 // so the two halves cannot drift apart.
                 is_first: !captionCapsList && i === 0,
                 is_last: i === playlist.tracks.length - 1,
-                droppable: !playlist.query,
+                // A row dragged in a sorted or filtered view would reorder the
+                // stored playlist by DISPLAY positions, so the view is not a drag source.
+                // A computed list ("Recently added") has no order to change at all.
+                droppable: isStoredPlaylist.value && !playlist.query && !playlist.viewShaped,
                 source: dropSources.playlist,
                 show_date_added: isStoredPlaylist.value,
                 // Fade follows the RENDERED position (i) for the same reason
@@ -222,7 +235,9 @@ const scrollerItems = computed(() => {
     // switch's fetchAll has actually requested page 1 (cursor advanced, info.id
     // now correct), which kills the race while still paginating an
     // orphan-shortened OR all-orphan first page. Don't auto-load during a search.
-    if (playlist.loadedHashCount > 0 && !playlist.allLoaded && !playlist.query) {
+    // A sorted or filtered view loads everything when it is set, so the
+    // sentinel has nothing to do there.
+    if (playlist.loadedHashCount > 0 && !playlist.allLoaded && !playlist.query && !playlist.viewShaped) {
         body.push({
             id: 'tracks-fetcher',
             size: 1,
@@ -236,8 +251,11 @@ const scrollerItems = computed(() => {
     return [header, afterHeader, ...body]
 })
 
-async function onTrackDropped(source: dropSources, _track: Track, newIndex: number, oldIndex: number) {
+async function onTrackDropped(source: dropSources, track: Track, newIndex: number, oldIndex: number) {
     stopAutoScroll()
+
+    // The order on screen has to be the stored one, and the user's to change.
+    if (!isStoredPlaylist.value || playlist.query || playlist.viewShaped) return
 
     // A row dragged in from somewhere else carries an index into THAT list —
     // a search result's position, an album's track number — and acting on it
@@ -245,6 +263,8 @@ async function onTrackDropped(source: dropSources, _track: Track, newIndex: numb
     // queue view has always checked this (`views/NowPlaying/main.vue`); this
     // one took the source and ignored it.
     if (source !== dropSources.playlist) return
+    // "A playlist" can also be another one, dragged over from a second window.
+    if (playlist.allTracks[oldIndex]?.trackhash !== track.trackhash) return
 
     // The move itself — anchors, optimistic reorder, rollback, queue mirror —
     // is shared with the edit mode (helpers/playlistTrackEdits.ts).
@@ -275,36 +295,69 @@ function stopAutoScroll() {
     autoScroller.stop()
 }
 
-async function playFromPlaylistPage(index: number) {
+async function playFromPlaylistPage(clicked: Track) {
     const { name, id } = playlist.info
+    const { visit } = playlist
 
-    if (!playlist.allLoaded) {
-        // Load the complete tracklist before building the queue. Gate on
-        // allLoaded (not tracks.length !== count): an orphan trackhash keeps
-        // count > resolvable tracks forever, so the old gate re-fetched on
-        // every play. Await so the queue is built from the complete list.
-        await playlist.fetchAll(id, false, true)
-    }
+    // Load the complete tracklist before building the queue, and await it. It
+    // gates on allLoaded (not tracks.length !== count): an orphan trackhash
+    // keeps count > resolvable tracks forever, so the old gate re-fetched on
+    // every play.
+    await playlist.ensureAllLoaded()
+    // Another playlist was opened meanwhile: this click was not on its rows.
+    if (playlist.visit !== visit) return
 
-    tracklist.setFromPlaylist(name, id, playlist.allTracks)
-    queue.play(index)
+    // Sorted or filtered, what you see is what plays: the queue takes the view's
+    // order. A find query changes nothing either way: it locates a track, it
+    // does not make a new list.
+    const { viewShaped } = playlist
+    const list = viewShaped ? playlist.shapedTracks : playlist.allTracks
+
+    // The clicked row, in the list as it is now: the full load can have brought
+    // another order. Its place decides between two copies of one track.
+    const same = (t: Track) => t.trackhash === clicked.trackhash
+    let pos = list.findIndex((t, i) => same(t) && (viewShaped ? t.index : i) === clicked.index)
+    if (pos === -1) pos = list.findIndex(same)
+    // Gone meanwhile: playing some other track would be worse than nothing.
+    if (pos === -1) return
+
+    tracklist.setFromPlaylist(name, id, list)
+    queue.play(pos)
 }
 
 // The two modes share the header, the caption height and the 72px row, so a
 // scroll offset means the same place in both: carry it across the switch, or
 // "Done" throws the user back to the top of a long playlist. Read before the
-// swap (a `pre` watcher runs before the render), written after it — one frame
-// later, so the virtual scroller has laid out its first measurement.
+// swap (a `pre` watcher runs before the render), written after it, once the new
+// scroller is tall enough to hold it: the virtual one opens at its own height
+// and takes a few frames to lay the list out, and a write before that lands at 0
+// (measured: 817px on the first frame, 28,865px about 50ms later).
+// One thing they do not share is the sort and filter row, which the edit mode
+// does not have: coming back to a place below it, its height is added.
 // (Opened from a track's menu, EditList scrolls to that track afterwards.)
+let editVisit = 0
 watch(
     () => playlist.editing,
-    async () => {
+    async editing => {
+        if (editing) editVisit = playlist.visit
+        // Left by opening another playlist: its list starts at the top.
+        if (playlist.visit !== editVisit) return
         const offset = document.getElementById('contentscroller')?.scrollTop ?? 0
         await nextTick()
-        requestAnimationFrame(() => {
-            const el = document.getElementById('contentscroller')
-            if (el && !playlist.editFocus) el.scrollTop = offset
-        })
+        // This scroller and no later one: the next page can use the same id.
+        const el = document.getElementById('contentscroller')
+        let frames = 0
+        const restore = () => {
+            // Switched again, or left the page: this place is no longer asked for.
+            if (!el?.isConnected || playlist.editFocus || playlist.editing !== editing) return
+            const box = editing ? null : el.querySelector('.ah-view')?.getBoundingClientRect()
+            const above = box ? box.top - el.getBoundingClientRect().top + el.scrollTop : 0
+            const top = offset + (box && offset > above ? box.height : 0)
+            // Bounded: a list that got shorter never reaches the old place.
+            if (el.scrollHeight - el.clientHeight < top && frames++ < 30) requestAnimationFrame(restore)
+            else el.scrollTop = top
+        }
+        requestAnimationFrame(restore)
     }
 )
 

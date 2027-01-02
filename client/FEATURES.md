@@ -20,7 +20,11 @@ with upstream.
 - 🆕 **Drag-and-drop track reordering** — grab any row and drag it up/down. A blue
   insertion line shows where it will land, the list updates instantly, and the new
   order is persisted to the server (`PUT /playlist/{id}/reorder`). Disabled while
-  the list is filtered by a search query.
+  the list is sorted, filtered or searched.
+- 🆕 **Sort and filter a playlist** — a menu above the tracks sorts by title, artist,
+  album, date added, duration or plays (the same entry again flips the direction), and
+  the chips Unplayed, Favorites and Rated 4+ narrow the list. Only the view changes:
+  the playlist's own order stays as it is, and what plays is the list on screen.
 - 🆕 **Pin playlists** — pin/unpin from the sidebar context menu or the playlist
   page; pinned playlists sort to the top of the sidebar and show a small green,
   tilted push-pin badge. Pin state stays in sync across the sidebar

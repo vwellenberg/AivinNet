@@ -73,6 +73,7 @@ import { NotifType } from '@/enums'
 import { movePlaylistTrackTo, removePlaylistTrack } from '@/helpers/playlistTrackEdits'
 import { Track } from '@/interfaces'
 import { removeTracks } from '@/requests/playlists'
+import { whileWriting } from '@/utils/playlistWrites'
 import usePlaylistStore from '@/stores/pages/playlist'
 import { Notification, useToast } from '@/stores/notification'
 import { clampTravel, landingGap, landingIndex, makeRoomShift } from '@/utils/dragReorder'
@@ -396,7 +397,7 @@ function commitPending(keepalive = false) {
     // The page has moved on (another playlist, or the list was reloaded): there
     // is no row left to update, but the removal was asked for.
     hidden.delete(track)
-    removeTracks(pid, [{ trackhash, index }], false, { keepalive })
+    whileWriting(pid, removeTracks(pid, [{ trackhash, index }], false, { keepalive }))
 }
 
 // The undo cannot outlast the page. A closed tab — or a phone browser killed

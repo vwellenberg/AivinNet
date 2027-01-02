@@ -232,13 +232,15 @@ export const playFrom = async (source: playSources) => {
         case playSources.playlist: {
             const playlist = usePlaylist()
 
+            if (playlist.allTracks.length === 0) return
+            // All tracks, not the pages scrolled so far; joins a load a search,
+            // sort or filter already started.
+            const { visit } = playlist
+            await playlist.ensureAllLoaded()
+            // Another playlist was opened meanwhile: this Play was not for it.
+            if (playlist.visit !== visit) return
+            // Asked of the whole list: a filter can match nothing on page one.
             if (playlist.tracks.length === 0) return
-            if (!playlist.allLoaded) {
-                // Fetch all tracks if not already fully loaded. Gate on
-                // allLoaded rather than tracks.length !== count, which an orphan
-                // trackhash keeps permanently unequal.
-                await playlist.fetchAll(playlist.info.id, false, true)
-            }
             tracklist.setFromPlaylist(playlist.info.name, playlist.info.id, playlist.tracks)
             queue.playSource()
 

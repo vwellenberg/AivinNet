@@ -65,6 +65,41 @@ gekostet hat.
   (`utils/dragReorder.ts`) über die Referenz der **folgenden** sichtbaren Zeile in den Drop-Gap
   des Stores.
 
+## Playlist sortieren und filtern: nur die Ansicht (`utils/playlistView.ts`)
+
+Das Sortier-Menü und die Chips über der Trackliste formen nur, was `playlist.tracks` liefert. Die
+gespeicherte Reihenfolge (`allTracks`) fasst niemand an, also gilt, solange `viewShaped` wahr ist:
+
+- **`track.index` bleibt die Position in `allTracks`**, auch sortiert. Entfernen, Abspielen und der
+  Scroller-Key rechnen damit. Die Zahl auf der Zeile zählt dagegen die Zeilen auf dem Schirm.
+- **Kein Drag und kein Drop** (`droppable: false`): Die Zeilen stehen nicht in der Reihenfolge, die ein
+  Move meint. Auch ein Track aus einem zweiten Fenster landet dort nicht. Der Bearbeiten-Modus setzt
+  Sortierung, Filter und Suche zurück, bevor er aufgeht.
+- **Gespielt wird, was man sieht:** Ein Klick nimmt `shapedTracks`, das Play im Kopf und im Menü daneben
+  ebenso. Bei einem Klick ändert die Suche daran nichts, sie findet einen Track und macht keine neue
+  Liste (das Play im Kopf spielt wie bisher nur die Treffer).
+- **Herz und Bewertung kommen aus den Registern** (`liveMarks`), nicht von der Kopie der Seite. Sonst
+  fehlte ein eben vergebenes Herz unter „Favorites“.
+- **Alles, was die ganze Liste braucht, geht durch `ensureAllLoaded()`** (Suche, Sortierung, Filter,
+  Play): ein gemeinsamer Ladevorgang. ⚠️ `getPlaylist` **lehnt nicht ab, es liefert `null`**. Als leere
+  Seite genommen, leerte ein Verbindungsfehler die Liste und markierte sie als vollständig. Deshalb
+  liefert `ensureAllLoaded()`, ob die ganze Liste da ist **und** noch dieselbe Playlist offen ist.
+
+### ⚠️ Nach jedem `await` kann eine andere Liste offen sein: `visit`, nicht `info.id`
+
+Ein Wechsel leert die Liste sofort (`resetTracks()`), `info` nennt aber bis zur ersten Antwort noch die
+**alte** Playlist. In diesem Fenster ist ein Vergleich über `info.id` blind: Ein Drop, der auf den Rest der
+Liste wartete, hätte einen Track der nächsten Playlist verschoben. Jede geöffnete Liste hat deshalb eine
+Nummer (`playlist.visit`). Wer wartet und danach handelt, merkt sie sich vorher und vergleicht.
+
+- **Indizes und Referenzen von vor dem Warten gelten danach nicht blind.** Klick, Drop und Menü merken sich
+  den Trackhash und suchen die Zeile neu; ist sie weg oder mehrdeutig, passiert nichts.
+- **Jeder Schreibvorgang läuft durch `whileWriting(pid, …)`** (`utils/playlistWrites.ts`). `fetchAll` wartet
+  auf laufende und fragt noch einmal, wenn einer dazwischenkam. Sonst ersetzt eine Liste von vor dem
+  Schreiben die Zeilen, und der gelöschte Track steht wieder da.
+- **Der Router öffnet jede Playlist auf einer leeren Liste.** Die Seite behält ihre Liste eine Sekunde
+  (`resetAll`). Bis 2027-01-02 zeigte eine zweite Playlist, in dieser Sekunde geöffnet, die Tracks der ersten.
+
 ## ⚠️ Derselbe Track ist mehrere Objekte — Zustand pro HASH veröffentlichen (#543)
 
 Ein Track liegt gleichzeitig in mehreren Stores: auf der Seite, die ihn listet (`pages/folder`,

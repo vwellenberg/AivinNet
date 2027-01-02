@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 
 // --- mocks for the store's side-effecting deps ------------------------------
@@ -16,7 +17,12 @@ vi.mock('@/router', () => ({
     Routes: { playlist: 'playlist' },
 }))
 
+import { favType } from '@/enums'
+import useFavorites from '../favorites'
+import { useToast } from '../notification'
 import usePlaylistStore from '../pages/playlist'
+import useRatings from '../ratings'
+import { whileWriting } from '@/utils/playlistWrites'
 
 const mkTrack = (n: number) => ({
     trackhash: `h${n}`,
@@ -112,11 +118,11 @@ describe('playlist store fetchAll', () => {
     it('incremental append dedupes by trackhash', async () => {
         const store = usePlaylistStore()
 
-        getPlaylist.mockResolvedValueOnce({ info: mkInfo(6), tracks: [1, 2, 3].map(mkTrack) })
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(60), tracks: [1, 2, 3].map(mkTrack) })
         await store.fetchAll(59) // fresh load -> [1,2,3]
 
         // Incremental page that overlaps (track 3 already present) + a new one
-        getPlaylist.mockResolvedValueOnce({ info: mkInfo(6), tracks: [3, 4].map(mkTrack) })
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(60), tracks: [3, 4].map(mkTrack) })
         await store.fetchAll(59) // not fresh, not fetchAll -> append branch
 
         const hashes = store.allTracks.map(t => t.trackhash)
@@ -291,5 +297,384 @@ describe('playlist store in-playlist find, failing load', () => {
         getPlaylist.mockResolvedValueOnce({ info: mkInfo(120), tracks: [mkTrack(1), mkTrack(2)] })
         await store.setQuery('Track 2')
         expect(store.allLoaded).toBe(true)
+    })
+})
+
+// The view's sort and filter shape what is drawn, never the stored list. Their
+// index must still point at the stored position, and they load the rest the
+// same way a search does.
+describe('playlist store sort and filter', () => {
+    const all120 = () => Array.from({ length: 120 }, (_, i) => mkTrack(i + 1))
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        getPlaylist.mockReset()
+    })
+
+    const loaded = (tracks: any[]) => {
+        const store = usePlaylistStore()
+        store.allTracks = tracks
+        store.allLoaded = true
+        store.info = mkInfo(tracks.length) as any
+        return store
+    }
+
+    async function firstPageOf120() {
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(120), tracks: all120().slice(0, 50) })
+        const store = usePlaylistStore()
+        await store.fetchAll(59)
+        expect(store.allLoaded).toBe(false)
+        return store
+    }
+
+    it('tracks keeps index = position in allTracks under sort and filter', async () => {
+        const store = loaded([
+            { ...mkTrack(1), title: 'Charlie' },
+            { ...mkTrack(2), title: 'Alpha', is_favorite: true },
+            { ...mkTrack(3), title: 'Bravo', is_favorite: true },
+        ])
+
+        await store.setSort('title')
+        expect(store.tracks.map(t => t.index)).toEqual([1, 2, 0])
+
+        await store.toggleFilter('favorites')
+        expect(store.tracks.map(t => t.trackhash)).toEqual(['h2', 'h3'])
+        expect(store.tracks.map(t => t.index)).toEqual([1, 2])
+    })
+
+    it('setSort flips the direction on the same key and starts a new key in its own default', async () => {
+        const store = loaded([mkTrack(1)])
+
+        await store.setSort('playcount')
+        expect(store.sortBy).toBe('playcount')
+        expect(store.sortReverse).toBe(true)
+
+        await store.setSort('playcount')
+        expect(store.sortReverse).toBe(false)
+
+        await store.setSort('title')
+        expect(store.sortBy).toBe('title')
+        expect(store.sortReverse).toBe(false)
+
+        await store.setSort('added')
+        expect(store.sortReverse).toBe(true)
+
+        await store.setSort('')
+        expect(store.sortBy).toBe('')
+        expect(store.sortReverse).toBe(false)
+        expect(store.viewShaped).toBe(false)
+        // Fully loaded: none of it needs the server.
+        expect(getPlaylist).not.toHaveBeenCalled()
+    })
+
+    it('a sort loads the whole playlist once, and a filter after it loads nothing more', async () => {
+        const store = await firstPageOf120()
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(120), tracks: all120() })
+
+        await store.setSort('title')
+        expect(getPlaylist).toHaveBeenCalledTimes(2)
+        expect(getPlaylist).toHaveBeenLastCalledWith(59, false, 0, -1)
+        expect(store.allLoaded).toBe(true)
+
+        await store.toggleFilter('favorites')
+        expect(getPlaylist).toHaveBeenCalledTimes(2)
+    })
+
+    it('a filter alone loads the whole playlist once', async () => {
+        const store = await firstPageOf120()
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(120), tracks: all120() })
+
+        await store.toggleFilter('unplayed')
+        expect(getPlaylist).toHaveBeenCalledTimes(2)
+        expect(store.allLoaded).toBe(true)
+    })
+
+    it('a sort and a filter clicked together share one full load', async () => {
+        const store = await firstPageOf120()
+        let finish: (value: unknown) => void = () => {}
+        getPlaylist.mockReturnValueOnce(new Promise(resolve => (finish = resolve)))
+
+        const sorting = store.setSort('artist')
+        const filtering = store.toggleFilter('topRated')
+        finish({ info: mkInfo(120), tracks: all120() })
+        await Promise.all([sorting, filtering])
+
+        expect(getPlaylist).toHaveBeenCalledTimes(2)
+        expect(store.allLoaded).toBe(true)
+    })
+
+    it('a refused load keeps the rows, says so, and the next click tries again', async () => {
+        const store = await firstPageOf120()
+        getPlaylist.mockResolvedValueOnce(null) // useAxios answers, it does not throw
+
+        await store.setSort('title')
+        expect(store.allTracks).toHaveLength(50)
+        expect(store.allLoaded).toBe(false)
+        expect(useToast().notifs.map(n => n.text)).toEqual(['Could not load the whole playlist'])
+
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(120), tracks: all120() })
+        await store.toggleFilter('unplayed')
+        expect(store.allTracks).toHaveLength(120)
+        expect(store.allLoaded).toBe(true)
+    })
+
+    it('a heart or a rating given on the page counts at once, a taken back one no longer', async () => {
+        const store = loaded([
+            { ...mkTrack(1), is_favorite: false, rating: null },
+            { ...mkTrack(2), is_favorite: true, rating: 5 },
+        ])
+        useFavorites().record(favType.track, 'h1', true)
+        useFavorites().record(favType.track, 'h2', false)
+        useRatings().record('h1', 4)
+        useRatings().record('h2', null)
+
+        await store.toggleFilter('favorites')
+        expect(store.tracks.map(t => t.trackhash)).toEqual(['h1'])
+        await store.toggleFilter('favorites')
+        await store.toggleFilter('topRated')
+        expect(store.tracks.map(t => t.trackhash)).toEqual(['h1'])
+    })
+
+    it('shapedTracks is the sorted and filtered list whatever the find says', async () => {
+        const store = loaded([
+            { ...mkTrack(1), title: 'Charlie', is_favorite: true },
+            { ...mkTrack(2), title: 'Alpha', is_favorite: true },
+            { ...mkTrack(3), title: 'Bravo' },
+        ])
+        await store.setSort('title')
+        await store.toggleFilter('favorites')
+        await store.setQuery('Charlie')
+
+        expect(store.tracks.map(t => t.trackhash)).toEqual(['h1'])
+        expect(store.shapedTracks.map(t => [t.trackhash, t.index])).toEqual([
+            ['h2', 1],
+            ['h1', 0],
+        ])
+    })
+
+    it('resetTracks drops the view together with the playlist it was set on', () => {
+        const store = loaded([mkTrack(1)])
+        store.sortBy = 'title'
+        store.sortReverse = true
+        store.filters.favorites = true
+
+        store.resetTracks()
+
+        expect(store.sortBy).toBe('')
+        expect(store.sortReverse).toBe(false)
+        expect(store.filters).toEqual({ unplayed: false, favorites: false, topRated: false })
+    })
+
+    it('startEditing shows the stored order: the view is cleared first', async () => {
+        const store = loaded([mkTrack(1), mkTrack(2)])
+        store.sortBy = 'duration'
+        store.filters.topRated = true
+
+        await store.startEditing()
+
+        expect(store.editing).toBe(true)
+        expect(store.sortBy).toBe('')
+        expect(store.viewShaped).toBe(false)
+    })
+})
+
+// What can come in between: another playlist, a write, an older answer.
+describe('playlist store while an answer is on its way', () => {
+    const page = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => mkTrack(from + i))
+    const later = () => {
+        let answer: (value: unknown) => void = () => {}
+        getPlaylist.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+        return (value: unknown) => answer(value)
+    }
+    const asked = () => vi.waitFor(() => expect(getPlaylist).toHaveBeenCalled())
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        getPlaylist.mockReset()
+    })
+    afterEach(() => vi.useRealTimers())
+
+    async function opened(count = 120) {
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(count), tracks: page(1, 50) })
+        const store = usePlaylistStore()
+        await store.fetchAll(59)
+        getPlaylist.mockClear()
+        return store
+    }
+
+    it('the whole list of the previous playlist never lands on the next page', async () => {
+        // The switch empties the list first and names the new playlist only with
+        // its answer: in between, `info.id` still is the old one.
+        const store = await opened()
+        const answer = later()
+        const whole = store.ensureAllLoaded()
+        await asked()
+        store.resetTracks()
+        expect(store.info.id).toBe(59)
+
+        answer({ info: mkInfo(120), tracks: page(1, 120) })
+
+        expect(await whole).toBe(false)
+        expect(store.allTracks).toEqual([])
+        expect(store.allLoaded).toBe(false)
+        expect(useToast().notifs).toEqual([])
+    })
+
+    it('nor does its first page', async () => {
+        const store = usePlaylistStore()
+        const answer = later()
+        const first = store.fetchAll(58)
+        await asked()
+        store.resetTracks()
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(3), tracks: page(1, 3) })
+        await store.fetchAll(59)
+        answer({ info: { ...mkInfo(1), id: 58 }, tracks: page(9, 9) })
+        await first
+
+        expect(store.info.id).toBe(59)
+        expect(store.allTracks.map(t => t.trackhash)).toEqual(['h1', 'h2', 'h3'])
+    })
+
+    it('an edit asked for on the previous playlist does not open on the next', async () => {
+        const store = await opened()
+        const answer = later()
+        const editing = store.startEditing()
+        await asked()
+        store.resetTracks()
+        answer({ info: mkInfo(120), tracks: page(1, 120) })
+        getPlaylist.mockResolvedValueOnce({ info: { ...mkInfo(3), id: 60 }, tracks: page(1, 3) })
+        await store.fetchAll(60)
+        await editing
+
+        expect(store.editing).toBe(false)
+    })
+
+    it('asks for nothing while the new playlist has not answered', async () => {
+        const store = await opened()
+        store.resetTracks()
+
+        expect(await store.ensureAllLoaded()).toBe(false)
+        expect(getPlaylist).not.toHaveBeenCalled()
+    })
+
+    it('a page overtaken by the whole list leaves it whole', async () => {
+        const store = await opened(160)
+        const answerPage = later()
+        const scrolled = store.fetchAll(59)
+        await asked()
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(160), tracks: page(1, 160) })
+        await store.setSort('title')
+        answerPage({ info: mkInfo(160), tracks: page(51, 100) })
+        await scrolled
+
+        expect(store.allLoaded).toBe(true)
+        expect(store.loadedHashCount).toBe(160)
+        expect(store.allTracks).toHaveLength(160)
+    })
+
+    it('a list asked for before a write is asked for again after it', async () => {
+        const store = await opened()
+        const stale = later()
+        const whole = store.ensureAllLoaded()
+        await asked()
+
+        let written: (ok: boolean) => void = () => {}
+        void whileWriting(59, new Promise<boolean>(resolve => (written = resolve)))
+        stale({ info: mkInfo(120), tracks: page(1, 120) })
+        await flushPromises()
+        // The answer is from before the write: not applied, and nothing asked
+        // while the write is still on its way.
+        expect(store.allTracks).toHaveLength(50)
+        expect(getPlaylist).toHaveBeenCalledTimes(1)
+
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(119), tracks: page(2, 120) })
+        written(true)
+        expect(await whole).toBe(true)
+        expect(getPlaylist).toHaveBeenCalledTimes(2)
+        expect(store.allTracks[0].trackhash).toBe('h2')
+    })
+
+    it('never asks for the list while a write is on its way, whenever that one started', async () => {
+        // The second write starts 0, 1, 2 … steps after the first has ended: one of
+        // them falls between the end of the wait and the request.
+        for (let steps = 0; steps < 16; steps++) {
+            setActivePinia(createPinia())
+            const id = 1000 + steps
+            const store = usePlaylistStore()
+            getPlaylist.mockResolvedValueOnce({ info: { ...mkInfo(120), id }, tracks: page(1, 50) })
+            await store.fetchAll(id)
+
+            let running = false
+            const askedWhileRunning: boolean[] = []
+            getPlaylist.mockImplementation(async () => {
+                askedWhileRunning.push(running)
+                return { info: { ...mkInfo(120), id }, tracks: page(1, 120) }
+            })
+            let first: (ok: boolean) => void = () => {}
+            let second: (ok: boolean) => void = () => {}
+            const one = whileWriting(id, new Promise<boolean>(resolve => (first = resolve)))
+            const whole = store.ensureAllLoaded()
+            void one.then(async () => {
+                for (let i = 0; i < steps; i++) await null
+                running = true
+                void whileWriting(id, new Promise<boolean>(resolve => (second = resolve)))
+            })
+            first(true)
+            await flushPromises()
+            running = false
+            second(true)
+
+            expect(await whole).toBe(true)
+            expect(askedWhileRunning).not.toContain(true)
+        }
+    })
+
+    it('a write without an answer does not keep the playlist from opening', async () => {
+        vi.useFakeTimers()
+        void whileWriting(61, new Promise(() => {}))
+        getPlaylist.mockResolvedValue({ info: { ...mkInfo(3), id: 61 }, tracks: page(1, 3) })
+        const store = usePlaylistStore()
+        const opening = store.fetchAll(61)
+        await vi.advanceTimersByTimeAsync(4000)
+        expect(getPlaylist).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(1500)
+        await opening
+
+        expect(store.allTracks).toHaveLength(3)
+    })
+
+    it('the whole list does not replace rows the last page has completed', async () => {
+        const store = await opened(80)
+        const answerPage = later()
+        const scrolled = store.fetchAll(59)
+        await asked()
+        const answerWhole = later()
+        const whole = store.ensureAllLoaded()
+        await vi.waitFor(() => expect(getPlaylist).toHaveBeenCalledTimes(2))
+        answerPage({ info: mkInfo(80), tracks: page(51, 80) })
+        await scrolled
+        const row = store.allTracks[0]
+        answerWhole({ info: mkInfo(80), tracks: page(1, 80) })
+
+        expect(await whole).toBe(true)
+        expect(store.allTracks[0]).toBe(row)
+    })
+
+    it('a write to another playlist holds nothing up', async () => {
+        void whileWriting(62, new Promise(() => {}))
+        const store = await opened()
+        expect(store.allTracks).toHaveLength(50)
+    })
+
+    it('the clean-up of the page just left spares the playlist opened since', async () => {
+        vi.useFakeTimers()
+        const store = await opened()
+        store.resetAll()
+        store.resetTracks()
+        getPlaylist.mockResolvedValueOnce({ info: mkInfo(3), tracks: page(1, 3) })
+        await store.fetchAll(59)
+        vi.advanceTimersByTime(1500) // the route here is not the playlist's: it still loads
+
+        expect(store.allTracks).toHaveLength(3)
     })
 })

@@ -1,5 +1,6 @@
 import { Option, Playlist } from "../interfaces";
-import { playFromPlaylist } from "@/helpers/usePlayFrom";
+import { playSources } from "@/enums";
+import { playFrom, playFromPlaylist } from "@/helpers/usePlayFrom";
 import { togglePlaylistPin } from "@/helpers/pinPlaylist";
 import { pinLabel } from "@/utils/pinLabel";
 import { AddToQueueIcon, DeleteIcon, DownloadIcon, FolderIcon, PencilIcon, PlayIcon, PlaylistIcon, PlayNextIcon, PlusIcon, PushPinIcon, ReloadIcon } from "@/icons";
@@ -27,7 +28,14 @@ export default async (playlist: Playlist, on_page = false): Promise<Option[]> =>
   const play: Option = {
     label: "Play",
     icon: PlayIcon,
-    action: () => playFromPlaylist(String(playlist.id)),
+    // On its own page, sorted, filtered or searched: the list on screen, like
+    // the Play button this menu sits next to.
+    action: () => {
+      const page = usePlaylistStore();
+      return on_page && (page.viewShaped || page.query)
+        ? playFrom(playSources.playlist)
+        : playFromPlaylist(String(playlist.id));
+    },
   };
 
   // The whole playlist. On the playlist page this menu sits one right-click
