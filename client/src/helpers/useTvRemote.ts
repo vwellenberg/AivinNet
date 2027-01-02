@@ -380,6 +380,10 @@ export function installTvRemote(enabled: () => boolean) {
             return
         }
 
+        // The player is the bottom edge. A row half hidden behind it has its middle
+        // further down and would pass for the next target.
+        if (!overlay && area.matches(PLAYER) && direction === 'ArrowDown') return
+
         const otherAreas = reachable(document).filter(target => {
             const other = target.element.closest(AREAS)
             return other && other !== scope && measure.onScreen(target)
@@ -398,7 +402,10 @@ export function installTvRemote(enabled: () => boolean) {
             // The search changes the page while it is typed: the field keeps the
             // focus, or the keyboard on the screen closes after the first letters.
             const current = document.activeElement
-            if (current instanceof HTMLElement && !current.matches(NATIVE_HORIZONTAL)) current.blur()
+            // A slider does not: left on it, the next key would not start in the page.
+            if (current instanceof HTMLElement && !(current.matches(NATIVE_HORIZONTAL) && !current.matches('[type="range"]'))) {
+                current.blur()
+            }
             rows.disconnect()
             active = lastContent = undefined
             scrolled = undefined

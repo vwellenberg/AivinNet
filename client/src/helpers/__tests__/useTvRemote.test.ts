@@ -195,6 +195,17 @@ describe('TV remote', () => {
         document.getElementById('text')!.focus()
         remote.resetFocus()
         expect(focused()).toBe('text')
+        document.getElementById('range')!.focus()
+        remote.resetFocus()
+        expect(document.activeElement).toBe(document.body)
+    })
+
+    it('ends below the player, whatever is half hidden behind it', () => {
+        box('after', 100, 340, 40, 120) // reaches from the list far down behind the bar
+        box('play', 300, 350)
+        document.getElementById('play')!.focus()
+        press('ArrowDown')
+        expect(focused()).toBe('play')
     })
 
     it('goes into an open account menu, past the backdrop that lies under everything', () => {
